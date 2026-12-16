@@ -52,6 +52,10 @@ _Avoid_: Power, Skill, Special
 The category of a Role that a Rulebook counts when it says how many Roles a game needs; each Role Type belongs to a Team.
 _Avoid_: Role class, Category, Kind
 
+**Night Order**:
+The sequence in which a Role Set suggests waking Roles, one for the first night and one for all later nights; the Moderator may depart from it.
+_Avoid_: Turn order, Wake list, Initiative
+
 **Team**:
 The side a Player wins or loses with, which can change independently of their Role.
 _Avoid_: Faction, Alignment, Party
