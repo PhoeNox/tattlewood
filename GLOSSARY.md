@@ -23,7 +23,7 @@ _Avoid_: Lobby, Session, Server
 ### Game content
 
 **Rulebook**:
-The rules that hold for a whole game whatever its Roles, such as phases, voting, Teams and how many Roles each Team gets.
+The rules that hold for a whole game whatever its Roles, such as phases, voting, Teams, Role Types and how many Roles of each Role Type a game needs.
 Many Role Sets can share one Rulebook.
 _Avoid_: Ruleset, Game mode, Base game
 
@@ -40,6 +40,10 @@ _Avoid_: Character, Class, Card
 What a Role can do or cause, stated as a text that the Moderator and the Player follow.
 _Avoid_: Power, Skill, Special
 
+**Role Type**:
+The category of a Role that a Rulebook counts when it says how many Roles a game needs; each Role Type belongs to a Team.
+_Avoid_: Role class, Category, Kind
+
 **Team**:
 The side a Player wins or loses with, which can change independently of their Role.
 _Avoid_: Faction, Alignment, Party
@@ -53,6 +57,10 @@ _Avoid_: Log, Protocol, Journal
 **Marker**:
 A named note the Moderator attaches to a Player as a reminder of something in effect.
 _Avoid_: Token, Reminder, Status
+
+**Guess**:
+A Role that a Player privately notes for another Player; nobody else ever sees it, not even the Moderator.
+_Avoid_: Suspicion, Claim, Note
 
 ### Identity
 
