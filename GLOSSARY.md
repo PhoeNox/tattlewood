@@ -34,3 +34,27 @@ _Avoid_: Special, Plugin, Fähigkeit
 **Vorschlag**:
 An outcome Tattlewood has computed and the Spielleitung has yet to confirm or override.
 _Avoid_: Ergebnis, Entscheidung
+
+**Marker**:
+A named note the Spielleitung or Tattlewood attaches to a Spieler as a reminder of something in effect.
+_Avoid_: Token, Reminder, Status
+
+**Protokoll**:
+The sequence of events in a game that the Spielleitung has confirmed.
+_Avoid_: Log, Historie, Verlauf
+
+**Team**:
+The side a Spieler wins or loses with, which can change independently of their Rolle.
+_Avoid_: Fraktion, Gesinnung, Partei
+
+**Wahre Rolle**:
+The Rolle a Spieler actually holds.
+_Avoid_: Echte Rolle
+
+**Geglaubte Rolle**:
+The Rolle a Spieler has been told they hold, which may differ from their Wahre Rolle.
+_Avoid_: Scheinrolle, Angezeigte Rolle
+
+**Erscheinung**:
+The Rolle or Team a Spieler counts as in one particular check, decided anew for every check.
+_Avoid_: Registrierung, Tarnung
