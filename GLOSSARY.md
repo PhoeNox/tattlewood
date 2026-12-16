@@ -37,6 +37,7 @@ _Avoid_: Ruleset, Game mode, Base game
 
 **Role Set**:
 A collection of Roles, including their texts, that a group plays with under a Rulebook.
+It fits every Rulebook that defines its Role Types.
 It is either shipped with Tattlewood or imported by the Moderator.
 _Avoid_: Script, Edition, Scenario
 
@@ -49,7 +50,7 @@ What a Role can do or cause, stated as a text that the Moderator and the Player 
 _Avoid_: Power, Skill, Special
 
 **Role Type**:
-The category of a Role that a Rulebook counts when it says how many Roles a game needs; each Role Type belongs to a Team.
+The category of a Role that a Rulebook counts when it says how many Roles a game needs; each Role Type has a default Team.
 _Avoid_: Role class, Category, Kind
 
 **Night Order**:
