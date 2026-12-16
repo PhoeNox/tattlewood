@@ -20,6 +20,14 @@ _Avoid_: Client, Peer, Participant
 The shared table one Moderator opens and the Players join.
 _Avoid_: Lobby, Session, Server
 
+**Seat**:
+A place in the circle of a Room that keeps its Role, its Markers and whether it is alive, even when its Player leaves or the Moderator gives it to someone else.
+_Avoid_: Slot, Position, Chair
+
+**Invitation**:
+The link the Moderator shares to let Players join the Room.
+_Avoid_: Invite code, Room code
+
 ### Game content
 
 **Rulebook**:
@@ -54,8 +62,12 @@ _Avoid_: Faction, Alignment, Party
 The record of what happened in a game, above all nominations and votes, for the Moderator to look things up.
 _Avoid_: Log, Protocol, Journal
 
+**Snapshot**:
+A one-time copy of what the Moderator sees of the table, with every Role, Team and Marker, shown to one Player.
+_Avoid_: Screenshot, Export, Reveal
+
 **Marker**:
-A named note the Moderator attaches to a Player as a reminder of something in effect.
+A named note the Moderator attaches to a Seat as a reminder of something in effect.
 _Avoid_: Token, Reminder, Status
 
 **Guess**:
