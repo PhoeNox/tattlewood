@@ -15,7 +15,8 @@ The Players connect directly to the browser of the Moderator, which holds the tr
 - The game state lives only in the browser of the Moderator: it survives a closed tab, but a running game cannot move to another device.
 - Peers find each other through public Nostr relays, which carry only encrypted connection messages; game data flows directly between the browsers.
   If all relays fail, nobody can join, because exchanging connection codes by hand is impractical for a whole group.
-- One Invitation, holding only a secret, serves every Player for the whole game.
+- One Invitation serves every Player for the whole game.
+  It holds a secret that encrypts the connection messages and the public key of the Moderator, so that nobody who knows the Invitation can pose as the Moderator.
   The Moderator admits each new Player to a Seat, so that a forwarded Invitation does not expose a Role; a known browser returns to its Seat unasked.
 - Players behind strict firewalls cannot join without a TURN relay.
   The project runs none; the Moderator can enter their own.
