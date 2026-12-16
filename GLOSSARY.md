@@ -62,6 +62,10 @@ _Avoid_: Faction, Alignment, Party
 The record of what happened in a game, above all nominations and votes, for the Moderator to look things up.
 _Avoid_: Log, Protocol, Journal
 
+**Pending Death**:
+A death the Moderator has marked but not yet revealed, so that to the Players the Seat still counts as alive.
+_Avoid_: Preview, Night kill, Hidden death
+
 **Snapshot**:
 A one-time copy of what the Moderator sees of the table, with every Role, Team and Marker, shown to one Player.
 _Avoid_: Screenshot, Export, Reveal

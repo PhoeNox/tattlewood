@@ -13,7 +13,10 @@ The Players connect directly to the browser of the Moderator, which holds the tr
 
 - The game pauses while the Moderator is offline.
 - The game state lives only in the browser of the Moderator: it survives a closed tab, but a running game cannot move to another device.
-- Peers find each other through third-party signalling infrastructure.
+- Peers find each other through public Nostr relays, which carry only encrypted connection messages; game data flows directly between the browsers.
+  If all relays fail, nobody can join, because exchanging connection codes by hand is impractical for a whole group.
+- One Invitation, holding only a secret, serves every Player for the whole game.
+  The Moderator admits each new Player to a Seat, so that a forwarded Invitation does not expose a Role; a known browser returns to its Seat unasked.
 - Players behind strict firewalls cannot join without a TURN relay.
   The project runs none; the Moderator can enter their own.
 - The Moderator and the Players can see each other's IP addresses.
