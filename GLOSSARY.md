@@ -23,7 +23,7 @@ _Avoid_: Lobby, Session, Server
 ### Game content
 
 **Rulebook**:
-The rules that hold for a whole game whatever its Roles, such as phases, voting, execution and winning.
+The rules that hold for a whole game whatever its Roles, such as phases, voting, Teams and how many Roles each Team gets.
 Many Role Sets can share one Rulebook.
 _Avoid_: Ruleset, Game mode, Base game
 
@@ -33,16 +33,12 @@ It is either shipped with Tattlewood or imported by the Moderator.
 _Avoid_: Script, Edition, Scenario
 
 **Role**:
-The hidden identity a Player holds during a game, with the Abilities it grants.
+The hidden identity a Player holds during a game, with the Ability it grants.
 _Avoid_: Character, Class, Card
 
 **Ability**:
-One thing a Role can do or cause, composed of Building Blocks and triggered independently of the Role's other Abilities.
+What a Role can do or cause, stated as a text that the Moderator and the Player follow.
 _Avoid_: Power, Skill, Special
-
-**Building Block**:
-A generic, game-neutral piece of game mechanics from which Abilities are composed.
-_Avoid_: Special, Plugin, Primitive
 
 **Team**:
 The side a Player wins or loses with, which can change independently of their Role.
@@ -50,25 +46,13 @@ _Avoid_: Faction, Alignment, Party
 
 ### Running game
 
-**Proposal**:
-An outcome Tattlewood has computed and the Moderator has yet to confirm or override.
-_Avoid_: Result, Decision
-
-**Game Log**:
-The sequence of events in a game that the Moderator has confirmed.
-_Avoid_: History, Protocol, Journal
-
-**Correction**:
-An event by which the Moderator changes the current state by hand, leaving earlier events as they are.
-_Avoid_: Edit, Override, Fix
+**History**:
+The record of what happened in a game, above all nominations and votes, for the Moderator to look things up.
+_Avoid_: Log, Protocol, Journal
 
 **Marker**:
-A named note the Moderator or Tattlewood attaches to a Player as a reminder of something in effect.
+A named note the Moderator attaches to a Player as a reminder of something in effect.
 _Avoid_: Token, Reminder, Status
-
-**Suppressed**:
-Said of an Ability that appears to work as usual to the Player but has no real effect and may yield false information.
-_Avoid_: Disabled, Blocked, Inactive
 
 ### Identity
 
@@ -79,7 +63,3 @@ _Avoid_: Real role, Actual role
 **Believed Role**:
 The Role a Player has been told they hold, which may differ from their True Role.
 _Avoid_: Fake role, Shown role
-
-**Appearance**:
-The Role or Team a Player counts as in one particular check, decided anew for every check.
-_Avoid_: Registration, Disguise

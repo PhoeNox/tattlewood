@@ -1,7 +1,7 @@
 # Ship no third-party game content
 
 Game mechanics are generally free to use, but the names, ability texts, artwork and look of commercial social deduction games may be protected, and their publishers may object to competing tools.
-Tattlewood therefore ships only generic Building Blocks.
+Tattlewood therefore ships only generic tools.
 Groups that want to play another game import their own Rulebook and Role Set privately.
 
 ## Considered Options
@@ -13,5 +13,5 @@ Groups that want to play another game import their own Rulebook and Role Set pri
 ## Consequences
 
 - The boundary covers the whole repository: code, tests, screenshots, documentation, issues and commit messages name no Roles of commercial games.
-- A Role Set of our own exercises the Building Blocks.
+- A Role Set of our own exercises the features.
 - The project neither links to nor advertises third-party Role Sets.
