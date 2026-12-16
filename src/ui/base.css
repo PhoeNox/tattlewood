@@ -3,7 +3,9 @@
 
 :root {
   --lantern: #efb23a;
+  --lantern-ink: #2b2108;
   --ground: #2b2d31;
+  --panel: #36393e;
   --raised: #44484e;
   --ink: #f1f1f0;
   --soft: #bcc0c4;
@@ -50,6 +52,37 @@ button {
 
 button:hover {
   border-color: var(--ink);
+}
+
+button.main {
+  border-color: var(--lantern);
+  background: var(--lantern);
+  color: var(--lantern-ink);
+  font-weight: 700;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+}
+
+.soft {
+  color: var(--soft);
+}
+
+.message-screen {
+  display: grid;
+  align-content: center;
+  gap: 20px;
+  width: min(30em, 100%);
+  min-height: 100vh;
+  margin: auto;
+  padding: 64px 24px 24px;
 }
 
 :focus-visible {

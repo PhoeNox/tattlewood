@@ -4,13 +4,20 @@
 import { cleanup, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { createRoomIdentity, writeInvitation } from "../connection/invitation";
 import App from "./App.svelte";
 
 const german = "Ein Tisch für Spiele mit geheimen Rollen";
 const english = "A table for games of hidden roles";
 
+class UnreachableWebSocket extends EventTarget {
+  close() {}
+}
+
 beforeEach(() => {
+  vi.stubGlobal("WebSocket", UnreachableWebSocket);
   localStorage.clear();
+  location.hash = "";
 });
 
 function visitWithBrowserLanguages(...languages: string[]) {
@@ -51,4 +58,37 @@ test("an unknown remembered language gives way to the language of the browser", 
   visitWithBrowserLanguages("de");
 
   expect(screen.getByText(german)).toBeVisible();
+});
+
+test("a Moderator keeps the Room while opening its Invitation or choosing a game", async () => {
+  visitWithBrowserLanguages("en");
+  await userEvent.click(screen.getByRole("button", { name: "Open a Room" }));
+  const invitation = screen.getByLabelText<HTMLInputElement>("Invitation").value;
+
+  const followed = new Promise((resolve) => addEventListener("hashchange", resolve, { once: true }));
+  location.href = invitation;
+  await followed;
+
+  expect(screen.getByLabelText("Invitation")).toHaveValue(invitation);
+
+  const choice = screen.getByRole("button", { name: "Choose a game" });
+  await userEvent.click(choice);
+  expect(screen.getByLabelText("Invitation")).not.toBeVisible();
+  await userEvent.click(choice);
+  expect(screen.getByLabelText("Invitation")).toBeVisible();
+  expect(screen.getByLabelText("Invitation")).toHaveValue(invitation);
+
+  location.href = writeInvitation(createRoomIdentity(), location.href);
+  expect(await screen.findByLabelText("Your name")).toBeVisible();
+});
+
+test("an Invitation opened in the same tab leads to joining, a damaged one to advice", async () => {
+  visitWithBrowserLanguages("en");
+  const invitation = writeInvitation(createRoomIdentity(), location.href);
+
+  location.href = invitation;
+  expect(await screen.findByLabelText("Your name")).toBeVisible();
+
+  location.href = invitation.slice(0, -1);
+  expect(await screen.findByText("This Invitation is incomplete")).toBeVisible();
 });

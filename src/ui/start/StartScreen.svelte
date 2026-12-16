@@ -5,6 +5,8 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import SeatCircle from "./SeatCircle.svelte";
   import { startScreenTexts as texts } from "./startScreenTexts";
+
+  const { onopenroom }: { onopenroom: () => void } = $props();
 </script>
 
 <main>
@@ -14,6 +16,9 @@
   </div>
   <p class="purpose">{texts.purpose[currentLanguage.value]}</p>
   <p class="how-it-works">{texts.howItWorks[currentLanguage.value]}</p>
+  <button type="button" class="main" onclick={onopenroom}>
+    {texts.openRoom[currentLanguage.value]}
+  </button>
 </main>
 
 <style>

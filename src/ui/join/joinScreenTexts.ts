@@ -1,0 +1,35 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import type { Texts } from "../texts";
+
+export const joinScreenTexts = {
+  heading: { de: "Du bist eingeladen", en: "You are invited" },
+  name: { de: "Dein Name", en: "Your name" },
+  join: { de: "Beitreten", en: "Join" },
+  addresses: {
+    de: "Wenn du beitrittst, können du und die Spielleitung gegenseitig eure IP-Adresse sehen. Auch die Relays und die Adressdienste von Google und Cloudflare sehen deine.",
+    en: "If you join, you and the Moderator can see each other’s IP address. The relays and the address services of Google and Cloudflare see yours, too.",
+  },
+  relays: {
+    de: "Öffentliche Relays übertragen die verschlüsselten Nachrichten für den Verbindungsaufbau. Danach sind eure Browser direkt verbunden.",
+    en: "Public relays carry the encrypted messages that set up the connection. After that, your browsers are connected directly.",
+  },
+  connecting: { de: "Verbindung zur Spielleitung …", en: "Connecting to the Moderator …" },
+  waiting: {
+    de: "Du bist da. Die Spielleitung gibt dir gleich einen Platz.",
+    en: "You are in. The Moderator will give you a Seat.",
+  },
+  unreachable: {
+    de: "Die Spielleitung ist gerade nicht erreichbar. Tattlewood versucht es weiter, solange diese Seite offen ist.",
+    en: "The Moderator cannot be reached right now. Tattlewood keeps trying while this page is open.",
+  },
+  damagedHeading: {
+    de: "Diese Einladung ist unvollständig",
+    en: "This Invitation is incomplete",
+  },
+  damagedAdvice: {
+    de: "Kopiere den ganzen Link oder bitte die Spielleitung, ihn noch einmal zu schicken.",
+    en: "Copy the whole link, or ask the Moderator to send it again.",
+  },
+} satisfies Texts;

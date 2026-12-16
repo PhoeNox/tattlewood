@@ -12,4 +12,5 @@ export const startScreenTexts = {
     de: "Ihr redet miteinander, wo ihr wollt. Tattlewood zeigt allen den Tisch und hilft der Spielleitung.",
     en: "Talk to each other wherever you like. Tattlewood shows everyone the table and assists the Moderator.",
   },
+  openRoom: { de: "Raum eröffnen", en: "Open a Room" },
 } satisfies Texts;
