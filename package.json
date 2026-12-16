@@ -1,0 +1,47 @@
+{
+  "name": "tattlewood",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser-based virtual table for social deduction games, played peer-to-peer without a server",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "svelte-check --fail-on-warnings",
+    "lint": "eslint --max-warnings 0 . && stylelint --max-warnings 0 \"src/**/*.{css,svelte}\"",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "prepare": "git config core.hooksPath .githooks || true"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.0",
+    "svelte": "^5.61.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/svelte": "^5.4.2",
+    "@testing-library/user-event": "^14.6.15",
+    "eslint": "^10.17.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "jsdom": "^31.3.0",
+    "postcss-html": "^2.0.1",
+    "stylelint": "^18.2.0",
+    "stylelint-config-html": "^2.0.0",
+    "stylelint-config-standard": "^41.1.0",
+    "svelte-check": "^4.8.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

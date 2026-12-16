@@ -1,0 +1,58 @@
+/* SPDX-FileCopyrightText: 2026 Thomas Eggerling */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+:root {
+  --lantern: #efb23a;
+  --ground: #2b2d31;
+  --raised: #44484e;
+  --ink: #f1f1f0;
+  --soft: #bcc0c4;
+  --line: #5b6067;
+  --display: "Grenze", georgia, serif;
+  --text: "Alegreya Sans", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 17px/1.35 var(--text);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+button {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--lantern);
+  outline-offset: 2px;
+}

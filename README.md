@@ -3,11 +3,37 @@
 A browser-based virtual table for social deduction games, played peer-to-peer without a server.
 Nothing is playable yet; the language is in [GLOSSARY.md](GLOSSARY.md), the founding decisions are in [docs/adr](docs/adr).
 
+## Development
+
+Needs Node.js 24.15 or later.
+
+```sh
+npm install       # also sets up the git hook that runs all checks before a commit
+npm run dev       # local dev server
+npm run check     # all checks: types, ESLint and stylelint, tests
+npm run build     # static build into dist/
+npm run preview   # serve the build locally
+```
+
+`npm run typecheck`, `npm run lint` and `npm test` run the checks one by one.
+
+CI runs the checks and the build for `main` and for pull requests.
+The page is deployed to GitHub Pages only by starting the workflow "Deploy to GitHub Pages" by hand.
+
+### Texts
+
+Each screen region has its texts in a file of its own next to its component, such as `src/ui/start/startScreenTexts.ts`.
+Every text is written there in all languages; a missing one is a type error.
+
 ## License
 
 Copyright (C) 2026 Thomas Eggerling
 
 Tattlewood is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 See [LICENSE](LICENSE).
+
+The fonts Grenze and Alegreya Sans in `src/ui/fonts/` are released under the SIL Open Font License 1.1, which ships with the page as `licenses/fonts.txt`.
+
+Licensing follows the [REUSE](https://reuse.software) specification: each file carries its copyright and license in its header or in [REUSE.toml](REUSE.toml), and the license texts are in [LICENSES/](LICENSES/).
 
 SPDX-License-Identifier: GPL-3.0-or-later
