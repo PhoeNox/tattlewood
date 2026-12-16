@@ -1,0 +1,19 @@
+# Peer-to-peer with the Moderator as host
+
+Tattlewood is published as a static page without a backend of its own, so that nobody has to run a server.
+The Players connect directly to the browser of the Moderator, which holds the true game state and sends each Player only what they may know.
+
+## Considered Options
+
+- **Self-hosted server**: survives a closed tab more easily, but every group needs someone to operate it.
+- **Separate host and Moderator**: would let a Player host the Room, but the host must not see the secrets, which requires an encrypted relay and encrypted snapshots.
+  The Moderator knows every secret anyway, so merging the two removes the problem.
+
+## Consequences
+
+- The game pauses while the Moderator is offline.
+- The game state lives only in the browser of the Moderator: it survives a closed tab, but a running game cannot move to another device.
+- Peers find each other through third-party signalling infrastructure.
+- Players behind strict firewalls cannot join without a TURN relay.
+  The project runs none; the Moderator can enter their own.
+- The Moderator and the Players can see each other's IP addresses.
