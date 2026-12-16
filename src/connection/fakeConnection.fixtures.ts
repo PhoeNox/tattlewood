@@ -1,0 +1,118 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+export interface FakeConnectionOptions {
+  /** Offer and answer are exchanged, but the direct connection never opens. */
+  blocked?: boolean;
+  gathersForever?: boolean;
+}
+
+class FakeChannel extends EventTarget {
+  readyState: RTCDataChannelState = "connecting";
+  peer?: FakeChannel;
+
+  send(data: unknown) {
+    const event = new MessageEvent("message", { data });
+    queueMicrotask(() => this.peer?.dispatchEvent(event));
+  }
+
+  open() {
+    this.readyState = "open";
+    this.dispatchEvent(new Event("open"));
+  }
+
+  close() {
+    if (this.readyState !== "closed") {
+      this.readyState = "closed";
+      this.dispatchEvent(new Event("close"));
+      this.peer?.close();
+    }
+  }
+}
+
+export class FakeConnection extends EventTarget {
+  iceGatheringState: RTCIceGatheringState = "new";
+  connectionState: RTCPeerConnectionState = "new";
+  localDescription: RTCSessionDescriptionInit | null = null;
+  remoteDescription: RTCSessionDescriptionInit | null = null;
+  readonly channel = new FakeChannel();
+  readonly sdp: string;
+  private readonly all: FakeConnection[];
+  private readonly options: FakeConnectionOptions;
+
+  constructor(all: FakeConnection[], options: FakeConnectionOptions) {
+    super();
+    this.all = all;
+    this.options = options;
+    this.sdp = `sdp of connection ${all.length}`;
+  }
+
+  createDataChannel() {
+    return this.channel;
+  }
+
+  setLocalDescription() {
+    const type = this.remoteDescription === null ? "offer" : "answer";
+    this.localDescription = { type, sdp: `${this.sdp}, still gathering` };
+    this.iceGatheringState = "gathering";
+    if (this.options.gathersForever) {
+      return Promise.resolve();
+    }
+    queueMicrotask(() => {
+      this.localDescription = { type, sdp: this.sdp };
+      this.iceGatheringState = "complete";
+      this.dispatchEvent(new Event("icegatheringstatechange"));
+    });
+    return Promise.resolve();
+  }
+
+  setRemoteDescription(description: RTCSessionDescriptionInit) {
+    const peer = this.all.find((other) => other.sdp === description.sdp);
+    if (peer === undefined || this.remoteDescription !== null) {
+      return Promise.reject(new Error("unusable description"));
+    }
+    this.remoteDescription = description;
+    const answersThis = peer.remoteDescription?.sdp === this.sdp;
+    if (description.type === "answer" && answersThis && !this.options.blocked) {
+      this.connectTo(peer);
+    }
+    return Promise.resolve();
+  }
+
+  private connectTo(peer: FakeConnection) {
+    this.channel.peer = peer.channel;
+    peer.channel.peer = this.channel;
+    const arrival = Object.assign(new Event("datachannel"), { channel: peer.channel });
+    queueMicrotask(() => {
+      peer.dispatchEvent(arrival);
+      peer.channel.open();
+      this.channel.open();
+    });
+  }
+
+  fail() {
+    this.connectionState = "failed";
+    this.dispatchEvent(new Event("connectionstatechange"));
+  }
+
+  close() {
+    this.connectionState = "closed";
+    this.channel.close();
+  }
+}
+
+export interface FakeConnections {
+  readonly all: FakeConnection[];
+  readonly create: () => RTCPeerConnection;
+}
+
+/** Connections that find each other through their session descriptions. */
+export function fakeConnections(options: FakeConnectionOptions = {}): FakeConnections {
+  const all: FakeConnection[] = [];
+  const create = () => {
+    const connection = new FakeConnection(all, options);
+    all.push(connection);
+    return connection as unknown as RTCPeerConnection;
+  };
+  return { all, create };
+}
