@@ -5,6 +5,7 @@
   import { currentLanguage } from "./currentLanguage.svelte";
   import LanguageSwitch from "./LanguageSwitch.svelte";
   import StartScreen from "./start/StartScreen.svelte";
+  import StorageNotice from "./StorageNotice.svelte";
 
   currentLanguage.restore();
 
@@ -17,6 +18,7 @@
   <LanguageSwitch />
 </header>
 <StartScreen />
+<StorageNotice />
 
 <style>
   header {
