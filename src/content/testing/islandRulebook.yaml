@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 Thomas Eggerling
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+formatVersion: 1
+id: island-rules
+name:
+  de: Inselregeln
+  en: Island rules
+startsWith: night
+
+teams:
+  - id: islanders
+    name: { de: Inselvolk, en: Islanders }
+  - id: wreckers
+    name: { de: Strandräuber, en: Wreckers }
+
+roleTypes:
+  - id: resident
+    name: { de: Bewohner, en: Resident }
+    defaultTeam: islanders
+  - id: oddity
+    name: { de: Sonderling, en: Oddity }
+    defaultTeam: islanders
+  - id: accomplice
+    name: { de: Komplize, en: Accomplice }
+    defaultTeam: wreckers
+  - id: ringleader
+    name: { de: Anführer, en: Ringleader }
+    defaultTeam: wreckers
+
+roleCounts:
+  - players: 5
+    perRoleType: { resident: 3, oddity: 0, accomplice: 1, ringleader: 1 }
+  - players: 6
+    perRoleType: { resident: 3, oddity: 1, accomplice: 1, ringleader: 1 }
+  - players: 7
+    perRoleType: { resident: 4, oddity: 1, accomplice: 1, ringleader: 1 }
+  - players: 8
+    perRoleType: { resident: 5, oddity: 1, accomplice: 1, ringleader: 1 }
+
+voting:
+  order: inTurn
+  needed: atLeastHalf
+  deadVotes: onePerGame
+  nominationsPerDay:
+    asNominator: 1
+    asNominee: 1

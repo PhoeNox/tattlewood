@@ -3,9 +3,13 @@
 
 <script lang="ts">
   import { currentLanguage } from "./currentLanguage.svelte";
+  import GameChoice from "./gameChoice/GameChoice.svelte";
+  import { gameChoiceTexts } from "./gameChoice/gameChoiceTexts";
   import LanguageSwitch from "./LanguageSwitch.svelte";
   import StartScreen from "./start/StartScreen.svelte";
   import StorageNotice from "./StorageNotice.svelte";
+
+  let isChoosingGame = $state(false);
 
   currentLanguage.restore();
 
@@ -15,9 +19,21 @@
 </script>
 
 <header>
+  <button
+    type="button"
+    aria-pressed={isChoosingGame}
+    onclick={() => (isChoosingGame = !isChoosingGame)}
+  >
+    {gameChoiceTexts.title[currentLanguage.value]}
+  </button>
   <LanguageSwitch />
 </header>
-<StartScreen />
+<main hidden={!isChoosingGame}>
+  <GameChoice />
+</main>
+<div hidden={isChoosingGame}>
+  <StartScreen />
+</div>
 <StorageNotice />
 
 <style>
@@ -25,5 +41,7 @@
     position: absolute;
     top: 16px;
     right: 16px;
+    display: flex;
+    gap: 12px;
   }
 </style>

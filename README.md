@@ -20,6 +20,12 @@ npm run preview   # serve the build locally
 CI runs the checks and the build for `main` and for pull requests.
 The page is deployed to GitHub Pages only by starting the workflow "Deploy to GitHub Pages" by hand.
 
+### Rulebooks and Role Sets
+
+[docs/file-formats.md](docs/file-formats.md) explains how to write both files.
+Its examples are read by a test.
+The files that ship with Tattlewood are registered in `src/content/shippedFiles.ts`; those in `src/content/testing/` exist only for tests.
+
 ### Texts
 
 Each screen region has its texts in a file of its own next to its component, such as `src/ui/start/startScreenTexts.ts`.

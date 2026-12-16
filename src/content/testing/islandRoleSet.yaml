@@ -1,0 +1,108 @@
+# SPDX-FileCopyrightText: 2026 Thomas Eggerling
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+formatVersion: 1
+id: fog-over-the-island
+name:
+  de: Nebel über der Insel
+  en: Fog over the Island
+recommendedRulebook: island-rules
+
+roles:
+  - id: tide-reader
+    name: { de: Gezeitenleserin, en: Tide Reader }
+    roleType: resident
+    ability:
+      de: In der ersten Nacht erfährst du eine Rolle, die im Spiel ist.
+      en: On the first night you learn one Role that is in play.
+    markers:
+      - { de: Gelesen, en: Read }
+
+  - id: net-mender
+    name: { de: Netzflickerin, en: Net Mender }
+    roleType: resident
+    ability:
+      de: "Wähle jede Nacht eine andere Person: Sie ist in dieser Nacht sicher."
+      en: "Each night, choose another person: they are safe that night."
+    markers:
+      - { de: Geborgen, en: Sheltered }
+
+  - id: goat-keeper
+    name: { de: Ziegenhirt, en: Goat Keeper }
+    roleType: resident
+    ability:
+      de: Einmal im Spiel darfst du am Tag alle eine Minute schweigen lassen.
+      en: Once per game, during the day, you may make everyone stay silent for a minute.
+    markers:
+      - { de: Geschwiegen, en: Silence used }
+
+  - id: kelp-farmer
+    name: { de: Tangbäuerin, en: Kelp Farmer }
+    roleType: resident
+    ability:
+      de: Stirbst du in der Nacht, erfährst du die Rolle einer Person deiner Wahl.
+      en: If you die at night, you learn the Role of a person of your choice.
+
+  - id: pebble-painter
+    name: { de: Kieselmaler, en: Pebble Painter }
+    roleType: resident
+    ability:
+      de: Du hast keine Fähigkeit.
+      en: You have no Ability.
+
+  - id: muddled-cooper
+    name: { de: Verwirrter Küfer, en: Muddled Cooper }
+    roleType: oddity
+    ability:
+      de: Du hältst dich für eine andere Rolle, und deine Fähigkeit wirkt nicht.
+      en: You believe you hold another Role, and your Ability has no effect.
+    hint:
+      de: Gib diesem Platz vor dem Austeilen eine andere geglaubte Rolle vom Typ Bewohner.
+      en: Before showing the Roles, give this Seat another Believed Role of the Role Type Resident.
+    markers:
+      - { de: Verwirrt, en: Muddled }
+
+  - id: false-pilot
+    name: { de: Falscher Lotse, en: False Pilot }
+    roleType: accomplice
+    ability:
+      de: "Wähle jede Nacht eine Person: Sie erhält in dieser Nacht falsche Auskunft."
+      en: "Each night, choose a person: they get false information that night."
+    markers:
+      - { de: Fehlgeleitet, en: Misguided }
+
+  - id: lantern-thief
+    name: { de: Laternendieb, en: Lantern Thief }
+    roleType: ringleader
+    ability:
+      de: "Wähle jede Nacht eine Person: Sie stirbt."
+      en: "Each night, choose a person: they die."
+    markers:
+      - { de: Im Dunkeln, en: In the dark }
+
+firstNight:
+  - wakes: { team: wreckers }
+    hint:
+      de: Die Strandräuber sehen einander.
+      en: The Wreckers see each other.
+  - wakes: { role: tide-reader }
+    hint:
+      de: Nenne eine Rolle, die im Spiel ist.
+      en: Name one Role that is in play.
+  - hint:
+      de: Warte einen Augenblick, bevor du den Tag beginnst.
+      en: Wait a moment before you begin the day.
+
+laterNights:
+  - wakes: { role: false-pilot }
+    hint:
+      de: Wählt eine Person. Marker Fehlgeleitet.
+      en: Chooses a person. Marker Misguided.
+  - wakes: { role: net-mender }
+    hint:
+      de: Wählt eine andere Person als letzte Nacht. Marker Geborgen.
+      en: Chooses another person than last night. Marker Sheltered.
+  - wakes: { role: lantern-thief }
+    hint:
+      de: Wählt eine Person. Marker Im Dunkeln.
+      en: Chooses a person. Marker In the dark.
