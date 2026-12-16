@@ -12,6 +12,8 @@ The Spieler connect directly to the browser of the Spielleitung, which holds the
 ## Consequences
 
 - The game pauses while the Spielleitung is offline.
+- The game state lives only in the browser of the Spielleitung: it survives a closed tab, but a running game cannot move to another device.
 - Peers find each other through third-party signalling infrastructure.
 - Spieler behind strict firewalls cannot join without a TURN relay.
+  The project runs none; the Spielleitung can enter their own.
 - The Spielleitung and the Spieler can see each other's IP addresses.
