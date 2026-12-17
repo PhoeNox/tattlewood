@@ -16,6 +16,7 @@ export interface GameStorage {
   readonly room: () => RoomIdentity | undefined;
   /** Forgets the game of an earlier Room. */
   readonly keepRoom: (identity: RoomIdentity) => void;
+  readonly forgetRoom: () => void;
   readonly game: () => Game | undefined;
   readonly keepGame: (game: Game) => void;
   readonly seatProofs: () => SeatProofs;
@@ -36,6 +37,7 @@ export function gameStorage(storage: BrowserStorage): GameStorage {
       storage.remove(SEAT_PROOFS);
       write(ROOM, identity);
     },
+    forgetRoom: () => [ROOM, GAME, SEAT_PROOFS].forEach((key) => storage.remove(key)),
     game: () => read<Game>(GAME),
     keepGame: (game) => write(GAME, game),
     seatProofs: () => read<SeatProofs>(SEAT_PROOFS) ?? {},

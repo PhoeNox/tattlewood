@@ -67,11 +67,18 @@
 
   function host(identity: RoomIdentity | undefined) {
     if (identity === undefined) {
-      leaveRoom();
+      leaveForGood();
     } else {
       claim = undefined;
       hostedRoom = hostRoom(identity, location.href, rememberedTurnRelay);
     }
+  }
+
+  /** An Invitation in the address can only be to the Room that was left, and goes with it. */
+  function leaveForGood() {
+    history.replaceState(null, "", location.pathname + location.search);
+    address = location.href;
+    leaveRoom();
   }
 
   function leaveRoom() {
@@ -92,7 +99,7 @@
   <LanguageSwitch />
 </header>
 {#if hostedRoom !== undefined}
-  <ModeratorScreen room={hostedRoom} {storage} />
+  <ModeratorScreen room={hostedRoom} {storage} onleave={leaveForGood} />
 {:else if claim === "inOtherTab"}
   <RoomInOtherTab />
 {:else if claim === "asking"}

@@ -58,6 +58,23 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
 });
 
+test("a seated Player is told when the Moderator has closed the Room", async () => {
+  const room = inMemoryRoom();
+  const moderator = moderatorOf(room.host());
+  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage() });
+  await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
+  await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
+  moderator.admit(get(moderator.arrivals)[0].id);
+  await screen.findByRole("list", { name: "Seats" });
+
+  moderator.leave();
+
+  expect(await screen.findByRole("heading", { name: "The Room is closed" })).toBeVisible();
+  expect(screen.getByText(/This Invitation is no longer valid/)).toBeVisible();
+  expect(screen.queryByText(/keeps trying/)).toBeNull();
+  expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
+});
+
 test.each([
   { reason: "relaysUnreachable", told: /cannot reach any of the relays/, advice: /clock/ },
   { reason: "moderatorSilent", told: /Moderator does not answer/, advice: /Room is still open/ },

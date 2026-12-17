@@ -26,6 +26,11 @@ export const joinScreenTexts = {
     de: "Die Spielleitung hat deinen Platz entfernt oder jemand anderem gegeben. Du bekommst nichts mehr vom Tisch, bis du die Einladung neu öffnest.",
     en: "The Moderator has removed your Seat or given it to someone else. You receive nothing more from the table until you open the Invitation again.",
   },
+  roomClosedHeading: { de: "Der Raum ist geschlossen", en: "The Room is closed" },
+  roomClosed: {
+    de: "Die Spielleitung hat den Raum verlassen. Diese Einladung gilt nicht mehr; für ein neues Spiel schickt sie dir eine neue.",
+    en: "The Moderator has left the Room. This Invitation is no longer valid; for another game they send you a new one.",
+  },
   relaysUnreachable: {
     de: "Tattlewood erreicht keines der Relays, über die die Verbindung aufgebaut wird. Prüfe deine Internetverbindung und ob die Uhr deines Computers richtig geht, denn Relays weisen Nachrichten mit falscher Zeit ab. Manche Netze sperren Relays auch: Versuche es dann in einem anderen.",
     en: "Tattlewood cannot reach any of the relays that set up the connection. Check your internet connection and that your computer’s clock is right, because relays refuse messages with a wrong time. Some networks block relays, too: then try another one.",

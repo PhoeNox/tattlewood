@@ -29,6 +29,7 @@
   import ChooseGameScreen from "./ChooseGameScreen.svelte";
   import GameEnd from "./GameEnd.svelte";
   import InvitationPanel from "./InvitationPanel.svelte";
+  import LeaveRoom from "./LeaveRoom.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
   import NightOrderPanel from "./NightOrderPanel.svelte";
   import NominationPanel from "./NominationPanel.svelte";
@@ -42,7 +43,13 @@
   import SeatPanel from "./SeatPanel.svelte";
   import TurnRelaySettings from "./TurnRelaySettings.svelte";
 
-  const { room, storage }: { room: HostedRoom; storage: GameStorage } = $props();
+  interface Props {
+    room: HostedRoom;
+    storage: GameStorage;
+    onleave?: () => void;
+  }
+
+  const { room, storage, onleave = () => {} }: Props = $props();
 
   const session = untrack(() => openModeratorSession(room, storage, Date.now, Math.random));
   const { game, connectedSeats } = session;
@@ -91,6 +98,11 @@
     isChoosingGame = false;
   }
 
+  function leave() {
+    session.leave();
+    onleave();
+  }
+
   onDestroy(session.close);
 </script>
 
@@ -130,6 +142,7 @@
         <GameEnd game={$game} rulebook={$game.rulebook} onact={session.act} />
       {/if}
       <TurnRelaySettings />
+      <LeaveRoom onleave={leave} />
     {/snippet}
     {#snippet table()}
       <TableCircle seats={$game.seats}>

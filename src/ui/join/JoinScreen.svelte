@@ -25,7 +25,12 @@
   let playerState = $state<PlayerState>("connecting");
   let view = $state.raw<PlayerView>();
   let notes = $state.raw<PrivateNotes>(noNotes);
-  const heading = $derived(playerState === "seatDeleted" ? "seatDeletedHeading" : "heading");
+  const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
+    seatDeleted: "seatDeletedHeading",
+    roomClosed: "roomClosedHeading",
+  };
+  const heading = $derived(headings[playerState] ?? "heading");
+  const hasEnded = $derived(playerState === "seatDeleted" || playerState === "roomClosed");
 
   $effect(() => {
     if (session === undefined) {
@@ -54,7 +59,7 @@
   onDestroy(() => session?.close());
 </script>
 
-{#if view !== undefined && playerState !== "seatDeleted"}
+{#if view !== undefined && !hasEnded}
   <PlayerScreen
     {view}
     moderatorAway={playerState !== "seated"}

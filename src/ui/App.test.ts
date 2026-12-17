@@ -130,6 +130,33 @@ test("opening a Room while another tab hosts one waits for that Room", async () 
   expect(await second.findByLabelText("Invitation")).toHaveValue(invitation);
 });
 
+test("a Moderator who leaves the Room for good can open a new one with a new Invitation", async () => {
+  const first = openTab();
+  await userEvent.click(first.getByRole("button", { name: "Open a Room" }));
+  const invitation = (await first.findByLabelText<HTMLInputElement>("Invitation")).value;
+  const followed = new Promise((resolve) => addEventListener("hashchange", resolve, { once: true }));
+  location.href = invitation;
+  await followed;
+  const second = openTab();
+  await second.findByRole("heading", { name: otherTab });
+
+  await userEvent.click(first.getByRole("button", { name: "Leave the Room" }));
+  expect(first.getByRole("button", { name: "Stay in the Room" })).toHaveFocus();
+  await userEvent.click(first.getByRole("button", { name: "Stay in the Room" }));
+  expect(first.getByLabelText("Invitation")).toHaveValue(invitation);
+  await userEvent.click(first.getByRole("button", { name: "Leave the Room" }));
+  await userEvent.click(first.getByRole("button", { name: "Leave for good" }));
+
+  expect(await first.findByRole("button", { name: "Open a Room" })).toBeVisible();
+  expect(location.hash).toBe("");
+  expect(Object.keys(localStorage).filter((key) => key !== "tattlewood.language")).toEqual([]);
+  expect(await second.findByRole("button", { name: "Open a Room" })).toBeVisible();
+
+  await userEvent.click(first.getByRole("button", { name: "Open a Room" }));
+  const newInvitation = (await first.findByLabelText<HTMLInputElement>("Invitation")).value;
+  expect(newInvitation).not.toBe(invitation);
+});
+
 test("an Invitation opened in the same tab leads to joining, a damaged one to advice", async () => {
   visitWithBrowserLanguages("en");
   const invitation = writeInvitation(createRoomIdentity(), location.href);

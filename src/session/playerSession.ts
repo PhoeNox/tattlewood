@@ -11,8 +11,12 @@ import { readModeratorMessage, writeMessage } from "./messages";
 import type { KeptNotes, PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 
-/** After a ConnectionFailure the attempts to connect go on; after "seatDeleted" they end. */
-export type PlayerState = "connecting" | "waiting" | "seated" | ConnectionFailure | "seatDeleted";
+/**
+ * After a ConnectionFailure the attempts to connect go on; after "seatDeleted" and "roomClosed"
+ * they end.
+ */
+export type PlayerState =
+  | "connecting" | "waiting" | "seated" | ConnectionFailure | "seatDeleted" | "roomClosed";
 
 export interface PlayerSession {
   readonly state: Readable<PlayerState>;
@@ -67,13 +71,13 @@ export function openPlayerSession(
       link.close();
       return;
     }
-    link.onMessage(receive);
     const seatProof = storage.seat()?.proof;
-    const hello = writeMessage({ type: "hello", playerName, seatProof });
-    link.send(hello);
     if (seatProof === undefined) {
       state.set("waiting");
     }
+    link.onMessage(receive);
+    const hello = writeMessage({ type: "hello", playerName, seatProof });
+    link.send(hello);
     await link.closed;
   }
 
@@ -91,6 +95,12 @@ export function openPlayerSession(
       storage.forgetSeat();
       keepNotes({ ...kept, notes: noNotes });
       state.set("seatDeleted");
+      close();
+    } else if (message?.type === "roomClosed") {
+      storage.forgetRoom();
+      kept = { notes: noNotes };
+      notes.set(noNotes);
+      state.set("roomClosed");
       close();
     }
   }

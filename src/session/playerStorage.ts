@@ -24,6 +24,7 @@ export interface PlayerStorage {
   readonly forgetSeat: () => void;
   readonly notes: () => KeptNotes;
   readonly keepNotes: (notes: KeptNotes) => void;
+  readonly forgetRoom: () => void;
 }
 
 export function playerStorage(storage: BrowserStorage, roomSecret: string): PlayerStorage {
@@ -36,5 +37,6 @@ export function playerStorage(storage: BrowserStorage, roomSecret: string): Play
     notes: () => (parseJson(storage.read(notesKey) ?? "") as KeptNotes | undefined)
       ?? { notes: noNotes },
     keepNotes: (notes) => storage.write(notesKey, JSON.stringify(notes)),
+    forgetRoom: () => [seatKey, notesKey].forEach((key) => storage.remove(key)),
   };
 }

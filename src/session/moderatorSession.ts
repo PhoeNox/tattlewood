@@ -33,8 +33,13 @@ export interface ModeratorSession {
   /** Gives the arrival a new Seat, or the whole Seat of someone else. */
   readonly admit: (arrival: ArrivalId, seat?: SeatId) => void;
   readonly act: (action: ModeratorAction) => void;
+  /** Closes the Room for good: every connected Player is told, and the browser forgets it. */
+  readonly leave: () => void;
   readonly close: () => void;
 }
+
+/** How long a Player gets to take the news of a closed Room before the link is cut. */
+export const FAREWELL_LIMIT_MS = 5_000;
 
 /** What a link is to the Moderator; a link whose Seat was deleted gets nothing more. */
 type Place =
@@ -56,6 +61,8 @@ export function openModeratorSession(
   const places = new Map<PeerLink, Place>();
   let waiting: readonly Arrival[] = [];
   let lastId = 0;
+  /** A link may still open after leaving, from a knock answered just before. */
+  let hasLeft = false;
 
   function setWaiting(next: readonly Arrival[]) {
     waiting = next;
@@ -176,7 +183,33 @@ export function openModeratorSession(
     storage.keepSeatProofs(next);
   }
 
+  function leave() {
+    hasLeft = true;
+    storage.forgetRoom();
+    room.close();
+    places.forEach((_, link) => sayFarewell(link));
+    places.clear();
+    setWaiting([]);
+    showConnectedSeats();
+  }
+
+  function sayFarewell(link: PeerLink) {
+    send(link, { type: "roomClosed" });
+    void closeAfterFarewell(link);
+  }
+
+  /** Closing at once could drop the news, which the Player closes the link on. */
+  async function closeAfterFarewell(link: PeerLink) {
+    const limit = new Promise((resolve) => setTimeout(resolve, FAREWELL_LIMIT_MS));
+    await Promise.race([link.closed, limit]);
+    link.close();
+  }
+
   room.onArrival((link) => {
+    if (hasLeft) {
+      sayFarewell(link);
+      return;
+    }
     lastId += 1;
     places.set(link, { kind: "arriving", arrival: lastId });
     link.onMessage((text) => receive(link, text));
@@ -193,6 +226,7 @@ export function openModeratorSession(
       const next = applyModeratorAction(current, action, random);
       change(next);
     },
+    leave,
     close: () => {
       room.close();
       places.forEach((_, link) => link.close());

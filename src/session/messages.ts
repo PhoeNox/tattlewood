@@ -14,7 +14,8 @@ export type PlayerMessage =
 export type ModeratorMessage =
   | { type: "seatProof"; proof: SeatProof }
   | { type: "view"; view: PlayerView }
-  | { type: "seatDeleted" };
+  | { type: "seatDeleted" }
+  | { type: "roomClosed" };
 
 export function writeMessage(message: PlayerMessage | ModeratorMessage): string {
   return JSON.stringify(message);
