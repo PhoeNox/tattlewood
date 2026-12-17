@@ -93,21 +93,22 @@ test("an imported file is there on the next visit and can be removed", async () 
   cleanup();
   render(GameChoice);
   await userEvent.click(screen.getByRole("button", { name: "Remove Island rules" }));
-  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Island rules" })).toBeNull();
 
   cleanup();
   render(GameChoice);
-  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Island rules" })).toBeNull();
 });
 
 test("the errors of a file are shown with their lines in the chosen language", async () => {
   render(GameChoice);
   await importInto("Rulebook", "formatVersion: 1\nid: x\nname: X\nstartsWith: noon\n");
 
-  const errors = group("Rulebook").getAllByRole("listitem").map((item) => item.textContent.trim());
+  const errors = within(group("Rulebook").getByRole("status")).getAllByRole("listitem")
+    .map((item) => item.textContent.trim());
   expect(errors).toHaveLength(5);
   expect(errors[4]).toBe("Line 4: Expected one of: day, night.");
-  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.queryByRole("radio", { name: "X" })).toBeNull();
 
   currentLanguage.choose("de");
   expect(await screen.findByText("Möglich ist hier nur: day, night.", { exact: false }))
