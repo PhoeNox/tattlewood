@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import type { RoleSet } from "../content/roleSet";
+import type { Rulebook } from "../content/rulebook";
+import type { Game } from "./game";
+import { noIdentity } from "./identity";
+
+/** The pair a game is played with; the Game keeps it, so that a later import changes nothing. */
+export interface GameContent {
+  readonly rulebook?: Rulebook;
+  readonly roleSet?: RoleSet;
+}
+
+export type ChooseGame = { type: "chooseGame"; rulebook: Rulebook; roleSet: RoleSet };
+
+/** Clears every Role and Team, because the Role Set they came from may be gone. */
+export function chooseGame(game: Game, { rulebook, roleSet }: ChooseGame): Game {
+  const seats = game.seats.map((seat) => ({ ...seat, ...noIdentity }));
+  const content = structuredClone({ rulebook, roleSet });
+  return { ...game, ...content, seats, rolesDealtOut: false };
+}

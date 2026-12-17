@@ -5,6 +5,7 @@ import type { HostedRoom, PeerLink } from "../connection/room";
 import { emptyGame, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
 import { viewFor } from "../table/playerView";
+import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
 import type { GameStorage, SeatProof, SeatProofs } from "./gameStorage";
 import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messages";
@@ -21,8 +22,7 @@ export interface Arrival {
 /** Milliseconds since the epoch. */
 export type Clock = () => number;
 
-/** A number from 0 inclusive to 1 exclusive. */
-export type Random = () => number;
+export type { Random } from "../table/random";
 
 export interface ModeratorSession {
   readonly invitation: string;
@@ -45,7 +45,7 @@ export function openModeratorSession(
   room: HostedRoom,
   storage: GameStorage,
   _clock: Clock,
-  _random: Random,
+  random: Random,
 ): ModeratorSession {
   let current = storage.game() ?? emptyGame;
   let seatProofs = storage.seatProofs();
@@ -184,7 +184,7 @@ export function openModeratorSession(
     connectedSeats,
     admit,
     act: (action) => {
-      const next = applyModeratorAction(current, action);
+      const next = applyModeratorAction(current, action, random);
       change(next);
     },
     close: () => {

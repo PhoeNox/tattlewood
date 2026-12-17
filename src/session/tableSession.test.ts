@@ -5,6 +5,7 @@ import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom";
 import { ConnectionFailed, type PeerLink } from "../connection/room";
+import { islandPair } from "../content/testing/islandContent";
 import type { PlayerView } from "../table/playerView";
 import type { ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS } from "./playerSession";
@@ -186,7 +187,10 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
 
   expect(received).toEqual([
     { type: "seatProof", proof: expect.any(String) as string },
-    { type: "view", view: { ownSeat: seat.id, seats: [{ id: seat.id, playerName: "Anna" }] } },
+    {
+      type: "view",
+      view: { ownSeat: seat.id, rolesShown: false, seats: [{ id: seat.id, playerName: "Anna" }] },
+    },
     { type: "seatDeleted" },
   ]);
   expect(waitingNames(moderator)).toEqual([]);
@@ -285,6 +289,39 @@ test("a Player whose Seat was deleted while away is told so on return", async ()
 
   expect(get(annaAgain.state)).toBe("seatDeleted");
   expect(waitingNames(moderator)).toEqual([]);
+});
+
+test("no True Role, true Team or Role of another Seat reaches a Player", async () => {
+  const room = inMemoryRoom();
+  // its random numbers are all 0, so that the deal below is always the same
+  const moderator = moderatorOf(room.host());
+  const link = await room.join().connect();
+  const received: string[] = [];
+  link.onMessage((text) => received.push(text));
+  link.send(JSON.stringify({ type: "hello", playerName: "Anna" }));
+  const others = ["Ben", "Clara"].map((name) => playerOf(room.join(), name));
+  await everythingDelivered();
+  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
+  const [anna, ben, clara] = get(moderator.game).seats.map((seat) => seat.id);
+
+  moderator.act({ type: "chooseGame", ...islandPair() });
+  moderator.act({ type: "dealRoles", roles: ["muddled-cooper", "false-pilot", "lantern-thief"] });
+  expect(get(moderator.game).seats.map((seat) => seat.trueRole))
+    .toEqual(["false-pilot", "lantern-thief", "muddled-cooper"]);
+  moderator.act({ type: "changeIdentity", seat: clara, field: "believedRole", value: "tide-reader" });
+  moderator.act({ type: "showRoles" });
+  moderator.act({ type: "changeIdentity", seat: anna, field: "trueRole", value: "kelp-farmer" });
+  moderator.act({ type: "changeIdentity", seat: anna, field: "team", value: "islanders" });
+  await everythingDelivered();
+
+  const messages = received.map((text) => JSON.parse(text) as { type: string; view: PlayerView });
+  const views = messages.filter((message) => message.type === "view").map(({ view }) => view);
+  expect(views.at(-1)).toMatchObject({ believedRole: "false-pilot", believedTeam: "wreckers" });
+  const withoutRoleSet = views.map((view) => JSON.stringify({ ...view, roleSet: undefined })).join();
+  const secrets = ["lantern-thief", "muddled-cooper", "tide-reader", "kelp-farmer", "islanders"];
+  secrets.forEach((secret) => expect(withoutRoleSet).not.toContain(secret));
+  expect(get(others[0].view)).toMatchObject({ ownSeat: ben, believedRole: "lantern-thief" });
+  expect(get(others[1].view)).toMatchObject({ believedRole: "tide-reader", believedTeam: "islanders" });
 });
 
 test.each([

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, Seat, SeatId } from "./game";
+import { roleViewFor, type RoleView } from "./roleView";
 
 export interface PublicSeat {
   readonly id: SeatId;
@@ -9,7 +10,7 @@ export interface PublicSeat {
 }
 
 /** Everything one Player may know; it is sent whole after every change. */
-export interface PlayerView {
+export interface PlayerView extends RoleView {
   readonly ownSeat: SeatId;
   readonly seats: readonly PublicSeat[];
 }
@@ -19,6 +20,7 @@ export function viewFor(game: Game, seat: SeatId): PlayerView {
   return {
     ownSeat: seat,
     seats: game.seats.map(publicSeat),
+    ...roleViewFor(game, seat),
   };
 }
 

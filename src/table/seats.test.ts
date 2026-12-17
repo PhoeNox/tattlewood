@@ -35,7 +35,7 @@ test.each([
 ] as const)("moving $seat $direction swaps it with its neighbour", ({ seat, direction, order }) => {
   const game = gameWith("Anna", "Ben", "Clara", "David");
 
-  const moved = applyModeratorAction(game, { type: "moveSeat", seat, direction });
+  const moved = applyModeratorAction(game, { type: "moveSeat", seat, direction }, Math.random);
 
   expect(namesIn(moved)).toEqual(order);
 });
@@ -43,7 +43,7 @@ test.each([
 test("a deleted Seat leaves the circle", () => {
   const game = gameWith("Anna", "Ben", "Clara");
 
-  const changed = applyModeratorAction(game, { type: "deleteSeat", seat: "ben" });
+  const changed = applyModeratorAction(game, { type: "deleteSeat", seat: "ben" }, Math.random);
 
   expect(namesIn(changed)).toEqual(["Anna", "Clara"]);
 });
@@ -51,8 +51,9 @@ test("a deleted Seat leaves the circle", () => {
 test("an action on a Seat that no longer exists changes nothing", () => {
   const game = gameWith("Anna", "Ben");
 
-  const moved = applyModeratorAction(game, { type: "moveSeat", seat: "gone", direction: "clockwise" });
-  const deleted = applyModeratorAction(game, { type: "deleteSeat", seat: "gone" });
+  const moveGone = { type: "moveSeat", seat: "gone", direction: "clockwise" } as const;
+  const moved = applyModeratorAction(game, moveGone, Math.random);
+  const deleted = applyModeratorAction(game, { type: "deleteSeat", seat: "gone" }, Math.random);
 
   expect(moved).toEqual(game);
   expect(deleted).toEqual(game);

@@ -1,20 +1,36 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { chooseGame, type ChooseGame } from "./chooseGame";
+import { dealRoles, type DealRoles } from "./dealRoles";
 import type { Game } from "./game";
+import { changeIdentity, type ChangeIdentity } from "./identity";
+import type { Random } from "./random";
 import { deleteSeat, moveSeat, type DeleteSeat, type MoveSeat } from "./seats";
+import { showRoles, type ShowRoles } from "./showRoles";
 
-export type ModeratorAction = MoveSeat | DeleteSeat;
+export type ModeratorAction =
+  | MoveSeat
+  | DeleteSeat
+  | ChooseGame
+  | DealRoles
+  | ChangeIdentity
+  | ShowRoles;
 
-type Apply<Action extends ModeratorAction> = (game: Game, action: Action) => Game;
+type Apply<Action extends ModeratorAction> = (game: Game, action: Action, random: Random) => Game;
 type ActionOf<Type> = Extract<ModeratorAction, { type: Type }>;
 
 const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   moveSeat,
   deleteSeat,
+  chooseGame,
+  dealRoles: (game, { roles }, random) => dealRoles(game, roles, random),
+  changeIdentity,
+  showRoles,
 };
 
-export function applyModeratorAction(game: Game, action: ModeratorAction): Game {
+/** Takes the random numbers from outside, so that a test can repeat a deal. */
+export function applyModeratorAction(game: Game, action: ModeratorAction, random: Random): Game {
   const apply = appliers[action.type] as Apply<ModeratorAction>;
-  return apply(game, action);
+  return apply(game, action, random);
 }
