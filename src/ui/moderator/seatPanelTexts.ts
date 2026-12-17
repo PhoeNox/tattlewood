@@ -14,7 +14,7 @@ export const seatPanelTexts = {
   moveClockwise: { de: "Im Uhrzeigersinn rücken", en: "Move clockwise" },
   deleteSeat: { de: "Platz löschen", en: "Delete Seat" },
   deleteAdvice: {
-    de: "Wer hier sitzt, bekommt nichts mehr vom Tisch und erfährt es, falls gerade verbunden.",
-    en: "Whoever sits here receives nothing more from the table and is told so if connected.",
+    de: "Wer hier sitzt, bekommt nichts mehr vom Tisch und erfährt es sofort oder bei der Rückkehr.",
+    en: "Whoever sits here receives nothing more from the table and is told so now or on return.",
   },
 } satisfies Texts;

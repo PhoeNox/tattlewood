@@ -23,8 +23,8 @@ export const joinScreenTexts = {
   seated: { de: "Du hast einen Platz.", en: "You have a Seat." },
   seatDeletedHeading: { de: "Dein Platz ist weg", en: "Your Seat is gone" },
   seatDeleted: {
-    de: "Die Spielleitung hat deinen Platz entfernt. Du bekommst nichts mehr vom Tisch, bis du die Einladung neu öffnest.",
-    en: "The Moderator has removed your Seat. You receive nothing more from the table until you open the Invitation again.",
+    de: "Die Spielleitung hat deinen Platz entfernt oder jemand anderem gegeben. Du bekommst nichts mehr vom Tisch, bis du die Einladung neu öffnest.",
+    en: "The Moderator has removed your Seat or given it to someone else. You receive nothing more from the table until you open the Invitation again.",
   },
   relaysUnreachable: {
     de: "Tattlewood erreicht keines der Relays, über die die Verbindung aufgebaut wird. Prüfe deine Internetverbindung und ob die Uhr deines Computers richtig geht, denn Relays weisen Nachrichten mit falscher Zeit ab. Manche Netze sperren Relays auch: Versuche es dann in einem anderen.",

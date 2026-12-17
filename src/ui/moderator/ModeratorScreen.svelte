@@ -4,7 +4,8 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import type { HostedRoom } from "../../connection/room";
-  import { openModeratorSession } from "../../session/moderatorSession";
+  import type { GameStorage } from "../../session/gameStorage";
+  import { openModeratorSession, type ArrivalId } from "../../session/moderatorSession";
   import type { Seat, SeatId } from "../../table/game";
   import { currentLanguage } from "../currentLanguage.svelte";
   import GameChoice from "../gameChoice/GameChoice.svelte";
@@ -16,12 +17,13 @@
   import InvitationPanel from "./InvitationPanel.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
   import RoomProblems from "./RoomProblems.svelte";
+  import SeatHandOver from "./SeatHandOver.svelte";
   import SeatPanel from "./SeatPanel.svelte";
   import TurnRelaySettings from "./TurnRelaySettings.svelte";
 
-  const { room }: { room: HostedRoom } = $props();
+  const { room, storage }: { room: HostedRoom; storage: GameStorage } = $props();
 
-  const session = untrack(() => openModeratorSession(room));
+  const session = untrack(() => openModeratorSession(room, storage, Date.now, Math.random));
   const { game, connectedSeats } = session;
 
   let selectedSeatId = $state<SeatId>();
@@ -70,6 +72,13 @@
         connected={selectedSeat !== undefined && $connectedSeats.has(selectedSeat.id)}
         onact={session.act}
       />
+      {#if selectedSeat !== undefined && !$connectedSeats.has(selectedSeat.id)}
+        {@const seat = selectedSeat}
+        <SeatHandOver
+          arrivals={session.arrivals}
+          onhandover={(arrival: ArrivalId) => session.admit(arrival, seat.id)}
+        />
+      {/if}
     {/snippet}
   </TableLayout>
 </div>

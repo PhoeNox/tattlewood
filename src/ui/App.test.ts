@@ -75,6 +75,17 @@ test("a Moderator keeps the Room while opening its Invitation", async () => {
   expect(await screen.findByLabelText("Your name")).toBeVisible();
 });
 
+test("a Moderator who comes back continues the Room with the same Invitation", async () => {
+  visitWithBrowserLanguages("en");
+  await userEvent.click(screen.getByRole("button", { name: "Open a Room" }));
+  const invitation = screen.getByLabelText<HTMLInputElement>("Invitation").value;
+
+  cleanup();
+  visitWithBrowserLanguages("en");
+
+  expect(screen.getByLabelText("Invitation")).toHaveValue(invitation);
+});
+
 test("an Invitation opened in the same tab leads to joining, a damaged one to advice", async () => {
   visitWithBrowserLanguages("en");
   const invitation = writeInvitation(createRoomIdentity(), location.href);

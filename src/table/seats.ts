@@ -15,6 +15,12 @@ export function seatPlayer(game: Game, seat: Seat): Game {
   return { ...game, seats: [...game.seats, seat] };
 }
 
+/** Everything but the name belongs to the Seat and stays with it. */
+export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
+  const seats = game.seats.map((other) => (other.id === seat ? { ...other, playerName } : other));
+  return { ...game, seats };
+}
+
 /** Swaps the Seat with its neighbour, across the start of the circle as well. */
 export function moveSeat(game: Game, { seat, direction }: MoveSeat): Game {
   const from = game.seats.findIndex((other) => other.id === seat);

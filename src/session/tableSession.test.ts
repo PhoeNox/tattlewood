@@ -6,8 +6,14 @@ import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom";
 import { ConnectionFailed, type PeerLink } from "../connection/room";
 import type { PlayerView } from "../table/playerView";
-import { openModeratorSession, type ModeratorSession } from "./moderatorSession";
-import { ATTEMPT_PAUSE_MS, openPlayerSession } from "./playerSession";
+import type { ModeratorSession } from "./moderatorSession";
+import { ATTEMPT_PAUSE_MS } from "./playerSession";
+import {
+  emptyGameStorage,
+  emptyPlayerStorage,
+  moderatorOf,
+  playerOf,
+} from "./sessions.fixtures";
 
 function waitingNames(moderator: ModeratorSession): string[] {
   return get(moderator.arrivals).map((arrival) => arrival.playerName);
@@ -19,9 +25,9 @@ function everythingDelivered(): Promise<void> {
 
 test("several Players who join at the same time wait at the Moderator by name", async () => {
   const room = inMemoryRoom();
-  const moderator = openModeratorSession(room.host());
+  const moderator = moderatorOf(room.host());
 
-  const players = ["Anna", "Ben", "Clara"].map((name) => openPlayerSession(room.join(), name));
+  const players = ["Anna", "Ben", "Clara"].map((name) => playerOf(room.join(), name));
   expect(players.map((player) => get(player.state))).toEqual(["connecting", "connecting", "connecting"]);
   await everythingDelivered();
 
@@ -31,11 +37,11 @@ test("several Players who join at the same time wait at the Moderator by name", 
 
 test("a Player who comes before the Moderator connects once the Room is open", async () => {
   const room = inMemoryRoom();
-  const player = openPlayerSession(room.join(), "Anna");
+  const player = playerOf(room.join(), "Anna");
   await everythingDelivered();
   expect(get(player.state)).toBe("connecting");
 
-  const moderator = openModeratorSession(room.host());
+  const moderator = moderatorOf(room.host());
   await everythingDelivered();
 
   expect(waitingNames(moderator)).toEqual(["Anna"]);
@@ -44,9 +50,9 @@ test("a Player who comes before the Moderator connects once the Room is open", a
 
 test("a Player who leaves no longer waits at the Moderator", async () => {
   const room = inMemoryRoom();
-  const moderator = openModeratorSession(room.host());
-  const anna = openPlayerSession(room.join(), "Anna");
-  openPlayerSession(room.join(), "Ben");
+  const moderator = moderatorOf(room.host());
+  const anna = playerOf(room.join(), "Anna");
+  playerOf(room.join(), "Ben");
   await everythingDelivered();
 
   anna.close();
@@ -57,15 +63,15 @@ test("a Player who leaves no longer waits at the Moderator", async () => {
 
 test("a Player learns that the Room is gone and joins again when it returns", async () => {
   const room = inMemoryRoom();
-  const moderator = openModeratorSession(room.host());
-  const player = openPlayerSession(room.join(), "Anna");
+  const moderator = moderatorOf(room.host());
+  const player = playerOf(room.join(), "Anna");
   await everythingDelivered();
 
   moderator.close();
   await everythingDelivered();
   expect(get(player.state)).toBe("connecting");
 
-  const returned = openModeratorSession(room.host());
+  const returned = moderatorOf(room.host());
   await everythingDelivered();
   expect(waitingNames(returned)).toEqual(["Anna"]);
   expect(get(player.state)).toBe("waiting");
@@ -77,12 +83,12 @@ test("a Player is told why an attempt failed, while the attempts go on", async (
   const joined = room.join();
   const relaysFailed = new ConnectionFailed("relaysUnreachable");
   const connect = vi.fn(joined.connect).mockRejectedValueOnce(relaysFailed);
-  const player = openPlayerSession({ ...joined, connect }, "Anna");
+  const player = playerOf({ ...joined, connect }, "Anna");
   await vi.advanceTimersByTimeAsync(ATTEMPT_PAUSE_MS - 1);
   expect(get(player.state)).toBe("relaysUnreachable");
   expect(connect).toHaveBeenCalledTimes(1);
 
-  const moderator = openModeratorSession(room.host());
+  const moderator = moderatorOf(room.host());
   await vi.advanceTimersByTimeAsync(1);
   vi.useRealTimers();
 
@@ -100,19 +106,21 @@ function ownNameOf(view: PlayerView | undefined): string | undefined {
 
 async function seatedTable(...names: string[]) {
   const room = inMemoryRoom();
-  const moderator = openModeratorSession(room.host());
-  const players = names.map((name) => openPlayerSession(room.join(), name));
+  const gameStorage = emptyGameStorage();
+  const moderator = moderatorOf(room.host(), gameStorage);
+  const playerStorages = names.map(() => emptyPlayerStorage());
+  const players = names.map((name, index) => playerOf(room.join(), name, playerStorages[index]));
   await everythingDelivered();
   get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
   await everythingDelivered();
   const seatIds = get(moderator.game).seats.map((seat) => seat.id);
-  return { room, moderator, players, seatIds };
+  return { room, gameStorage, moderator, playerStorages, players, seatIds };
 }
 
 test("a waiting Player sees no table until the Moderator admits them", async () => {
   const room = inMemoryRoom();
-  const moderator = openModeratorSession(room.host());
-  const player = openPlayerSession(room.join(), "Anna");
+  const moderator = moderatorOf(room.host());
+  const player = playerOf(room.join(), "Anna");
   await everythingDelivered();
   expect(get(player.view)).toBeUndefined();
 
@@ -161,7 +169,7 @@ test("a Player whose Seat is deleted is told so and does not knock again", async
 
 test("the Moderator sends nothing more to a deleted Seat, even if its Player stays", async () => {
   const room = inMemoryRoom();
-  const moderator = openModeratorSession(room.host());
+  const moderator = moderatorOf(room.host());
   const link = await room.join().connect();
   const received: unknown[] = [];
   link.onMessage((text) => received.push(JSON.parse(text)));
@@ -177,6 +185,7 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
   await everythingDelivered();
 
   expect(received).toEqual([
+    { type: "seatProof", proof: expect.any(String) as string },
     { type: "view", view: { ownSeat: seat.id, seats: [{ id: seat.id, playerName: "Anna" }] } },
     { type: "seatDeleted" },
   ]);
@@ -194,6 +203,90 @@ test("the Moderator sees which Seats have no connected Player", async () => {
   expect(get(moderator.game).seats.map((seat) => seat.playerName)).toEqual(["Anna", "Ben"]);
 });
 
+test("a returning Moderator keeps the Seats, and the Players return to them", async () => {
+  const { room, gameStorage, moderator, players, seatIds } = await seatedTable("Anna", "Ben");
+  moderator.act({ type: "moveSeat", seat: seatIds[0], direction: "clockwise" });
+  await everythingDelivered();
+
+  moderator.close();
+  await everythingDelivered();
+  expect(players.map((player) => get(player.state))).toEqual(["connecting", "connecting"]);
+  expect(seatsOf(get(players[0].view))).toEqual(["Ben", "Anna"]);
+
+  const returned = moderatorOf(room.host(), gameStorage);
+  expect(get(returned.game).seats.map((seat) => seat.id)).toEqual([seatIds[1], seatIds[0]]);
+  await everythingDelivered();
+
+  expect(waitingNames(returned)).toEqual([]);
+  expect(get(returned.connectedSeats)).toEqual(new Set(seatIds));
+  expect(players.map((player) => get(player.state))).toEqual(["seated", "seated"]);
+  expect(players.map((player) => ownNameOf(get(player.view)))).toEqual(["Anna", "Ben"]);
+});
+
+test("a Player who reloads returns to their Seat without being admitted again", async () => {
+  const { room, moderator, playerStorages, players, seatIds } = await seatedTable("Anna", "Ben");
+
+  players[0].close();
+  await everythingDelivered();
+  const reloaded = playerOf(room.join(), "Anna", playerStorages[0]);
+  await everythingDelivered();
+
+  expect(waitingNames(moderator)).toEqual([]);
+  expect(get(moderator.connectedSeats)).toEqual(new Set(seatIds));
+  expect(get(moderator.game).seats).toHaveLength(2);
+  expect(get(reloaded.state)).toBe("seated");
+  expect(get(reloaded.view)?.ownSeat).toBe(seatIds[0]);
+});
+
+test("the Seat of an absent Player goes whole to a waiting one, and not back", async () => {
+  const { room, moderator, playerStorages, players, seatIds } = await seatedTable("Anna", "Ben");
+  players[0].close();
+  const dora = playerOf(room.join(), "Dora");
+  await everythingDelivered();
+  const before = get(moderator.game).seats;
+
+  moderator.admit(get(moderator.arrivals)[0].id, seatIds[0]);
+  await everythingDelivered();
+
+  expect(get(moderator.game).seats).toEqual([{ ...before[0], playerName: "Dora" }, before[1]]);
+  expect(waitingNames(moderator)).toEqual([]);
+  expect(get(dora.view)?.ownSeat).toBe(seatIds[0]);
+  expect(seatsOf(get(players[1].view))).toEqual(["Dora", "Ben"]);
+
+  const annaAgain = playerOf(room.join(), "Anna", playerStorages[0]);
+  await everythingDelivered();
+
+  expect(get(annaAgain.state)).toBe("seatDeleted");
+  expect(get(annaAgain.view)).toBeUndefined();
+  expect(playerStorages[0].seat()).toBeUndefined();
+  expect(waitingNames(moderator)).toEqual([]);
+});
+
+test("a connected Player whose Seat goes to someone else is told so at once", async () => {
+  const { room, moderator, players, seatIds } = await seatedTable("Anna");
+  playerOf(room.join(), "Dora");
+  await everythingDelivered();
+
+  moderator.admit(get(moderator.arrivals)[0].id, seatIds[0]);
+  await everythingDelivered();
+
+  expect(get(players[0].state)).toBe("seatDeleted");
+  expect(ownNameOf(get(players[0].view))).toBe("Anna");
+});
+
+test("a Player whose Seat was deleted while away is told so on return", async () => {
+  const { room, moderator, playerStorages, players, seatIds } = await seatedTable("Anna", "Ben");
+  players[0].close();
+  await everythingDelivered();
+
+  moderator.act({ type: "deleteSeat", seat: seatIds[0] });
+  const annaAgain = playerOf(room.join(), "Anna", playerStorages[0]);
+  await everythingDelivered();
+
+  expect(get(annaAgain.state)).toBe("seatDeleted");
+  expect(waitingNames(moderator)).toEqual([]);
+});
+
 test.each([
   "not json",
   "null",
@@ -201,9 +294,10 @@ test.each([
   JSON.stringify({ type: "hello" }),
   JSON.stringify({ type: "hello", playerName: 7 }),
   JSON.stringify({ type: "hello", playerName: "  " }),
+  JSON.stringify({ type: "hello", playerName: "Anna", seatProof: 7 }),
 ])("the Moderator ignores the message %j and still takes a valid one", async (message) => {
   const room = inMemoryRoom();
-  const moderator = openModeratorSession(room.host());
+  const moderator = moderatorOf(room.host());
   const link: PeerLink = await room.join().connect();
 
   link.send(message);

@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom";
-import { openPlayerSession } from "../../session/playerSession";
+import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import ModeratorScreen from "./ModeratorScreen.svelte";
 
 function waitingNames(): (string | null)[] {
@@ -31,7 +31,7 @@ test("the Moderator copies the Invitation and sees who waits", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
   const hosted = room.host();
-  render(ModeratorScreen, { room: hosted });
+  render(ModeratorScreen, { room: hosted, storage: emptyGameStorage() });
   expect(screen.getByText("Nobody is waiting.")).toBeVisible();
   expect(screen.getByLabelText("Invitation")).toHaveValue(hosted.invitation);
 
@@ -40,8 +40,8 @@ test("the Moderator copies the Invitation and sees who waits", async () => {
   expect(await screen.findByText("Copied")).toBeVisible();
   await expect(navigator.clipboard.readText()).resolves.toBe(hosted.invitation);
 
-  openPlayerSession(room.join(), "Anna");
-  const ben = openPlayerSession(room.join(), "Ben");
+  playerOf(room.join(), "Anna");
+  const ben = playerOf(room.join(), "Ben");
   await screen.findByText("Ben");
   expect(waitingNames()).toEqual(["Anna", "Ben"]);
 
@@ -51,7 +51,7 @@ test("the Moderator copies the Invitation and sees who waits", async () => {
 
 test("without access to the clipboard the Invitation is selected for copying by hand", async () => {
   const user = userEvent.setup();
-  render(ModeratorScreen, { room: inMemoryRoom().host() });
+  render(ModeratorScreen, { room: inMemoryRoom().host(), storage: emptyGameStorage() });
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
   const field = screen.getByLabelText<HTMLInputElement>("Invitation");
 
@@ -64,11 +64,11 @@ test("without access to the clipboard the Invitation is selected for copying by 
 test("the Moderator seats waiting Players, reorders and deletes Seats", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
-  render(ModeratorScreen, { room: room.host() });
+  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
   expect(screen.getByText("Nobody is seated yet")).toBeVisible();
-  const anna = openPlayerSession(room.join(), "Anna");
-  openPlayerSession(room.join(), "Ben");
-  openPlayerSession(room.join(), "Clara");
+  const anna = playerOf(room.join(), "Anna");
+  playerOf(room.join(), "Ben");
+  playerOf(room.join(), "Clara");
 
   for (const name of ["Anna", "Ben", "Clara"]) {
     await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
@@ -96,9 +96,9 @@ test("the Moderator seats waiting Players, reorders and deletes Seats", async ()
 test("a Seat whose Player is not connected is marked", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
-  render(ModeratorScreen, { room: room.host() });
-  const anna = openPlayerSession(room.join(), "Anna");
-  openPlayerSession(room.join(), "Ben");
+  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
+  const anna = playerOf(room.join(), "Anna");
+  playerOf(room.join(), "Ben");
   await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
   await user.click(await screen.findByRole("button", { name: "Give Ben a Seat" }));
   expect(seatNames()).toEqual(["Anna", "Ben"]);
@@ -109,9 +109,27 @@ test("a Seat whose Player is not connected is marked", async () => {
   expect(within(seats()[1]).queryByText("offline")).toBeNull();
 });
 
+test("the Moderator hands the Seat of an absent Player over to a waiting one", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
+  const anna = playerOf(room.join(), "Anna");
+  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
+  await user.click(screen.getByRole("button", { name: "Anna" }));
+  expect(screen.queryByRole("region", { name: "Hand the Seat over" })).toBeNull();
+
+  anna.close();
+  playerOf(room.join(), "Dora");
+  await user.click(await screen.findByRole("button", { name: "Hand the Seat over to Dora" }));
+
+  expect(seatNames()).toEqual(["Dora"]);
+  expect(waitingNames()).toEqual([]);
+  await vi.waitFor(() => expect(within(seats()[0]).queryByText("offline")).toBeNull());
+});
+
 test("the Moderator chooses a game and returns to the table", async () => {
   const user = userEvent.setup();
-  render(ModeratorScreen, { room: inMemoryRoom().host() });
+  render(ModeratorScreen, { room: inMemoryRoom().host(), storage: emptyGameStorage() });
 
   await user.click(screen.getByRole("button", { name: "Choose a game" }));
 

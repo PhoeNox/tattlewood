@@ -2,13 +2,14 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import type { JoinedRoom } from "../../connection/room";
   import {
     openPlayerSession,
     type PlayerSession,
     type PlayerState,
   } from "../../session/playerSession";
+  import type { PlayerStorage } from "../../session/playerStorage";
   import type { PlayerView } from "../../table/playerView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PlayerScreen from "../player/PlayerScreen.svelte";
@@ -16,7 +17,7 @@
   import JoinForm from "./JoinForm.svelte";
   import { joinScreenTexts as texts } from "./joinScreenTexts";
 
-  const { openRoom }: { openRoom: () => JoinedRoom } = $props();
+  const { openRoom, storage }: { openRoom: () => JoinedRoom; storage: PlayerStorage } = $props();
 
   let session = $state.raw<PlayerSession>();
   let playerState = $state<PlayerState>("connecting");
@@ -37,14 +38,19 @@
 
   function join(playerName: string) {
     const room = openRoom();
-    session = openPlayerSession(room, playerName);
+    session = openPlayerSession(room, storage, playerName);
+  }
+
+  const keptSeat = untrack(() => storage.seat());
+  if (keptSeat !== undefined) {
+    join(keptSeat.playerName);
   }
 
   onDestroy(() => session?.close());
 </script>
 
-{#if playerState === "seated" && view !== undefined}
-  <PlayerScreen {view} />
+{#if view !== undefined && playerState !== "seatDeleted"}
+  <PlayerScreen {view} moderatorAway={playerState !== "seated"} />
 {:else}
   <main class="message-screen">
     <h1>{texts[heading][currentLanguage.value]}</h1>

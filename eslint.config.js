@@ -21,6 +21,9 @@ export default defineConfig(
         extraFileExtensions: [".svelte"],
       },
     },
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+    },
   },
   svelte.configs.recommended,
   {

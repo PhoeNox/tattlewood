@@ -3,10 +3,15 @@
 
 import { isRecord, parseJson } from "../json";
 import type { PlayerView } from "../table/playerView";
+import type { SeatProof } from "./gameStorage";
 
-export type PlayerMessage = { type: "hello"; playerName: string };
+/** With a Seat proof the Player returns to that Seat, and the name does not matter. */
+export type PlayerMessage = { type: "hello"; playerName: string; seatProof?: SeatProof };
 
-export type ModeratorMessage = { type: "view"; view: PlayerView } | { type: "seatDeleted" };
+export type ModeratorMessage =
+  | { type: "seatProof"; proof: SeatProof }
+  | { type: "view"; view: PlayerView }
+  | { type: "seatDeleted" };
 
 export function writeMessage(message: PlayerMessage | ModeratorMessage): string {
   return JSON.stringify(message);
@@ -14,11 +19,17 @@ export function writeMessage(message: PlayerMessage | ModeratorMessage): string 
 
 export function readPlayerMessage(text: string): PlayerMessage | undefined {
   const message = parseJson(text);
-  if (!isRecord(message) || message.type !== "hello" || typeof message.playerName !== "string") {
+  if (
+    !isRecord(message)
+    || message.type !== "hello"
+    || typeof message.playerName !== "string"
+    || !["string", "undefined"].includes(typeof message.seatProof)
+  ) {
     return undefined;
   }
   const playerName = message.playerName.trim();
-  return playerName === "" ? undefined : { type: "hello", playerName };
+  const seatProof = message.seatProof as SeatProof | undefined;
+  return playerName === "" ? undefined : { type: "hello", playerName, seatProof };
 }
 
 /** Checks only the frame, because the Player accepts a link only from the Moderator's key. */

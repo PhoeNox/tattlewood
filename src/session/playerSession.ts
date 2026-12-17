@@ -6,6 +6,7 @@ import {
 } from "../connection/room";
 import type { PlayerView } from "../table/playerView";
 import { readModeratorMessage, writeMessage } from "./messages";
+import type { PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 
 /** After a ConnectionFailure the attempts to connect go on; after "seatDeleted" they end. */
@@ -19,7 +20,11 @@ export interface PlayerSession {
 
 export const ATTEMPT_PAUSE_MS = 3_000;
 
-export function openPlayerSession(room: JoinedRoom, playerName: string): PlayerSession {
+export function openPlayerSession(
+  room: JoinedRoom,
+  storage: PlayerStorage,
+  playerName: string,
+): PlayerSession {
   const state = writable<PlayerState>("connecting");
   const view = writable<PlayerView | undefined>(undefined);
   let link: PeerLink | undefined;
@@ -55,18 +60,24 @@ export function openPlayerSession(room: JoinedRoom, playerName: string): PlayerS
       return;
     }
     link.onMessage(receive);
-    const hello = writeMessage({ type: "hello", playerName });
+    const seatProof = storage.seat()?.proof;
+    const hello = writeMessage({ type: "hello", playerName, seatProof });
     link.send(hello);
-    state.set("waiting");
+    if (seatProof === undefined) {
+      state.set("waiting");
+    }
     await link.closed;
   }
 
   function receive(text: string) {
     const message = readModeratorMessage(text);
-    if (message?.type === "view") {
+    if (message?.type === "seatProof") {
+      storage.keepSeat({ playerName, proof: message.proof });
+    } else if (message?.type === "view") {
       view.set(message.view);
       state.set("seated");
     } else if (message?.type === "seatDeleted") {
+      storage.forgetSeat();
       state.set("seatDeleted");
       close();
     }

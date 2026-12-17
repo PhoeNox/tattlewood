@@ -1,21 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom";
 import { ConnectionFailed } from "../../connection/room";
-import { openModeratorSession } from "../../session/moderatorSession";
-import { openPlayerSession } from "../../session/playerSession";
+import {
+  emptyGameStorage,
+  emptyPlayerStorage,
+  moderatorOf,
+  playerOf,
+} from "../../session/sessions.fixtures";
 import JoinScreen from "./JoinScreen.svelte";
 
 test("a Player is told who sees what before anything is connected, then joins by name", async () => {
   const room = inMemoryRoom();
-  const moderator = openModeratorSession(room.host());
+  const moderator = moderatorOf(room.host());
   const openRoom = vi.fn(room.join);
-  render(JoinScreen, { openRoom });
+  render(JoinScreen, { openRoom, storage: emptyPlayerStorage() });
 
   expect(screen.getByText(/can see each other’s IP address/)).toBeVisible();
   expect(screen.getByText(/Public relays .* encrypted/)).toBeVisible();
@@ -32,9 +36,9 @@ test("a Player is told who sees what before anything is connected, then joins by
 
 test("an admitted Player sees the circle with their own Seat, until the Seat is deleted", async () => {
   const room = inMemoryRoom();
-  const moderator = openModeratorSession(room.host());
-  render(JoinScreen, { openRoom: room.join });
-  openPlayerSession(room.join(), "Ben");
+  const moderator = moderatorOf(room.host());
+  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage() });
+  playerOf(room.join(), "Ben");
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(2));
   expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
@@ -62,7 +66,8 @@ test.each([
   const joined = inMemoryRoom().join();
   const failure = new ConnectionFailed(reason);
   const connect = vi.fn(joined.connect).mockRejectedValueOnce(failure);
-  render(JoinScreen, { openRoom: () => ({ ...joined, connect }) });
+  const storage = emptyPlayerStorage();
+  render(JoinScreen, { openRoom: () => ({ ...joined, connect }), storage });
 
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
 
@@ -70,4 +75,32 @@ test.each([
   await vi.waitFor(() => expect(status).toHaveTextContent(told));
   expect(status).toHaveTextContent(advice);
   expect(status).toHaveTextContent(/keeps trying/);
+});
+
+test("a reloaded Player returns unasked and sees when the Moderator is away", async () => {
+  const room = inMemoryRoom();
+  const gameStorage = emptyGameStorage();
+  const moderator = moderatorOf(room.host(), gameStorage);
+  const storage = emptyPlayerStorage();
+  render(JoinScreen, { openRoom: room.join, storage });
+  await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
+  await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
+  moderator.admit(get(moderator.arrivals)[0].id);
+  await screen.findByRole("list", { name: "Seats" });
+
+  cleanup();
+  render(JoinScreen, { openRoom: room.join, storage });
+
+  expect(await screen.findByRole("list", { name: "Seats" })).toBeVisible();
+  expect(get(moderator.arrivals)).toEqual([]);
+
+  moderator.close();
+
+  expect(await screen.findByText(/The Moderator is offline/)).toBeVisible();
+  expect(screen.getByRole("list", { name: "Seats" })).toBeVisible();
+
+  moderatorOf(room.host(), gameStorage);
+
+  await vi.waitFor(() => expect(screen.queryByText(/The Moderator is offline/)).toBeNull());
+  expect(screen.getByRole("list", { name: "Seats" })).toBeVisible();
 });

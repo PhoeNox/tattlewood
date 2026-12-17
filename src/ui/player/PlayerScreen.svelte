@@ -7,16 +7,20 @@
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
+  import ModeratorAway from "./ModeratorAway.svelte";
   import OwnSeatPanel from "./OwnSeatPanel.svelte";
   import { playerScreenTexts as texts } from "./playerScreenTexts";
 
-  const { view }: { view: PlayerView } = $props();
+  const { view, moderatorAway }: { view: PlayerView; moderatorAway: boolean } = $props();
 
   const ownSeat = $derived(view.seats.find((seat) => seat.id === view.ownSeat));
 </script>
 
 <TableLayout>
   {#snippet left()}
+    {#if moderatorAway}
+      <ModeratorAway />
+    {/if}
     <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} />
   {/snippet}
   {#snippet table()}

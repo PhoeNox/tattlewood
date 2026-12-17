@@ -5,7 +5,8 @@ import type { HostedRoom, PeerLink } from "../connection/room";
 import { emptyGame, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
 import { viewFor } from "../table/playerView";
-import { seatPlayer } from "../table/seats";
+import { giveSeat, seatPlayer } from "../table/seats";
+import type { GameStorage, SeatProof, SeatProofs } from "./gameStorage";
 import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messages";
 import { writable, type Readable } from "./readable";
 
@@ -17,12 +18,19 @@ export interface Arrival {
   readonly playerName: string;
 }
 
+/** Milliseconds since the epoch. */
+export type Clock = () => number;
+
+/** A number from 0 inclusive to 1 exclusive. */
+export type Random = () => number;
+
 export interface ModeratorSession {
   readonly invitation: string;
   readonly game: Readable<Game>;
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
-  readonly admit: (arrival: ArrivalId) => void;
+  /** Gives the arrival a new Seat, or the whole Seat of someone else. */
+  readonly admit: (arrival: ArrivalId, seat?: SeatId) => void;
   readonly act: (action: ModeratorAction) => void;
   readonly close: () => void;
 }
@@ -33,12 +41,18 @@ type Place =
   | { kind: "seated"; seat: SeatId }
   | { kind: "seatDeleted" };
 
-export function openModeratorSession(room: HostedRoom): ModeratorSession {
-  const game = writable<Game>(emptyGame);
+export function openModeratorSession(
+  room: HostedRoom,
+  storage: GameStorage,
+  _clock: Clock,
+  _random: Random,
+): ModeratorSession {
+  let current = storage.game() ?? emptyGame;
+  let seatProofs = storage.seatProofs();
+  const game = writable<Game>(current);
   const arrivals = writable<readonly Arrival[]>([]);
   const connectedSeats = writable<ReadonlySet<SeatId>>(new Set());
   const places = new Map<PeerLink, Place>();
-  let current = emptyGame;
   let waiting: readonly Arrival[] = [];
   let lastId = 0;
 
@@ -53,8 +67,24 @@ export function openModeratorSession(room: HostedRoom): ModeratorSession {
     if (place?.kind !== "arriving" || message === undefined) {
       return;
     }
-    const arrival = { id: place.arrival, playerName: message.playerName };
-    setWaiting([...waiting.filter((other) => other.id !== arrival.id), arrival]);
+    if (message.seatProof === undefined) {
+      const arrival = { id: place.arrival, playerName: message.playerName };
+      setWaiting([...waiting.filter((other) => other.id !== arrival.id), arrival]);
+    } else {
+      setWaiting(waiting.filter((other) => other.id !== place.arrival));
+      returnToSeat(link, message.seatProof);
+    }
+  }
+
+  function returnToSeat(link: PeerLink, proof: SeatProof) {
+    const seat = Object.keys(seatProofs).find((other) => seatProofs[other] === proof);
+    if (seat === undefined) {
+      dismiss(link);
+      return;
+    }
+    places.set(link, { kind: "seated", seat });
+    tell(link, seat);
+    showConnectedSeats();
   }
 
   function forget(link: PeerLink) {
@@ -75,6 +105,7 @@ export function openModeratorSession(room: HostedRoom): ModeratorSession {
 
   function change(next: Game) {
     current = next;
+    storage.keepGame(next);
     game.set(next);
     for (const [link, place] of places) {
       if (place.kind === "seated") {
@@ -85,32 +116,58 @@ export function openModeratorSession(room: HostedRoom): ModeratorSession {
   }
 
   function tell(link: PeerLink, seat: SeatId) {
-    let message: ModeratorMessage;
-    if (current.seats.some((other) => other.id === seat)) {
-      const view = viewFor(current, seat);
-      message = { type: "view", view };
-    } else {
-      places.set(link, { kind: "seatDeleted" });
-      message = { type: "seatDeleted" };
+    if (!current.seats.some((other) => other.id === seat)) {
+      dismiss(link);
+      return;
     }
+    const view = viewFor(current, seat);
+    send(link, { type: "view", view });
+  }
+
+  function dismiss(link: PeerLink) {
+    places.set(link, { kind: "seatDeleted" });
+    send(link, { type: "seatDeleted" });
+  }
+
+  function send(link: PeerLink, message: ModeratorMessage) {
     const text = writeMessage(message);
     link.send(text);
   }
 
-  function admit(arrivalId: ArrivalId) {
+  function admit(arrivalId: ArrivalId, seat?: SeatId) {
     const arrival = waiting.find((other) => other.id === arrivalId);
     const link = [...places.keys()].find((other) => {
       const place = places.get(other);
       return place?.kind === "arriving" && place.arrival === arrivalId;
     });
-    if (arrival === undefined || link === undefined) {
+    const seatExists = seat === undefined || current.seats.some((other) => other.id === seat);
+    if (arrival === undefined || link === undefined || !seatExists) {
       return;
     }
-    const seat = { id: crypto.randomUUID(), playerName: arrival.playerName };
-    places.set(link, { kind: "seated", seat: seat.id });
+    const seatId = seat ?? crypto.randomUUID();
+    const next = seat === undefined
+      ? seatPlayer(current, { id: seatId, playerName: arrival.playerName })
+      : giveSeat(current, seat, arrival.playerName);
+    dismissHoldersOf(seatId);
+    const proof = crypto.randomUUID();
+    keepSeatProofs({ ...seatProofs, [seatId]: proof });
+    places.set(link, { kind: "seated", seat: seatId });
     setWaiting(waiting.filter((other) => other !== arrival));
-    const next = seatPlayer(current, seat);
+    send(link, { type: "seatProof", proof });
     change(next);
+  }
+
+  function dismissHoldersOf(seat: SeatId) {
+    for (const [link, place] of places) {
+      if (place.kind === "seated" && place.seat === seat) {
+        dismiss(link);
+      }
+    }
+  }
+
+  function keepSeatProofs(next: SeatProofs) {
+    seatProofs = next;
+    storage.keepSeatProofs(next);
   }
 
   room.onArrival((link) => {
