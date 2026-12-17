@@ -12,9 +12,11 @@
   import type { Seat, SeatId } from "../../table/game";
   import { lifeOf } from "../../table/life";
   import { markersOf } from "../../table/markers";
+  import { publicNomination } from "../../table/nominationView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { gameChoiceTexts } from "../gameChoice/gameChoiceTexts";
   import { nameOf } from "../table/nameOf";
+  import NominationCentre from "../table/NominationCentre.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import { phaseName } from "../table/phaseName";
   import SeatToken from "../table/SeatToken.svelte";
@@ -28,8 +30,11 @@
   import InvitationPanel from "./InvitationPanel.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
   import NightOrderPanel from "./NightOrderPanel.svelte";
+  import NominationPanel from "./NominationPanel.svelte";
+  import { nominationPanelTexts } from "./nominationPanelTexts";
   import PendingDeaths from "./PendingDeaths.svelte";
   import PhaseSwitch from "./PhaseSwitch.svelte";
+  import type { Picking } from "./picking";
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
   import SeatHandOver from "./SeatHandOver.svelte";
@@ -43,8 +48,10 @@
 
   let selectedSeatId = $state<SeatId>();
   let isChoosingGame = $state(false);
+  let picking = $state<Picking>();
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
+  const nomination = $derived(publicNomination($game));
   const isDealt = $derived($game.seats.some((seat) => seat.trueRole !== undefined));
 
   function roleName(role: string | undefined): string | undefined {
@@ -57,6 +64,25 @@
       : [];
     const offline = $connectedSeats.has(id) ? [] : [texts.offline[currentLanguage.value]];
     return [...believed, ...offline];
+  }
+
+  const phaseKey = $derived(`${$game.phase?.kind} ${$game.phase?.number}`);
+
+  $effect(() => {
+    void phaseKey;
+    picking = undefined;
+  });
+
+  /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
+  function clickSeat(seat: SeatId) {
+    if (picking === undefined) {
+      selectedSeatId = seat;
+    } else if (picking.nominator === undefined) {
+      picking = { nominator: seat };
+    } else {
+      session.act({ type: "nominate", nominator: picking.nominator, nominee: seat });
+      picking = undefined;
+    }
   }
 
   function chooseGame(pair: { rulebook: Rulebook; roleSet: RoleSet }) {
@@ -78,6 +104,13 @@
       <PendingDeaths seats={$game.seats} onact={session.act} />
       {#if $game.rolesDealtOut && $game.phase?.kind === "night"}
         <NightOrderPanel game={$game} onact={session.act} />
+      {:else if $game.rolesDealtOut && $game.phase?.kind === "day"}
+        <NominationPanel
+          game={$game}
+          {picking}
+          onpick={(next: Picking | undefined) => (picking = next)}
+          onact={session.act}
+        />
       {/if}
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />
@@ -102,6 +135,16 @@
         {#snippet centre()}
           {#if $game.rulebook && $game.winner !== undefined}
             <WinnerLine teams={$game.rulebook.teams} winner={$game.winner} />
+          {:else if picking !== undefined}
+            <h2>
+              {picking.nominator === undefined
+                ? nominationPanelTexts.whoNominates[currentLanguage.value]
+                : nominationPanelTexts.whomNominates[currentLanguage.value](
+                  $game.seats.find((seat) => seat.id === picking?.nominator)?.playerName ?? "",
+                )}
+            </h2>
+          {:else if nomination !== undefined}
+            <NominationCentre {nomination} seats={$game.seats} />
           {:else if $game.rolesDealtOut && $game.phase}
             <h2>{phaseName($game.phase, currentLanguage.value)}</h2>
           {:else if $game.seats.length === 0}
@@ -109,7 +152,7 @@
           {:else}
             <h2>{texts.seatCount[currentLanguage.value]($game.seats.length)}</h2>
           {/if}
-          {#if $game.roleSet}
+          {#if $game.roleSet && nomination === undefined && picking === undefined}
             <p>{textIn($game.roleSet.name, currentLanguage.value)}</p>
           {/if}
           {#if !$game.rolesDealtOut}
@@ -125,9 +168,10 @@
             life={lifeOf(tableSeat)}
             notes={notesOf(tableSeat)}
             markers={markersOf(tableSeat).map((marker) => textIn(marker, currentLanguage.value))}
+            hand={nomination?.hands.includes(tableSeat.id)}
             faded={!$connectedSeats.has(tableSeat.id)}
             selected={tableSeat.id === selectedSeatId}
-            onselect={() => (selectedSeatId = tableSeat.id)}
+            onselect={() => clickSeat(tableSeat.id)}
           />
         {/snippet}
       </TableCircle>

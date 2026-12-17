@@ -10,6 +10,7 @@
   import SeatMarkers from "./SeatMarkers.svelte";
   import SeatSnapshot from "./SeatSnapshot.svelte";
   import { seatPanelTexts as texts } from "./seatPanelTexts";
+  import SeatVotes from "./SeatVotes.svelte";
 
   interface Props {
     seat: Seat | undefined;
@@ -43,6 +44,7 @@
     </div>
     <SeatLife {seat} {onact} />
     {#key seat.id}<SeatMarkers {seat} {game} {onact} />{/key}
+    <SeatVotes {seat} {game} {onact} />
     {#if game.rulebook && game.roleSet}
       <SeatIdentity
         {seat}

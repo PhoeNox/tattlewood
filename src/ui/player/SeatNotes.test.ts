@@ -34,7 +34,7 @@ test("a Player notes a Guess and a note for another Seat, both shown at that Sea
     void rerender({ notes });
   };
   const { rerender } = render(PlayerScreen, {
-    view: viewFor(game, "s1"), moderatorAway: false, notes, onnote,
+    view: viewFor(game, "s1"), moderatorAway: false, notes, onnote, onact: () => {},
   });
   expect(screen.getByText("Click a Seat to note a Guess or a note.")).toBeVisible();
 

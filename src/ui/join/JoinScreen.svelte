@@ -10,6 +10,7 @@
     type PlayerState,
   } from "../../session/playerSession";
   import type { PlayerStorage } from "../../session/playerStorage";
+  import type { PlayerAction } from "../../table/playerAction";
   import type { PlayerView } from "../../table/playerView";
   import { noNotes, type NoteChange, type PrivateNotes } from "../../table/privateNotes";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -59,6 +60,7 @@
     moderatorAway={playerState !== "seated"}
     {notes}
     onnote={(change: NoteChange) => session?.note(change)}
+    onact={(action: PlayerAction) => session?.act(action)}
   />
 {:else}
   <main class="message-screen">

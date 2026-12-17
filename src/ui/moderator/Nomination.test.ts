@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test } from "vitest";
+import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { islandPair } from "../../content/testing/islandContent";
+import { emptyGameStorage } from "../../session/sessions.fixtures";
+import { emptyGame, type Game } from "../../table/game";
+import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
+import { currentLanguage } from "../currentLanguage.svelte";
+import ModeratorScreen from "./ModeratorScreen.svelte";
+
+beforeEach(() => currentLanguage.choose("en"));
+
+function dayOne(): Game {
+  const seats = ["Anna", "Ben", "Clara", "Dora"].map((playerName, index) => ({
+    id: `s${index + 1}`,
+    playerName,
+  }));
+  const actions: ModeratorAction[] = [
+    { type: "chooseGame", ...islandPair() },
+    { type: "showRoles" },
+    { type: "nextPhase" },
+  ];
+  return actions.reduce(
+    (game, action) => applyModeratorAction(game, action, Math.random),
+    { ...emptyGame, seats } as Game,
+  );
+}
+
+function seatButton(name: string) {
+  const seats = within(screen.getByRole("list", { name: "Seats" }));
+  return seats.getByRole("button", { name: new RegExp(`^${name}`) });
+}
+
+function nominations() {
+  return within(screen.getByRole("region", { name: "Nominations" }));
+}
+
+test("the Moderator enters a nomination by clicking two Seats, runs the vote and sees who leads", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame(dayOne());
+  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+
+  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+  expect(screen.getByRole("heading", { name: "Who nominates?" })).toBeVisible();
+  await user.click(seatButton("Anna"));
+  expect(screen.getByRole("heading", { name: "Whom does Anna nominate?" })).toBeVisible();
+  await user.click(seatButton("Ben"));
+
+  expect(screen.getByText("Anna nominates Ben")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "0 of 2" })).toBeVisible();
+  await user.click(nominations().getByRole("button", { name: "Start the vote" }));
+
+  await user.click(seatButton("Clara"));
+  const votes = within(screen.getByRole("group", { name: "Day 1: Anna nominates Ben" }));
+  await user.click(votes.getByRole("checkbox", { name: "Hand raised" }));
+  await user.clear(votes.getByRole("spinbutton", { name: "Weight" }));
+  await user.type(votes.getByRole("spinbutton", { name: "Weight" }), "2");
+  await user.tab();
+
+  expect(screen.getByRole("heading", { name: "2 of 2" })).toBeVisible();
+  expect(seatButton("Clara")).toHaveTextContent("hand raised");
+  await user.click(nominations().getByRole("button", { name: "Close the vote" }));
+
+  expect(nominations().getByText(/Ben leads/).closest("p")).toHaveTextContent(
+    "Ben leads with 2 votes. 2 votes needed. That is enough.",
+  );
+  expect(nominations().getByRole("listitem")).toHaveTextContent("Anna nominates Ben: 2 votes");
+  expect(nominations().getByText("Anna 1")).toBeVisible();
+  expect(nominations().getByText("Ben 1")).toBeVisible();
+});
+
+test("a nomination can be cancelled while it is entered", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame(dayOne());
+  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+
+  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+  await user.click(nominations().getByRole("button", { name: "Cancel the nomination" }));
+  await user.click(seatButton("Anna"));
+  expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
+
+  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+  await user.click(seatButton("Anna"));
+  await user.click(seatButton("Ben"));
+  await user.click(nominations().getByRole("button", { name: "Cancel the nomination" }));
+
+  expect(screen.queryByText("Anna nominates Ben")).toBeNull();
+  expect(nominations().getAllByText("nobody yet")).toHaveLength(2);
+});

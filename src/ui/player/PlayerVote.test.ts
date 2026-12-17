@@ -1,0 +1,68 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test } from "vitest";
+import { islandPair } from "../../content/testing/islandContent";
+import { emptyGame, type Game } from "../../table/game";
+import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
+import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
+import { viewFor } from "../../table/playerView";
+import { noNotes } from "../../table/privateNotes";
+import { currentLanguage } from "../currentLanguage.svelte";
+import PlayerScreen from "./PlayerScreen.svelte";
+
+beforeEach(() => currentLanguage.choose("en"));
+
+function votingGame(): Game {
+  const seats = [
+    { id: "s1", playerName: "Anna" },
+    { id: "s2", playerName: "Ben" },
+    { id: "s3", playerName: "Clara", life: "dead" as const },
+  ];
+  const actions: ModeratorAction[] = [
+    { type: "chooseGame", ...islandPair() },
+    { type: "showRoles" },
+    { type: "nextPhase" },
+    { type: "nominate", nominator: "s1", nominee: "s2" },
+    { type: "startVote" },
+  ];
+  return actions.reduce(
+    (game, action) => applyModeratorAction(game, action, Math.random),
+    { ...emptyGame, seats } as Game,
+  );
+}
+
+test("a Player raises their hand and sees the hands, the count and the votes needed", async () => {
+  const user = userEvent.setup();
+  let game = votingGame();
+  const acted: PlayerAction[] = [];
+  const onact = (action: PlayerAction) => {
+    acted.push(action);
+    game = applyPlayerAction(game, "s1", action);
+  };
+  const props = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact };
+  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s1"), ...props });
+  expect(screen.getByRole("heading", { name: "0 of 1" })).toBeVisible();
+  expect(screen.getByText("Anna nominates Ben")).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Raise hand" }));
+  await rerender({ view: viewFor(game, "s1"), ...props });
+
+  expect(acted).toEqual([{ type: "raiseHand", raised: true }]);
+  expect(screen.getByRole("heading", { name: "1 of 1" })).toBeVisible();
+  const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
+  expect(seats[0]).toHaveTextContent("hand raised");
+  expect(seats[1]).not.toHaveTextContent("hand raised");
+  expect(screen.getByRole("button", { name: "Lower hand" })).toBeVisible();
+});
+
+test("a dead Player gets no hand to raise", () => {
+  const props = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact: () => {} };
+
+  render(PlayerScreen, { view: viewFor(votingGame(), "s3"), ...props });
+
+  expect(screen.queryByRole("button", { name: "Raise hand" })).toBeNull();
+  expect(screen.getByText("You do not vote.")).toBeVisible();
+});

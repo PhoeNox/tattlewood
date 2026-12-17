@@ -11,6 +11,8 @@ import PlayerScreen from "./PlayerScreen.svelte";
 
 beforeEach(() => currentLanguage.choose("en"));
 
+const withoutNotes = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact: () => {} };
+
 test("a Player sees who is dead, but no Pending Death", () => {
   const game: Game = {
     ...emptyGame,
@@ -22,7 +24,7 @@ test("a Player sees who is dead, but no Pending Death", () => {
   };
 
   const view = viewFor(game, "s1");
-  render(PlayerScreen, { view, moderatorAway: false, notes: noNotes, onnote: () => {} });
+  render(PlayerScreen, { view, ...withoutNotes });
 
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
   expect(seats.map((seat) => seat.textContent?.replace(/\s+/g, " ").trim())).toEqual([

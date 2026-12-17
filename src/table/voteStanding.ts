@@ -35,7 +35,7 @@ export function votesNeeded(game: Game, nomination: Nomination): number | undefi
 
 /** Undefined until a vote of today is closed. */
 export function standing(game: Game): VoteStanding | undefined {
-  const closed = today(game).filter((nomination) => nomination.state === "closed");
+  const closed = todaysNominations(game).filter((nomination) => nomination.state === "closed");
   if (closed.length === 0) return undefined;
   const votes = Math.max(...closed.map((nomination) => votesFor(game, nomination)));
   const leading = closed.filter((nomination) => votesFor(game, nomination) === votes);
@@ -46,14 +46,14 @@ export function standing(game: Game): VoteStanding | undefined {
 }
 
 export function nominationsToday(game: Game): NominationsToday {
-  const nominations = today(game);
+  const nominations = todaysNominations(game);
   return {
     asNominator: countOf(nominations.map((nomination) => nomination.nominator)),
     asNominee: countOf(nominations.map((nomination) => nomination.nominee)),
   };
 }
 
-function today(game: Game): Nomination[] {
+export function todaysNominations(game: Game): Nomination[] {
   if (game.phase?.kind !== "day") return [];
   const day = game.phase.number;
   return (game.nominations ?? []).filter((nomination) => nomination.day === day);

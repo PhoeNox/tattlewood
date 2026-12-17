@@ -21,7 +21,8 @@
     const angle = ((-90 + (index * 360) / seats.length) * Math.PI) / 180;
     const left = 50 + 41 * Math.cos(angle);
     const top = 47 + 41 * Math.sin(angle);
-    return `left: ${left}%; top: ${top}%; ${roomOf(angle)}`;
+    const outward = Math.cos(angle) > 0 ? 1 : -1;
+    return `left: ${left}%; top: ${top}%; --outward: ${outward}; ${roomOf(angle)}`;
   }
 
   /**

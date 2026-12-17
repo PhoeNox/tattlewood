@@ -35,7 +35,8 @@ function screenWith(snapshotOfAnna: Snapshot | undefined) {
     { id: "s2", playerName: "Ben" },
   ];
   const view = viewFor({ ...emptyGame, seats }, "s1");
-  return render(PlayerScreen, { view, moderatorAway: false, notes: noNotes, onnote: () => {} });
+  const unused = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact: () => {} };
+  return render(PlayerScreen, { view, ...unused });
 }
 
 function rowsOf(dialog: HTMLElement): string[][] {

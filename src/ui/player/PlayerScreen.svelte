@@ -4,10 +4,12 @@
 <script lang="ts">
   import { textIn } from "../../content/text";
   import type { SeatId } from "../../table/game";
+  import type { PlayerAction } from "../../table/playerAction";
   import type { PlayerView, PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nameOf } from "../table/nameOf";
+  import NominationCentre from "../table/NominationCentre.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import { phaseName } from "../table/phaseName";
   import SeatToken from "../table/SeatToken.svelte";
@@ -15,6 +17,7 @@
   import TableLayout from "../table/TableLayout.svelte";
   import { tableTexts } from "../table/tableTexts";
   import WinnerLine from "../table/WinnerLine.svelte";
+  import HandButton from "./HandButton.svelte";
   import ModeratorAway from "./ModeratorAway.svelte";
   import OwnRole from "./OwnRole.svelte";
   import OwnSeatPanel from "./OwnSeatPanel.svelte";
@@ -29,9 +32,10 @@
     moderatorAway: boolean;
     notes: PrivateNotes;
     onnote: (change: NoteChange) => void;
+    onact: (action: PlayerAction) => void;
   }
 
-  const { view, moderatorAway, notes, onnote }: Props = $props();
+  const { view, moderatorAway, notes, onnote, onact }: Props = $props();
 
   let selectedSeatId = $state<SeatId>();
 
@@ -94,12 +98,23 @@
       {#snippet centre()}
         {#if view.winner !== undefined}
           <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
+        {:else if view.nomination}
+          {@const nomination = view.nomination}
+          <NominationCentre {nomination} seats={view.seats}>
+            {#if nomination.state === "voting"}
+              <HandButton
+                raised={nomination.hands.includes(view.ownSeat)}
+                canVote={ownSeat?.alive ?? false}
+                {onact}
+              />
+            {/if}
+          </NominationCentre>
         {:else if !view.rolesShown}
           <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
         {:else if view.phase}
           <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
         {/if}
-        {#if view.roleSet}
+        {#if view.roleSet && view.nomination === undefined}
           <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
         {/if}
       {/snippet}
@@ -110,6 +125,7 @@
           life={alive ? "alive" : "dead"}
           role={token.role}
           notes={token.notes}
+          hand={view.nomination?.hands.includes(id)}
           selected={id === (selectedSeat?.id ?? view.ownSeat)}
           onselect={() => (selectedSeatId = id)}
         />

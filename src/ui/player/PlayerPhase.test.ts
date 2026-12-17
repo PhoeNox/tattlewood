@@ -13,7 +13,7 @@ import PlayerScreen from "./PlayerScreen.svelte";
 
 beforeEach(() => currentLanguage.choose("de"));
 
-const withoutNotes = { moderatorAway: false, notes: noNotes, onnote: () => {} };
+const withoutNotes = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact: () => {} };
 
 function chosenGame(): Game {
   const chosen = applyModeratorAction(

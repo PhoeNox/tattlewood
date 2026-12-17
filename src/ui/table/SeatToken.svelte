@@ -5,6 +5,7 @@
   import type { Life } from "../../table/life";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { lifeTexts } from "./lifeTexts";
+  import { nominationTexts } from "./nominationTexts";
 
   interface Props {
     playerName: string;
@@ -16,14 +17,16 @@
     notes?: readonly string[];
     /** Set beside the disc, where the circle has room. */
     markers?: readonly string[];
+    /** Raised in the current vote. */
+    hand?: boolean;
     faded?: boolean;
     selected?: boolean;
     onselect?: () => void;
   }
 
   const {
-    playerName, role, life = "alive", notes = [], markers = [], faded = false, selected = false,
-    onselect,
+    playerName, role, life = "alive", notes = [], markers = [], hand = false, faded = false,
+    selected = false, onselect,
   }: Props = $props();
 </script>
 
@@ -34,9 +37,14 @@
     class:pending-death={life === "pendingDeath"}
     class:dead={life === "dead"}
   >
-    {#if role}<span class="role">{role}</span>{/if}
+    {#if role}<span class="role">{role}</span>{/if}{#if hand}<span
+        class="hand"
+        aria-hidden="true">✋</span>{/if}
   </span>
   <span class="name" class:dead={life === "dead"}>{playerName}</span>
+  {#if hand}
+    <span class="hidden">{nominationTexts.handRaised[currentLanguage.value]}</span>
+  {/if}
   {#if life !== "alive"}
     <span class="life">{lifeTexts[life][currentLanguage.value]}</span>
   {/if}
@@ -75,6 +83,7 @@
   }
 
   .disc {
+    position: relative;
     display: grid;
     place-content: center;
     width: var(--disc-size);
@@ -115,8 +124,20 @@
     text-decoration: line-through;
   }
 
+  /* Away from the centre, because Markers take the room towards it or above the disc. */
+  .hand {
+    position: absolute;
+    top: 1px;
+    left: calc(50% + var(--outward, 1) * 50%);
+    translate: calc(-50% + var(--outward, 1) * 30%) -50%;
+    font-size: min(clamp(18px, 3.5cqi, 24px), 0.19 * var(--chord));
+    line-height: 1;
+    filter: drop-shadow(0 1px 1px #0006);
+  }
+
   /* Told in words to assistive technology only, because a line more would not fit at 15 Seats. */
-  .life {
+  .life,
+  .hidden {
     position: absolute;
     width: 1px;
     height: 1px;
