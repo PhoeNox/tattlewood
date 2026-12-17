@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, Seat, SeatId } from "./game";
+import type { Phase } from "./phase";
 import { roleViewFor, type RoleView } from "./roleView";
 
 export interface PublicSeat {
@@ -13,6 +14,7 @@ export interface PublicSeat {
 export interface PlayerView extends RoleView {
   readonly ownSeat: SeatId;
   readonly seats: readonly PublicSeat[];
+  readonly phase?: Phase;
 }
 
 /** Names each field a Player may see, so that a new secret field stays with the Moderator. */
@@ -20,6 +22,7 @@ export function viewFor(game: Game, seat: SeatId): PlayerView {
   return {
     ownSeat: seat,
     seats: game.seats.map(publicSeat),
+    phase: game.phase,
     ...roleViewFor(game, seat),
   };
 }

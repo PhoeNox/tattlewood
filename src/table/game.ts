@@ -3,6 +3,7 @@
 
 import type { GameContent } from "./chooseGame";
 import type { SeatIdentity } from "./identity";
+import type { PhaseState } from "./phase";
 
 export type SeatId = string;
 
@@ -12,7 +13,7 @@ export interface Seat extends SeatIdentity {
 }
 
 /** The authoritative state of a Room, held by the Moderator. Seats stand clockwise. */
-export interface Game extends GameContent {
+export interface Game extends GameContent, PhaseState {
   readonly seats: readonly Seat[];
   /** Until then nobody sees a Role. */
   readonly rolesDealtOut: boolean;

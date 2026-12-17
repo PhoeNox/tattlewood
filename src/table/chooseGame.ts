@@ -5,6 +5,7 @@ import type { RoleSet } from "../content/roleSet";
 import type { Rulebook } from "../content/rulebook";
 import type { Game } from "./game";
 import { noIdentity } from "./identity";
+import { firstPhase } from "./phase";
 
 /** The pair a game is played with; the Game keeps it, so that a later import changes nothing. */
 export interface GameContent {
@@ -18,5 +19,6 @@ export type ChooseGame = { type: "chooseGame"; rulebook: Rulebook; roleSet: Role
 export function chooseGame(game: Game, { rulebook, roleSet }: ChooseGame): Game {
   const seats = game.seats.map((seat) => ({ ...seat, ...noIdentity }));
   const content = structuredClone({ rulebook, roleSet });
-  return { ...game, ...content, seats, rolesDealtOut: false };
+  const phase = firstPhase(rulebook);
+  return { ...game, ...content, ...phase, seats, rolesDealtOut: false };
 }

@@ -13,6 +13,8 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import { gameChoiceTexts } from "../gameChoice/gameChoiceTexts";
   import { nameOf } from "../table/nameOf";
+  import PhaseGround from "../table/PhaseGround.svelte";
+  import { phaseName } from "../table/phaseName";
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
@@ -20,6 +22,8 @@
   import ChooseGameScreen from "./ChooseGameScreen.svelte";
   import InvitationPanel from "./InvitationPanel.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
+  import NightOrderPanel from "./NightOrderPanel.svelte";
+  import PhaseSwitch from "./PhaseSwitch.svelte";
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
   import SeatHandOver from "./SeatHandOver.svelte";
@@ -58,10 +62,17 @@
   onDestroy(session.close);
 </script>
 
+<PhaseGround phase={$game.rolesDealtOut ? $game.phase : undefined} />
 <div hidden={isChoosingGame}>
   <TableLayout>
     {#snippet left()}
       <RoomProblems {room} />
+      {#if $game.rolesDealtOut}
+        <PhaseSwitch game={$game} onact={session.act} />
+      {/if}
+      {#if $game.rolesDealtOut && $game.phase?.kind === "night"}
+        <NightOrderPanel game={$game} onact={session.act} />
+      {/if}
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />
       {#if $game.rulebook && $game.roleSet && !$game.rolesDealtOut}
@@ -80,7 +91,9 @@
     {#snippet table()}
       <TableCircle seats={$game.seats}>
         {#snippet centre()}
-          {#if $game.seats.length === 0}
+          {#if $game.rolesDealtOut && $game.phase}
+            <h2>{phaseName($game.phase, currentLanguage.value)}</h2>
+          {:else if $game.seats.length === 0}
             <h2>{texts.noSeats[currentLanguage.value]}</h2>
           {:else}
             <h2>{texts.seatCount[currentLanguage.value]($game.seats.length)}</h2>

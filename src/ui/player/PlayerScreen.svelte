@@ -8,6 +8,8 @@
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nameOf } from "../table/nameOf";
+  import PhaseGround from "../table/PhaseGround.svelte";
+  import { phaseName } from "../table/phaseName";
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
@@ -55,6 +57,7 @@
   }
 </script>
 
+<PhaseGround phase={view.rolesShown ? view.phase : undefined} />
 <TableLayout>
   {#snippet left()}
     {#if moderatorAway}
@@ -78,6 +81,8 @@
       {#snippet centre()}
         {#if !view.rolesShown}
           <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
+        {:else if view.phase}
+          <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
         {/if}
         {#if view.roleSet}
           <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>

@@ -17,6 +17,26 @@
   --text: "Alegreya Sans", "Segoe UI", sans-serif;
 }
 
+body[data-phase="day"] {
+  --ground: #ececea;
+  --panel: #fafaf9;
+  --raised: #fff;
+  --ink: #222427;
+  --soft: #595d62;
+  --line: #c3c5c6;
+  --edge: #7d8187;
+  --fallen: #55595f;
+  --disc: #fff;
+  --disc-ink: #222427;
+  --death: #98213c;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body {
+    transition: background-color 0.8s;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
