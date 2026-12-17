@@ -5,6 +5,12 @@ import type { Texts } from "../texts";
 
 export const moderatorScreenTexts = {
   noSeats: { de: "Noch sitzt niemand am Tisch", en: "Nobody is seated yet" },
+  seatCount: {
+    de: (count: number) => (count === 1 ? "1 Platz" : `${count} Plätze`),
+    en: (count: number) => (count === 1 ? "1 Seat" : `${count} Seats`),
+  },
+  offline: { de: "offline", en: "offline" },
+  backToTable: { de: "Zurück zum Tisch", en: "Back to the table" },
   invitation: { de: "Einladung", en: "Invitation" },
   invitationAdvice: {
     de: "Schicke diesen Link allen, die mitspielen. Er gilt für das ganze Spiel.",
@@ -18,4 +24,9 @@ export const moderatorScreenTexts = {
   },
   waiting: { de: "Wartet auf einen Platz", en: "Waiting for a Seat" },
   nobodyWaiting: { de: "Niemand wartet.", en: "Nobody is waiting." },
+  admit: { de: "Platz geben", en: "Give a Seat" },
+  admitPlayer: {
+    de: (playerName: string) => `${playerName} einen Platz geben`,
+    en: (playerName: string) => `Give ${playerName} a Seat`,
+  },
 } satisfies Texts;

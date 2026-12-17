@@ -60,7 +60,7 @@ test("an unknown remembered language gives way to the language of the browser", 
   expect(screen.getByText(german)).toBeVisible();
 });
 
-test("a Moderator keeps the Room while opening its Invitation or choosing a game", async () => {
+test("a Moderator keeps the Room while opening its Invitation", async () => {
   visitWithBrowserLanguages("en");
   await userEvent.click(screen.getByRole("button", { name: "Open a Room" }));
   const invitation = screen.getByLabelText<HTMLInputElement>("Invitation").value;
@@ -69,13 +69,6 @@ test("a Moderator keeps the Room while opening its Invitation or choosing a game
   location.href = invitation;
   await followed;
 
-  expect(screen.getByLabelText("Invitation")).toHaveValue(invitation);
-
-  const choice = screen.getByRole("button", { name: "Choose a game" });
-  await userEvent.click(choice);
-  expect(screen.getByLabelText("Invitation")).not.toBeVisible();
-  await userEvent.click(choice);
-  expect(screen.getByLabelText("Invitation")).toBeVisible();
   expect(screen.getByLabelText("Invitation")).toHaveValue(invitation);
 
   location.href = writeInvitation(createRoomIdentity(), location.href);

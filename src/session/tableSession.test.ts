@@ -5,6 +5,7 @@ import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom";
 import { ConnectionFailed, type PeerLink } from "../connection/room";
+import type { PlayerView } from "../table/playerView";
 import { openModeratorSession, type ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS, openPlayerSession } from "./playerSession";
 
@@ -86,6 +87,110 @@ test("a Player is told when the Moderator cannot be reached, while the attempts 
 
   expect(waitingNames(moderator)).toEqual(["Anna"]);
   expect(get(player.state)).toBe("waiting");
+});
+
+function seatsOf(view: PlayerView | undefined): string[] | undefined {
+  return view?.seats.map((seat) => seat.playerName);
+}
+
+function ownNameOf(view: PlayerView | undefined): string | undefined {
+  return view?.seats.find((seat) => seat.id === view.ownSeat)?.playerName;
+}
+
+async function seatedTable(...names: string[]) {
+  const room = inMemoryRoom();
+  const moderator = openModeratorSession(room.host());
+  const players = names.map((name) => openPlayerSession(room.join(), name));
+  await everythingDelivered();
+  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
+  await everythingDelivered();
+  const seatIds = get(moderator.game).seats.map((seat) => seat.id);
+  return { room, moderator, players, seatIds };
+}
+
+test("a waiting Player sees no table until the Moderator admits them", async () => {
+  const room = inMemoryRoom();
+  const moderator = openModeratorSession(room.host());
+  const player = openPlayerSession(room.join(), "Anna");
+  await everythingDelivered();
+  expect(get(player.view)).toBeUndefined();
+
+  const [arrival] = get(moderator.arrivals);
+  moderator.admit(arrival.id);
+  await everythingDelivered();
+
+  expect(waitingNames(moderator)).toEqual([]);
+  expect(get(moderator.game).seats.map((seat) => seat.playerName)).toEqual(["Anna"]);
+  expect(get(player.state)).toBe("seated");
+  expect(seatsOf(get(player.view))).toEqual(["Anna"]);
+});
+
+test("after every change each Player receives a whole view made for them", async () => {
+  const { moderator, players, seatIds } = await seatedTable("Anna", "Ben", "Clara");
+
+  moderator.act({ type: "moveSeat", seat: seatIds[0], direction: "clockwise" });
+  await everythingDelivered();
+
+  const views = players.map((player) => get(player.view));
+  expect(views.map(seatsOf)).toEqual([
+    ["Ben", "Anna", "Clara"],
+    ["Ben", "Anna", "Clara"],
+    ["Ben", "Anna", "Clara"],
+  ]);
+  expect(views.map(ownNameOf)).toEqual(["Anna", "Ben", "Clara"]);
+});
+
+test("a Player whose Seat is deleted is told so and does not knock again", async () => {
+  const { moderator, players, seatIds } = await seatedTable("Anna", "Ben", "Clara");
+  const [anna, ben] = players;
+
+  moderator.act({ type: "deleteSeat", seat: seatIds[1] });
+  await everythingDelivered();
+  expect(get(ben.state)).toBe("seatDeleted");
+  expect(seatsOf(get(anna.view))).toEqual(["Anna", "Clara"]);
+
+  moderator.act({ type: "moveSeat", seat: seatIds[0], direction: "clockwise" });
+  await everythingDelivered();
+
+  expect(seatsOf(get(anna.view))).toEqual(["Clara", "Anna"]);
+  expect(seatsOf(get(ben.view))).toEqual(["Anna", "Ben", "Clara"]);
+  expect(get(ben.state)).toBe("seatDeleted");
+  expect(waitingNames(moderator)).toEqual([]);
+});
+
+test("the Moderator sends nothing more to a deleted Seat, even if its Player stays", async () => {
+  const room = inMemoryRoom();
+  const moderator = openModeratorSession(room.host());
+  const link = await room.join().connect();
+  const received: unknown[] = [];
+  link.onMessage((text) => received.push(JSON.parse(text)));
+  link.send(JSON.stringify({ type: "hello", playerName: "Anna" }));
+  await everythingDelivered();
+  moderator.admit(get(moderator.arrivals)[0].id);
+  const [seat] = get(moderator.game).seats;
+
+  moderator.act({ type: "deleteSeat", seat: seat.id });
+  link.send(JSON.stringify({ type: "hello", playerName: "Anna" }));
+  await everythingDelivered();
+  moderator.act({ type: "moveSeat", seat: seat.id, direction: "clockwise" });
+  await everythingDelivered();
+
+  expect(received).toEqual([
+    { type: "view", view: { ownSeat: seat.id, seats: [{ id: seat.id, playerName: "Anna" }] } },
+    { type: "seatDeleted" },
+  ]);
+  expect(waitingNames(moderator)).toEqual([]);
+});
+
+test("the Moderator sees which Seats have no connected Player", async () => {
+  const { moderator, players, seatIds } = await seatedTable("Anna", "Ben");
+  expect(get(moderator.connectedSeats)).toEqual(new Set(seatIds));
+
+  players[0].close();
+  await everythingDelivered();
+
+  expect(get(moderator.connectedSeats)).toEqual(new Set([seatIds[1]]));
+  expect(get(moderator.game).seats.map((seat) => seat.playerName)).toEqual(["Anna", "Ben"]);
 });
 
 test.each([

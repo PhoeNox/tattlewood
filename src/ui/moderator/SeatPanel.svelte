@@ -1,0 +1,61 @@
+<!-- SPDX-FileCopyrightText: 2026 Thomas Eggerling -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+<script lang="ts">
+  import type { Seat } from "../../table/game";
+  import type { ModeratorAction } from "../../table/moderatorAction";
+  import { currentLanguage } from "../currentLanguage.svelte";
+  import { seatPanelTexts as texts } from "./seatPanelTexts";
+
+  interface Props {
+    seat: Seat | undefined;
+    connected: boolean;
+    onact: (action: ModeratorAction) => void;
+  }
+
+  const { seat, connected, onact }: Props = $props();
+</script>
+
+{#if seat === undefined}
+  <p class="soft">{texts.chooseSeat[currentLanguage.value]}</p>
+{:else}
+  <section>
+    <h2>{seat.playerName}</h2>
+    <p class="soft">{texts[connected ? "connected" : "notConnected"][currentLanguage.value]}</p>
+    <div class="moves">
+      <button
+        type="button"
+        onclick={() => onact({ type: "moveSeat", seat: seat.id, direction: "counterclockwise" })}
+      >
+        {texts.moveCounterclockwise[currentLanguage.value]}
+      </button>
+      <button
+        type="button"
+        onclick={() => onact({ type: "moveSeat", seat: seat.id, direction: "clockwise" })}
+      >
+        {texts.moveClockwise[currentLanguage.value]}
+      </button>
+    </div>
+    <p class="soft">{texts.deleteAdvice[currentLanguage.value]}</p>
+    <button type="button" onclick={() => onact({ type: "deleteSeat", seat: seat.id })}>
+      {texts.deleteSeat[currentLanguage.value]}
+    </button>
+  </section>
+{/if}
+
+<style>
+  section {
+    display: grid;
+    gap: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .moves {
+    display: grid;
+    gap: 8px;
+  }
+
+  section > button {
+    justify-self: start;
+  }
+</style>

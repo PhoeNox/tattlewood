@@ -1,0 +1,35 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import type { Game, Seat, SeatId } from "./game";
+
+export type MoveSeat = {
+  type: "moveSeat";
+  seat: SeatId;
+  direction: "clockwise" | "counterclockwise";
+};
+
+export type DeleteSeat = { type: "deleteSeat"; seat: SeatId };
+
+export function seatPlayer(game: Game, seat: Seat): Game {
+  return { ...game, seats: [...game.seats, seat] };
+}
+
+/** Swaps the Seat with its neighbour, across the start of the circle as well. */
+export function moveSeat(game: Game, { seat, direction }: MoveSeat): Game {
+  const from = game.seats.findIndex((other) => other.id === seat);
+  if (from === -1) {
+    return game;
+  }
+  const count = game.seats.length;
+  const step = direction === "clockwise" ? 1 : -1;
+  const to = (from + step + count) % count;
+  const seats = [...game.seats];
+  [seats[from], seats[to]] = [seats[to], seats[from]];
+  return { ...game, seats };
+}
+
+export function deleteSeat(game: Game, { seat }: DeleteSeat): Game {
+  const seats = game.seats.filter((other) => other.id !== seat);
+  return seats.length === game.seats.length ? game : { ...game, seats };
+}

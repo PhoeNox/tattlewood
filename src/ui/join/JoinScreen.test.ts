@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom";
 import { ConnectionFailed } from "../../connection/room";
 import { openModeratorSession } from "../../session/moderatorSession";
+import { openPlayerSession } from "../../session/playerSession";
 import JoinScreen from "./JoinScreen.svelte";
 
 test("a Player is told who sees what before anything is connected, then joins by name", async () => {
@@ -27,6 +28,30 @@ test("a Player is told who sees what before anything is connected, then joins by
 
   expect(await screen.findByText(/The Moderator will give you a Seat/)).toBeVisible();
   expect(get(moderator.arrivals).map((arrival) => arrival.playerName)).toEqual(["Anna"]);
+});
+
+test("an admitted Player sees the circle with their own Seat, until the Seat is deleted", async () => {
+  const room = inMemoryRoom();
+  const moderator = openModeratorSession(room.host());
+  render(JoinScreen, { openRoom: room.join });
+  openPlayerSession(room.join(), "Ben");
+  await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
+  await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(2));
+  expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
+
+  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
+
+  const circle = await screen.findByRole("list", { name: "Seats" });
+  const seats = within(circle).getAllByRole("listitem");
+  expect(seats.map((seat) => within(seat).getAllByText(/./)[0].textContent)).toEqual(["Ben", "Anna"]);
+  expect(within(seats[1]).getByText("you")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Choose a game" })).toBeNull();
+
+  const annaSeat = get(moderator.game).seats[1].id;
+  moderator.act({ type: "deleteSeat", seat: annaSeat });
+
+  expect(await screen.findByText(/The Moderator has removed your Seat/)).toBeVisible();
+  expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
 });
 
 test("a Player is told when the Moderator cannot be reached", async () => {

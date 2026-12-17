@@ -20,6 +20,12 @@ export const joinScreenTexts = {
     de: "Du bist da. Die Spielleitung gibt dir gleich einen Platz.",
     en: "You are in. The Moderator will give you a Seat.",
   },
+  seated: { de: "Du hast einen Platz.", en: "You have a Seat." },
+  seatDeletedHeading: { de: "Dein Platz ist weg", en: "Your Seat is gone" },
+  seatDeleted: {
+    de: "Die Spielleitung hat deinen Platz entfernt. Du bekommst nichts mehr vom Tisch, bis du die Einladung neu öffnest.",
+    en: "The Moderator has removed your Seat. You receive nothing more from the table until you open the Invitation again.",
+  },
   unreachable: {
     de: "Die Spielleitung ist gerade nicht erreichbar. Tattlewood versucht es weiter, solange diese Seite offen ist.",
     en: "The Moderator cannot be reached right now. Tattlewood keeps trying while this page is open.",

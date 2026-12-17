@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import type { Game, Seat, SeatId } from "./game";
+
+export interface PublicSeat {
+  readonly id: SeatId;
+  readonly playerName: string;
+}
+
+/** Everything one Player may know; it is sent whole after every change. */
+export interface PlayerView {
+  readonly ownSeat: SeatId;
+  readonly seats: readonly PublicSeat[];
+}
+
+/** Names each field a Player may see, so that a new secret field stays with the Moderator. */
+export function viewFor(game: Game, seat: SeatId): PlayerView {
+  return {
+    ownSeat: seat,
+    seats: game.seats.map(publicSeat),
+  };
+}
+
+function publicSeat({ id, playerName }: Seat): PublicSeat {
+  return { id, playerName };
+}

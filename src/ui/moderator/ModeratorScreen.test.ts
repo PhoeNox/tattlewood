@@ -3,10 +3,29 @@
 
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
+import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom";
 import { openPlayerSession } from "../../session/playerSession";
 import ModeratorScreen from "./ModeratorScreen.svelte";
+
+function waitingNames(): (string | null)[] {
+  const waiting = screen.getByRole("region", { name: "Waiting for a Seat" });
+  return within(waiting).queryAllByRole("listitem").map(firstText);
+}
+
+function firstText(element: HTMLElement): string | null {
+  return within(element).getAllByText(/./)[0].textContent;
+}
+
+function seats(): HTMLElement[] {
+  const circle = screen.getByRole("list", { name: "Seats" });
+  return within(circle).queryAllByRole("button");
+}
+
+function seatNames(): (string | null)[] {
+  return seats().map(firstText);
+}
 
 test("the Moderator copies the Invitation and sees who waits", async () => {
   const user = userEvent.setup();
@@ -24,11 +43,10 @@ test("the Moderator copies the Invitation and sees who waits", async () => {
   openPlayerSession(room.join(), "Anna");
   const ben = openPlayerSession(room.join(), "Ben");
   await screen.findByText("Ben");
-  const names = () => within(screen.getByRole("list")).getAllByRole("listitem");
-  expect(names().map((item) => item.textContent)).toEqual(["Anna", "Ben"]);
+  expect(waitingNames()).toEqual(["Anna", "Ben"]);
 
   ben.close();
-  await vi.waitFor(() => expect(names().map((item) => item.textContent)).toEqual(["Anna"]));
+  await vi.waitFor(() => expect(waitingNames()).toEqual(["Anna"]));
 });
 
 test("without access to the clipboard the Invitation is selected for copying by hand", async () => {
@@ -41,4 +59,68 @@ test("without access to the clipboard the Invitation is selected for copying by 
 
   expect(await screen.findByText(/copy it by hand/)).toBeVisible();
   expect(field.selectionEnd! - field.selectionStart!).toBe(field.value.length);
+});
+
+test("the Moderator seats waiting Players, reorders and deletes Seats", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  render(ModeratorScreen, { room: room.host() });
+  expect(screen.getByText("Nobody is seated yet")).toBeVisible();
+  const anna = openPlayerSession(room.join(), "Anna");
+  openPlayerSession(room.join(), "Ben");
+  openPlayerSession(room.join(), "Clara");
+
+  for (const name of ["Anna", "Ben", "Clara"]) {
+    await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
+  }
+  expect(waitingNames()).toEqual([]);
+  expect(seatNames()).toEqual(["Anna", "Ben", "Clara"]);
+
+  await user.click(screen.getByRole("button", { name: "Anna" }));
+  expect(screen.getByRole("heading", { name: "Anna" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Move clockwise" }));
+  await user.click(screen.getByRole("button", { name: "Move clockwise" }));
+  expect(seatNames()).toEqual(["Ben", "Clara", "Anna"]);
+  await user.click(screen.getByRole("button", { name: "Move counterclockwise" }));
+  expect(seatNames()).toEqual(["Ben", "Anna", "Clara"]);
+  await vi.waitFor(() => {
+    expect(get(anna.view)?.seats.map((seat) => seat.playerName)).toEqual(["Ben", "Anna", "Clara"]);
+  });
+
+  await user.click(screen.getByRole("button", { name: "Delete Seat" }));
+
+  expect(seatNames()).toEqual(["Ben", "Clara"]);
+  await vi.waitFor(() => expect(get(anna.state)).toBe("seatDeleted"));
+});
+
+test("a Seat whose Player is not connected is marked", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  render(ModeratorScreen, { room: room.host() });
+  const anna = openPlayerSession(room.join(), "Anna");
+  openPlayerSession(room.join(), "Ben");
+  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
+  await user.click(await screen.findByRole("button", { name: "Give Ben a Seat" }));
+  expect(seatNames()).toEqual(["Anna", "Ben"]);
+
+  anna.close();
+
+  await vi.waitFor(() => expect(within(seats()[0]).getByText("offline")).toBeVisible());
+  expect(within(seats()[1]).queryByText("offline")).toBeNull();
+});
+
+test("the Moderator chooses a game and returns to the table", async () => {
+  const user = userEvent.setup();
+  render(ModeratorScreen, { room: inMemoryRoom().host() });
+
+  await user.click(screen.getByRole("button", { name: "Choose a game" }));
+
+  expect(screen.getByRole("heading", { name: "Choose a game" })).toBeVisible();
+  expect(screen.getByText("Nobody is seated yet")).not.toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Back to the table" }));
+
+  expect(screen.getByText("Nobody is seated yet")).toBeVisible();
+  const choice = screen.getByRole("heading", { name: "Choose a game", hidden: true });
+  expect(choice).not.toBeVisible();
 });
