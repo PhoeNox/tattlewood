@@ -55,6 +55,6 @@ function snapshotSeat({ roleSet, rulebook }: Game) {
     team: teamName(seat.team),
     believedTeam: seat.believedTeam === seat.team ? undefined : teamName(seat.believedTeam),
     life: lifeOf(seat),
-    markers: markersOf(seat),
+    markers: markersOf(seat).map(({ text }) => text),
   });
 }

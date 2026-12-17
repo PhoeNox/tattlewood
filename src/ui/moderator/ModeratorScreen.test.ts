@@ -4,10 +4,14 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import ModeratorScreen from "./ModeratorScreen.svelte";
+
+afterEach(() => vi.useRealTimers());
+
+const start = Date.UTC(2026, 0, 1);
 
 function waitingNames(): (string | null)[] {
   const waiting = screen.getByRole("region", { name: "Waiting for a Seat" });
@@ -78,18 +82,26 @@ test("the Moderator seats waiting Players, reorders and deletes Seats", async ()
 
   await user.click(screen.getByRole("button", { name: "Anna" }));
   expect(screen.getByRole("heading", { name: "Anna" })).toBeVisible();
+  vi.setSystemTime(start);
   await user.click(screen.getByRole("button", { name: "Move clockwise" }));
+  await user.click(screen.getByRole("button", { name: "Move clockwise" }));
+  expect(seatNames()).toEqual(["Ben", "Anna", "Clara"]);
+  vi.setSystemTime(start + 1000);
   await user.click(screen.getByRole("button", { name: "Move clockwise" }));
   expect(seatNames()).toEqual(["Ben", "Clara", "Anna"]);
   await user.click(screen.getByRole("button", { name: "Move counterclockwise" }));
   expect(seatNames()).toEqual(["Ben", "Anna", "Clara"]);
+  await user.click(screen.getByRole("button", { name: "Ben" }));
+  await user.click(screen.getByRole("button", { name: "Move counterclockwise" }));
+  expect(seatNames()).toEqual(["Clara", "Anna", "Ben"]);
+  await user.click(screen.getByRole("button", { name: "Anna" }));
   await vi.waitFor(() => {
-    expect(get(anna.view)?.seats.map((seat) => seat.playerName)).toEqual(["Ben", "Anna", "Clara"]);
+    expect(get(anna.view)?.seats.map((seat) => seat.playerName)).toEqual(["Clara", "Anna", "Ben"]);
   });
 
   await user.click(screen.getByRole("button", { name: "Delete Seat" }));
 
-  expect(seatNames()).toEqual(["Ben", "Clara"]);
+  expect(seatNames()).toEqual(["Clara", "Ben"]);
   await vi.waitFor(() => expect(get(anna.state)).toBe("seatDeleted"));
 });
 

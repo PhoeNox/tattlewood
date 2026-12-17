@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
-import { markersOf, offeredMarkers } from "./markers";
+import { markersOf, offeredMarkers, type Marker, type SeatMarkers } from "./markers";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
 
 function dealtGame(): Game {
@@ -15,6 +15,10 @@ function dealtGame(): Game {
     { id: "s4", playerName: "Dora", trueRole: "pebble-painter" },
   ];
   return { ...emptyGame, ...islandPair(), seats, rolesDealtOut: true };
+}
+
+function textsOf(seat: SeatMarkers): Marker[] {
+  return markersOf(seat).map(({ text }) => text);
 }
 
 function act(game: Game, ...actions: ModeratorAction[]): Game {
@@ -30,11 +34,30 @@ test("the Moderator places Markers on a Seat and removes any one of them", () =>
     { type: "placeMarker", seat: "s2", marker: "Asked twice" },
     { type: "placeMarker", seat: "s2", marker: "Owes a favour" },
   );
-  const removed = act(placed, { type: "removeMarker", seat: "s2", index: 1 });
+  const asked = markersOf(placed.seats[1])[1];
+  const removed = act(placed, { type: "removeMarker", seat: "s2", marker: asked.id });
 
-  expect(markersOf(placed.seats[1])).toEqual([sheltered, "Asked twice", "Owes a favour"]);
-  expect(markersOf(removed.seats[1])).toEqual([sheltered, "Owes a favour"]);
-  expect(removed.seats.filter((seat) => seat.id !== "s2").map(markersOf)).toEqual([[], [], []]);
+  expect(textsOf(placed.seats[1])).toEqual([sheltered, "Asked twice", "Owes a favour"]);
+  expect(textsOf(removed.seats[1])).toEqual([sheltered, "Owes a favour"]);
+  expect(removed.seats.filter((seat) => seat.id !== "s2").map(textsOf)).toEqual([[], [], []]);
+});
+
+test("removing a Marker again removes no other one", () => {
+  const placed = act(
+    dealtGame(),
+    { type: "placeMarker", seat: "s2", marker: "Asked twice" },
+    { type: "placeMarker", seat: "s2", marker: "Asked twice" },
+    { type: "placeMarker", seat: "s2", marker: "Owes a favour" },
+  );
+  const first = markersOf(placed.seats[1])[0];
+
+  const removed = act(
+    placed,
+    { type: "removeMarker", seat: "s2", marker: first.id },
+    { type: "removeMarker", seat: "s2", marker: first.id },
+  );
+
+  expect(textsOf(removed.seats[1])).toEqual(["Asked twice", "Owes a favour"]);
 });
 
 test("dealing anew or choosing another game clears the Markers of the earlier Roles", () => {
@@ -43,8 +66,8 @@ test("dealing anew or choosing another game clears the Markers of the earlier Ro
   const dealt = act(marked, { type: "dealRoles", roles: ["tide-reader"] });
   const chosen = act(marked, { type: "chooseGame", ...islandPair() });
 
-  expect(dealt.seats.map(markersOf)).toEqual([[], [], [], []]);
-  expect(chosen.seats.map(markersOf)).toEqual([[], [], [], []]);
+  expect(dealt.seats.map(textsOf)).toEqual([[], [], [], []]);
+  expect(chosen.seats.map(textsOf)).toEqual([[], [], [], []]);
 });
 
 test("the Markers of each Role in play are offered once, in the order of the Role Set", () => {

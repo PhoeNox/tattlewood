@@ -31,10 +31,12 @@ test("no Marker reaches a Player, neither on their own Seat nor on another", asy
   moderator.act({ type: "showRoles" });
   moderator.act({ type: "placeMarker", seat: ben, marker: "Whispered at dawn" });
   moderator.act({ type: "placeMarker", seat: anna, marker: "Owes Ben a favour" });
-  moderator.act({ type: "removeMarker", seat: anna, index: 1 });
+  const owes = markersOf(get(moderator.game).seats[0])[1];
+  moderator.act({ type: "removeMarker", seat: anna, marker: owes.id });
   await everythingDelivered();
 
-  expect(get(moderator.game).seats.map(markersOf)).toEqual([
+  const texts = get(moderator.game).seats.map((seat) => markersOf(seat).map(({ text }) => text));
+  expect(texts).toEqual([
     [{ de: "Geborgen", en: "Sheltered" }],
     ["Whispered at dawn"],
   ]);

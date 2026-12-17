@@ -7,6 +7,7 @@ import { get } from "svelte/store";
 import { beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
+import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import ModeratorScreen from "./ModeratorScreen.svelte";
 
@@ -16,6 +17,30 @@ function seat(name: string): HTMLElement {
   const circle = screen.getByRole("list", { name: "Seats" });
   return within(circle).getByRole("button", { name: new RegExp(`^${name}`) });
 }
+
+test("a double click reveals only the death clicked, not the one that moves up under the pointer", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame({
+    ...emptyGame,
+    seats: [
+      { id: "s1", playerName: "Anna", life: "pendingDeath" },
+      { id: "s2", playerName: "Ben", life: "pendingDeath" },
+    ],
+  });
+  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+  const pending = within(screen.getByRole("region", { name: "Pending Deaths" }));
+  const anna = pending.getByRole("button", { name: "Reveal the death of Anna" });
+  const ben = pending.getByRole("button", { name: "Reveal the death of Ben" });
+
+  await user.pointer([
+    { keys: "[MouseLeft]", target: anna },
+    { keys: "[MouseLeft]", target: ben },
+  ]);
+
+  expect(within(seat("Anna")).getByText("dead")).toBeVisible();
+  expect(within(seat("Ben")).getByText("death pending")).toBeVisible();
+});
 
 test("the Moderator marks a death in secret, reveals it and brings the Player back", async () => {
   const user = userEvent.setup();

@@ -7,6 +7,7 @@
   import { textIn } from "../../content/text";
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { roleTypeCounts } from "../../table/roleCounts";
+  import { ignoringRepeats, repeatable } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { roleSetupTexts as texts } from "./roleSetupTexts";
 
@@ -29,6 +30,8 @@
   function countOf(role: RoleId): number {
     return chosen.filter((other) => other === role).length;
   }
+
+  const deal = ignoringRepeats(() => onact({ type: "dealRoles", roles: [...chosen] }));
 
   function removeOne(role: RoleId) {
     const index = chosen.indexOf(role);
@@ -54,6 +57,7 @@
             <button
               type="button"
               aria-label={texts.oneFewer[currentLanguage.value](name)}
+              {...repeatable}
               disabled={roleCount === 0}
               onclick={() => removeOne(role.id)}
             >
@@ -63,6 +67,7 @@
             <button
               type="button"
               aria-label={texts.oneMore[currentLanguage.value](name)}
+              {...repeatable}
               onclick={() => (chosen = [...chosen, role.id])}
             >
               +
@@ -77,7 +82,7 @@
   <button
     type="button"
     class:main={!isDealt}
-    onclick={() => onact({ type: "dealRoles", roles: [...chosen] })}
+    onclick={deal}
   >
     {texts[isDealt ? "dealAgain" : "deal"][currentLanguage.value]}
   </button>

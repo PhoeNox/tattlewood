@@ -13,6 +13,7 @@
   import { lifeOf } from "../../table/life";
   import { markersOf } from "../../table/markers";
   import { publicNomination } from "../../table/nominationView";
+  import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { gameChoiceTexts } from "../gameChoice/gameChoiceTexts";
   import { nameOf } from "../table/nameOf";
@@ -94,7 +95,7 @@
 </script>
 
 <PhaseGround phase={$game.rolesDealtOut ? $game.phase : undefined} />
-<div hidden={isChoosingGame}>
+<div hidden={isChoosingGame} {@attach droppingDoubleClicks}>
   <TableLayout>
     {#snippet left()}
       <RoomProblems {room} />
@@ -167,7 +168,7 @@
             role={roleName(tableSeat.trueRole)}
             life={lifeOf(tableSeat)}
             notes={notesOf(tableSeat)}
-            markers={markersOf(tableSeat).map((marker) => textIn(marker, currentLanguage.value))}
+            markers={markersOf(tableSeat).map(({ text }) => textIn(text, currentLanguage.value))}
             hand={nomination?.hands.includes(tableSeat.id)}
             faded={!$connectedSeats.has(tableSeat.id)}
             selected={tableSeat.id === selectedSeatId}
@@ -177,12 +178,14 @@
       </TableCircle>
     {/snippet}
     {#snippet right()}
-      <SeatPanel
-        seat={selectedSeat}
-        game={$game}
-        connected={selectedSeat !== undefined && $connectedSeats.has(selectedSeat.id)}
-        onact={session.act}
-      />
+      {#key selectedSeat?.id}
+        <SeatPanel
+          seat={selectedSeat}
+          game={$game}
+          connected={selectedSeat !== undefined && $connectedSeats.has(selectedSeat.id)}
+          onact={session.act}
+        />
+      {/key}
       {#if selectedSeat !== undefined && !$connectedSeats.has(selectedSeat.id)}
         {@const seat = selectedSeat}
         <SeatHandOver
@@ -193,7 +196,7 @@
     {/snippet}
   </TableLayout>
 </div>
-<div hidden={!isChoosingGame}>
+<div hidden={!isChoosingGame} {@attach droppingDoubleClicks}>
   <ChooseGameScreen
     clearsRoles={isDealt}
     onchoose={chooseGame}

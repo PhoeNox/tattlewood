@@ -57,6 +57,24 @@ test("the Moderator places offered and own Markers on a Seat and removes them", 
   expect(markersAt("Ben")).toEqual(["Owes a favour"]);
 });
 
+test("a double click removes only the Marker clicked, not the one that moves up under the pointer", async () => {
+  const user = userEvent.setup();
+  dealtTable();
+  await user.click(seat("Ben"));
+  const section = screen.getByRole("region", { name: "Markers" });
+  await user.type(within(section).getByLabelText("Own Marker"), "Asked twice{Enter}");
+  await user.type(within(section).getByLabelText("Own Marker"), "Asked twice{Enter}");
+  await user.type(within(section).getByLabelText("Own Marker"), "Owes a favour{Enter}");
+  const [first, second] = within(section).getAllByRole("button", { name: "Remove Marker Asked twice" });
+
+  await user.pointer([
+    { keys: "[MouseLeft]", target: first },
+    { keys: "[MouseLeft]", target: second },
+  ]);
+
+  expect(markersAt("Ben")).toEqual(["Asked twice", "Owes a favour"]);
+});
+
 test("an own Marker begun for one Seat is not carried over to the next", async () => {
   const user = userEvent.setup();
   dealtTable();

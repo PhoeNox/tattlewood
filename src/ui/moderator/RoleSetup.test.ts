@@ -4,13 +4,15 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { islandPair } from "../../content/testing/islandContent";
 import islandRoleSet from "../../content/testing/islandRoleSet.yaml?raw";
 import islandRulebook from "../../content/testing/islandRulebook.yaml?raw";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import ModeratorScreen from "./ModeratorScreen.svelte";
+import RoleSetup from "./RoleSetup.svelte";
 
 beforeEach(() => {
   localStorage.clear();
@@ -18,6 +20,7 @@ beforeEach(() => {
   localStorage.setItem("tattlewood.roleSet.fog-over-the-island", islandRoleSet);
   currentLanguage.choose("en");
 });
+afterEach(() => vi.useRealTimers());
 
 const names = ["Anna", "Ben", "Clara", "David", "Emil"];
 
@@ -84,6 +87,31 @@ test("the Moderator chooses, deals, adjusts and shows the Roles", async () => {
   });
   expect(screen.queryByRole("region", { name: "Roles" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Choose a game" })).toBeNull();
+});
+
+test("quick clicks on a Role count each count", async () => {
+  const { user } = await seatedTable();
+  await user.click(screen.getByRole("button", { name: "Choose a game" }));
+  await user.click(screen.getByRole("radio", { name: "Fog over the Island" }));
+  await user.click(screen.getByRole("button", { name: "Play this game" }));
+  const more = setup().getByRole("button", { name: "One more Tide Reader" });
+
+  await user.pointer(Array(3).fill({ keys: "[MouseLeft]", target: more }));
+
+  expect(setup().getByText("3 Roles for 5 Seats")).toBeVisible();
+});
+
+test("two quick clicks deal the Roles once", async () => {
+  const user = userEvent.setup();
+  const onact = vi.fn();
+  render(RoleSetup, { ...islandPair(), seatCount: 5, isDealt: false, onact });
+  vi.setSystemTime(Date.UTC(2026, 0, 1));
+  const deal = screen.getByRole("button", { name: "Deal the Roles" });
+
+  await user.click(deal);
+  await user.click(deal);
+
+  expect(onact).toHaveBeenCalledOnce();
 });
 
 test("the Moderator changes Role and Team of a Seat each on its own", async () => {

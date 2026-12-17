@@ -4,6 +4,8 @@
 <script lang="ts">
   import type { Game, Seat } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
+  import type { MoveSeat } from "../../table/seats";
+  import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import SeatIdentity from "./SeatIdentity.svelte";
   import SeatLife from "./SeatLife.svelte";
@@ -20,6 +22,13 @@
   }
 
   const { seat, game, connected, onact }: Props = $props();
+
+  const moveCounterclockwise = ignoringRepeats(() => move("counterclockwise"));
+  const moveClockwise = ignoringRepeats(() => move("clockwise"));
+
+  function move(direction: MoveSeat["direction"]) {
+    if (seat !== undefined) onact({ type: "moveSeat", seat: seat.id, direction });
+  }
 </script>
 
 {#if seat === undefined}
@@ -29,16 +38,10 @@
     <h2>{seat.playerName}</h2>
     <p class="soft">{texts[connected ? "connected" : "notConnected"][currentLanguage.value]}</p>
     <div class="moves">
-      <button
-        type="button"
-        onclick={() => onact({ type: "moveSeat", seat: seat.id, direction: "counterclockwise" })}
-      >
+      <button type="button" onclick={moveCounterclockwise}>
         {texts.moveCounterclockwise[currentLanguage.value]}
       </button>
-      <button
-        type="button"
-        onclick={() => onact({ type: "moveSeat", seat: seat.id, direction: "clockwise" })}
-      >
+      <button type="button" onclick={moveClockwise}>
         {texts.moveClockwise[currentLanguage.value]}
       </button>
     </div>

@@ -25,7 +25,7 @@
 
   function isPlaced(marker: Marker): boolean {
     const key = JSON.stringify(marker);
-    return placed.some((other) => JSON.stringify(other) === key);
+    return placed.some(({ text }) => JSON.stringify(text) === key);
   }
 
   function place(marker: Marker) {
@@ -47,13 +47,13 @@
     <p class="soft">{texts.none[currentLanguage.value]}</p>
   {:else}
     <ul>
-      {#each placed as marker, index (index)}
-        {@const name = textIn(marker, currentLanguage.value)}
+      {#each placed as { id, text } (id)}
+        {@const name = textIn(text, currentLanguage.value)}
         <li>
           <button
             type="button"
             aria-label={texts.remove[currentLanguage.value](name)}
-            onclick={() => onact({ type: "removeMarker", seat: seat.id, index })}
+            onclick={() => onact({ type: "removeMarker", seat: seat.id, marker: id })}
           >
             {name} <span aria-hidden="true">×</span>
           </button>

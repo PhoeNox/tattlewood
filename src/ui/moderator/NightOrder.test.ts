@@ -3,7 +3,7 @@
 
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
@@ -13,6 +13,9 @@ import { currentLanguage } from "../currentLanguage.svelte";
 import ModeratorScreen from "./ModeratorScreen.svelte";
 
 beforeEach(() => currentLanguage.choose("en"));
+afterEach(() => vi.useRealTimers());
+
+const start = Date.UTC(2026, 0, 1);
 
 function shownGame(): Game {
   const chosen = applyModeratorAction(
@@ -55,12 +58,20 @@ test("the Moderator works through the Night Order and switches between night and
   ]);
   expect(entries[1]).toHaveAttribute("aria-current", "step");
 
-  await user.click(screen.getByRole("button", { name: "Begin Day 1" }));
+  vi.setSystemTime(start);
+  const phaseSwitch = screen.getByRole("button", { name: "Begin Day 1" });
+  await user.click(phaseSwitch);
+  await user.click(phaseSwitch);
 
   expect(document.body.dataset.phase).toBe("day");
   expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
   expect(screen.queryByRole("region", { name: "Night Order" })).toBeNull();
 
+  vi.setSystemTime(start + 999);
+  await user.click(phaseSwitch);
+  expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
+
+  vi.setSystemTime(start + 1000);
   await user.click(screen.getByRole("button", { name: "Begin Night 2" }));
 
   const laterEntries = nightOrder().getAllByRole("button");
