@@ -18,3 +18,8 @@ export function islandPair(): { rulebook: Rulebook; roleSet: RoleSet } {
   const roleSetRead = readRoleSet(roleSetYaml);
   return { rulebook: contentOf(rulebookRead), roleSet: contentOf(roleSetRead) };
 }
+
+/** The island Rulebook takes votes in turn; tests of votes all at once change only that. */
+export function votingAllAtOnce(rulebook: Rulebook): Rulebook {
+  return { ...rulebook, voting: { ...rulebook.voting, order: "allAtOnce" } };
+}

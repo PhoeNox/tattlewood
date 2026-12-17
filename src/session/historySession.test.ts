@@ -32,7 +32,7 @@ test("the History survives a reload and reaches no Player", async () => {
   moderator.act({ type: "sendSnapshot", seat: anna, madeAt: 0 });
   moderator.act({ type: "nextPhase" });
   moderator.act({ type: "nominate", nominator: anna, nominee: ben });
-  moderator.act({ type: "startVote" });
+  moderator.act({ type: "startVote", pace: 1000 });
   moderator.act({ type: "changeVote", nomination: 0, seat: anna, raised: true });
   moderator.act({ type: "closeVote" });
   moderator.act({ type: "changeLife", seat: ben, life: "dead" });

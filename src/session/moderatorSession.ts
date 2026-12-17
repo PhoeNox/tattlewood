@@ -4,8 +4,10 @@
 import type { HostedRoom, PeerLink } from "../connection/room";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
+import { currentNomination } from "../table/nomination";
 import { applyPlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
+import { movePointer, type Pointer } from "../table/pointer";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
 import type { GameStorage, SeatProof, SeatProofs } from "./gameStorage";
@@ -20,8 +22,17 @@ export interface Arrival {
   readonly playerName: string;
 }
 
-/** Milliseconds since the epoch. */
-export type Clock = () => number;
+/** Calls back once after the given milliseconds; the returned function cancels it. */
+export interface Clock {
+  readonly after: (milliseconds: number, callback: () => void) => () => void;
+}
+
+export const systemClock: Clock = {
+  after: (milliseconds, callback) => {
+    const timer = setTimeout(callback, milliseconds);
+    return () => clearTimeout(timer);
+  },
+};
 
 export type { Random } from "../table/random";
 
@@ -50,7 +61,7 @@ type Place =
 export function openModeratorSession(
   room: HostedRoom,
   storage: GameStorage,
-  _clock: Clock,
+  clock: Clock,
   random: Random,
 ): ModeratorSession {
   let current: Game = { ...emptyGame, ...storage.game() };
@@ -63,6 +74,7 @@ export function openModeratorSession(
   let lastId = 0;
   /** A link may still open after leaving, from a knock answered just before. */
   let hasLeft = false;
+  let pointerStep: { pointer: Pointer; cancel: () => void } | undefined;
 
   function setWaiting(next: readonly Arrival[]) {
     waiting = next;
@@ -126,6 +138,19 @@ export function openModeratorSession(
       }
     }
     showConnectedSeats();
+    followPointer();
+  }
+
+  /** Each Seat the pointer reaches gets the full pace, also after a reload. */
+  function followPointer() {
+    const nomination = currentNomination(current);
+    const pointer = nomination?.state === "voting" ? nomination.pointer : undefined;
+    if (pointerStep?.pointer === pointer) return;
+    pointerStep?.cancel();
+    pointerStep = pointer && {
+      pointer,
+      cancel: clock.after(pointer.pace, () => change(movePointer(current))),
+    };
   }
 
   function tell(link: PeerLink, seat: SeatId) {
@@ -185,6 +210,7 @@ export function openModeratorSession(
 
   function leave() {
     hasLeft = true;
+    pointerStep?.cancel();
     storage.forgetRoom();
     room.close();
     places.forEach((_, link) => sayFarewell(link));
@@ -204,6 +230,8 @@ export function openModeratorSession(
     await Promise.race([link.closed, limit]);
     link.close();
   }
+
+  followPointer();
 
   room.onArrival((link) => {
     if (hasLeft) {
@@ -228,6 +256,7 @@ export function openModeratorSession(
     },
     leave,
     close: () => {
+      pointerStep?.cancel();
       room.close();
       places.forEach((_, link) => link.close());
     },

@@ -16,6 +16,7 @@ import {
   type Nominate, type StartVote,
 } from "./nomination";
 import { nextPhase, type NextPhase } from "./phase";
+import { abortVote, type AbortVote } from "./pointer";
 import type { Random } from "./random";
 import { revealEverything, type RevealEverything } from "./revealEverything";
 import { deleteSeat, moveSeat, type DeleteSeat, type MoveSeat } from "./seats";
@@ -42,6 +43,7 @@ export type ModeratorAction =
   | CancelNomination
   | StartVote
   | CloseVote
+  | AbortVote
   | ChangeVote;
 
 type Apply<Action extends ModeratorAction> = (game: Game, action: Action, random: Random) => Game;
@@ -67,6 +69,7 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   cancelNomination,
   startVote,
   closeVote,
+  abortVote,
   changeVote,
 };
 

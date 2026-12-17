@@ -11,6 +11,7 @@
   import { nominationTexts } from "../table/nominationTexts";
   import { nominationPanelTexts as texts } from "./nominationPanelTexts";
   import type { Picking } from "./picking";
+  import { rememberedVotePace } from "./votePaceSetting";
 
   interface Props {
     game: Game;
@@ -56,7 +57,11 @@
   {/if}
   <div class="controls">
     {#if picking === undefined && current?.state === "entered"}
-      <button type="button" class="main" onclick={() => onact({ type: "startVote" })}>
+      <button
+        type="button"
+        class="main"
+        onclick={() => onact({ type: "startVote", pace: rememberedVotePace() })}
+      >
         {texts.startVote[language]}
       </button>
     {:else if picking === undefined && current?.state === "voting"}

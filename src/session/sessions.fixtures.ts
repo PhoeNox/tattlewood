@@ -4,7 +4,7 @@
 import { BrowserStorage } from "../browserStorage";
 import type { HostedRoom, JoinedRoom } from "../connection/room";
 import { gameStorage, type GameStorage } from "./gameStorage";
-import { openModeratorSession } from "./moderatorSession";
+import { openModeratorSession, type Clock } from "./moderatorSession";
 import { openPlayerSession } from "./playerSession";
 import { playerStorage, type PlayerStorage } from "./playerStorage";
 
@@ -24,8 +24,38 @@ export function emptyPlayerStorage(): PlayerStorage {
   return playerStorage(storage, "in-memory");
 }
 
-export function moderatorOf(room: HostedRoom, storage = emptyGameStorage()) {
-  return openModeratorSession(room, storage, () => 0, () => 0);
+/** Time passes only when the test says so. */
+export interface FakeClock extends Clock {
+  readonly advance: (milliseconds: number) => void;
+}
+
+export function fakeClock(): FakeClock {
+  let now = 0;
+  let waiting: { at: number; callback: () => void }[] = [];
+  return {
+    after: (milliseconds, callback) => {
+      const entry = { at: now + milliseconds, callback };
+      waiting.push(entry);
+      return () => {
+        waiting = waiting.filter((other) => other !== entry);
+      };
+    },
+    advance: (milliseconds) => {
+      const until = now + milliseconds;
+      for (;;) {
+        const due = waiting.filter((entry) => entry.at <= until).sort((a, b) => a.at - b.at)[0];
+        if (due === undefined) break;
+        waiting = waiting.filter((entry) => entry !== due);
+        now = due.at;
+        due.callback();
+      }
+      now = until;
+    },
+  };
+}
+
+export function moderatorOf(room: HostedRoom, storage = emptyGameStorage(), clock = fakeClock()) {
+  return openModeratorSession(room, storage, clock, () => 0);
 }
 
 export function playerOf(room: JoinedRoom, playerName: string, storage = emptyPlayerStorage()) {

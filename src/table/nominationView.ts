@@ -3,7 +3,7 @@
 
 import { raisedVotes, votesFor } from "./changeVote";
 import type { Game, SeatId } from "./game";
-import { currentNomination, type NominationState } from "./nomination";
+import { currentNomination, type Nomination, type NominationState } from "./nomination";
 import { votesNeeded } from "./voteStanding";
 
 /** The current nomination as everyone at the table sees it. */
@@ -16,6 +16,14 @@ export interface PublicNomination {
   readonly votes: number;
   /** Missing when the Rulebook asks for no minimum. */
   readonly needed?: number;
+  /** Only while a vote in turn runs. */
+  readonly pointer?: PublicPointer;
+}
+
+export interface PublicPointer {
+  /** Missing until it reaches the first Seat. */
+  readonly at?: SeatId;
+  readonly locked: readonly SeatId[];
 }
 
 export function publicNomination(game: Game): PublicNomination | undefined {
@@ -28,5 +36,12 @@ export function publicNomination(game: Game): PublicNomination | undefined {
     hands: raisedVotes(game, nomination).map((vote) => vote.seat),
     votes: votesFor(game, nomination),
     needed: votesNeeded(game, nomination),
+    pointer: publicPointer(nomination),
   };
+}
+
+function publicPointer({ state, pointer }: Nomination): PublicPointer | undefined {
+  if (state !== "voting" || pointer === undefined) return undefined;
+  const at = pointer.reached.at(-1);
+  return at === undefined ? { locked: pointer.reached } : { at, locked: pointer.reached };
 }

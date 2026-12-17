@@ -4,7 +4,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
-import { islandPair } from "../../content/testing/islandContent";
+import { islandPair, votingAllAtOnce } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
@@ -21,12 +21,13 @@ function votingGame(): Game {
     { id: "s2", playerName: "Ben" },
     { id: "s3", playerName: "Clara", life: "dead" as const },
   ];
+  const { rulebook, roleSet } = islandPair();
   const actions: ModeratorAction[] = [
-    { type: "chooseGame", ...islandPair() },
+    { type: "chooseGame", rulebook: votingAllAtOnce(rulebook), roleSet },
     { type: "showRoles" },
     { type: "nextPhase" },
     { type: "nominate", nominator: "s1", nominee: "s2" },
-    { type: "startVote" },
+    { type: "startVote", pace: 1000 },
   ];
   return actions.reduce(
     (game, action) => applyModeratorAction(game, action, Math.random),

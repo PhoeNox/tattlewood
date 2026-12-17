@@ -8,7 +8,7 @@
   import type { Rulebook } from "../../content/rulebook";
   import { textIn } from "../../content/text";
   import type { GameStorage } from "../../session/gameStorage";
-  import { openModeratorSession, type ArrivalId } from "../../session/moderatorSession";
+  import { openModeratorSession, systemClock, type ArrivalId } from "../../session/moderatorSession";
   import type { Seat, SeatId } from "../../table/game";
   import { lifeOf } from "../../table/life";
   import { markersOf } from "../../table/markers";
@@ -52,7 +52,7 @@
 
   const { room, storage, onleave = () => {} }: Props = $props();
 
-  const session = untrack(() => openModeratorSession(room, storage, Date.now, Math.random));
+  const session = untrack(() => openModeratorSession(room, storage, systemClock, Math.random));
   const { game, connectedSeats } = session;
 
   let selectedSeatId = $state<SeatId>();

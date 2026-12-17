@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import { islandPair } from "../content/testing/islandContent";
+import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import { emptyGame, type Game, type SeatId } from "./game";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
 import { applyPlayerAction } from "./playerAction";
@@ -11,14 +11,13 @@ import { nominationsToday, standing } from "./voteStanding";
 
 function dayOne(): Game {
   const { rulebook, roleSet } = islandPair();
-  const allAtOnce = { ...rulebook, voting: { ...rulebook.voting, order: "allAtOnce" as const } };
   const seats = ["Anna", "Ben", "Clara", "Dora", "Emil"].map((playerName, index) => ({
     id: `s${index + 1}`,
     playerName,
   }));
   return actions(
     { ...emptyGame, seats },
-    { type: "chooseGame", rulebook: allAtOnce, roleSet },
+    { type: "chooseGame", rulebook: votingAllAtOnce(rulebook), roleSet },
     { type: "showRoles" },
     { type: "nextPhase" },
   );
@@ -36,7 +35,7 @@ function hands(game: Game, raised: boolean, ...seats: SeatId[]): Game {
 }
 
 function nominated(game: Game, nominator: SeatId, nominee: SeatId): Game {
-  return actions(game, { type: "nominate", nominator, nominee }, { type: "startVote" });
+  return actions(game, { type: "nominate", nominator, nominee }, { type: "startVote", pace: 1000 });
 }
 
 test("Players raise and lower their hands until the Moderator closes the vote", () => {
@@ -51,7 +50,7 @@ test("Players raise and lower their hands until the Moderator closes the vote", 
     needed: 3,
   });
 
-  const voting = actions(tooEarly, { type: "startVote" });
+  const voting = actions(tooEarly, { type: "startVote", pace: 1000 });
   const raised = hands(voting, true, "s3", "s4", "s5");
   const changedMind = hands(raised, false, "s4");
   const closed = actions(changedMind, { type: "closeVote" });

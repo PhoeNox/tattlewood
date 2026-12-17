@@ -3,6 +3,7 @@
 
 import type { Game, SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
+import { startPointer, type Pointer } from "./pointer";
 
 /** Players raise and lower their hands only while it is "voting". */
 export type NominationState = "entered" | "voting" | "closed";
@@ -22,6 +23,8 @@ export interface Nomination {
   readonly nominee: SeatId;
   readonly state: NominationState;
   readonly votes: readonly Vote[];
+  /** Only in a vote in turn. */
+  readonly pointer?: Pointer;
   /** Set when the vote closes, so that a later death does not change its votes needed. */
   readonly livingAtClose?: number;
 }
@@ -36,7 +39,8 @@ export interface NominationRecord {
 
 export type Nominate = { type: "nominate"; nominator: SeatId; nominee: SeatId };
 export type CancelNomination = { type: "cancelNomination" };
-export type StartVote = { type: "startVote" };
+/** The pace is the Moderator's setting; only a vote in turn uses it. */
+export type StartVote = { type: "startVote"; pace: number };
 export type CloseVote = { type: "closeVote" };
 
 /** The latest nomination of the current day, whatever its state. */
@@ -58,8 +62,11 @@ export function cancelNomination(game: Game): Game {
   return { ...game, nominations: withoutOpen(game.nominations ?? []) };
 }
 
-export function startVote(game: Game): Game {
-  return changeCurrent(game, "entered", { state: "voting" });
+export function startVote(game: Game, { pace }: StartVote): Game {
+  const current = currentNomination(game);
+  const isInTurn = current !== undefined && game.rulebook?.voting.order === "inTurn";
+  const pointer = isInTurn ? startPointer(game, current, pace) : undefined;
+  return changeCurrent(game, "entered", { state: "voting", pointer });
 }
 
 /** Nobody dies by it; the Moderator enters every execution. */
@@ -78,7 +85,7 @@ export function withoutOpen(nominations: readonly Nomination[]): Nomination[] {
   return nominations.filter((nomination) => nomination.state === "closed");
 }
 
-function changeCurrent(game: Game, from: NominationState, change: Partial<Nomination>): Game {
+export function changeCurrent(game: Game, from: NominationState, change: Partial<Nomination>): Game {
   const current = currentNomination(game);
   if (current?.state !== from) return game;
   const nominations = game.nominations!.map((nomination) =>

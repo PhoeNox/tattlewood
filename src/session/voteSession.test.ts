@@ -4,7 +4,7 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom";
-import { islandPair } from "../content/testing/islandContent";
+import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import { moderatorOf, playerOf } from "./sessions.fixtures";
 
 function everythingDelivered(): Promise<void> {
@@ -18,12 +18,13 @@ test("each Player raises only their own hand, and everyone sees the hands and th
   await everythingDelivered();
   get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
   const [anna, ben, clara] = get(moderator.game).seats.map((seat) => seat.id);
-  moderator.act({ type: "chooseGame", ...islandPair() });
+  const { rulebook, roleSet } = islandPair();
+  moderator.act({ type: "chooseGame", rulebook: votingAllAtOnce(rulebook), roleSet });
   moderator.act({ type: "showRoles" });
   moderator.act({ type: "nextPhase" });
   moderator.act({ type: "changeLife", seat: clara, life: "dead" });
   moderator.act({ type: "nominate", nominator: anna, nominee: ben });
-  moderator.act({ type: "startVote" });
+  moderator.act({ type: "startVote", pace: 1000 });
   await everythingDelivered();
 
   players[1].act({ type: "raiseHand", raised: true });
