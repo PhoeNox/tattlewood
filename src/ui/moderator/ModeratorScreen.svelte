@@ -10,6 +10,7 @@
   import type { GameStorage } from "../../session/gameStorage";
   import { openModeratorSession, type ArrivalId } from "../../session/moderatorSession";
   import type { Seat, SeatId } from "../../table/game";
+  import { lifeOf } from "../../table/life";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { gameChoiceTexts } from "../gameChoice/gameChoiceTexts";
   import { nameOf } from "../table/nameOf";
@@ -23,6 +24,7 @@
   import InvitationPanel from "./InvitationPanel.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
   import NightOrderPanel from "./NightOrderPanel.svelte";
+  import PendingDeaths from "./PendingDeaths.svelte";
   import PhaseSwitch from "./PhaseSwitch.svelte";
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
@@ -70,6 +72,7 @@
       {#if $game.rolesDealtOut}
         <PhaseSwitch game={$game} onact={session.act} />
       {/if}
+      <PendingDeaths seats={$game.seats} onact={session.act} />
       {#if $game.rolesDealtOut && $game.phase?.kind === "night"}
         <NightOrderPanel game={$game} onact={session.act} />
       {/if}
@@ -111,6 +114,7 @@
           <SeatToken
             playerName={tableSeat.playerName}
             role={roleName(tableSeat.trueRole)}
+            life={lifeOf(tableSeat)}
             notes={notesOf(tableSeat)}
             faded={!$connectedSeats.has(tableSeat.id)}
             selected={tableSeat.id === selectedSeatId}

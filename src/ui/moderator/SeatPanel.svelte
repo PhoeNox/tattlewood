@@ -6,6 +6,7 @@
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentLanguage } from "../currentLanguage.svelte";
   import SeatIdentity from "./SeatIdentity.svelte";
+  import SeatLife from "./SeatLife.svelte";
   import { seatPanelTexts as texts } from "./seatPanelTexts";
 
   interface Props {
@@ -38,6 +39,7 @@
         {texts.moveClockwise[currentLanguage.value]}
       </button>
     </div>
+    <SeatLife {seat} {onact} />
     {#if game.rulebook && game.roleSet}
       <SeatIdentity
         {seat}

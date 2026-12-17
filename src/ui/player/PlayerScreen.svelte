@@ -88,9 +88,10 @@
           <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
         {/if}
       {/snippet}
-      {#snippet seat({ id, playerName }: PublicSeat)}
+      {#snippet seat({ id, playerName, alive }: PublicSeat)}
         <SeatToken
           {playerName}
+          life={alive ? "alive" : "dead"}
           role={discOf(id)}
           notes={linesOf(id)}
           selected={id === (selectedSeat?.id ?? view.ownSeat)}

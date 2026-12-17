@@ -2,10 +2,16 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { Life } from "../../table/life";
+  import { currentLanguage } from "../currentLanguage.svelte";
+  import { lifeTexts } from "./lifeTexts";
+
   interface Props {
     playerName: string;
     /** The name of a Role, shown on the disc. */
     role?: string;
+    /** A Pending Death is passed only to the Moderator's table. */
+    life?: Life;
     /** Short lines under the name, such as "you". */
     notes?: readonly string[];
     faded?: boolean;
@@ -13,14 +19,24 @@
     onselect?: () => void;
   }
 
-  const { playerName, role, notes = [], faded = false, selected = false, onselect }: Props = $props();
+  const {
+    playerName, role, life = "alive", notes = [], faded = false, selected = false, onselect,
+  }: Props = $props();
 </script>
 
 {#snippet token()}
-  <span class="disc" class:faded>
+  <span
+    class="disc"
+    class:faded
+    class:pending-death={life === "pendingDeath"}
+    class:dead={life === "dead"}
+  >
     {#if role}<span class="role">{role}</span>{/if}
   </span>
-  <span class="name">{playerName}</span>
+  <span class="name" class:dead={life === "dead"}>{playerName}</span>
+  {#if life !== "alive"}
+    <span class="life">{lifeTexts[life][currentLanguage.value]}</span>
+  {/if}
   {#each notes as note (note)}
     <span class="note">{note}</span>
   {/each}
@@ -72,6 +88,31 @@
   .disc.faded {
     border-style: dashed;
     background: none;
+  }
+
+  /* after .faded, so that an absent Player's death still shows */
+  .disc.pending-death {
+    border: 4px solid var(--death);
+    outline: 2px dotted var(--death);
+    outline-offset: 2px;
+  }
+
+  .disc.dead {
+    background: var(--fallen);
+  }
+
+  .name.dead {
+    text-decoration: line-through;
+  }
+
+  /* Told in words to assistive technology only, because a line more would not fit at 15 Seats. */
+  .life {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   button.seat:hover .disc {
