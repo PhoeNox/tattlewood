@@ -12,9 +12,13 @@
     seats: readonly TableSeat[];
     seat: Snippet<[TableSeat]>;
     centre: Snippet;
+    /** The Seat the pointer of a vote in turn points at. */
+    pointer?: SeatId;
   }
 
-  const { seats, seat, centre }: Props = $props();
+  const { seats, seat, centre, pointer }: Props = $props();
+
+  const pointerIndex = $derived(seats.findIndex((other) => other.id === pointer));
 
   /** A little above the middle, because names hang below their Seat. */
   function placeOf(index: number): string {
@@ -47,6 +51,13 @@
 </script>
 
 <div class="table" style:--seats={Math.max(seats.length, 2)}>
+  {#if pointerIndex >= 0}
+    <div
+      class="pointer"
+      aria-hidden="true"
+      style:rotate="{-90 + (pointerIndex * 360) / seats.length}deg"
+    ></div>
+  {/if}
   <div class="centre">{@render centre()}</div>
   <ol aria-label={texts.seats[currentLanguage.value]}>
     {#each seats as tableSeat, index (tableSeat.id)}
@@ -73,6 +84,28 @@
     place-content: center;
     gap: 6px;
     text-align: center;
+  }
+
+  /* From the edge of the centre towards the Seat, so that it covers neither text nor disc. */
+  .pointer {
+    position: absolute;
+    top: 47%;
+    left: 50%;
+    width: 31%;
+    height: 16px;
+    margin-top: -8px;
+    transform-origin: 0 50%;
+    pointer-events: none;
+  }
+
+  .pointer::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    width: 40%;
+    height: 100%;
+    background: var(--lantern);
+    clip-path: polygon(0 30%, 75% 30%, 75% 0, 100% 50%, 75% 100%, 75% 70%, 0 70%);
   }
 
   ol {

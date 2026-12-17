@@ -15,6 +15,15 @@ export const nominationPanelTexts = {
   cancel: { de: "Nominierung abbrechen", en: "Cancel the nomination" },
   startVote: { de: "Abstimmung starten", en: "Start the vote" },
   closeVote: { de: "Abstimmung schließen", en: "Close the vote" },
+  endPointer: { de: "Zeiger vorzeitig beenden", en: "End the pointer early" },
+  pointerRuns: {
+    de: "Der Zeiger läuft und lässt sich nicht anhalten. Sein Tempo stellst du in den Einstellungen ein.",
+    en: "The pointer is running and cannot be paused. Its pace is set in the settings.",
+  },
+  aborted: {
+    de: "Abstimmung abgebrochen, sie zählt nicht. Starte sie neu oder brich die Nominierung ab.",
+    en: "The vote was aborted and did not count. Start it again or cancel the nomination.",
+  },
   changeVotes: {
     de: "Stimmen änderst du beim jeweiligen Platz.",
     en: "Change a vote at its Seat.",

@@ -27,4 +27,21 @@ export const nominationTexts = {
   raiseHand: { de: "Hand heben", en: "Raise hand" },
   lowerHand: { de: "Hand senken", en: "Lower hand" },
   cannotVote: { de: "Du stimmst nicht mit ab.", en: "You do not vote." },
+  standsRaised: {
+    de: "Deine Stimme steht: Hand gehoben.",
+    en: "Your vote stands: hand raised.",
+  },
+  standsLowered: {
+    de: "Deine Stimme steht: Hand nicht gehoben.",
+    en: "Your vote stands: hand not raised.",
+  },
+  pointer: { de: "Zeiger", en: "Pointer" },
+  pointerAt: {
+    de: (seat: string) => `Zeiger bei ${seat}`,
+    en: (seat: string) => `Pointer at ${seat}`,
+  },
+  pointerStarts: {
+    de: (nominee: string) => `Der Zeiger beginnt beim Platz nach ${nominee}.`,
+    en: (nominee: string) => `The pointer starts at the Seat after ${nominee}.`,
+  },
 } satisfies Texts;

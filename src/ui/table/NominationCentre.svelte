@@ -38,6 +38,13 @@
   {#if nomination.state !== "voting"}
     <p>{texts[nomination.state][language]}</p>
   {/if}
+  <p role="status" aria-label={texts.pointer[language]}>
+    {#if nomination.pointer?.at !== undefined}
+      <strong>{texts.pointerAt[language](playerName(nomination.pointer.at))}</strong>
+    {:else if nomination.pointer !== undefined}
+      {texts.pointerStarts[language](nominee)}
+    {/if}
+  </p>
 </div>
 {@render children?.()}
 

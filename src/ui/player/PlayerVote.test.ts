@@ -9,6 +9,7 @@ import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
 import { viewFor } from "../../table/playerView";
+import { movePointer } from "../../table/pointer";
 import { noNotes } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
 import PlayerScreen from "./PlayerScreen.svelte";
@@ -66,4 +67,42 @@ test("a dead Player gets no hand to raise", () => {
 
   expect(screen.queryByRole("button", { name: "Raise hand" })).toBeNull();
   expect(screen.getByText("You do not vote.")).toBeVisible();
+});
+
+test("a double click raises the hand only once", async () => {
+  const user = userEvent.setup();
+  const acted: PlayerAction[] = [];
+  const onact = (action: PlayerAction) => acted.push(action);
+  const props = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact };
+  render(PlayerScreen, { view: viewFor(votingGame(), "s1"), ...props });
+
+  await user.dblClick(screen.getByRole("button", { name: "Raise hand" }));
+
+  expect(acted).toEqual([{ type: "raiseHand", raised: true }]);
+});
+
+test("in a vote in turn a Player sees where the pointer is and that their vote stands", () => {
+  const seats = ["Anna", "Ben", "Clara"].map((playerName, index) => ({
+    id: `s${index + 1}`,
+    playerName,
+  }));
+  const actions: ModeratorAction[] = [
+    { type: "chooseGame", ...islandPair() },
+    { type: "showRoles" },
+    { type: "nextPhase" },
+    { type: "nominate", nominator: "s2", nominee: "s3" },
+    { type: "startVote", pace: 1000 },
+  ];
+  const voting = actions.reduce(
+    (game, action) => applyModeratorAction(game, action, Math.random),
+    { ...emptyGame, seats } as Game,
+  );
+  const raised = applyPlayerAction(voting, "s1", { type: "raiseHand", raised: true });
+  const props = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact: () => {} };
+
+  render(PlayerScreen, { view: viewFor(movePointer(raised), "s1"), ...props });
+
+  expect(screen.getByRole("status", { name: "Pointer" })).toHaveTextContent("Pointer at Anna");
+  expect(screen.queryByRole("button", { name: "Lower hand" })).toBeNull();
+  expect(screen.getByText("Your vote stands: hand raised.")).toBeVisible();
 });

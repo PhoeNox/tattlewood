@@ -9,13 +9,17 @@
   interface Props {
     raised: boolean;
     canVote: boolean;
+    /** Reached by the pointer of a vote in turn. */
+    locked: boolean;
     onact: (action: PlayerAction) => void;
   }
 
-  const { raised, canVote, onact }: Props = $props();
+  const { raised, canVote, locked, onact }: Props = $props();
 </script>
 
-{#if canVote}
+{#if canVote && locked}
+  <p>{texts[raised ? "standsRaised" : "standsLowered"][currentLanguage.value]}</p>
+{:else if canVote}
   <button
     type="button"
     class="main"

@@ -43,6 +43,7 @@
   import SeatHandOver from "./SeatHandOver.svelte";
   import SeatPanel from "./SeatPanel.svelte";
   import TurnRelaySettings from "./TurnRelaySettings.svelte";
+  import VotePaceSettings from "./VotePaceSettings.svelte";
 
   interface Props {
     room: HostedRoom;
@@ -145,11 +146,12 @@
       {#if $game.rulebook && $game.rolesDealtOut}
         <GameEnd game={$game} rulebook={$game.rulebook} onact={session.act} />
       {/if}
+      <VotePaceSettings />
       <TurnRelaySettings />
       <LeaveRoom onleave={leave} />
     {/snippet}
     {#snippet table()}
-      <TableCircle seats={$game.seats}>
+      <TableCircle seats={$game.seats} pointer={nomination?.pointer?.at}>
         {#snippet centre()}
           {#if $game.rulebook && $game.winner !== undefined}
             <WinnerLine teams={$game.rulebook.teams} winner={$game.winner} />

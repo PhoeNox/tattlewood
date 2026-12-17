@@ -7,6 +7,7 @@
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentNomination } from "../../table/nomination";
   import { nominationsToday, standing, todaysNominations } from "../../table/voteStanding";
+  import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts } from "../table/nominationTexts";
   import { nominationPanelTexts as texts } from "./nominationPanelTexts";
@@ -29,6 +30,17 @@
   const leading = $derived(standing(game));
   const counts = $derived(nominationsToday(game));
   const limits = $derived(game.rulebook?.voting.nominationsPerDay);
+  const isPointerRunning = $derived(current?.state === "voting" && current.pointer !== undefined);
+  let isAborted = $state(false);
+
+  const startVote = ignoringRepeats(() => {
+    isAborted = false;
+    onact({ type: "startVote", pace: rememberedVotePace() });
+  });
+  const endPointer = ignoringRepeats(() => {
+    isAborted = true;
+    onact({ type: "abortVote" });
+  });
 
   function playerName(seat: SeatId): string {
     return game.seats.find((other) => other.id === seat)?.playerName ?? "";
@@ -39,7 +51,13 @@
     return entries.length === 0 ? texts.nobody[language] : entries.join(", ");
   }
 
+  function enter() {
+    isAborted = false;
+    onpick({});
+  }
+
   function cancel() {
+    isAborted = false;
     onpick(undefined);
     if (isOpen) onact({ type: "cancelNomination" });
   }
@@ -57,24 +75,25 @@
   {/if}
   <div class="controls">
     {#if picking === undefined && current?.state === "entered"}
-      <button
-        type="button"
-        class="main"
-        onclick={() => onact({ type: "startVote", pace: rememberedVotePace() })}
-      >
-        {texts.startVote[language]}
-      </button>
+      <button type="button" class="main" onclick={startVote}>{texts.startVote[language]}</button>
+    {:else if picking === undefined && isPointerRunning}
+      <button type="button" class="main" onclick={endPointer}>{texts.endPointer[language]}</button>
     {:else if picking === undefined && current?.state === "voting"}
       <button type="button" class="main" onclick={() => onact({ type: "closeVote" })}>
         {texts.closeVote[language]}
       </button>
     {:else if picking === undefined}
-      <button type="button" class="main" onclick={() => onpick({})}>{texts.enter[language]}</button>
+      <button type="button" class="main" onclick={enter}>{texts.enter[language]}</button>
     {/if}
     {#if picking !== undefined || isOpen}
       <button type="button" onclick={cancel}>{texts.cancel[language]}</button>
     {/if}
   </div>
+  {#if isPointerRunning}
+    <p class="soft">{texts.pointerRuns[language]}</p>
+  {:else if isAborted && current?.state === "entered"}
+    <p>{texts.aborted[language]}</p>
+  {/if}
   {#if isOpen}
     <p class="soft">{texts.changeVotes[language]}</p>
   {/if}

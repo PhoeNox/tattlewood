@@ -7,6 +7,7 @@
   import type { PlayerAction } from "../../table/playerAction";
   import type { PlayerView, PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
+  import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nameOf } from "../table/nameOf";
   import NominationCentre from "../table/NominationCentre.svelte";
@@ -72,72 +73,75 @@
 </script>
 
 <PhaseGround phase={view.rolesShown ? view.phase : undefined} />
-<TableLayout>
-  {#snippet left()}
-    {#if moderatorAway}
-      <ModeratorAway />
-    {/if}
-    {#if view.roleSet && view.rolesShown}
-      <OwnRole
-        roleSet={view.roleSet}
-        believedRole={view.believedRole}
-        believedTeam={view.believedTeam}
-      />
-    {:else}
-      <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} />
-    {/if}
-    {#if view.snapshot}
-      <PlayerSnapshot snapshot={view.snapshot} />
-    {/if}
-    {#if view.seats.length > 1}
-      <SeatNotes seat={selectedSeat} roleSet={view.roleSet} {notes} {onnote} />
-    {/if}
-  {/snippet}
-  {#snippet table()}
-    <TableCircle seats={view.seats}>
-      {#snippet centre()}
-        {#if view.winner !== undefined}
-          <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
-        {:else if view.nomination}
-          {@const nomination = view.nomination}
-          <NominationCentre {nomination} seats={view.seats}>
-            {#if nomination.state === "voting"}
-              <HandButton
-                raised={nomination.hands.includes(view.ownSeat)}
-                canVote={ownSeat?.alive ?? false}
-                {onact}
-              />
-            {/if}
-          </NominationCentre>
-        {:else if !view.rolesShown}
-          <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
-        {:else if view.phase}
-          <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
-        {/if}
-        {#if view.roleSet && view.nomination === undefined}
-          <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
-        {/if}
-      {/snippet}
-      {#snippet seat({ id, playerName, alive }: PublicSeat)}
-        {@const token = tokenOf(id)}
-        <SeatToken
-          {playerName}
-          life={alive ? "alive" : "dead"}
-          role={token.role}
-          notes={token.notes}
-          hand={view.nomination?.hands.includes(id)}
-          selected={id === (selectedSeat?.id ?? view.ownSeat)}
-          onselect={() => (selectedSeatId = id)}
+<div {@attach droppingDoubleClicks}>
+  <TableLayout>
+    {#snippet left()}
+      {#if moderatorAway}
+        <ModeratorAway />
+      {/if}
+      {#if view.roleSet && view.rolesShown}
+        <OwnRole
+          roleSet={view.roleSet}
+          believedRole={view.believedRole}
+          believedTeam={view.believedTeam}
         />
-      {/snippet}
-    </TableCircle>
-  {/snippet}
-  {#snippet right()}
-    {#if view.roleSet}
-      <RoleList roleSet={view.roleSet} />
-    {/if}
-  {/snippet}
-</TableLayout>
+      {:else}
+        <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} />
+      {/if}
+      {#if view.snapshot}
+        <PlayerSnapshot snapshot={view.snapshot} />
+      {/if}
+      {#if view.seats.length > 1}
+        <SeatNotes seat={selectedSeat} roleSet={view.roleSet} {notes} {onnote} />
+      {/if}
+    {/snippet}
+    {#snippet table()}
+      <TableCircle seats={view.seats} pointer={view.nomination?.pointer?.at}>
+        {#snippet centre()}
+          {#if view.winner !== undefined}
+            <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
+          {:else if view.nomination}
+            {@const nomination = view.nomination}
+            <NominationCentre {nomination} seats={view.seats}>
+              {#if nomination.state === "voting"}
+                <HandButton
+                  raised={nomination.hands.includes(view.ownSeat)}
+                  locked={nomination.pointer?.locked.includes(view.ownSeat) ?? false}
+                  canVote={ownSeat?.alive ?? false}
+                  {onact}
+                />
+              {/if}
+            </NominationCentre>
+          {:else if !view.rolesShown}
+            <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
+          {:else if view.phase}
+            <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
+          {/if}
+          {#if view.roleSet && view.nomination === undefined}
+            <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
+          {/if}
+        {/snippet}
+        {#snippet seat({ id, playerName, alive }: PublicSeat)}
+          {@const token = tokenOf(id)}
+          <SeatToken
+            {playerName}
+            life={alive ? "alive" : "dead"}
+            role={token.role}
+            notes={token.notes}
+            hand={view.nomination?.hands.includes(id)}
+            selected={id === (selectedSeat?.id ?? view.ownSeat)}
+            onselect={() => (selectedSeatId = id)}
+          />
+        {/snippet}
+      </TableCircle>
+    {/snippet}
+    {#snippet right()}
+      {#if view.roleSet}
+        <RoleList roleSet={view.roleSet} />
+      {/if}
+    {/snippet}
+  </TableLayout>
+</div>
 
 <style>
   h2 {
