@@ -6,6 +6,7 @@ import type { Rulebook } from "../content/rulebook";
 import type { Game } from "./game";
 import { noIdentity } from "./identity";
 import { noMarkers } from "./markers";
+import { noSnapshot } from "./snapshot";
 import { firstPhase } from "./phase";
 
 /** The pair a game is played with; the Game keeps it, so that a later import changes nothing. */
@@ -18,7 +19,7 @@ export type ChooseGame = { type: "chooseGame"; rulebook: Rulebook; roleSet: Role
 
 /** Clears every Role and Team, because the Role Set they came from may be gone. */
 export function chooseGame(game: Game, { rulebook, roleSet }: ChooseGame): Game {
-  const seats = game.seats.map((seat) => ({ ...seat, ...noIdentity, ...noMarkers }));
+  const seats = game.seats.map((seat) => ({ ...seat, ...noIdentity, ...noMarkers, ...noSnapshot }));
   const content = structuredClone({ rulebook, roleSet });
   const phase = firstPhase(rulebook);
   return { ...game, ...content, ...phase, seats, rolesDealtOut: false, everythingRevealed: false };

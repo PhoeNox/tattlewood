@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, Seat, SeatId } from "./game";
+import { noSnapshot } from "./snapshot";
 
 export type MoveSeat = {
   type: "moveSeat";
@@ -15,9 +16,11 @@ export function seatPlayer(game: Game, seat: Seat): Game {
   return { ...game, seats: [...game.seats, seat] };
 }
 
-/** Everything but the name belongs to the Seat and stays with it. */
+/** Everything but the name and the Snapshot belongs to the Seat and stays with it. */
 export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
-  const seats = game.seats.map((other) => (other.id === seat ? { ...other, playerName } : other));
+  const seats = game.seats.map((other) =>
+    other.id === seat ? { ...other, ...noSnapshot, playerName } : other,
+  );
   return { ...game, seats };
 }
 

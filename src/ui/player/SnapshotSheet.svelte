@@ -1,0 +1,131 @@
+<!-- SPDX-FileCopyrightText: 2026 Thomas Eggerling -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+<script lang="ts">
+  import { textIn, type Text } from "../../content/text";
+  import type { Snapshot } from "../../table/snapshot";
+  import { currentLanguage } from "../currentLanguage.svelte";
+  import { lifeTexts } from "../table/lifeTexts";
+  import { snapshotMoment } from "../table/snapshotMoment";
+  import { tableTexts } from "../table/tableTexts";
+  import { snapshotTexts as texts } from "./snapshotTexts";
+
+  interface Props {
+    snapshot: Snapshot;
+    onclose: () => void;
+  }
+
+  const { snapshot, onclose }: Props = $props();
+  const headingId = $props.id();
+
+  let closeButton = $state<HTMLButtonElement>();
+
+  $effect(() => closeButton?.focus());
+
+  /** The true value, followed by the believed one where it differs. */
+  function withBelief(value: Text | undefined, believed: Text | undefined): string {
+    const name = value === undefined ? "" : textIn(value, currentLanguage.value);
+    if (believed === undefined) return name;
+    const belief = tableTexts.believes[currentLanguage.value](textIn(believed, currentLanguage.value));
+    return name === "" ? belief : `${name}, ${belief}`;
+  }
+
+  function closeOnEscape(event: KeyboardEvent) {
+    if (event.key === "Escape") onclose();
+  }
+</script>
+
+<dialog open aria-labelledby={headingId} onkeydown={closeOnEscape}>
+  <header>
+    <h2 id={headingId}>{texts.title[currentLanguage.value]}</h2>
+    <button type="button" bind:this={closeButton} onclick={onclose}>
+      {texts.close[currentLanguage.value]}
+    </button>
+  </header>
+  <p class="soft">
+    {texts.madeAt[currentLanguage.value](snapshotMoment(snapshot, currentLanguage.value))}
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{texts.name[currentLanguage.value]}</th>
+        <th scope="col">{texts.role[currentLanguage.value]}</th>
+        <th scope="col">{texts.team[currentLanguage.value]}</th>
+        <th scope="col">{texts.life[currentLanguage.value]}</th>
+        <th scope="col">{texts.markers[currentLanguage.value]}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {#each snapshot.seats as seat, index (index)}
+        <tr class:dead={seat.life === "dead"} class:pending-death={seat.life === "pendingDeath"}>
+          <th scope="row">{seat.playerName}</th>
+          <td>{withBelief(seat.trueRole, seat.believedRole)}</td>
+          <td>{withBelief(seat.team, seat.believedTeam)}</td>
+          <td class="life">
+            {(seat.life === "alive" ? texts.alive : lifeTexts[seat.life])[currentLanguage.value]}
+          </td>
+          <td>{seat.markers.map((marker) => textIn(marker, currentLanguage.value)).join(", ")}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+</dialog>
+
+<style>
+  dialog {
+    position: fixed;
+    inset: 5vh 0;
+    z-index: 20;
+    width: min(960px, 90vw);
+    max-height: 90vh;
+    margin: 0 auto;
+    padding: 22px 26px;
+    border: 3px solid var(--lantern);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--ink);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  p {
+    margin-top: 4px;
+  }
+
+  table {
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 6px;
+    border-top: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  thead th {
+    border-top: 0;
+    color: var(--soft);
+    font-weight: 500;
+  }
+
+  .dead th {
+    text-decoration: line-through;
+  }
+
+  .pending-death .life {
+    color: var(--death);
+    font-weight: 700;
+  }
+</style>

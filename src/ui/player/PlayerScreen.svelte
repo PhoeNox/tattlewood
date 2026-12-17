@@ -19,6 +19,7 @@
   import OwnRole from "./OwnRole.svelte";
   import OwnSeatPanel from "./OwnSeatPanel.svelte";
   import { playerScreenTexts as texts } from "./playerScreenTexts";
+  import PlayerSnapshot from "./PlayerSnapshot.svelte";
   import RoleList from "./RoleList.svelte";
   import SeatNotes from "./SeatNotes.svelte";
   import { seatNotesTexts } from "./seatNotesTexts";
@@ -80,6 +81,9 @@
       />
     {:else}
       <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} />
+    {/if}
+    {#if view.snapshot}
+      <PlayerSnapshot snapshot={view.snapshot} />
     {/if}
     {#if view.seats.length > 1}
       <SeatNotes seat={selectedSeat} roleSet={view.roleSet} {notes} {onnote} />

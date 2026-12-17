@@ -7,10 +7,11 @@ import type { SeatIdentity } from "./identity";
 import type { SeatLife } from "./life";
 import type { SeatMarkers } from "./markers";
 import type { PhaseState } from "./phase";
+import type { SeatSnapshot } from "./snapshot";
 
 export type SeatId = string;
 
-export interface Seat extends SeatIdentity, SeatLife, SeatMarkers {
+export interface Seat extends SeatIdentity, SeatLife, SeatMarkers, SeatSnapshot {
   readonly id: SeatId;
   readonly playerName: string;
 }

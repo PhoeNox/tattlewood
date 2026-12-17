@@ -15,6 +15,7 @@ import type { Random } from "./random";
 import { revealEverything, type RevealEverything } from "./revealEverything";
 import { deleteSeat, moveSeat, type DeleteSeat, type MoveSeat } from "./seats";
 import { showRoles, type ShowRoles } from "./showRoles";
+import { sendSnapshot, type SendSnapshot } from "./snapshot";
 
 export type ModeratorAction =
   | MoveSeat
@@ -26,6 +27,7 @@ export type ModeratorAction =
   | NextPhase
   | TickNightEntry
   | ChangeLife
+  | SendSnapshot
   | ChooseWinner
   | RevealEverything
   | NewGame
@@ -45,6 +47,7 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   nextPhase,
   tickNightEntry,
   changeLife,
+  sendSnapshot,
   chooseWinner,
   revealEverything,
   newGame,

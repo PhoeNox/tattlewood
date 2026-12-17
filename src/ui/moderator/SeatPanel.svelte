@@ -8,6 +8,7 @@
   import SeatIdentity from "./SeatIdentity.svelte";
   import SeatLife from "./SeatLife.svelte";
   import SeatMarkers from "./SeatMarkers.svelte";
+  import SeatSnapshot from "./SeatSnapshot.svelte";
   import { seatPanelTexts as texts } from "./seatPanelTexts";
 
   interface Props {
@@ -51,6 +52,7 @@
         {onact}
       />
     {/if}
+    {#key seat.id}<SeatSnapshot {seat} {onact} />{/key}
     <p class="soft">{texts.deleteAdvice[currentLanguage.value]}</p>
     <button type="button" onclick={() => onact({ type: "deleteSeat", seat: seat.id })}>
       {texts.deleteSeat[currentLanguage.value]}
