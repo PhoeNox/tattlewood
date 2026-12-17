@@ -92,6 +92,15 @@ export function isEndOfStoredEvents(text: string): boolean {
   return Array.isArray(message) && message[0] === "EOSE";
 }
 
+/** Whether a relay took a published event, as it answers each one; undefined for other messages. */
+export function acceptanceIn(text: string): boolean | undefined {
+  const message = parseJson(text);
+  if (!Array.isArray(message) || message[0] !== "OK" || typeof message[2] !== "boolean") {
+    return undefined;
+  }
+  return message[2];
+}
+
 function isNostrEvent(value: unknown): value is NostrEvent {
   return (
     isRecord(value)

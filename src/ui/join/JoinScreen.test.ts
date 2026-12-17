@@ -54,12 +54,20 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
 });
 
-test("a Player is told when the Moderator cannot be reached", async () => {
+test.each([
+  { reason: "relaysUnreachable", told: /cannot reach any of the relays/, advice: /clock/ },
+  { reason: "moderatorSilent", told: /Moderator does not answer/, advice: /Room is still open/ },
+  { reason: "directConnectionFailed", told: /direct connection/, advice: /TURN relay/ },
+] as const)("a Player is told when $reason and what to do", async ({ reason, told, advice }) => {
   const joined = inMemoryRoom().join();
-  const connect = vi.fn(joined.connect).mockRejectedValueOnce(new ConnectionFailed());
+  const failure = new ConnectionFailed(reason);
+  const connect = vi.fn(joined.connect).mockRejectedValueOnce(failure);
   render(JoinScreen, { openRoom: () => ({ ...joined, connect }) });
 
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
 
-  expect(await screen.findByText(/keeps trying/)).toBeVisible();
+  const status = await screen.findByRole("status");
+  await vi.waitFor(() => expect(status).toHaveTextContent(told));
+  expect(status).toHaveTextContent(advice);
+  expect(status).toHaveTextContent(/keeps trying/);
 });

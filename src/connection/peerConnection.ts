@@ -3,8 +3,9 @@
 
 import { inbox } from "./inbox";
 import { ConnectionFailed, type PeerLink } from "./room";
+import type { TurnRelay } from "./turnRelay";
 
-export type CreateConnection = () => RTCPeerConnection;
+export type CreateConnection = (turnRelay?: TurnRelay) => RTCPeerConnection;
 
 export interface OfferingConnection {
   readonly offer: string;
@@ -30,16 +31,22 @@ export const GATHERING_LIMIT_MS = 5_000;
 
 const CHANNEL_LABEL = "tattlewood";
 
-export function createBrowserConnection(): RTCPeerConnection {
-  return new RTCPeerConnection({
-    iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }],
-  });
+export function createBrowserConnection(turnRelay?: TurnRelay): RTCPeerConnection {
+  const iceServers: RTCIceServer[] = [
+    { urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] },
+  ];
+  if (turnRelay !== undefined) {
+    const { url, username, credential } = turnRelay;
+    iceServers.push({ urls: url, username, credential });
+  }
+  return new RTCPeerConnection({ iceServers });
 }
 
 export async function offerPeerConnection(
   createConnection: CreateConnection,
+  turnRelay?: TurnRelay,
 ): Promise<OfferingConnection> {
-  const connection = createConnection();
+  const connection = createdOrFailed(createConnection, turnRelay);
   const closer = closerFor(connection);
   const channel = connection.createDataChannel(CHANNEL_LABEL);
   const opened = openedOrFailed(openLink(channel, closer), closer);
@@ -57,10 +64,11 @@ export async function offerPeerConnection(
 export async function answerPeerConnection(
   offer: string,
   createConnection: CreateConnection,
+  turnRelay?: TurnRelay,
 ): Promise<AnsweringConnection> {
   let connection: RTCPeerConnection | undefined;
   try {
-    connection = createConnection();
+    connection = createConnection(turnRelay);
     const closer = closerFor(connection);
     const link = incomingChannel(connection).then((channel) => openLink(channel, closer));
     const opened = openedOrFailed(link, closer);
@@ -69,7 +77,17 @@ export async function answerPeerConnection(
     return { answer, opened, close: closer.close };
   } catch (cause) {
     connection?.close();
-    throw new ConnectionFailed("the offer cannot be answered", { cause });
+    throw new ConnectionFailed("directConnectionFailed", { cause });
+  }
+}
+
+function createdOrFailed(
+  createConnection: CreateConnection, turnRelay?: TurnRelay,
+): RTCPeerConnection {
+  try {
+    return createConnection(turnRelay);
+  } catch (cause) {
+    throw new ConnectionFailed("directConnectionFailed", { cause });
   }
 }
 
@@ -124,7 +142,7 @@ function incomingChannel(connection: RTCPeerConnection): Promise<RTCDataChannel>
 
 function openedOrFailed(link: Promise<PeerLink>, closer: Closer): Promise<PeerLink> {
   const failed = closer.closed.then(() => {
-    throw new ConnectionFailed("the direct connection did not open");
+    throw new ConnectionFailed("directConnectionFailed");
   });
   const opened = Promise.race([link, failed]);
   opened.catch(() => {});

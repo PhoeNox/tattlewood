@@ -26,9 +26,21 @@ export const joinScreenTexts = {
     de: "Die Spielleitung hat deinen Platz entfernt. Du bekommst nichts mehr vom Tisch, bis du die Einladung neu öffnest.",
     en: "The Moderator has removed your Seat. You receive nothing more from the table until you open the Invitation again.",
   },
-  unreachable: {
-    de: "Die Spielleitung ist gerade nicht erreichbar. Tattlewood versucht es weiter, solange diese Seite offen ist.",
-    en: "The Moderator cannot be reached right now. Tattlewood keeps trying while this page is open.",
+  relaysUnreachable: {
+    de: "Tattlewood erreicht keines der Relays, über die die Verbindung aufgebaut wird. Prüfe deine Internetverbindung und ob die Uhr deines Computers richtig geht, denn Relays weisen Nachrichten mit falscher Zeit ab. Manche Netze sperren Relays auch: Versuche es dann in einem anderen.",
+    en: "Tattlewood cannot reach any of the relays that set up the connection. Check your internet connection and that your computer’s clock is right, because relays refuse messages with a wrong time. Some networks block relays, too: then try another one.",
+  },
+  moderatorSilent: {
+    de: "Die Spielleitung antwortet nicht. Frag sie, ob ihr Raum noch offen ist und ob du ihre aktuelle Einladung hast.",
+    en: "The Moderator does not answer. Ask them whether their Room is still open and whether you have their current Invitation.",
+  },
+  directConnectionFailed: {
+    de: "Die direkte Verbindung zur Spielleitung kommt nicht zustande; vermutlich sperrt eine Firewall oder der Browser sie. Versuche es in einem anderen Netz oder Browser, oder bitte die Spielleitung, ein TURN-Relay einzutragen.",
+    en: "The direct connection to the Moderator does not open; a firewall or the browser probably blocks it. Try another network or browser, or ask the Moderator to enter a TURN relay.",
+  },
+  keepsTrying: {
+    de: "Tattlewood versucht es weiter, solange diese Seite offen ist.",
+    en: "Tattlewood keeps trying while this page is open.",
   },
   damagedHeading: {
     de: "Diese Einladung ist unvollständig",

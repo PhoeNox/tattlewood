@@ -10,6 +10,7 @@
   import JoinScreen from "./join/JoinScreen.svelte";
   import LanguageSwitch from "./LanguageSwitch.svelte";
   import ModeratorScreen from "./moderator/ModeratorScreen.svelte";
+  import { rememberedTurnRelay } from "./moderator/turnRelaySetting";
   import StartScreen from "./start/StartScreen.svelte";
   import StorageNotice from "./StorageNotice.svelte";
 
@@ -21,7 +22,7 @@
 
   function openRoom() {
     const identity = createRoomIdentity();
-    hostedRoom = hostRoom(identity, location.href);
+    hostedRoom = hostRoom(identity, location.href, rememberedTurnRelay);
   }
 
   function followAddress() {

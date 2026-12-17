@@ -20,6 +20,8 @@ export interface FakeRelays {
   readonly stored: NostrEvent[];
   /** From now on the relay accepts messages but answers nothing. */
   readonly goSilent: (url: string) => void;
+  /** From now on the relay refuses every event, as relays do with events from a wrong clock. */
+  readonly refuse: (url: string) => void;
   readonly goDown: (url: string) => void;
   readonly comeUp: (url: string) => void;
   /** Passes an event on as if a client had published it. */
@@ -33,6 +35,7 @@ export function fakeRelays(): FakeRelays {
   const down = new Set<string>();
   const published: { url: string; event: NostrEvent }[] = [];
   const silent = new Set<string>();
+  const refusing = new Set<string>();
   const stored: NostrEvent[] = [];
 
   function sendTo(client: Client, message: unknown[]) {
@@ -59,7 +62,14 @@ export function fakeRelays(): FakeRelays {
       return;
     }
     const event = message[1];
+    if (refusing.has(client.url)) {
+      sendTo(client, ["OK", event.id, false, "invalid: ephemeral event expired"]);
+      return;
+    }
     published.push({ url: client.url, event });
+    if (!silent.has(client.url)) {
+      sendTo(client, ["OK", event.id, true, ""]);
+    }
     if (!relays.loses(event)) {
       passOn(client.url, event);
     }
@@ -98,6 +108,7 @@ export function fakeRelays(): FakeRelays {
     connections: () => [...clients].map((client) => client.url),
     stored,
     goSilent: (url) => silent.add(url),
+    refuse: (url) => refusing.add(url),
     goDown: (url) => {
       down.add(url);
       [...clients].filter((client) => client.url === url).forEach(disconnect);

@@ -15,7 +15,9 @@
   import ArrivalList from "./ArrivalList.svelte";
   import InvitationPanel from "./InvitationPanel.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
+  import RoomProblems from "./RoomProblems.svelte";
   import SeatPanel from "./SeatPanel.svelte";
+  import TurnRelaySettings from "./TurnRelaySettings.svelte";
 
   const { room }: { room: HostedRoom } = $props();
 
@@ -33,8 +35,10 @@
 <div hidden={isChoosingGame}>
   <TableLayout>
     {#snippet left()}
+      <RoomProblems {room} />
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />
+      <TurnRelaySettings />
     {/snippet}
     {#snippet table()}
       <TableCircle seats={$game.seats}>

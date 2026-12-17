@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ConnectionFailed, type JoinedRoom, type PeerLink } from "../connection/room";
+import {
+  ConnectionFailed, type ConnectionFailure, type JoinedRoom, type PeerLink,
+} from "../connection/room";
 import type { PlayerView } from "../table/playerView";
 import { readModeratorMessage, writeMessage } from "./messages";
 import { writable, type Readable } from "./readable";
 
-/** While "unreachable" the attempts to connect go on; after "seatDeleted" they end. */
-export type PlayerState = "connecting" | "waiting" | "seated" | "unreachable" | "seatDeleted";
+/** After a ConnectionFailure the attempts to connect go on; after "seatDeleted" they end. */
+export type PlayerState = "connecting" | "waiting" | "seated" | ConnectionFailure | "seatDeleted";
 
 export interface PlayerSession {
   readonly state: Readable<PlayerState>;
@@ -41,7 +43,7 @@ export function openPlayerSession(room: JoinedRoom, playerName: string): PlayerS
         if (!(error instanceof ConnectionFailed)) {
           throw error;
         }
-        state.set("unreachable");
+        state.set(error.reason);
         await pauseBetweenAttempts();
       }
     }

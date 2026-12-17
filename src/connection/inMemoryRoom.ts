@@ -35,6 +35,7 @@ export function inMemoryRoom(): InMemoryRoom {
         moderator = listener;
         connectKnocking();
       },
+      onProblems: (listener) => listener([]),
       close: () => {
         moderator = undefined;
       },
@@ -47,7 +48,7 @@ export function inMemoryRoom(): InMemoryRoom {
       new Promise<PeerLink>((resolve, reject) => {
         leave = () => {
           knocking.delete(resolve);
-          reject(new ConnectionFailed());
+          reject(new ConnectionFailed("moderatorSilent"));
         };
         knocking.add(resolve);
         connectKnocking();

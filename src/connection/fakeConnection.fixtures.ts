@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { TurnRelay } from "./turnRelay";
+
 export interface FakeConnectionOptions {
   /** Offer and answer are exchanged, but the direct connection never opens. */
   blocked?: boolean;
@@ -37,13 +39,15 @@ export class FakeConnection extends EventTarget {
   remoteDescription: RTCSessionDescriptionInit | null = null;
   readonly channel = new FakeChannel();
   readonly sdp: string;
+  readonly turnRelay?: TurnRelay;
   private readonly all: FakeConnection[];
   private readonly options: FakeConnectionOptions;
 
-  constructor(all: FakeConnection[], options: FakeConnectionOptions) {
+  constructor(all: FakeConnection[], options: FakeConnectionOptions, turnRelay?: TurnRelay) {
     super();
     this.all = all;
     this.options = options;
+    this.turnRelay = turnRelay;
     this.sdp = `sdp of connection ${all.length}`;
   }
 
@@ -103,14 +107,14 @@ export class FakeConnection extends EventTarget {
 
 export interface FakeConnections {
   readonly all: FakeConnection[];
-  readonly create: () => RTCPeerConnection;
+  readonly create: (turnRelay?: TurnRelay) => RTCPeerConnection;
 }
 
 /** Connections that find each other through their session descriptions. */
 export function fakeConnections(options: FakeConnectionOptions = {}): FakeConnections {
   const all: FakeConnection[] = [];
-  const create = () => {
-    const connection = new FakeConnection(all, options);
+  const create = (turnRelay?: TurnRelay) => {
+    const connection = new FakeConnection(all, options, turnRelay);
     all.push(connection);
     return connection as unknown as RTCPeerConnection;
   };

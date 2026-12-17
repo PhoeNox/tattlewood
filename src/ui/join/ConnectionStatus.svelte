@@ -7,6 +7,23 @@
   import { joinScreenTexts as texts } from "./joinScreenTexts";
 
   const { state: playerState }: { state: PlayerState } = $props();
+
+  const failures: readonly PlayerState[] = [
+    "relaysUnreachable", "moderatorSilent", "directConnectionFailed",
+  ];
+  const hasFailed = $derived(failures.includes(playerState));
 </script>
 
-<p role="status">{texts[playerState][currentLanguage.value]}</p>
+<div role="status">
+  <p>{texts[playerState][currentLanguage.value]}</p>
+  {#if hasFailed}
+    <p class="soft">{texts.keepsTrying[currentLanguage.value]}</p>
+  {/if}
+</div>
+
+<style>
+  div {
+    display: grid;
+    gap: 10px;
+  }
+</style>

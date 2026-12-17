@@ -71,14 +71,15 @@ test("a Player learns that the Room is gone and joins again when it returns", as
   expect(get(player.state)).toBe("waiting");
 });
 
-test("a Player is told when the Moderator cannot be reached, while the attempts go on", async () => {
+test("a Player is told why an attempt failed, while the attempts go on", async () => {
   vi.useFakeTimers();
   const room = inMemoryRoom();
   const joined = room.join();
-  const connect = vi.fn(joined.connect).mockRejectedValueOnce(new ConnectionFailed());
+  const relaysFailed = new ConnectionFailed("relaysUnreachable");
+  const connect = vi.fn(joined.connect).mockRejectedValueOnce(relaysFailed);
   const player = openPlayerSession({ ...joined, connect }, "Anna");
   await vi.advanceTimersByTimeAsync(ATTEMPT_PAUSE_MS - 1);
-  expect(get(player.state)).toBe("unreachable");
+  expect(get(player.state)).toBe("relaysUnreachable");
   expect(connect).toHaveBeenCalledTimes(1);
 
   const moderator = openModeratorSession(room.host());

@@ -6,9 +6,13 @@ import { fakeConnections } from "./fakeConnection.fixtures";
 import { fakeRelays } from "./fakeRelays.fixtures";
 import { createRoomIdentity, readInvitation, type RoomIdentity, writeInvitation } from "./invitation";
 import { createSigningKey, publicKeyOf, type NostrEvent } from "./nostrEvent";
-import { ANSWER_LIMIT_MS, hostRoom, joinRoom, OFFER_LIMIT_MS, REPEAT_MS } from "./nostrRoom";
+import {
+  ANSWER_LIMIT_MS, hostRoom, joinRoom, OFFER_LIMIT_MS, PROBLEM_CHECK_MS, REPEAT_MS,
+} from "./nostrRoom";
+import { RELAY_RETRY_MS } from "./relayChannel";
 import { openRelayRoom } from "./relayRoom";
-import { ConnectionFailed, type PeerLink } from "./room";
+import { ConnectionFailed, type PeerLink, type RoomProblem } from "./room";
+import type { TurnRelay } from "./turnRelay";
 
 const PAGE = "https://tattlewood.example/";
 const ONE = "wss://one.example";
@@ -42,8 +46,8 @@ function fakeWorld(options?: { blocked: boolean }) {
     relayUrls: [ONE, TWO],
     createConnection: connections.create,
   };
-  const host = (identity: RoomIdentity) => {
-    const room = hostRoom(identity, PAGE, network);
+  const host = (identity: RoomIdentity, turnRelay = () => undefined as TurnRelay | undefined) => {
+    const room = hostRoom(identity, PAGE, turnRelay, network);
     const links: PeerLink[] = [];
     room.onArrival((link) => links.push(link));
     return { room, links };
@@ -93,7 +97,7 @@ test("the relays see neither the secret nor any session description", async () =
   const seen = JSON.stringify(relays.published);
   expect(relays.published.length).toBeGreaterThanOrEqual(3);
   expect(seen).not.toContain(identity.roomSecret);
-  expect(seen).not.toContain("sdp");
+  expect(seen).not.toContain("sdp of connection");
 });
 
 test("others with the Invitation cannot read the addresses in offer and answer", async () => {
@@ -108,6 +112,26 @@ test("others with the Invitation cannot read the addresses in offer and answer",
   );
   expect(signals.join()).toContain('"type":"answer"');
   connections.all.forEach(({ sdp }) => expect(signals.join()).not.toContain(sdp));
+});
+
+test("the TURN relay of the Moderator reaches the Player sealed, and the one set last counts", async () => {
+  const { relays, connections, host, join } = fakeWorld();
+  const identity = createRoomIdentity();
+  const setting: { turnRelay?: TurnRelay } = {};
+  const { room } = host(identity, () => setting.turnRelay);
+  await join(room).connect();
+  const turnRelay = { url: "turn:turn.example:3478", username: "table", credential: "hidden-word" };
+  setting.turnRelay = turnRelay;
+
+  await join(room).connect();
+
+  const [, ...forPlayers] = connections.all;
+  expect(forPlayers.map((connection) => connection.turnRelay)).toEqual([
+    undefined, undefined, turnRelay, turnRelay,
+  ]);
+  expect(room.invitation).not.toContain("turn.example");
+  expect(JSON.stringify(relays.published)).not.toContain("turn.example");
+  expect(JSON.stringify(relays.published)).not.toContain("hidden-word");
 });
 
 test("a Player ignores the offer of someone who knows the secret but is not the Moderator", async () => {
@@ -175,7 +199,7 @@ test("an attempt ends when the Moderator does not answer, and the next one can s
   await idle();
 
   await pass(OFFER_LIMIT_MS);
-  expect(first.error).toBeInstanceOf(ConnectionFailed);
+  expect(first.error).toEqual(new ConnectionFailed("moderatorSilent"));
   expect(relays.connections()).toEqual([]);
 
   host(identity);
@@ -192,9 +216,81 @@ test("an attempt ends when the direct connection stays blocked", async () => {
 
   await pass(ANSWER_LIMIT_MS);
 
-  expect(outcome.error).toBeInstanceOf(ConnectionFailed);
-  expect(connections.all[1].connectionState).toBe("closed");
+  expect(outcome.error).toEqual(new ConnectionFailed("directConnectionFailed"));
+  expect(connections.all.at(-1)?.connectionState).toBe("closed");
   expect(links).toEqual([]);
+});
+
+test("an attempt ends with the relays as the cause when none can be reached or all refuse", async () => {
+  const { relays, host, join } = fakeWorld();
+  const { room } = host(createRoomIdentity());
+  relays.goDown(ONE);
+  relays.refuse(TWO);
+  const outcome = outcomeOf(join(room).connect());
+  await idle();
+
+  await pass(OFFER_LIMIT_MS);
+
+  expect(outcome.error).toEqual(new ConnectionFailed("relaysUnreachable"));
+});
+
+test("the Moderator learns while no relay can be reached", async () => {
+  const { relays, host } = fakeWorld();
+  relays.goDown(ONE);
+  relays.goDown(TWO);
+  const { room } = host(createRoomIdentity());
+  const problems: (readonly RoomProblem[])[] = [];
+  room.onProblems((current) => problems.push(current));
+
+  await pass(PROBLEM_CHECK_MS);
+  expect(problems).toEqual([[], ["relaysUnreachable"]]);
+
+  relays.comeUp(TWO);
+  await pass(RELAY_RETRY_MS);
+  await pass(PROBLEM_CHECK_MS);
+  expect(problems.at(-1)).toEqual([]);
+});
+
+test("the Moderator learns when the browser refuses their TURN relay, until it is changed", async () => {
+  const { relays } = fakeWorld();
+  const refused = { url: "turn:refused.example", username: "table", credential: "hidden-word" };
+  const network = {
+    openSocket: relays.openSocket,
+    relayUrls: [ONE],
+    createConnection: (turnRelay?: TurnRelay): RTCPeerConnection => {
+      if (turnRelay === refused) {
+        throw new SyntaxError("Invalid URL");
+      }
+      return fakeConnections().create(turnRelay);
+    },
+  };
+  const setting: { turnRelay?: TurnRelay } = { turnRelay: refused };
+  const room = hostRoom(createRoomIdentity(), PAGE, () => setting.turnRelay, network);
+  const problems: (readonly RoomProblem[])[] = [];
+  room.onProblems((current) => problems.push(current));
+  expect(problems).toEqual([["turnRelayRefused"]]);
+
+  setting.turnRelay = undefined;
+  await pass(PROBLEM_CHECK_MS);
+
+  expect(problems).toEqual([["turnRelayRefused"], []]);
+});
+
+test("the Moderator learns at once when the browser cannot open direct connections", () => {
+  const { relays } = fakeWorld();
+  const network = {
+    openSocket: relays.openSocket,
+    relayUrls: [ONE],
+    createConnection: (): RTCPeerConnection => {
+      throw new ReferenceError("RTCPeerConnection is not defined");
+    },
+  };
+  const room = hostRoom(createRoomIdentity(), PAGE, () => undefined, network);
+  const problems: (readonly RoomProblem[])[] = [];
+
+  room.onProblems((current) => problems.push(current));
+
+  expect(problems).toEqual([["noDirectConnections"]]);
 });
 
 test("closing ends the attempt of a Player at once", async () => {

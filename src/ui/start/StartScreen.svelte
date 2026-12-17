@@ -19,6 +19,7 @@
   <button type="button" class="main" onclick={onopenroom}>
     {texts.openRoom[currentLanguage.value]}
   </button>
+  <p class="addresses">{texts.addresses[currentLanguage.value]}</p>
 </main>
 
 <style>
@@ -55,6 +56,13 @@
   .how-it-works {
     max-width: 30em;
     color: var(--soft);
+    text-wrap: balance;
+  }
+
+  .addresses {
+    max-width: 42em;
+    color: var(--soft);
+    font-size: 15px;
     text-wrap: balance;
   }
 </style>

@@ -13,4 +13,8 @@ export const startScreenTexts = {
     en: "Talk to each other wherever you like. Tattlewood shows everyone the table and assists the Moderator.",
   },
   openRoom: { de: "Raum eröffnen", en: "Open a Room" },
+  addresses: {
+    de: "Wenn du einen Raum eröffnest, können die Mitspielenden deine IP-Adresse sehen. Auch die Relays und die Adressdienste von Google und Cloudflare sehen sie, ebenso ein TURN-Relay, das du einträgst.",
+    en: "If you open a Room, the Players can see your IP address. The relays and the address services of Google and Cloudflare see it, too, and so does a TURN relay you enter.",
+  },
 } satisfies Texts;

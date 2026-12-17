@@ -45,11 +45,12 @@ describe("connecting", () => {
     });
   });
 
-  test("a browser without WebRTC fails to connect", async () => {
-    const answering = answerPeerConnection("offer", () => {
+  test("a browser without WebRTC or that refuses the TURN relay fails to connect", async () => {
+    const refuse = () => {
       throw new ReferenceError("RTCPeerConnection is not defined");
-    });
-    await expect(answering).rejects.toBeInstanceOf(ConnectionFailed);
+    };
+    await expect(answerPeerConnection("offer", refuse)).rejects.toBeInstanceOf(ConnectionFailed);
+    await expect(offerPeerConnection(refuse)).rejects.toBeInstanceOf(ConnectionFailed);
   });
 
   test("the links carry text in both directions", async () => {

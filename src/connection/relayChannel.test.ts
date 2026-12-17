@@ -4,7 +4,9 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fakeRelays, type FakeRelays } from "./fakeRelays.fixtures";
 import { createSigningKey, publicKeyOf, signedRoomEvent } from "./nostrEvent";
-import { openRelayChannel, RELAY_KEEPALIVE_MS, RELAY_RETRY_MS } from "./relayChannel";
+import {
+  openRelayChannel, RELAY_KEEPALIVE_MS, RELAY_RETRY_MS, RESEND_LIMIT_MS,
+} from "./relayChannel";
 import { createRoomSecret } from "./relayRoom";
 
 const ONE = "wss://one.example";
@@ -18,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 async function idle(): Promise<void> {
@@ -94,6 +97,50 @@ test("a relay that comes back is used again and gets the latest message", async 
   expect(relays.connections()).toEqual([ONE, TWO]);
   const [first, second] = relays.published;
   expect(second).toEqual({ url: TWO, event: first.event });
+});
+
+function laterByWallClock(milliseconds: number) {
+  const now = Date.now();
+  vi.spyOn(Date, "now").mockReturnValue(now + milliseconds);
+}
+
+test("a message too old for the relays is not sent again, even after the device slept", async () => {
+  const relays = fakeRelays();
+  const sender = await openMember(relays);
+  await sender.channel.publish("hello");
+  relays.goDown(TWO);
+  laterByWallClock(RESEND_LIMIT_MS);
+  relays.comeUp(TWO);
+
+  await vi.advanceTimersByTimeAsync(RELAY_RETRY_MS);
+  await idle();
+
+  expect(relays.connections()).toEqual([ONE, TWO]);
+  expect(relays.published.map(({ url }) => url)).toEqual([ONE, TWO]);
+});
+
+test("a refusal counts until the relay reconnects with no recent message to send", async () => {
+  const relays = fakeRelays();
+  relays.goDown(TWO);
+  const sender = await openMember(relays);
+  relays.refuse(ONE);
+  await sender.channel.publish("hello");
+  await idle();
+  expect(sender.channel.reaches()).toBe(false);
+
+  relays.goDown(ONE);
+  relays.comeUp(ONE);
+  await vi.advanceTimersByTimeAsync(RELAY_RETRY_MS);
+  await idle();
+  expect(relays.connections()).toEqual([ONE]);
+  expect(sender.channel.reaches()).toBe(false);
+
+  relays.goDown(ONE);
+  relays.comeUp(ONE);
+  laterByWallClock(RESEND_LIMIT_MS);
+  await vi.advanceTimersByTimeAsync(RELAY_RETRY_MS);
+  await idle();
+  expect(sender.channel.reaches()).toBe(true);
 });
 
 test("a relay that stops answering is replaced by a new connection", async () => {

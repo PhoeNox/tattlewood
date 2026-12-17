@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
+  acceptanceIn,
   isEndOfStoredEvents,
   isGenuine,
   publicKeyOf,
@@ -34,6 +35,8 @@ export interface RelayNetwork {
 
 export interface RelayChannel {
   readonly publish: (text: string) => Promise<void>;
+  /** Whether a relay is connected that has not refused the latest publication. */
+  readonly reaches: () => boolean;
   readonly close: () => void;
 }
 
@@ -49,6 +52,9 @@ export const publicRelays: RelayNetwork = {
 
 export const RELAY_RETRY_MS = 10_000;
 export const RELAY_KEEPALIVE_MS = 60_000;
+/** Relays refuse room events older than a minute, and a refusal would count against them. */
+export const RESEND_LIMIT_MS = 30_000;
+const MS_PER_SECOND = 1000;
 
 interface Relay {
   readonly socket: RelaySocket;
@@ -74,7 +80,9 @@ export async function openRelayChannel(
   const ownKey = publicKeyOf(signingKey);
   const relays = new Map<string, Relay>();
   const seenEventIds = new Set<string>();
-  let latestPublication: string | undefined;
+  let latestEvent: NostrEvent | undefined;
+  /** Kept across a reconnect that sends the latest message again, until the relay takes one. */
+  const refusingUrls = new Set<string>();
   let open = true;
 
   function connect(url: string) {
@@ -82,14 +90,26 @@ export async function openRelayChannel(
       onOpen: () => {
         relay.connected = true;
         subscribe(relay);
-        if (latestPublication !== undefined) {
-          socket.send(latestPublication);
+        if (latestEvent !== undefined && isRecent(latestEvent)) {
+          const publication = publishMessage(latestEvent);
+          socket.send(publication);
+        } else {
+          refusingUrls.delete(url);
         }
       },
       onText: (text) => {
         if (isEndOfStoredEvents(text)) {
           relay.answered = true;
           relay.caughtUp = true;
+          return;
+        }
+        const accepted = acceptanceIn(text);
+        if (accepted !== undefined) {
+          if (accepted) {
+            refusingUrls.delete(url);
+          } else {
+            refusingUrls.add(url);
+          }
           return;
         }
         const event = readEventMessage(text);
@@ -161,7 +181,7 @@ export async function openRelayChannel(
     const content = await room.seal(text, ownKey);
     const event = await signedRoomEvent(signingKey, room.tag, content);
     const publication = publishMessage(event);
-    latestPublication = publication;
+    latestEvent = event;
     relays.forEach(({ socket }) => socket.send(publication));
   }
 
@@ -171,12 +191,18 @@ export async function openRelayChannel(
 
   return {
     publish,
+    reaches: () => [...relays].some(([url, relay]) => relay.connected && !refusingUrls.has(url)),
     close: () => {
       open = false;
       clearInterval(keepalive);
       relays.forEach(({ socket }) => socket.close());
     },
   };
+}
+
+/** Judged by the clock, as relays do; a timer would stand still while the device sleeps. */
+function isRecent(event: NostrEvent): boolean {
+  return Date.now() - event.created_at * MS_PER_SECOND < RESEND_LIMIT_MS;
 }
 
 function openBrowserSocket(url: string, events: RelaySocketEvents): RelaySocket {
