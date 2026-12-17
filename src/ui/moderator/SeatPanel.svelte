@@ -7,6 +7,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import SeatIdentity from "./SeatIdentity.svelte";
   import SeatLife from "./SeatLife.svelte";
+  import SeatMarkers from "./SeatMarkers.svelte";
   import { seatPanelTexts as texts } from "./seatPanelTexts";
 
   interface Props {
@@ -40,6 +41,7 @@
       </button>
     </div>
     <SeatLife {seat} {onact} />
+    {#key seat.id}<SeatMarkers {seat} {game} {onact} />{/key}
     {#if game.rulebook && game.roleSet}
       <SeatIdentity
         {seat}

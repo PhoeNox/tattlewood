@@ -11,6 +11,7 @@
   import { openModeratorSession, type ArrivalId } from "../../session/moderatorSession";
   import type { Seat, SeatId } from "../../table/game";
   import { lifeOf } from "../../table/life";
+  import { markersOf } from "../../table/markers";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { gameChoiceTexts } from "../gameChoice/gameChoiceTexts";
   import { nameOf } from "../table/nameOf";
@@ -123,6 +124,7 @@
             role={roleName(tableSeat.trueRole)}
             life={lifeOf(tableSeat)}
             notes={notesOf(tableSeat)}
+            markers={markersOf(tableSeat).map((marker) => textIn(marker, currentLanguage.value))}
             faded={!$connectedSeats.has(tableSeat.id)}
             selected={tableSeat.id === selectedSeatId}
             onselect={() => (selectedSeatId = tableSeat.id)}

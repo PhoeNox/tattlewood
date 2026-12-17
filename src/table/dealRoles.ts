@@ -5,6 +5,7 @@ import type { RoleId } from "../content/roleSet";
 import type { TeamId } from "../content/rulebook";
 import type { Game, Seat } from "./game";
 import { noIdentity } from "./identity";
+import { noMarkers } from "./markers";
 import type { Random } from "./random";
 
 export type DealRoles = { type: "dealRoles"; roles: readonly RoleId[] };
@@ -22,7 +23,7 @@ export function dealRoles(game: Game, roles: readonly RoleId[], random: Random):
 
 function dealTo(game: Game, seat: Seat, role: RoleId | undefined): Seat {
   const team = role === undefined ? undefined : defaultTeamOf(game, role);
-  return { ...seat, ...noIdentity, trueRole: role, team };
+  return { ...seat, ...noIdentity, ...noMarkers, trueRole: role, team };
 }
 
 export function defaultTeamOf(game: Game, role: RoleId): TeamId | undefined {

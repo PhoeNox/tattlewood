@@ -14,13 +14,16 @@
     life?: Life;
     /** Short lines under the name, such as "you". */
     notes?: readonly string[];
+    /** Set beside the disc, where the circle has room. */
+    markers?: readonly string[];
     faded?: boolean;
     selected?: boolean;
     onselect?: () => void;
   }
 
   const {
-    playerName, role, life = "alive", notes = [], faded = false, selected = false, onselect,
+    playerName, role, life = "alive", notes = [], markers = [], faded = false, selected = false,
+    onselect,
   }: Props = $props();
 </script>
 
@@ -40,6 +43,13 @@
   {#each notes as note (note)}
     <span class="note">{note}</span>
   {/each}
+  {#if markers.length > 0}
+    <span class="markers" role="list">
+      {#each markers as marker, index (index)}
+        <span class="marker" role="listitem" title={marker}>{marker}</span>
+      {/each}
+    </span>
+  {/if}
 {/snippet}
 
 {#if onselect}
@@ -141,5 +151,35 @@
 
   .note {
     font-size: clamp(12px, 2cqi, 15px);
+  }
+
+  /* Off the flow, so that a Seat keeps its height; the circle says where there is room. */
+  .markers {
+    position: absolute;
+    top: var(--room-top);
+    left: var(--room-left);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: max-content;
+    max-width: min(17cqi, 0.98 * var(--chord));
+    translate: var(--room-shift);
+  }
+
+  .marker {
+    max-width: 100%;
+    padding: 0 6px 0 4px;
+    border-radius: 3px 9px 9px 3px;
+    background: var(--lantern);
+    color: var(--lantern-ink);
+    font-size: clamp(12px, 2cqi, 14px);
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+
+    /* one line each, so that a long Marker takes no more room; the Seat panel shows it whole */
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>

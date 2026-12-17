@@ -5,11 +5,12 @@ import type { TeamId } from "../content/rulebook";
 import type { GameContent } from "./chooseGame";
 import type { SeatIdentity } from "./identity";
 import type { SeatLife } from "./life";
+import type { SeatMarkers } from "./markers";
 import type { PhaseState } from "./phase";
 
 export type SeatId = string;
 
-export interface Seat extends SeatIdentity, SeatLife {
+export interface Seat extends SeatIdentity, SeatLife, SeatMarkers {
   readonly id: SeatId;
   readonly playerName: string;
 }

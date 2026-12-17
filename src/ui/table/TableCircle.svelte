@@ -21,7 +21,27 @@
     const angle = ((-90 + (index * 360) / seats.length) * Math.PI) / 180;
     const left = 50 + 41 * Math.cos(angle);
     const top = 47 + 41 * Math.sin(angle);
-    return `left: ${left}%; top: ${top}%`;
+    return `left: ${left}%; top: ${top}%; ${roomOf(angle)}`;
+  }
+
+  /**
+   * Where more fits next to a Seat without touching a neighbour or its own name, as a place and a
+   * shift for something set there. At the sides of the circle the neighbours stand above and below,
+   * so the room lies towards the centre and grows towards the middle line; at the top and bottom it
+   * lies above the disc, leaning away from the nearer neighbour.
+   */
+  function roomOf(angle: number): string {
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    const inward = cos > 0 ? -1 : 1;
+    if (Math.abs(sin) < 0.6) {
+      const grow = Math.abs(sin) < 0.25 ? -50 : sin < 0 ? 0 : -100;
+      return `--room-left: calc(50% + ${inward} * (50% + 4px)); --room-top: calc(var(--disc-size) / 2);`
+        + ` --room-shift: ${-50 + inward * 50}% ${grow}%`;
+    }
+    const lean = Math.abs(cos) <= 0.3 ? 0 : sin > 0 ? inward : -inward;
+    return `--room-left: calc(50% - ${lean} * var(--disc-size) / 2); --room-top: -6px;`
+      + ` --room-shift: ${-50 + lean * 50}% -100%`;
   }
 </script>
 
