@@ -4,6 +4,7 @@
 import type { HostedRoom, PeerLink } from "../connection/room";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
+import { applyPlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
@@ -64,7 +65,12 @@ export function openModeratorSession(
   function receive(link: PeerLink, text: string) {
     const place = places.get(link);
     const message = readPlayerMessage(text);
-    if (place?.kind !== "arriving" || message === undefined) {
+    if (message?.type === "act" && place?.kind === "seated") {
+      const next = applyPlayerAction(current, place.seat, message.action);
+      change(next);
+      return;
+    }
+    if (place?.kind !== "arriving" || message?.type !== "hello") {
       return;
     }
     if (message.seatProof === undefined) {

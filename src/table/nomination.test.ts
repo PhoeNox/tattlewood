@@ -1,0 +1,204 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { expect, test } from "vitest";
+import { islandPair } from "../content/testing/islandContent";
+import { emptyGame, type Game, type SeatId } from "./game";
+import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
+import { applyPlayerAction } from "./playerAction";
+import { viewFor } from "./playerView";
+import { nominationsToday, standing } from "./voteStanding";
+
+function dayOne(): Game {
+  const { rulebook, roleSet } = islandPair();
+  const allAtOnce = { ...rulebook, voting: { ...rulebook.voting, order: "allAtOnce" as const } };
+  const seats = ["Anna", "Ben", "Clara", "Dora", "Emil"].map((playerName, index) => ({
+    id: `s${index + 1}`,
+    playerName,
+  }));
+  return actions(
+    { ...emptyGame, seats },
+    { type: "chooseGame", rulebook: allAtOnce, roleSet },
+    { type: "showRoles" },
+    { type: "nextPhase" },
+  );
+}
+
+function actions(game: Game, ...steps: ModeratorAction[]): Game {
+  return steps.reduce((current, step) => applyModeratorAction(current, step, Math.random), game);
+}
+
+function hands(game: Game, raised: boolean, ...seats: SeatId[]): Game {
+  return seats.reduce(
+    (current, seat) => applyPlayerAction(current, seat, { type: "raiseHand", raised }),
+    game,
+  );
+}
+
+function nominated(game: Game, nominator: SeatId, nominee: SeatId): Game {
+  return actions(game, { type: "nominate", nominator, nominee }, { type: "startVote" });
+}
+
+test("Players raise and lower their hands until the Moderator closes the vote", () => {
+  const entered = actions(dayOne(), { type: "nominate", nominator: "s1", nominee: "s2" });
+  const tooEarly = hands(entered, true, "s3");
+  expect(viewFor(tooEarly, "s3").nomination).toEqual({
+    nominator: "s1",
+    nominee: "s2",
+    state: "entered",
+    hands: [],
+    votes: 0,
+    needed: 3,
+  });
+
+  const voting = actions(tooEarly, { type: "startVote" });
+  const raised = hands(voting, true, "s3", "s4", "s5");
+  const changedMind = hands(raised, false, "s4");
+  const closed = actions(changedMind, { type: "closeVote" });
+  const tooLate = hands(closed, true, "s1");
+
+  expect(viewFor(changedMind, "s1").nomination).toMatchObject({
+    state: "voting",
+    hands: ["s3", "s5"],
+    votes: 2,
+  });
+  expect(viewFor(tooLate, "s2").nomination).toMatchObject({
+    state: "closed",
+    hands: ["s3", "s5"],
+    votes: 2,
+  });
+});
+
+test("the votes needed count a Pending Death as alive and follow the Rulebook", () => {
+  const game = actions(
+    nominated(dayOne(), "s1", "s2"),
+    { type: "changeLife", seat: "s4", life: "pendingDeath" },
+    { type: "changeLife", seat: "s5", life: "dead" },
+  );
+  const withNeeded = (needed: "atLeastHalf" | "moreThanHalf" | "none") => {
+    const rulebook = { ...game.rulebook!, voting: { ...game.rulebook!.voting, needed } };
+    return viewFor({ ...game, rulebook }, "s1").nomination?.needed;
+  };
+
+  expect([withNeeded("atLeastHalf"), withNeeded("moreThanHalf"), withNeeded("none")])
+      .toEqual([2, 3, undefined]);
+});
+
+test("the dead cannot raise a hand, and nobody else's hand", () => {
+  const game = actions(
+    nominated(dayOne(), "s1", "s2"),
+    { type: "changeLife", seat: "s5", life: "dead" },
+    { type: "changeLife", seat: "s4", life: "pendingDeath" },
+  );
+
+  const raised = hands(game, true, "s5", "s4", "unknown");
+
+  expect(viewFor(raised, "s1").nomination?.hands).toEqual(["s4"]);
+});
+
+test("the Moderator changes any vote and its weight, also of an earlier day", () => {
+  const firstDay = actions(
+    hands(nominated(dayOne(), "s1", "s2"), true, "s3"),
+    { type: "closeVote" },
+    { type: "nextPhase" },
+    { type: "nextPhase" },
+  );
+  const secondDay = nominated(firstDay, "s2", "s3");
+
+  const changed = actions(
+    secondDay,
+    { type: "changeVote", nomination: 0, seat: "s4", raised: true },
+    { type: "changeVote", nomination: 0, seat: "s3", weight: 3 },
+    { type: "changeVote", nomination: 1, seat: "s5", raised: true, weight: 2 },
+  );
+
+  expect(changed.nominations?.map(({ day, votes }) => ({ day, votes }))).toEqual([
+    {
+      day: 1,
+      votes: [
+        { seat: "s3", raised: true, weight: 3 },
+        { seat: "s4", raised: true, weight: 1 },
+      ],
+    },
+    { day: 2, votes: [{ seat: "s5", raised: true, weight: 2 }] },
+  ]);
+  expect(viewFor(changed, "s1").nomination).toMatchObject({ hands: ["s5"], votes: 2 });
+});
+
+test("a cancelled nomination is gone, and one left open ends with the day", () => {
+  const cancelled = actions(
+    dayOne(),
+    { type: "nominate", nominator: "s1", nominee: "s2" },
+    { type: "cancelNomination" },
+  );
+  expect(cancelled.nominations).toEqual([]);
+  expect(viewFor(cancelled, "s1").nomination).toBeUndefined();
+
+  const leftOpen = actions(nominated(dayOne(), "s1", "s2"), { type: "nextPhase" });
+  expect(leftOpen.nominations).toEqual([]);
+});
+
+test("the Moderator sees how often each Seat nominated or was nominated today", () => {
+  const firstDay = actions(
+    nominated(dayOne(), "s1", "s2"),
+    { type: "closeVote" },
+    { type: "nextPhase" },
+    { type: "nextPhase" },
+  );
+  const secondDay = actions(
+    nominated(firstDay, "s1", "s3"),
+    { type: "closeVote" },
+    { type: "nominate", nominator: "s1", nominee: "s4" },
+  );
+
+  expect(nominationsToday(secondDay)).toEqual({
+    asNominator: { s1: 2 },
+    asNominee: { s3: 1, s4: 1 },
+  });
+});
+
+test("the Moderator sees the leader of today, whether the votes suffice, and a tie", () => {
+  const first = actions(hands(nominated(dayOne(), "s1", "s2"), true, "s1", "s3"), {
+    type: "closeVote",
+  });
+  expect(standing(dayOne())).toBeUndefined();
+  expect(standing(first)).toEqual({ leaders: ["s2"], votes: 2, needed: 3, suffices: false });
+
+  const second = actions(hands(nominated(first, "s2", "s3"), true, "s1", "s2", "s4"), {
+    type: "closeVote",
+  });
+  expect(standing(second)).toEqual({ leaders: ["s3"], votes: 3, needed: 3, suffices: true });
+
+  const tie = actions(hands(nominated(second, "s3", "s4"), true, "s1", "s2", "s3"), {
+    type: "closeVote",
+  });
+  expect(standing(tie)).toEqual({ leaders: ["s3", "s4"], votes: 3, needed: 3, suffices: true });
+  expect(tie.seats.every((seat) => seat.life === undefined)).toBe(true);
+});
+
+test("the votes needed of a closed vote stay as they were when it closed", () => {
+  const closed = actions(hands(nominated(dayOne(), "s1", "s2"), true, "s1", "s3", "s4"), {
+    type: "closeVote",
+  });
+
+  const executed = actions(closed, { type: "changeLife", seat: "s2", life: "dead" });
+
+  expect(viewFor(executed, "s1").nomination).toMatchObject({ votes: 3, needed: 3 });
+  expect(standing(executed)).toMatchObject({ votes: 3, needed: 3, suffices: true });
+});
+
+test("a deleted Seat's hand no longer counts", () => {
+  const raised = hands(nominated(dayOne(), "s1", "s2"), true, "s3", "s4");
+
+  const deleted = actions(raised, { type: "deleteSeat", seat: "s4" });
+
+  expect(viewFor(deleted, "s1").nomination).toMatchObject({ hands: ["s3"], votes: 1 });
+});
+
+test("choosing another game drops the nominations of the one before", () => {
+  const closed = actions(nominated(dayOne(), "s1", "s2"), { type: "closeVote" });
+
+  const chosen = actions(closed, { type: "chooseGame", ...islandPair() });
+
+  expect(chosen.nominations).toEqual([]);
+});

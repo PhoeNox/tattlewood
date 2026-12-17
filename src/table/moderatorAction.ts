@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { changeVote, type ChangeVote } from "./changeVote";
 import { chooseGame, type ChooseGame } from "./chooseGame";
 import { chooseWinner, type ChooseWinner } from "./chooseWinner";
 import { dealRoles, type DealRoles } from "./dealRoles";
@@ -10,6 +11,10 @@ import { changeLife, type ChangeLife } from "./life";
 import { placeMarker, removeMarker, type PlaceMarker, type RemoveMarker } from "./markers";
 import { newGame, type NewGame } from "./newGame";
 import { tickNightEntry, type TickNightEntry } from "./nightOrder";
+import {
+  cancelNomination, closeVote, nominate, startVote, type CancelNomination, type CloseVote,
+  type Nominate, type StartVote,
+} from "./nomination";
 import { nextPhase, type NextPhase } from "./phase";
 import type { Random } from "./random";
 import { revealEverything, type RevealEverything } from "./revealEverything";
@@ -32,7 +37,12 @@ export type ModeratorAction =
   | RevealEverything
   | NewGame
   | PlaceMarker
-  | RemoveMarker;
+  | RemoveMarker
+  | Nominate
+  | CancelNomination
+  | StartVote
+  | CloseVote
+  | ChangeVote;
 
 type Apply<Action extends ModeratorAction> = (game: Game, action: Action, random: Random) => Game;
 type ActionOf<Type> = Extract<ModeratorAction, { type: Type }>;
@@ -53,6 +63,11 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   newGame,
   placeMarker,
   removeMarker,
+  nominate,
+  cancelNomination,
+  startVote,
+  closeVote,
+  changeVote,
 };
 
 /** Takes the random numbers from outside, so that a test can repeat a deal. */

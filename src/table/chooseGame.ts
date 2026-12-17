@@ -17,10 +17,11 @@ export interface GameContent {
 
 export type ChooseGame = { type: "chooseGame"; rulebook: Rulebook; roleSet: RoleSet };
 
-/** Clears every Role and Team, because the Role Set they came from may be gone. */
+/** Clears every Role, Team and nomination, because the Role Set they came from may be gone. */
 export function chooseGame(game: Game, { rulebook, roleSet }: ChooseGame): Game {
   const seats = game.seats.map((seat) => ({ ...seat, ...noIdentity, ...noMarkers, ...noSnapshot }));
   const content = structuredClone({ rulebook, roleSet });
   const phase = firstPhase(rulebook);
-  return { ...game, ...content, ...phase, seats, rolesDealtOut: false, everythingRevealed: false };
+  const fresh = { rolesDealtOut: false, everythingRevealed: false, nominations: [] };
+  return { ...game, ...content, ...phase, seats, ...fresh };
 }

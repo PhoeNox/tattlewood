@@ -3,6 +3,7 @@
 
 import type { Rulebook } from "../content/rulebook";
 import type { Game } from "./game";
+import { withoutOpen } from "./nomination";
 
 /** Day and night of the same number belong together, in the order the Rulebook starts with. */
 export interface Phase {
@@ -26,11 +27,12 @@ export function firstPhase(rulebook: Rulebook): Required<PhaseState> {
   return { phase: { kind: rulebook.startsWith, number: 1 }, nightProgress: [] };
 }
 
-/** A new night starts with no entry ticked. */
+/** A new night starts with no entry ticked, and a vote left open does not count. */
 export function nextPhase(game: Game): Game {
   if (game.phase === undefined || game.rulebook === undefined) return game;
   const kind = game.phase.kind === "day" ? "night" : "day";
   const startsAnew = kind === game.rulebook.startsWith;
   const number = startsAnew ? game.phase.number + 1 : game.phase.number;
-  return { ...game, phase: { kind, number }, nightProgress: [] };
+  const nominations = withoutOpen(game.nominations ?? []);
+  return { ...game, phase: { kind, number }, nightProgress: [], nominations };
 }

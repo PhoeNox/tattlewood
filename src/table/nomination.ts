@@ -1,0 +1,88 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import type { Game, SeatId } from "./game";
+import { isAliveForPlayers } from "./life";
+
+/** Players raise and lower their hands only while it is "voting". */
+export type NominationState = "entered" | "voting" | "closed";
+
+/** A Seat without a Vote has not raised its hand and would count once. */
+export interface Vote {
+  readonly seat: SeatId;
+  readonly raised: boolean;
+  /** How many votes the raised hand counts as. */
+  readonly weight: number;
+}
+
+export interface Nomination {
+  /** The number of the day it was made on. */
+  readonly day: number;
+  readonly nominator: SeatId;
+  readonly nominee: SeatId;
+  readonly state: NominationState;
+  readonly votes: readonly Vote[];
+  /** Set when the vote closes, so that a later death does not change its votes needed. */
+  readonly livingAtClose?: number;
+}
+
+/** Index into the nominations of the whole game, oldest first. */
+export type NominationIndex = number;
+
+export interface NominationRecord {
+  /** Earlier days stay, because their votes can still be corrected. */
+  readonly nominations?: readonly Nomination[];
+}
+
+export type Nominate = { type: "nominate"; nominator: SeatId; nominee: SeatId };
+export type CancelNomination = { type: "cancelNomination" };
+export type StartVote = { type: "startVote" };
+export type CloseVote = { type: "closeVote" };
+
+/** The latest nomination of the current day, whatever its state. */
+export function currentNomination(game: Game): Nomination | undefined {
+  const latest = game.nominations?.at(-1);
+  const isToday = game.phase?.kind === "day" && latest?.day === game.phase.number;
+  return isToday ? latest : undefined;
+}
+
+/** Replaces a closed nomination in the centre, and an open one as well. */
+export function nominate(game: Game, { nominator, nominee }: Nominate): Game {
+  const day = game.phase?.number ?? 1;
+  const nomination: Nomination = { day, nominator, nominee, state: "entered", votes: [] };
+  const earlier = withoutOpen(game.nominations ?? []);
+  return { ...game, nominations: [...earlier, nomination] };
+}
+
+export function cancelNomination(game: Game): Game {
+  return { ...game, nominations: withoutOpen(game.nominations ?? []) };
+}
+
+export function startVote(game: Game): Game {
+  return changeCurrent(game, "entered", { state: "voting" });
+}
+
+/** Nobody dies by it; the Moderator enters every execution. */
+export function closeVote(game: Game): Game {
+  const livingAtClose = livingForPlayers(game);
+  return changeCurrent(game, "voting", { state: "closed", livingAtClose });
+}
+
+/** Counts a Pending Death as alive, because the number would give the death away otherwise. */
+export function livingForPlayers(game: Game): number {
+  return game.seats.filter(isAliveForPlayers).length;
+}
+
+/** A vote not closed does not count, so it ends with the day. */
+export function withoutOpen(nominations: readonly Nomination[]): Nomination[] {
+  return nominations.filter((nomination) => nomination.state === "closed");
+}
+
+function changeCurrent(game: Game, from: NominationState, change: Partial<Nomination>): Game {
+  const current = currentNomination(game);
+  if (current?.state !== from) return game;
+  const nominations = game.nominations!.map((nomination) =>
+    nomination === current ? { ...nomination, ...change } : nomination,
+  );
+  return { ...game, nominations };
+}

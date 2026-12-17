@@ -6,6 +6,7 @@ import type { GameContent } from "./chooseGame";
 import type { SeatIdentity } from "./identity";
 import type { SeatLife } from "./life";
 import type { SeatMarkers } from "./markers";
+import type { NominationRecord } from "./nomination";
 import type { PhaseState } from "./phase";
 import type { SeatSnapshot } from "./snapshot";
 
@@ -17,7 +18,7 @@ export interface Seat extends SeatIdentity, SeatLife, SeatMarkers, SeatSnapshot 
 }
 
 /** The authoritative state of a Room, held by the Moderator. Seats stand clockwise. */
-export interface Game extends GameContent, PhaseState {
+export interface Game extends GameContent, PhaseState, NominationRecord {
   /** Counts the games played in the Room, so that a Player's browser can tell a new one. */
   readonly gameNumber: number;
   readonly seats: readonly Seat[];

@@ -1,0 +1,49 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { get } from "svelte/store";
+import { expect, test } from "vitest";
+import { inMemoryRoom } from "../connection/inMemoryRoom";
+import { islandPair } from "../content/testing/islandContent";
+import { moderatorOf, playerOf } from "./sessions.fixtures";
+
+function everythingDelivered(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+test("each Player raises only their own hand, and everyone sees the hands and the count", async () => {
+  const room = inMemoryRoom();
+  const moderator = moderatorOf(room.host());
+  const players = ["Anna", "Ben", "Clara"].map((name) => playerOf(room.join(), name));
+  await everythingDelivered();
+  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
+  const [anna, ben, clara] = get(moderator.game).seats.map((seat) => seat.id);
+  moderator.act({ type: "chooseGame", ...islandPair() });
+  moderator.act({ type: "showRoles" });
+  moderator.act({ type: "nextPhase" });
+  moderator.act({ type: "changeLife", seat: clara, life: "dead" });
+  moderator.act({ type: "nominate", nominator: anna, nominee: ben });
+  moderator.act({ type: "startVote" });
+  await everythingDelivered();
+
+  players[1].act({ type: "raiseHand", raised: true });
+  players[2].act({ type: "raiseHand", raised: true });
+  await everythingDelivered();
+
+  const expected = {
+    nominator: anna,
+    nominee: ben,
+    state: "voting",
+    hands: [ben],
+    votes: 1,
+    needed: 1,
+  };
+  expect(players.map((player) => get(player.view)?.nomination)).toEqual([
+    expected,
+    expected,
+    expected,
+  ]);
+  expect(get(moderator.game).nominations?.[0].votes).toEqual([
+    { seat: ben, raised: true, weight: 1 },
+  ]);
+});

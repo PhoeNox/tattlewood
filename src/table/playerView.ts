@@ -4,6 +4,7 @@
 import { endViewFor, type EndView } from "./endView";
 import type { Game, Seat, SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
+import { publicNomination, type PublicNomination } from "./nominationView";
 import type { Phase } from "./phase";
 import { roleViewFor, type RoleView } from "./roleView";
 import type { Snapshot } from "./snapshot";
@@ -24,6 +25,7 @@ export interface PlayerView extends RoleView, EndView {
   readonly phase?: Phase;
   /** Only ever the Player's own. */
   readonly snapshot?: Snapshot;
+  readonly nomination?: PublicNomination;
 }
 
 /** Names each field a Player may see, so that a new secret field stays with the Moderator. */
@@ -34,6 +36,7 @@ export function viewFor(game: Game, seat: SeatId): PlayerView {
     seats: game.seats.map(publicSeat),
     phase: game.phase,
     snapshot: game.seats.find((other) => other.id === seat)?.snapshot,
+    nomination: publicNomination(game),
     ...roleViewFor(game, seat),
     ...endViewFor(game),
   };

@@ -4,6 +4,7 @@
 import {
   ConnectionFailed, type ConnectionFailure, type JoinedRoom, type PeerLink,
 } from "../connection/room";
+import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import { changeNotes, noNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
 import { readModeratorMessage, writeMessage } from "./messages";
@@ -17,6 +18,8 @@ export interface PlayerSession {
   readonly state: Readable<PlayerState>;
   readonly view: Readable<PlayerView | undefined>;
   readonly notes: Readable<PrivateNotes>;
+  /** Lost while no link is open, because a hand raised later could no longer be right. */
+  readonly act: (action: PlayerAction) => void;
   readonly note: (change: NoteChange) => void;
   readonly close: () => void;
 }
@@ -106,9 +109,14 @@ export function openPlayerSession(
     keepNotes({ ...kept, notes: changeNotes(kept.notes, change) });
   }
 
+  function act(action: PlayerAction) {
+    const message = writeMessage({ type: "act", action });
+    link?.send(message);
+  }
+
   void stayConnected();
 
-  return { state, view, notes, note, close };
+  return { state, view, notes, act, note, close };
 }
 
 /** Some attempts fail at once, such as in a browser without WebRTC. */
