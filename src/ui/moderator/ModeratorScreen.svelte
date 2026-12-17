@@ -4,20 +4,26 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import type { HostedRoom } from "../../connection/room";
+  import type { RoleSet } from "../../content/roleSet";
+  import type { Rulebook } from "../../content/rulebook";
+  import { textIn } from "../../content/text";
   import type { GameStorage } from "../../session/gameStorage";
   import { openModeratorSession, type ArrivalId } from "../../session/moderatorSession";
   import type { Seat, SeatId } from "../../table/game";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import GameChoice from "../gameChoice/GameChoice.svelte";
   import { gameChoiceTexts } from "../gameChoice/gameChoiceTexts";
+  import { nameOf } from "../table/nameOf";
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import ArrivalList from "./ArrivalList.svelte";
+  import ChooseGameScreen from "./ChooseGameScreen.svelte";
   import InvitationPanel from "./InvitationPanel.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
+  import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
   import SeatHandOver from "./SeatHandOver.svelte";
+  import { seatIdentityTexts } from "./seatIdentityTexts";
   import SeatPanel from "./SeatPanel.svelte";
   import TurnRelaySettings from "./TurnRelaySettings.svelte";
 
@@ -30,6 +36,24 @@
   let isChoosingGame = $state(false);
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
+  const isDealt = $derived($game.seats.some((seat) => seat.trueRole !== undefined));
+
+  function roleName(role: string | undefined): string | undefined {
+    return nameOf($game.roleSet?.roles, role, currentLanguage.value);
+  }
+
+  function notesOf({ id, trueRole, believedRole }: Seat): string[] {
+    const believed = believedRole !== undefined && believedRole !== trueRole
+      ? [seatIdentityTexts.believes[currentLanguage.value](roleName(believedRole) ?? "")]
+      : [];
+    const offline = $connectedSeats.has(id) ? [] : [texts.offline[currentLanguage.value]];
+    return [...believed, ...offline];
+  }
+
+  function chooseGame(pair: { rulebook: Rulebook; roleSet: RoleSet }) {
+    session.act({ type: "chooseGame", ...pair });
+    isChoosingGame = false;
+  }
 
   onDestroy(session.close);
 </script>
@@ -40,6 +64,17 @@
       <RoomProblems {room} />
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />
+      {#if $game.rulebook && $game.roleSet && !$game.rolesDealtOut}
+        {#key $game.roleSet}
+          <RoleSetup
+            rulebook={$game.rulebook}
+            roleSet={$game.roleSet}
+            seatCount={$game.seats.length}
+            {isDealt}
+            onact={session.act}
+          />
+        {/key}
+      {/if}
       <TurnRelaySettings />
     {/snippet}
     {#snippet table()}
@@ -50,18 +85,23 @@
           {:else}
             <h2>{texts.seatCount[currentLanguage.value]($game.seats.length)}</h2>
           {/if}
-          <button type="button" class="main" onclick={() => (isChoosingGame = true)}>
-            {gameChoiceTexts.title[currentLanguage.value]}
-          </button>
+          {#if $game.roleSet}
+            <p>{textIn($game.roleSet.name, currentLanguage.value)}</p>
+          {/if}
+          {#if !$game.rolesDealtOut}
+            <button type="button" class="main" onclick={() => (isChoosingGame = true)}>
+              {gameChoiceTexts.title[currentLanguage.value]}
+            </button>
+          {/if}
         {/snippet}
-        {#snippet seat({ id, playerName }: Seat)}
-          {@const connected = $connectedSeats.has(id)}
+        {#snippet seat(tableSeat: Seat)}
           <SeatToken
-            {playerName}
-            notes={connected ? [] : [texts.offline[currentLanguage.value]]}
-            faded={!connected}
-            selected={id === selectedSeatId}
-            onselect={() => (selectedSeatId = id)}
+            playerName={tableSeat.playerName}
+            role={roleName(tableSeat.trueRole)}
+            notes={notesOf(tableSeat)}
+            faded={!$connectedSeats.has(tableSeat.id)}
+            selected={tableSeat.id === selectedSeatId}
+            onselect={() => (selectedSeatId = tableSeat.id)}
           />
         {/snippet}
       </TableCircle>
@@ -69,6 +109,7 @@
     {#snippet right()}
       <SeatPanel
         seat={selectedSeat}
+        game={$game}
         connected={selectedSeat !== undefined && $connectedSeats.has(selectedSeat.id)}
         onact={session.act}
       />
@@ -83,10 +124,11 @@
   </TableLayout>
 </div>
 <div hidden={!isChoosingGame}>
-  <button type="button" class="back" onclick={() => (isChoosingGame = false)}>
-    {texts.backToTable[currentLanguage.value]}
-  </button>
-  <GameChoice />
+  <ChooseGameScreen
+    clearsRoles={isDealt}
+    onchoose={chooseGame}
+    onback={() => (isChoosingGame = false)}
+  />
 </div>
 
 <style>
@@ -94,9 +136,7 @@
     font-size: clamp(22px, 6cqi, 40px);
   }
 
-  .back {
-    position: absolute;
-    top: 16px;
-    left: 16px;
+  p {
+    font-size: clamp(14px, 2.5cqi, 18px);
   }
 </style>

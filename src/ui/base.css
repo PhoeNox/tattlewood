@@ -12,6 +12,7 @@
   --line: #5b6067;
   --edge: #8b9097;
   --disc: #e9e9e7;
+  --disc-ink: #222427;
   --display: "Grenze", georgia, serif;
   --text: "Alegreya Sans", "Segoe UI", sans-serif;
 }
@@ -56,6 +57,12 @@ button:hover {
   border-color: var(--ink);
 }
 
+button:disabled {
+  border-color: var(--line);
+  opacity: 0.45;
+  cursor: default;
+}
+
 button.main {
   border-color: var(--lantern);
   background: var(--lantern);
@@ -64,7 +71,8 @@ button.main {
 }
 
 input[type="text"],
-input[type="password"] {
+input[type="password"],
+select {
   width: 100%;
   padding: 5px 8px;
   border: 1px solid var(--line);

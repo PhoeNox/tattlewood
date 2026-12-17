@@ -10,7 +10,6 @@ export const moderatorScreenTexts = {
     en: (count: number) => (count === 1 ? "1 Seat" : `${count} Seats`),
   },
   offline: { de: "offline", en: "offline" },
-  backToTable: { de: "Zurück zum Tisch", en: "Back to the table" },
   invitation: { de: "Einladung", en: "Invitation" },
   invitationAdvice: {
     de: "Schicke diesen Link allen, die mitspielen. Er gilt für das ganze Spiel.",

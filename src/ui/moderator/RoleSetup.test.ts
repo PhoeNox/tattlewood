@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { get } from "svelte/store";
+import { beforeEach, expect, test, vi } from "vitest";
+import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import islandRoleSet from "../../content/testing/islandRoleSet.yaml?raw";
+import islandRulebook from "../../content/testing/islandRulebook.yaml?raw";
+import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
+import { currentLanguage } from "../currentLanguage.svelte";
+import ModeratorScreen from "./ModeratorScreen.svelte";
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem("tattlewood.rulebook.island-rules", islandRulebook);
+  localStorage.setItem("tattlewood.roleSet.fog-over-the-island", islandRoleSet);
+  currentLanguage.choose("en");
+});
+
+const names = ["Anna", "Ben", "Clara", "David", "Emil"];
+
+async function seatedTable() {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
+  const players = names.map((name) => playerOf(room.join(), name));
+  for (const name of names) {
+    await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
+  }
+  return { user, players };
+}
+
+function setup() {
+  return within(screen.getByRole("region", { name: "Roles" }));
+}
+
+function seatButtons(): HTMLElement[] {
+  return within(screen.getByRole("list", { name: "Seats" })).getAllByRole("button");
+}
+
+test("the Moderator chooses, deals, adjusts and shows the Roles", async () => {
+  const { user, players } = await seatedTable();
+
+  await user.click(screen.getByRole("button", { name: "Choose a game" }));
+  await user.click(screen.getByRole("radio", { name: "Fog over the Island" }));
+  await user.click(screen.getByRole("button", { name: "Play this game" }));
+
+  expect(setup().getByText("Resident")).toBeVisible();
+  expect(setup().getByText("Chosen 0, suggested 3")).toBeVisible();
+  for (const role of ["Tide Reader", "Tide Reader", "Net Mender", "Pebble Painter"]) {
+    await user.click(setup().getByRole("button", { name: `One more ${role}` }));
+  }
+  await user.click(setup().getByRole("button", { name: "One fewer Pebble Painter" }));
+  await user.click(setup().getByRole("button", { name: "One more Muddled Cooper" }));
+  await user.click(setup().getByRole("button", { name: "One more Lantern Thief" }));
+  expect(setup().getByText("Chosen 3, suggested 3")).toBeVisible();
+  expect(setup().getByText("Chosen 1, suggested 0")).toBeVisible();
+  expect(setup().getByText("5 Roles for 5 Seats")).toBeVisible();
+
+  await user.click(setup().getByRole("button", { name: "Deal the Roles" }));
+
+  const dealt = seatButtons().map((seat) => seat.querySelector(".disc")?.textContent);
+  expect(dealt.sort()).toEqual(
+    ["Lantern Thief", "Muddled Cooper", "Net Mender", "Tide Reader", "Tide Reader"],
+  );
+  const muddled = seatButtons().find((seat) => seat.textContent.includes("Muddled Cooper"))!;
+  await user.click(muddled);
+  const playerName = names.find((name) => muddled.textContent.includes(name))!;
+  await user.selectOptions(screen.getByLabelText(`${playerName} sees as Role`), "Tide Reader");
+  expect(within(muddled).getByText("believes Tide Reader")).toBeVisible();
+  expect(players.map((player) => get(player.view)?.believedRole)).toEqual(
+    [undefined, undefined, undefined, undefined, undefined],
+  );
+
+  await user.click(setup().getByRole("button", { name: "Show the Roles" }));
+
+  await vi.waitFor(() => {
+    const believed = players.map((player) => get(player.view)?.believedRole);
+    expect(believed.sort()).toEqual(
+      ["lantern-thief", "net-mender", "tide-reader", "tide-reader", "tide-reader"],
+    );
+  });
+  expect(screen.queryByRole("region", { name: "Roles" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Choose a game" })).toBeNull();
+});
+
+test("the Moderator changes Role and Team of a Seat each on its own", async () => {
+  const { user } = await seatedTable();
+  await user.click(screen.getByRole("button", { name: "Choose a game" }));
+  await user.click(screen.getByRole("radio", { name: "Fog over the Island" }));
+  await user.click(screen.getByRole("button", { name: "Play this game" }));
+  await user.click(screen.getByRole("button", { name: "Anna" }));
+
+  await user.selectOptions(screen.getByLabelText("True Role"), "False Pilot");
+  await user.selectOptions(screen.getByLabelText("Team"), "Islanders");
+  await user.selectOptions(screen.getByLabelText("True Role"), "Kelp Farmer");
+
+  expect(screen.getByLabelText("True Role")).toHaveDisplayValue("Kelp Farmer");
+  expect(screen.getByLabelText("Team")).toHaveDisplayValue("Islanders");
+  expect(screen.getByLabelText("Anna sees as Role")).toHaveDisplayValue("like the True Role");
+});

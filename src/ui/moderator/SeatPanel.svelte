@@ -2,18 +2,20 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Seat } from "../../table/game";
+  import type { Game, Seat } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import SeatIdentity from "./SeatIdentity.svelte";
   import { seatPanelTexts as texts } from "./seatPanelTexts";
 
   interface Props {
     seat: Seat | undefined;
+    game: Game;
     connected: boolean;
     onact: (action: ModeratorAction) => void;
   }
 
-  const { seat, connected, onact }: Props = $props();
+  const { seat, game, connected, onact }: Props = $props();
 </script>
 
 {#if seat === undefined}
@@ -36,6 +38,15 @@
         {texts.moveClockwise[currentLanguage.value]}
       </button>
     </div>
+    {#if game.rulebook && game.roleSet}
+      <SeatIdentity
+        {seat}
+        rulebook={game.rulebook}
+        roleSet={game.roleSet}
+        rolesDealtOut={game.rolesDealtOut}
+        {onact}
+      />
+    {/if}
     <p class="soft">{texts.deleteAdvice[currentLanguage.value]}</p>
     <button type="button" onclick={() => onact({ type: "deleteSeat", seat: seat.id })}>
       {texts.deleteSeat[currentLanguage.value]}

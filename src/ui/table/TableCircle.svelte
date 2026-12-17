@@ -37,7 +37,7 @@
 <style>
   .table {
     --chord: calc(82cqi * sin(180deg / var(--seats)));
-    --disc-size: min(13cqi, 0.5 * var(--chord));
+    --disc-size: min(13cqi, 0.44 * var(--chord));
 
     position: relative;
     width: min(100%, 100vh - 80px);

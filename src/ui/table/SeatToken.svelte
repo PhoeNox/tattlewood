@@ -4,6 +4,8 @@
 <script lang="ts">
   interface Props {
     playerName: string;
+    /** The name of a Role, shown on the disc. */
+    role?: string;
     /** Short lines under the name, such as "you". */
     notes?: readonly string[];
     faded?: boolean;
@@ -11,11 +13,13 @@
     onselect?: () => void;
   }
 
-  const { playerName, notes = [], faded = false, selected = false, onselect }: Props = $props();
+  const { playerName, role, notes = [], faded = false, selected = false, onselect }: Props = $props();
 </script>
 
 {#snippet token()}
-  <span class="disc" class:faded></span>
+  <span class="disc" class:faded>
+    {#if role}<span class="role">{role}</span>{/if}
+  </span>
   <span class="name">{playerName}</span>
   {#each notes as note (note)}
     <span class="note">{note}</span>
@@ -45,11 +49,24 @@
   }
 
   .disc {
+    display: grid;
+    place-content: center;
     width: var(--disc-size);
     height: var(--disc-size);
     border: 3px solid var(--edge);
     border-radius: 50%;
     background: var(--disc);
+  }
+
+  /* A long name may reach beyond the disc, but not beyond the Seat. */
+  .role {
+    max-width: min(17cqi, 0.98 * var(--chord));
+    padding: 1px 3px;
+    border-radius: 4px;
+    background: var(--disc);
+    color: var(--disc-ink);
+    font: 600 clamp(11px, 2.1cqi, 17px) / 1 var(--display);
+    text-align: center;
   }
 
   .disc.faded {
