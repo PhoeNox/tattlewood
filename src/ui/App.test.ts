@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { cleanup, render, screen } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { createRoomIdentity, writeInvitation } from "../connection/invitation";
+import { fakeLocks } from "../session/fakeLocks.fixtures";
 import App from "./App.svelte";
 
 const german = "Ein Tisch für Spiele mit geheimen Rollen";
@@ -16,6 +17,7 @@ class UnreachableWebSocket extends EventTarget {
 
 beforeEach(() => {
   vi.stubGlobal("WebSocket", UnreachableWebSocket);
+  Object.defineProperty(navigator, "locks", { value: fakeLocks(), configurable: true });
   localStorage.clear();
   location.hash = "";
 });
@@ -63,7 +65,7 @@ test("an unknown remembered language gives way to the language of the browser", 
 test("a Moderator keeps the Room while opening its Invitation", async () => {
   visitWithBrowserLanguages("en");
   await userEvent.click(screen.getByRole("button", { name: "Open a Room" }));
-  const invitation = screen.getByLabelText<HTMLInputElement>("Invitation").value;
+  const invitation = (await screen.findByLabelText<HTMLInputElement>("Invitation")).value;
 
   const followed = new Promise((resolve) => addEventListener("hashchange", resolve, { once: true }));
   location.href = invitation;
@@ -78,12 +80,54 @@ test("a Moderator keeps the Room while opening its Invitation", async () => {
 test("a Moderator who comes back continues the Room with the same Invitation", async () => {
   visitWithBrowserLanguages("en");
   await userEvent.click(screen.getByRole("button", { name: "Open a Room" }));
-  const invitation = screen.getByLabelText<HTMLInputElement>("Invitation").value;
+  const invitation = (await screen.findByLabelText<HTMLInputElement>("Invitation")).value;
 
   cleanup();
   visitWithBrowserLanguages("en");
 
-  expect(screen.getByLabelText("Invitation")).toHaveValue(invitation);
+  expect(await screen.findByLabelText("Invitation")).toHaveValue(invitation);
+});
+
+const otherTab = "This Room is already open in another tab";
+
+function openTab() {
+  vi.spyOn(navigator, "languages", "get").mockReturnValue(["en"]);
+  const { container, unmount } = render(App);
+  return { ...within(container), unmount };
+}
+
+test("a second tab leaves the Room to the first and takes it over once the first is closed", async () => {
+  const first = openTab();
+  await userEvent.click(first.getByRole("button", { name: "Open a Room" }));
+  const invitation = (await first.findByLabelText<HTMLInputElement>("Invitation")).value;
+  const stored = Object.entries(localStorage);
+
+  const second = openTab();
+
+  expect(await second.findByRole("heading", { name: otherTab })).toBeVisible();
+  expect(second.queryByLabelText("Invitation")).toBeNull();
+  expect(Object.entries(localStorage)).toEqual(stored);
+
+  first.unmount();
+
+  expect(await second.findByLabelText("Invitation")).toHaveValue(invitation);
+});
+
+test("opening a Room while another tab hosts one waits for that Room", async () => {
+  const first = openTab();
+  const second = openTab();
+  await userEvent.click(first.getByRole("button", { name: "Open a Room" }));
+  const invitation = (await first.findByLabelText<HTMLInputElement>("Invitation")).value;
+  const stored = Object.entries(localStorage);
+
+  await userEvent.click(second.getByRole("button", { name: "Open a Room" }));
+
+  expect(await second.findByRole("heading", { name: otherTab })).toBeVisible();
+  expect(Object.entries(localStorage)).toEqual(stored);
+
+  first.unmount();
+
+  expect(await second.findByLabelText("Invitation")).toHaveValue(invitation);
 });
 
 test("an Invitation opened in the same tab leads to joining, a damaged one to advice", async () => {

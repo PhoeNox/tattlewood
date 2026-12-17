@@ -2,17 +2,20 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { browserStorage } from "../browserStorage";
-  import { createRoomIdentity, readInvitation } from "../connection/invitation";
+  import { createRoomIdentity, readInvitation, type RoomIdentity } from "../connection/invitation";
   import { hostRoom, joinRoom } from "../connection/nostrRoom";
   import type { HostedRoom } from "../connection/room";
   import { gameStorage } from "../session/gameStorage";
   import { playerStorage } from "../session/playerStorage";
+  import { claimRoom } from "../session/roomClaim";
   import { currentLanguage } from "./currentLanguage.svelte";
   import DamagedInvitation from "./join/DamagedInvitation.svelte";
   import JoinScreen from "./join/JoinScreen.svelte";
   import LanguageSwitch from "./LanguageSwitch.svelte";
   import ModeratorScreen from "./moderator/ModeratorScreen.svelte";
+  import RoomInOtherTab from "./moderator/RoomInOtherTab.svelte";
   import { rememberedTurnRelay } from "./moderator/turnRelaySetting";
   import StartScreen from "./start/StartScreen.svelte";
   import StorageNotice from "./StorageNotice.svelte";
@@ -21,9 +24,12 @@
   let address = $state(location.href);
   const invitation = $derived(readInvitation(address));
   let hostedRoom = $state.raw<HostedRoom>();
+  let claim = $state<"asking" | "inOtherTab">();
+  let letGoOfRoom: (() => void) | undefined;
 
   currentLanguage.restore();
   followAddress();
+  onDestroy(leaveRoom);
 
   /** The Moderator's own Room stays open, unless the address invites to another one. */
   function followAddress() {
@@ -32,16 +38,47 @@
     const isOtherRoom = invitation?.accepted === true
       && invitation.content.roomSecret !== identity?.roomSecret;
     if (identity === undefined || isOtherRoom) {
-      hostedRoom = undefined;
+      leaveRoom();
     } else {
-      hostedRoom ??= hostRoom(identity, location.href, rememberedTurnRelay);
+      claimStoredRoom(storage.room);
     }
   }
 
   function openRoom() {
+    claimStoredRoom(() => storage.room() ?? newRoom());
+  }
+
+  function newRoom(): RoomIdentity {
     const identity = createRoomIdentity();
     storage.keepRoom(identity);
-    hostedRoom = hostRoom(identity, location.href, rememberedTurnRelay);
+    return identity;
+  }
+
+  /** A tab that finds the Room in another tab changes nothing until that tab lets go. */
+  function claimStoredRoom(roomToHost: () => RoomIdentity | undefined) {
+    if (letGoOfRoom !== undefined) return;
+    claim = "asking";
+    letGoOfRoom = claimRoom(
+      navigator.locks,
+      () => host(roomToHost()),
+      () => (claim = "inOtherTab"),
+    );
+  }
+
+  function host(identity: RoomIdentity | undefined) {
+    if (identity === undefined) {
+      leaveRoom();
+    } else {
+      claim = undefined;
+      hostedRoom = hostRoom(identity, location.href, rememberedTurnRelay);
+    }
+  }
+
+  function leaveRoom() {
+    letGoOfRoom?.();
+    letGoOfRoom = undefined;
+    claim = undefined;
+    hostedRoom = undefined;
   }
 
   $effect(() => {
@@ -56,6 +93,10 @@
 </header>
 {#if hostedRoom !== undefined}
   <ModeratorScreen room={hostedRoom} {storage} />
+{:else if claim === "inOtherTab"}
+  <RoomInOtherTab />
+{:else if claim === "asking"}
+  <!-- The answer comes within moments. -->
 {:else if invitation === undefined}
   <StartScreen onopenroom={openRoom} />
 {:else if invitation.accepted}
