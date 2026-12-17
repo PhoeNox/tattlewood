@@ -3,7 +3,9 @@
 
 <script lang="ts">
   import { textIn } from "../../content/text";
+  import type { SeatId } from "../../table/game";
   import type { PlayerView, PublicSeat } from "../../table/playerView";
+  import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nameOf } from "../table/nameOf";
   import SeatToken from "../table/SeatToken.svelte";
@@ -14,11 +16,43 @@
   import OwnSeatPanel from "./OwnSeatPanel.svelte";
   import { playerScreenTexts as texts } from "./playerScreenTexts";
   import RoleList from "./RoleList.svelte";
+  import SeatNotes from "./SeatNotes.svelte";
+  import { seatNotesTexts } from "./seatNotesTexts";
 
-  const { view, moderatorAway }: { view: PlayerView; moderatorAway: boolean } = $props();
+  interface Props {
+    view: PlayerView;
+    moderatorAway: boolean;
+    notes: PrivateNotes;
+    onnote: (change: NoteChange) => void;
+  }
+
+  const { view, moderatorAway, notes, onnote }: Props = $props();
+
+  let selectedSeatId = $state<SeatId>();
 
   const ownSeat = $derived(view.seats.find((seat) => seat.id === view.ownSeat));
-    const ownRoleName = $derived(nameOf(view.roleSet?.roles, view.believedRole, currentLanguage.value));
+  const selectedSeat = $derived(
+    view.seats.find((seat) => seat.id === selectedSeatId && seat.id !== view.ownSeat),
+  );
+
+  function roleName(role: string | undefined): string | undefined {
+    return nameOf(view.roleSet?.roles, role, currentLanguage.value);
+  }
+
+  function discOf(id: SeatId): string | undefined {
+    if (id === view.ownSeat) {
+      return roleName(view.believedRole);
+    }
+    const guess = roleName(notes.guesses[id]);
+    return guess && seatNotesTexts.guessOnSeat[currentLanguage.value](guess);
+  }
+
+  function linesOf(id: SeatId): string[] {
+    if (id === view.ownSeat) {
+      return [texts.you[currentLanguage.value]];
+    }
+    return id in notes.notes ? [seatNotesTexts.hasNote[currentLanguage.value]] : [];
+  }
 </script>
 
 <TableLayout>
@@ -35,6 +69,9 @@
     {:else}
       <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} />
     {/if}
+    {#if view.seats.length > 1}
+      <SeatNotes seat={selectedSeat} roleSet={view.roleSet} {notes} {onnote} />
+    {/if}
   {/snippet}
   {#snippet table()}
     <TableCircle seats={view.seats}>
@@ -49,9 +86,10 @@
       {#snippet seat({ id, playerName }: PublicSeat)}
         <SeatToken
           {playerName}
-          role={id === view.ownSeat ? ownRoleName : undefined}
-          notes={id === view.ownSeat ? [texts.you[currentLanguage.value]] : []}
-          selected={id === view.ownSeat}
+          role={discOf(id)}
+          notes={linesOf(id)}
+          selected={id === (selectedSeat?.id ?? view.ownSeat)}
+          onselect={() => (selectedSeatId = id)}
         />
       {/snippet}
     </TableCircle>

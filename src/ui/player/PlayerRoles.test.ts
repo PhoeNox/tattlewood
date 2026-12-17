@@ -6,6 +6,7 @@ import { beforeEach, expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
 import type { Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
+import { noNotes } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
 import PlayerScreen from "./PlayerScreen.svelte";
 
@@ -29,7 +30,7 @@ function islandGame(rolesDealtOut: boolean): Game {
 test("a Player sees their Believed Role with its Ability and their Believed Team", () => {
   const view = viewFor(islandGame(true), "s1");
 
-  render(PlayerScreen, { view, moderatorAway: false });
+  render(PlayerScreen, { view, moderatorAway: false, notes: noNotes, onnote: () => {} });
 
   const ownRole = within(screen.getByRole("region", { name: "Your Role" }));
   expect(ownRole.getByRole("heading", { name: "Tide Reader" })).toBeVisible();
@@ -43,7 +44,7 @@ test("a Player sees their Believed Role with its Ability and their Believed Team
 test("a Player whose Seat got no Role is told so once the Roles are shown", () => {
   const view = viewFor({ ...islandGame(true), seats: [{ id: "s1", playerName: "Anna" }] }, "s1");
 
-  render(PlayerScreen, { view, moderatorAway: false });
+  render(PlayerScreen, { view, moderatorAway: false, notes: noNotes, onnote: () => {} });
 
   const ownRole = within(screen.getByRole("region", { name: "Your Role" }));
   expect(ownRole.getByRole("heading", { name: "No Role" })).toBeVisible();
@@ -53,7 +54,7 @@ test("a Player whose Seat got no Role is told so once the Roles are shown", () =
 test("a Player looks up every Role of the Role Set by Role Type", () => {
   const view = viewFor(islandGame(false), "s1");
 
-  render(PlayerScreen, { view, moderatorAway: false });
+  render(PlayerScreen, { view, moderatorAway: false, notes: noNotes, onnote: () => {} });
 
   expect(screen.queryByRole("region", { name: "Your Role" })).toBeNull();
   const allRoles = within(screen.getByRole("region", { name: "All Roles" }));

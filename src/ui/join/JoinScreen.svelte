@@ -11,6 +11,7 @@
   } from "../../session/playerSession";
   import type { PlayerStorage } from "../../session/playerStorage";
   import type { PlayerView } from "../../table/playerView";
+  import { noNotes, type NoteChange, type PrivateNotes } from "../../table/privateNotes";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PlayerScreen from "../player/PlayerScreen.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
@@ -22,6 +23,7 @@
   let session = $state.raw<PlayerSession>();
   let playerState = $state<PlayerState>("connecting");
   let view = $state.raw<PlayerView>();
+  let notes = $state.raw<PrivateNotes>(noNotes);
   const heading = $derived(playerState === "seatDeleted" ? "seatDeletedHeading" : "heading");
 
   $effect(() => {
@@ -30,9 +32,11 @@
     }
     const stopState = session.state.subscribe((value) => (playerState = value));
     const stopView = session.view.subscribe((value) => (view = value));
+    const stopNotes = session.notes.subscribe((value) => (notes = value));
     return () => {
       stopState();
       stopView();
+      stopNotes();
     };
   });
 
@@ -50,7 +54,12 @@
 </script>
 
 {#if view !== undefined && playerState !== "seatDeleted"}
-  <PlayerScreen {view} moderatorAway={playerState !== "seated"} />
+  <PlayerScreen
+    {view}
+    moderatorAway={playerState !== "seated"}
+    {notes}
+    onnote={(change: NoteChange) => session?.note(change)}
+  />
 {:else}
   <main class="message-screen">
     <h1>{texts[heading][currentLanguage.value]}</h1>

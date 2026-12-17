@@ -5,6 +5,7 @@ import {
   ConnectionFailed, type ConnectionFailure, type JoinedRoom, type PeerLink,
 } from "../connection/room";
 import type { PlayerView } from "../table/playerView";
+import { changeNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
 import { readModeratorMessage, writeMessage } from "./messages";
 import type { PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
@@ -15,6 +16,8 @@ export type PlayerState = "connecting" | "waiting" | "seated" | ConnectionFailur
 export interface PlayerSession {
   readonly state: Readable<PlayerState>;
   readonly view: Readable<PlayerView | undefined>;
+  readonly notes: Readable<PrivateNotes>;
+  readonly note: (change: NoteChange) => void;
   readonly close: () => void;
 }
 
@@ -27,6 +30,8 @@ export function openPlayerSession(
 ): PlayerSession {
   const state = writable<PlayerState>("connecting");
   const view = writable<PlayerView | undefined>(undefined);
+  let currentNotes = storage.notes();
+  const notes = writable(currentNotes);
   let link: PeerLink | undefined;
   let open = true;
 
@@ -83,9 +88,20 @@ export function openPlayerSession(
     }
   }
 
+  /** Also the way to clear them all, with noNotes. */
+  function keepNotes(next: PrivateNotes) {
+    currentNotes = next;
+    storage.keepNotes(next);
+    notes.set(next);
+  }
+
+  function note(change: NoteChange) {
+    keepNotes(changeNotes(currentNotes, change));
+  }
+
   void stayConnected();
 
-  return { state, view, close };
+  return { state, view, notes, note, close };
 }
 
 /** Some attempts fail at once, such as in a browser without WebRTC. */
