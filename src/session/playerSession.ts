@@ -5,9 +5,9 @@ import {
   ConnectionFailed, type ConnectionFailure, type JoinedRoom, type PeerLink,
 } from "../connection/room";
 import type { PlayerView } from "../table/playerView";
-import { changeNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
+import { changeNotes, noNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
 import { readModeratorMessage, writeMessage } from "./messages";
-import type { PlayerStorage } from "./playerStorage";
+import type { KeptNotes, PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 
 /** After a ConnectionFailure the attempts to connect go on; after "seatDeleted" they end. */
@@ -30,8 +30,8 @@ export function openPlayerSession(
 ): PlayerSession {
   const state = writable<PlayerState>("connecting");
   const view = writable<PlayerView | undefined>(undefined);
-  let currentNotes = storage.notes();
-  const notes = writable(currentNotes);
+  let kept = storage.notes();
+  const notes = writable(kept.notes);
   let link: PeerLink | undefined;
   let open = true;
 
@@ -79,6 +79,9 @@ export function openPlayerSession(
     if (message?.type === "seatProof") {
       storage.keepSeat({ playerName, proof: message.proof });
     } else if (message?.type === "view") {
+      if (message.view.gameNumber !== kept.gameNumber) {
+        keepNotes({ gameNumber: message.view.gameNumber, notes: noNotes });
+      }
       view.set(message.view);
       state.set("seated");
     } else if (message?.type === "seatDeleted") {
@@ -88,15 +91,15 @@ export function openPlayerSession(
     }
   }
 
-  /** Also the way to clear them all, with noNotes. */
-  function keepNotes(next: PrivateNotes) {
-    currentNotes = next;
+  /** Notes of an earlier game are cleared with the first view of a new one, also after a return. */
+  function keepNotes(next: KeptNotes) {
+    kept = next;
     storage.keepNotes(next);
-    notes.set(next);
+    notes.set(next.notes);
   }
 
   function note(change: NoteChange) {
-    keepNotes(changeNotes(currentNotes, change));
+    keepNotes({ ...kept, notes: changeNotes(kept.notes, change) });
   }
 
   void stayConnected();

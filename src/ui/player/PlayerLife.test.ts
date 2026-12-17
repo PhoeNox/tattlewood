@@ -3,7 +3,7 @@
 
 import { render, screen, within } from "@testing-library/svelte";
 import { beforeEach, expect, test } from "vitest";
-import type { Game } from "../../table/game";
+import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { noNotes } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
@@ -13,12 +13,12 @@ beforeEach(() => currentLanguage.choose("en"));
 
 test("a Player sees who is dead, but no Pending Death", () => {
   const game: Game = {
+    ...emptyGame,
     seats: [
       { id: "s1", playerName: "Anna" },
       { id: "s2", playerName: "Ben", life: "dead" },
       { id: "s3", playerName: "Clara", life: "pendingDeath" },
     ],
-    rolesDealtOut: false,
   };
 
   const view = viewFor(game, "s1");

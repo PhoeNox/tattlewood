@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { endViewFor, type EndView } from "./endView";
 import type { Game, Seat, SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
 import type { Phase } from "./phase";
@@ -14,7 +15,9 @@ export interface PublicSeat {
 }
 
 /** Everything one Player may know; it is sent whole after every change. */
-export interface PlayerView extends RoleView {
+export interface PlayerView extends RoleView, EndView {
+  /** A Player's browser forgets what it noted in a game with another number. */
+  readonly gameNumber: number;
   readonly ownSeat: SeatId;
   readonly seats: readonly PublicSeat[];
   readonly phase?: Phase;
@@ -23,10 +26,12 @@ export interface PlayerView extends RoleView {
 /** Names each field a Player may see, so that a new secret field stays with the Moderator. */
 export function viewFor(game: Game, seat: SeatId): PlayerView {
   return {
+    gameNumber: game.gameNumber,
     ownSeat: seat,
     seats: game.seats.map(publicSeat),
     phase: game.phase,
     ...roleViewFor(game, seat),
+    ...endViewFor(game),
   };
 }
 

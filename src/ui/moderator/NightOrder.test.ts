@@ -7,7 +7,7 @@ import { beforeEach, expect, test } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
-import type { Game } from "../../table/game";
+import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
 import ModeratorScreen from "./ModeratorScreen.svelte";
@@ -16,7 +16,7 @@ beforeEach(() => currentLanguage.choose("en"));
 
 function shownGame(): Game {
   const chosen = applyModeratorAction(
-      { seats: [], rolesDealtOut: false }, { type: "chooseGame", ...islandPair() }, Math.random);
+      emptyGame, { type: "chooseGame", ...islandPair() }, Math.random);
   const seats = [
     { id: "s1", playerName: "Anna", trueRole: "tide-reader", team: "islanders" },
     { id: "s2", playerName: "Ben", trueRole: "false-pilot", team: "wreckers" },

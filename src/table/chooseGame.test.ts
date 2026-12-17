@@ -26,7 +26,7 @@ test("choosing another game clears every Role and Team and hides them again", ()
     believedRole: "tide-reader",
     believedTeam: "islanders",
   };
-  const game: Game = { ...islandPair(), seats: [seat], rolesDealtOut: true };
+  const game: Game = { ...emptyGame, ...islandPair(), seats: [seat], rolesDealtOut: true };
 
   const chosen = applyModeratorAction(game, { type: "chooseGame", ...islandPair() }, Math.random);
 

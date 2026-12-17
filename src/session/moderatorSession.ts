@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { HostedRoom, PeerLink } from "../connection/room";
-import { emptyGame, type Game, type SeatId } from "../table/game";
+import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
 import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
@@ -47,7 +47,7 @@ export function openModeratorSession(
   _clock: Clock,
   random: Random,
 ): ModeratorSession {
-  let current = storage.game() ?? emptyGame;
+  let current: Game = { ...emptyGame, ...storage.game() };
   let seatProofs = storage.seatProofs();
   const game = writable<Game>(current);
   const arrivals = writable<readonly Arrival[]>([]);
@@ -146,7 +146,7 @@ export function openModeratorSession(
     }
     const seatId = seat ?? crypto.randomUUID();
     const next = seat === undefined
-      ? seatPlayer(current, { id: seatId, playerName: arrival.playerName })
+      ? seatPlayer(current, emptySeat(seatId, arrival.playerName))
       : giveSeat(current, seat, arrival.playerName);
     dismissHoldersOf(seatId);
     const proof = crypto.randomUUID();

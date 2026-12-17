@@ -13,6 +13,8 @@
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
+  import { tableTexts } from "../table/tableTexts";
+  import WinnerLine from "../table/WinnerLine.svelte";
   import ModeratorAway from "./ModeratorAway.svelte";
   import OwnRole from "./OwnRole.svelte";
   import OwnSeatPanel from "./OwnSeatPanel.svelte";
@@ -41,19 +43,26 @@
     return nameOf(view.roleSet?.roles, role, currentLanguage.value);
   }
 
-  function discOf(id: SeatId): string | undefined {
+  /**
+   * Once everything is revealed, every Seat shows its Roles and Team instead of "you" or a Guess;
+   * the Team goes without "Team", because a longer line would wrap into the next Seat.
+   */
+  function tokenOf(id: SeatId): { role?: string; notes: string[] } {
+    const revealed = view.revealedRoles?.find((other) => other.seat === id);
+    if (revealed !== undefined) {
+      const believedName = roleName(revealed.believedRole);
+      const teamName = nameOf(view.roleSet?.teams, revealed.team, currentLanguage.value);
+      const believed = believedName ? [tableTexts.believes[currentLanguage.value](believedName)] : [];
+      const team = teamName ? [teamName] : [];
+      return { role: roleName(revealed.trueRole), notes: [...believed, ...team] };
+    }
     if (id === view.ownSeat) {
-      return roleName(view.believedRole);
+      return { role: roleName(view.believedRole), notes: [texts.you[currentLanguage.value]] };
     }
     const guess = roleName(notes.guesses[id]);
-    return guess && seatNotesTexts.guessOnSeat[currentLanguage.value](guess);
-  }
-
-  function linesOf(id: SeatId): string[] {
-    if (id === view.ownSeat) {
-      return [texts.you[currentLanguage.value]];
-    }
-    return id in notes.notes ? [seatNotesTexts.hasNote[currentLanguage.value]] : [];
+    const role = guess && seatNotesTexts.guessOnSeat[currentLanguage.value](guess);
+    const lines = id in notes.notes ? [seatNotesTexts.hasNote[currentLanguage.value]] : [];
+    return { role, notes: lines };
   }
 </script>
 
@@ -79,7 +88,9 @@
   {#snippet table()}
     <TableCircle seats={view.seats}>
       {#snippet centre()}
-        {#if !view.rolesShown}
+        {#if view.winner !== undefined}
+          <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
+        {:else if !view.rolesShown}
           <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
         {:else if view.phase}
           <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
@@ -89,11 +100,12 @@
         {/if}
       {/snippet}
       {#snippet seat({ id, playerName, alive }: PublicSeat)}
+        {@const token = tokenOf(id)}
         <SeatToken
           {playerName}
           life={alive ? "alive" : "dead"}
-          role={discOf(id)}
-          notes={linesOf(id)}
+          role={token.role}
+          notes={token.notes}
           selected={id === (selectedSeat?.id ?? view.ownSeat)}
           onselect={() => (selectedSeatId = id)}
         />

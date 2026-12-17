@@ -11,13 +11,19 @@ export interface KeptSeat {
   readonly proof: SeatProof;
 }
 
+/** The notes and the number of the game they were taken in. */
+export interface KeptNotes {
+  readonly gameNumber?: number;
+  readonly notes: PrivateNotes;
+}
+
 /** What a Player's browser keeps for one Room. */
 export interface PlayerStorage {
   readonly seat: () => KeptSeat | undefined;
   readonly keepSeat: (seat: KeptSeat) => void;
   readonly forgetSeat: () => void;
-  readonly notes: () => PrivateNotes;
-  readonly keepNotes: (notes: PrivateNotes) => void;
+  readonly notes: () => KeptNotes;
+  readonly keepNotes: (notes: KeptNotes) => void;
 }
 
 export function playerStorage(storage: BrowserStorage, roomSecret: string): PlayerStorage {
@@ -27,7 +33,8 @@ export function playerStorage(storage: BrowserStorage, roomSecret: string): Play
     seat: () => parseJson(storage.read(seatKey) ?? "") as KeptSeat | undefined,
     keepSeat: (seat) => storage.write(seatKey, JSON.stringify(seat)),
     forgetSeat: () => storage.remove(seatKey),
-    notes: () => (parseJson(storage.read(notesKey) ?? "") as PrivateNotes | undefined) ?? noNotes,
+    notes: () => (parseJson(storage.read(notesKey) ?? "") as KeptNotes | undefined)
+      ?? { notes: noNotes },
     keepNotes: (notes) => storage.write(notesKey, JSON.stringify(notes)),
   };
 }

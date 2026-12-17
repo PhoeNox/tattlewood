@@ -4,7 +4,7 @@
 import { render, screen } from "@testing-library/svelte";
 import { beforeEach, expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
-import type { Game } from "../../table/game";
+import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction } from "../../table/moderatorAction";
 import { viewFor } from "../../table/playerView";
 import { noNotes } from "../../table/privateNotes";
@@ -17,7 +17,7 @@ const withoutNotes = { moderatorAway: false, notes: noNotes, onnote: () => {} };
 
 function chosenGame(): Game {
   const chosen = applyModeratorAction(
-      { seats: [], rolesDealtOut: false }, { type: "chooseGame", ...islandPair() }, Math.random);
+      emptyGame, { type: "chooseGame", ...islandPair() }, Math.random);
   return { ...chosen, seats: [{ id: "s1", playerName: "Anna" }] };
 }
 

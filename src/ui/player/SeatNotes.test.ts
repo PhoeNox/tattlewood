@@ -5,7 +5,7 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
-import type { Game } from "../../table/game";
+import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { changeNotes, noNotes, type NoteChange } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
@@ -18,7 +18,7 @@ const seats = [
   { id: "s2", playerName: "Ben", trueRole: "lantern-thief", believedRole: "lantern-thief" },
   { id: "s3", playerName: "Clara", trueRole: "net-mender", believedRole: "net-mender" },
 ];
-const game: Game = { ...islandPair(), seats, rolesDealtOut: true };
+const game: Game = { ...emptyGame, ...islandPair(), seats, rolesDealtOut: true };
 
 function seatOf(playerName: string): HTMLElement {
   const circle = within(screen.getByRole("list", { name: "Seats" }));

@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { chooseGame, type ChooseGame } from "./chooseGame";
+import { chooseWinner, type ChooseWinner } from "./chooseWinner";
 import { dealRoles, type DealRoles } from "./dealRoles";
 import type { Game } from "./game";
 import { changeIdentity, type ChangeIdentity } from "./identity";
 import { changeLife, type ChangeLife } from "./life";
+import { newGame, type NewGame } from "./newGame";
 import { tickNightEntry, type TickNightEntry } from "./nightOrder";
 import { nextPhase, type NextPhase } from "./phase";
 import type { Random } from "./random";
+import { revealEverything, type RevealEverything } from "./revealEverything";
 import { deleteSeat, moveSeat, type DeleteSeat, type MoveSeat } from "./seats";
 import { showRoles, type ShowRoles } from "./showRoles";
 
@@ -21,7 +24,10 @@ export type ModeratorAction =
   | ShowRoles
   | NextPhase
   | TickNightEntry
-  | ChangeLife;
+  | ChangeLife
+  | ChooseWinner
+  | RevealEverything
+  | NewGame;
 
 type Apply<Action extends ModeratorAction> = (game: Game, action: Action, random: Random) => Game;
 type ActionOf<Type> = Extract<ModeratorAction, { type: Type }>;
@@ -36,6 +42,9 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   nextPhase,
   tickNightEntry,
   changeLife,
+  chooseWinner,
+  revealEverything,
+  newGame,
 };
 
 /** Takes the random numbers from outside, so that a test can repeat a deal. */

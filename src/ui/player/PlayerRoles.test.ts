@@ -4,7 +4,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { beforeEach, expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
-import type { Game } from "../../table/game";
+import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { noNotes } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
@@ -24,7 +24,12 @@ function islandGame(rolesDealtOut: boolean): Game {
     },
     { id: "s2", playerName: "Ben", trueRole: "lantern-thief", team: "wreckers" },
   ];
-  return { ...islandPair(), seats, rolesDealtOut };
+  return { ...emptyGame, ...islandPair(), seats, rolesDealtOut };
+}
+
+function seatOf(playerName: string): HTMLElement {
+  const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
+  return seats.find((seat) => within(seat).queryByText(playerName) !== null)!;
 }
 
 test("a Player sees their Believed Role with its Ability and their Believed Team", () => {
@@ -49,6 +54,28 @@ test("a Player whose Seat got no Role is told so once the Roles are shown", () =
   const ownRole = within(screen.getByRole("region", { name: "Your Role" }));
   expect(ownRole.getByRole("heading", { name: "No Role" })).toBeVisible();
   expect(screen.queryByText("The game begins soon")).toBeNull();
+});
+
+test("at the end a Player sees the winner and, once shown, every Role and Team", async () => {
+  const ended: Game = { ...islandGame(true), winner: "wreckers" };
+
+  const { rerender } = render(
+    PlayerScreen, { view: viewFor(ended, "s2"), moderatorAway: false, notes: noNotes, onnote: () => {} },
+  );
+
+  expect(screen.getByText("Team Wreckers wins")).toBeVisible();
+  expect(within(seatOf("Anna")).queryByText(/Muddled Cooper|Tide Reader|Islanders/)).toBeNull();
+
+  await rerender({ view: viewFor({ ...ended, everythingRevealed: true }, "s2") });
+
+  const anna = within(seatOf("Anna"));
+  expect(anna.getByText("Muddled Cooper")).toBeVisible();
+  expect(anna.getByText("believes Tide Reader")).toBeVisible();
+  expect(anna.getByText("Islanders")).toBeVisible();
+  const ben = within(seatOf("Ben"));
+  expect(ben.getByText("Lantern Thief")).toBeVisible();
+  expect(ben.queryByText(/believes/)).toBeNull();
+  expect(ben.getByText("Wreckers")).toBeVisible();
 });
 
 test("a Player looks up every Role of the Role Set by Role Type", () => {

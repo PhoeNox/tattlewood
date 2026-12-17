@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import type { Game } from "./game";
+import { emptyGame, type Game } from "./game";
 import { lifeOf, type Life } from "./life";
 import { applyModeratorAction } from "./moderatorAction";
 
 const game: Game = {
+  ...emptyGame,
   seats: [
     { id: "s1", playerName: "Anna" },
     { id: "s2", playerName: "Ben" },
   ],
-  rolesDealtOut: false,
 };
 
 function withLife(before: Game, life: Life): Game {

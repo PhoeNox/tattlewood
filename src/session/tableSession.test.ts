@@ -6,7 +6,9 @@ import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom";
 import { ConnectionFailed, type PeerLink } from "../connection/room";
 import { islandPair } from "../content/testing/islandContent";
+import type { Game } from "../table/game";
 import type { PlayerView } from "../table/playerView";
+import { noNotes } from "../table/privateNotes";
 import type { ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS } from "./playerSession";
 import {
@@ -190,6 +192,7 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
     {
       type: "view",
       view: {
+        gameNumber: 1,
         ownSeat: seat.id,
         rolesShown: false,
         seats: [{ id: seat.id, playerName: "Anna", alive: true }],
@@ -293,6 +296,38 @@ test("a Player whose Seat was deleted while away is told so on return", async ()
 
   expect(get(annaAgain.state)).toBe("seatDeleted");
   expect(waitingNames(moderator)).toEqual([]);
+});
+
+test("a Player who was away during a new game returns to their Seat in the new game", async () => {
+  const { room, moderator, playerStorages, players, seatIds } = await seatedTable("Anna", "Ben");
+  const [anna, ben] = players;
+  const firstGame = get(anna.view)?.gameNumber;
+  anna.note({ seat: seatIds[1], guess: "lantern-thief" });
+  ben.note({ seat: seatIds[0], note: "Quiet so far" });
+  anna.close();
+  await everythingDelivered();
+
+  moderator.act({ type: "newGame" });
+  await everythingDelivered();
+  expect(get(ben.notes)).toEqual(noNotes);
+  expect(playerStorages[0].notes().notes.guesses).toEqual({ [seatIds[1]]: "lantern-thief" });
+  const annaAgain = playerOf(room.join(), "Anna", playerStorages[0]);
+  await everythingDelivered();
+
+  expect(get(annaAgain.view)).toMatchObject({ ownSeat: seatIds[0], gameNumber: firstGame! + 1 });
+  expect(get(annaAgain.notes)).toEqual(noNotes);
+  expect(playerStorages[0].notes().notes).toEqual(noNotes);
+});
+
+test("a game kept by an earlier version gains the fields it lacks", () => {
+  const storage = emptyGameStorage();
+  const earlierGame = { seats: [{ id: "s1", playerName: "Anna" }], rolesDealtOut: false };
+  storage.keepGame(earlierGame as unknown as Game);
+  const moderator = moderatorOf(inMemoryRoom().host(), storage);
+
+  moderator.act({ type: "newGame" });
+
+  expect(get(moderator.game)).toMatchObject({ gameNumber: 2, everythingRevealed: false });
 });
 
 test("no True Role, true Team or Role of another Seat reaches a Player", async () => {

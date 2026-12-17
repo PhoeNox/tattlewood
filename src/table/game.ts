@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { TeamId } from "../content/rulebook";
 import type { GameContent } from "./chooseGame";
 import type { SeatIdentity } from "./identity";
 import type { SeatLife } from "./life";
@@ -15,9 +16,19 @@ export interface Seat extends SeatIdentity, SeatLife {
 
 /** The authoritative state of a Room, held by the Moderator. Seats stand clockwise. */
 export interface Game extends GameContent, PhaseState {
+  /** Counts the games played in the Room, so that a Player's browser can tell a new one. */
+  readonly gameNumber: number;
   readonly seats: readonly Seat[];
   /** Until then nobody sees a Role. */
   readonly rolesDealtOut: boolean;
+  readonly winner?: TeamId;
+  /** Every Player then sees the Roles and Teams of every Seat. */
+  readonly everythingRevealed: boolean;
 }
 
-export const emptyGame: Game = { seats: [], rolesDealtOut: false };
+export const emptyGame: Game = { gameNumber: 1, seats: [], rolesDealtOut: false, everythingRevealed: false };
+
+/** A Seat as it is in a game that has just begun. */
+export function emptySeat(id: SeatId, playerName: string): Seat {
+  return { id, playerName };
+}

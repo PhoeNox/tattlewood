@@ -19,8 +19,11 @@
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
+  import { tableTexts } from "../table/tableTexts";
+  import WinnerLine from "../table/WinnerLine.svelte";
   import ArrivalList from "./ArrivalList.svelte";
   import ChooseGameScreen from "./ChooseGameScreen.svelte";
+  import GameEnd from "./GameEnd.svelte";
   import InvitationPanel from "./InvitationPanel.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
   import NightOrderPanel from "./NightOrderPanel.svelte";
@@ -29,7 +32,6 @@
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
   import SeatHandOver from "./SeatHandOver.svelte";
-  import { seatIdentityTexts } from "./seatIdentityTexts";
   import SeatPanel from "./SeatPanel.svelte";
   import TurnRelaySettings from "./TurnRelaySettings.svelte";
 
@@ -50,7 +52,7 @@
 
   function notesOf({ id, trueRole, believedRole }: Seat): string[] {
     const believed = believedRole !== undefined && believedRole !== trueRole
-      ? [seatIdentityTexts.believes[currentLanguage.value](roleName(believedRole) ?? "")]
+      ? [tableTexts.believes[currentLanguage.value](roleName(believedRole) ?? "")]
       : [];
     const offline = $connectedSeats.has(id) ? [] : [texts.offline[currentLanguage.value]];
     return [...believed, ...offline];
@@ -89,12 +91,17 @@
           />
         {/key}
       {/if}
+      {#if $game.rulebook && $game.rolesDealtOut}
+        <GameEnd game={$game} rulebook={$game.rulebook} onact={session.act} />
+      {/if}
       <TurnRelaySettings />
     {/snippet}
     {#snippet table()}
       <TableCircle seats={$game.seats}>
         {#snippet centre()}
-          {#if $game.rolesDealtOut && $game.phase}
+          {#if $game.rulebook && $game.winner !== undefined}
+            <WinnerLine teams={$game.rulebook.teams} winner={$game.winner} />
+          {:else if $game.rolesDealtOut && $game.phase}
             <h2>{phaseName($game.phase, currentLanguage.value)}</h2>
           {:else if $game.seats.length === 0}
             <h2>{texts.noSeats[currentLanguage.value]}</h2>

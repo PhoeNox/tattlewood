@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
-import type { Game } from "./game";
+import { emptyGame, type Game } from "./game";
 import type { IdentityField } from "./identity";
 import { applyModeratorAction } from "./moderatorAction";
 import { viewFor } from "./playerView";
@@ -14,7 +14,7 @@ function dealtGame(): Game {
     { id: "s2", playerName: "Ben", trueRole: "false-pilot", team: "wreckers" },
     { id: "s3", playerName: "Clara", trueRole: "lantern-thief", team: "wreckers" },
   ];
-  return { ...islandPair(), seats, rolesDealtOut: false };
+  return { ...emptyGame, ...islandPair(), seats };
 }
 
 function change(game: Game, seat: string, field: IdentityField, value: string | undefined) {
@@ -116,7 +116,7 @@ test("a Player sees every Role of the Role Set without hints, Markers or Night O
 });
 
 test("before a game is chosen a Player sees no Role Set", () => {
-  const game: Game = { seats: dealtGame().seats, rolesDealtOut: false };
+  const game: Game = { ...emptyGame, seats: dealtGame().seats };
 
   expect(viewFor(game, "s1").roleSet).toBeUndefined();
 });

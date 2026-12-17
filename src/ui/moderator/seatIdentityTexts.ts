@@ -18,10 +18,6 @@ export const seatIdentityTexts = {
   none: { de: "keine", en: "none" },
   likeTrueRole: { de: "wie die wahre Rolle", en: "like the True Role" },
   likeRole: { de: "passend zur Rolle", en: "to match the Role" },
-  believes: {
-    de: (role: string) => `glaubt ${role}`,
-    en: (role: string) => `believes ${role}`,
-  },
   secretUntilShown: {
     de: "Niemand sieht etwas davon, bevor du die Rollen zeigst.",
     en: "Nobody sees any of this before you show the Roles.",

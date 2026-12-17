@@ -4,11 +4,11 @@
 import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { dealRoles } from "./dealRoles";
-import type { Game } from "./game";
+import { emptyGame, type Game } from "./game";
 
 function islandGame(...names: string[]): Game {
   const seats = names.map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
-  return { ...islandPair(), seats, rolesDealtOut: false };
+  return { ...emptyGame, ...islandPair(), seats };
 }
 
 test("each chosen Role goes to one Seat in an order the random numbers decide", () => {

@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
-import type { Game } from "./game";
+import { emptyGame, type Game } from "./game";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
 import { tonightsOrder } from "./nightOrder";
 
@@ -23,7 +23,7 @@ function firstNight(): Game {
     { id: "s4", playerName: "Dora", trueRole: "net-mender", team: "islanders" },
   ];
   const chosen = applyModeratorAction(
-      { seats: [], rolesDealtOut: false }, { type: "chooseGame", ...islandPair() }, Math.random);
+      emptyGame, { type: "chooseGame", ...islandPair() }, Math.random);
   return act({ ...chosen, seats }, { type: "showRoles" });
 }
 
