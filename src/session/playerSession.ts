@@ -86,12 +86,16 @@ export function openPlayerSession(
       state.set("seated");
     } else if (message?.type === "seatDeleted") {
       storage.forgetSeat();
+      keepNotes({ ...kept, notes: noNotes });
       state.set("seatDeleted");
       close();
     }
   }
 
-  /** Notes of an earlier game are cleared with the first view of a new one, also after a return. */
+  /**
+   * Notes of an earlier game are cleared with the first view of a new one, and all notes when
+   * the Seat is deleted or handed to someone else; both also after a return.
+   */
   function keepNotes(next: KeptNotes) {
     kept = next;
     storage.keepNotes(next);

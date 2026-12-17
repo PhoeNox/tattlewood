@@ -5,6 +5,7 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom";
 import type { JoinedRoom } from "../connection/room";
+import { noNotes } from "../table/privateNotes";
 import { emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf } from "./sessions.fixtures";
 
 function everythingDelivered(): Promise<void> {
@@ -53,4 +54,59 @@ test("Guesses and notes stay with their Seat in the Player's browser and are nev
   expect(sent).toHaveLength(3);
   const secrets = ["lantern-thief", "tide-reader", "tide turned"];
   secrets.forEach((secret) => expect(sent.join()).not.toContain(secret));
+});
+
+async function annaTakingNotes() {
+  const room = inMemoryRoom();
+  const moderator = moderatorOf(room.host());
+  const storage = emptyPlayerStorage();
+  const anna = playerOf(room.join(), "Anna", storage);
+  playerOf(room.join(), "Ben");
+  await everythingDelivered();
+  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
+  await everythingDelivered();
+  const [own, ben] = get(moderator.game).seats.map((seat) => seat.id);
+  anna.note({ seat: ben, guess: "lantern-thief" });
+  anna.note({ seat: ben, note: "Watches the harbour" });
+  return { room, moderator, storage, anna, own };
+}
+
+test("a Player whose Seat is deleted loses their Guesses and notes of that Room", async () => {
+  const { moderator, storage, anna, own } = await annaTakingNotes();
+
+  moderator.act({ type: "deleteSeat", seat: own });
+  await everythingDelivered();
+
+  expect(get(anna.state)).toBe("seatDeleted");
+  expect(get(anna.notes)).toEqual(noNotes);
+  expect(storage.notes().notes).toEqual(noNotes);
+});
+
+test("a Player whose Seat was deleted while away loses their Guesses and notes on return", async () => {
+  const { room, moderator, storage, anna, own } = await annaTakingNotes();
+  anna.close();
+  await everythingDelivered();
+
+  moderator.act({ type: "deleteSeat", seat: own });
+  const annaAgain = playerOf(room.join(), "Anna", storage);
+  await everythingDelivered();
+
+  expect(get(annaAgain.state)).toBe("seatDeleted");
+  expect(get(annaAgain.notes)).toEqual(noNotes);
+  expect(storage.notes().notes).toEqual(noNotes);
+});
+
+test("a Player whose Seat goes to someone else loses their Guesses and notes too", async () => {
+  const { room, moderator, storage, anna, own } = await annaTakingNotes();
+  anna.close();
+  playerOf(room.join(), "Dora");
+  await everythingDelivered();
+
+  moderator.admit(get(moderator.arrivals)[0].id, own);
+  const annaAgain = playerOf(room.join(), "Anna", storage);
+  await everythingDelivered();
+
+  expect(get(annaAgain.state)).toBe("seatDeleted");
+  expect(get(annaAgain.notes)).toEqual(noNotes);
+  expect(storage.notes().notes).toEqual(noNotes);
 });
