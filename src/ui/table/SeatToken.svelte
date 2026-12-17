@@ -41,7 +41,7 @@
     <span class="life">{lifeTexts[life][currentLanguage.value]}</span>
   {/if}
   {#each notes as note (note)}
-    <span class="note">{note}</span>
+    <span class="note" title={note}>{note}</span>
   {/each}
   {#if markers.length > 0}
     <span class="markers" role="list">
@@ -149,8 +149,12 @@
     font-weight: 700;
   }
 
+  /* One line each, because a wrapped note reaches the next Seat at 15 Seats. */
   .note {
+    overflow: hidden;
     font-size: clamp(12px, 2cqi, 15px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Off the flow, so that a Seat keeps its height; the circle says where there is room. */
