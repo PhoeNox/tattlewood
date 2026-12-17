@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, SeatId } from "./game";
+import { recorded } from "./history";
 
 /** A Pending Death is known only to the Moderator until they reveal it by changing it to dead. */
 export type Life = "alive" | "pendingDeath" | "dead";
@@ -13,9 +14,16 @@ export interface SeatLife {
 
 export type ChangeLife = { type: "changeLife"; seat: SeatId; life: Life };
 
+/** The History learns of a death only once the Players do. */
 export function changeLife(game: Game, { seat, life }: ChangeLife): Game {
+  const before = game.seats.find((other) => other.id === seat);
   const seats = game.seats.map((other) => (other.id === seat ? { ...other, life } : other));
-  return { ...game, seats };
+  const changed = { ...game, seats };
+  if (before === undefined) return changed;
+  const wasAlive = isAliveForPlayers(before);
+  const isAlive = isAliveForPlayers({ life });
+  if (wasAlive === isAlive) return changed;
+  return recorded(changed, { type: isAlive ? "returned" : "died", playerName: before.playerName });
 }
 
 export function lifeOf(seat: SeatLife): Life {

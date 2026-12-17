@@ -1,0 +1,82 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test } from "vitest";
+import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { islandPair } from "../../content/testing/islandContent";
+import { emptyGameStorage } from "../../session/sessions.fixtures";
+import { emptyGame, type Game } from "../../table/game";
+import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
+import { currentLanguage } from "../currentLanguage.svelte";
+import ModeratorScreen from "./ModeratorScreen.svelte";
+
+beforeEach(() => currentLanguage.choose("en"));
+
+function played(extra: ModeratorAction[] = []): Game {
+  const seats = ["Anna", "Ben", "Clara", "Dora"].map((playerName, index) => ({
+    id: `s${index + 1}`,
+    playerName,
+  }));
+  const actions: ModeratorAction[] = [
+    { type: "chooseGame", ...islandPair() },
+    { type: "showRoles" },
+    { type: "changeLife", seat: "s4", life: "pendingDeath" },
+    { type: "sendSnapshot", seat: "s1", madeAt: 0 },
+    { type: "nextPhase" },
+    { type: "changeLife", seat: "s4", life: "dead" },
+    { type: "nominate", nominator: "s1", nominee: "s2" },
+    { type: "startVote" },
+    { type: "changeVote", nomination: 0, seat: "s3", raised: true, weight: 2 },
+    { type: "changeVote", nomination: 0, seat: "s4", raised: true },
+    { type: "closeVote" },
+    { type: "nominate", nominator: "s3", nominee: "s1" },
+    { type: "startVote" },
+    { type: "closeVote" },
+    { type: "nextPhase" },
+    { type: "changeLife", seat: "s4", life: "alive" },
+    ...extra,
+  ];
+  return actions.reduce(
+    (game, action) => applyModeratorAction(game, action, Math.random),
+    { ...emptyGame, seats } as Game,
+  );
+}
+
+test("the History tells by day and night, newest first, who nominated whom, who voted and what else happened", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame(played());
+  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+
+  await user.click(screen.getByText("History"));
+
+  const history = within(screen.getByRole("group", { name: "History" }));
+  expect(history.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+    "Night 2",
+    "Day 1",
+    "Night 1",
+  ]);
+  expect(history.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " "))).toEqual([
+    "Dora returned to life.",
+    "Clara nominates Anna: 0 votes nobody",
+    "Anna nominates Ben: 3 votes Clara ×2, Dora",
+    "Dora died.",
+    "Anna received a Snapshot.",
+  ]);
+});
+
+test("a nomination by a Seat deleted since names it as deleted", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame(played([{ type: "deleteSeat", seat: "s3" }]));
+  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+
+  await user.click(screen.getByText("History"));
+
+  const history = within(screen.getByRole("group", { name: "History" }));
+  expect(history.getAllByRole("listitem")[1]).toHaveTextContent(
+    "(deleted Seat) nominates Anna: 0 votes nobody",
+  );
+});

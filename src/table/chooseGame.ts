@@ -4,6 +4,7 @@
 import type { RoleSet } from "../content/roleSet";
 import type { Rulebook } from "../content/rulebook";
 import type { Game } from "./game";
+import { noHistory } from "./history";
 import { noIdentity } from "./identity";
 import { noMarkers } from "./markers";
 import { noSnapshot } from "./snapshot";
@@ -17,11 +18,11 @@ export interface GameContent {
 
 export type ChooseGame = { type: "chooseGame"; rulebook: Rulebook; roleSet: RoleSet };
 
-/** Clears every Role, Team and nomination, because the Role Set they came from may be gone. */
+/** Clears every Role, Team, nomination and the History, because the Role Set they came from may be gone. */
 export function chooseGame(game: Game, { rulebook, roleSet }: ChooseGame): Game {
   const seats = game.seats.map((seat) => ({ ...seat, ...noIdentity, ...noMarkers, ...noSnapshot }));
   const content = structuredClone({ rulebook, roleSet });
   const phase = firstPhase(rulebook);
   const fresh = { rolesDealtOut: false, everythingRevealed: false, nominations: [] };
-  return { ...game, ...content, ...phase, seats, ...fresh };
+  return { ...game, ...content, ...phase, seats, ...fresh, ...noHistory };
 }

@@ -3,6 +3,7 @@
 
 import type { Rulebook } from "../content/rulebook";
 import type { Game } from "./game";
+import { recorded } from "./history";
 import { withoutOpen } from "./nomination";
 
 /** Day and night of the same number belong together, in the order the Rulebook starts with. */
@@ -34,5 +35,6 @@ export function nextPhase(game: Game): Game {
   const startsAnew = kind === game.rulebook.startsWith;
   const number = startsAnew ? game.phase.number + 1 : game.phase.number;
   const nominations = withoutOpen(game.nominations ?? []);
-  return { ...game, phase: { kind, number }, nightProgress: [], nominations };
+  const phase: Phase = { kind, number };
+  return recorded({ ...game, phase, nightProgress: [], nominations }, { type: "phaseChanged", phase });
 }

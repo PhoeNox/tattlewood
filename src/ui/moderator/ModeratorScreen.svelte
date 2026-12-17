@@ -28,6 +28,7 @@
   import ArrivalList from "./ArrivalList.svelte";
   import ChooseGameScreen from "./ChooseGameScreen.svelte";
   import GameEnd from "./GameEnd.svelte";
+  import HistoryPanel from "./HistoryPanel.svelte";
   import InvitationPanel from "./InvitationPanel.svelte";
   import LeaveRoom from "./LeaveRoom.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
@@ -124,6 +125,9 @@
           onpick={(next: Picking | undefined) => (picking = next)}
           onact={session.act}
         />
+      {/if}
+      {#if $game.rolesDealtOut}
+        <HistoryPanel game={$game} />
       {/if}
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />
