@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, Seat, SeatId } from "./game";
+import { isAliveForPlayers } from "./life";
 import type { Phase } from "./phase";
 import { roleViewFor, type RoleView } from "./roleView";
 
 export interface PublicSeat {
   readonly id: SeatId;
   readonly playerName: string;
+  /** A Pending Death is alive here. */
+  readonly alive: boolean;
 }
 
 /** Everything one Player may know; it is sent whole after every change. */
@@ -27,6 +30,6 @@ export function viewFor(game: Game, seat: SeatId): PlayerView {
   };
 }
 
-function publicSeat({ id, playerName }: Seat): PublicSeat {
-  return { id, playerName };
+function publicSeat(seat: Seat): PublicSeat {
+  return { id: seat.id, playerName: seat.playerName, alive: isAliveForPlayers(seat) };
 }

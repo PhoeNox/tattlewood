@@ -3,11 +3,12 @@
 
 import type { GameContent } from "./chooseGame";
 import type { SeatIdentity } from "./identity";
+import type { SeatLife } from "./life";
 import type { PhaseState } from "./phase";
 
 export type SeatId = string;
 
-export interface Seat extends SeatIdentity {
+export interface Seat extends SeatIdentity, SeatLife {
   readonly id: SeatId;
   readonly playerName: string;
 }

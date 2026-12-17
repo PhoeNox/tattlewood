@@ -5,6 +5,7 @@ import { chooseGame, type ChooseGame } from "./chooseGame";
 import { dealRoles, type DealRoles } from "./dealRoles";
 import type { Game } from "./game";
 import { changeIdentity, type ChangeIdentity } from "./identity";
+import { changeLife, type ChangeLife } from "./life";
 import { tickNightEntry, type TickNightEntry } from "./nightOrder";
 import { nextPhase, type NextPhase } from "./phase";
 import type { Random } from "./random";
@@ -19,7 +20,8 @@ export type ModeratorAction =
   | ChangeIdentity
   | ShowRoles
   | NextPhase
-  | TickNightEntry;
+  | TickNightEntry
+  | ChangeLife;
 
 type Apply<Action extends ModeratorAction> = (game: Game, action: Action, random: Random) => Game;
 type ActionOf<Type> = Extract<ModeratorAction, { type: Type }>;
@@ -33,6 +35,7 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   showRoles,
   nextPhase,
   tickNightEntry,
+  changeLife,
 };
 
 /** Takes the random numbers from outside, so that a test can repeat a deal. */

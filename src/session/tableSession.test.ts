@@ -189,7 +189,11 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
     { type: "seatProof", proof: expect.any(String) as string },
     {
       type: "view",
-      view: { ownSeat: seat.id, rolesShown: false, seats: [{ id: seat.id, playerName: "Anna" }] },
+      view: {
+        ownSeat: seat.id,
+        rolesShown: false,
+        seats: [{ id: seat.id, playerName: "Anna", alive: true }],
+      },
     },
     { type: "seatDeleted" },
   ]);
