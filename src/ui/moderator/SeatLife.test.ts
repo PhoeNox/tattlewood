@@ -39,7 +39,7 @@ test("a double click reveals only the death clicked, not the one that moves up u
   ]);
 
   expect(within(seat("Anna")).getByText("dead")).toBeVisible();
-  expect(within(seat("Ben")).getByText("death pending")).toBeVisible();
+  expect(within(seat("Ben")).getByText("Pending Death")).toBeVisible();
 });
 
 test("the Moderator marks a death in secret, reveals it and brings the Player back", async () => {
@@ -57,7 +57,7 @@ test("the Moderator marks a death in secret, reveals it and brings the Player ba
   await user.click(screen.getByRole("button", { name: "Pending Death" }));
 
   expect(screen.getByRole("button", { name: "Pending Death" })).toHaveAttribute("aria-pressed", "true");
-  expect(within(seat("Ben")).getByText("death pending")).toBeVisible();
+  expect(within(seat("Ben")).getByText("Pending Death")).toBeVisible();
   const pending = within(screen.getByRole("region", { name: "Pending Deaths" }));
   await vi.waitFor(() => expect(annaSees()).toEqual([["Anna", true], ["Ben", true]]));
 
