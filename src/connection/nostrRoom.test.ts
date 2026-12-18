@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fakeConnections } from "./fakeConnection.fixtures";
 import { fakeRelays } from "./fakeRelays.fixtures";
+import { watchForIdle } from "./idle.fixtures";
 import { createRoomIdentity, readInvitation, type RoomIdentity, writeInvitation } from "./invitation";
 import { createSigningKey, publicKeyOf, type NostrEvent } from "./nostrEvent";
 import {
@@ -17,23 +18,22 @@ import type { TurnRelay } from "./turnRelay";
 const PAGE = "https://tattlewood.example/";
 const ONE = "wss://one.example";
 const TWO = "wss://two.example";
-const realSetTimeout = globalThis.setTimeout;
+
+let idle: () => Promise<void>;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  idle = watchForIdle();
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
-async function idle(): Promise<void> {
-  for (let turn = 0; turn < 40; turn += 1) {
-    await new Promise((resolve) => realSetTimeout(resolve, 0));
-  }
-}
-
+/** What is under way ends first, such as a Moderator joining the relays, or it would miss a repeat. */
 async function pass(milliseconds: number): Promise<void> {
+  await idle();
   await vi.advanceTimersByTimeAsync(milliseconds);
   await idle();
 }

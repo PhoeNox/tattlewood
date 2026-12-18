@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fakeRelays, type FakeRelays } from "./fakeRelays.fixtures";
+import { watchForIdle } from "./idle.fixtures";
 import { createSigningKey, publicKeyOf, signedRoomEvent } from "./nostrEvent";
 import {
   openRelayChannel, RELAY_KEEPALIVE_MS, RELAY_RETRY_MS, RESEND_LIMIT_MS,
@@ -12,22 +13,18 @@ import { createRoomSecret } from "./relayRoom";
 const ONE = "wss://one.example";
 const TWO = "wss://two.example";
 const roomSecret = createRoomSecret();
-const realSetTimeout = globalThis.setTimeout;
+
+let idle: () => Promise<void>;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  idle = watchForIdle();
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-
-async function idle(): Promise<void> {
-  for (let turn = 0; turn < 20; turn += 1) {
-    await new Promise((resolve) => realSetTimeout(resolve, 0));
-  }
-}
 
 async function openMember(relays: FakeRelays, secret = roomSecret) {
   const signingKey = createSigningKey();
