@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { cleanup, render, screen, within } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -92,10 +92,8 @@ test("the Moderator chooses, deals, adjusts and shows the Roles", async () => {
   expect(screen.queryByRole("button", { name: "Choose a game" })).toBeNull();
 });
 
-test("choosing a game warns of what is lost as soon as there is a Seat or a game", async () => {
-  const user = userEvent.setup();
-  const room = inMemoryRoom();
-  renderModerator(room.host());
+test("choosing another game warns of what is lost, choosing the first one does not", async () => {
+  const { user } = await seatedTable();
   const warning = () => screen.queryByText(/everything but the Seats and names is cleared/);
   const chooseGame = () => user.click(screen.getByRole("button", { name: "Choose a game" }));
 
@@ -103,13 +101,6 @@ test("choosing a game warns of what is lost as soon as there is a Seat or a game
   expect(warning()).toBeNull();
   await user.click(screen.getByRole("radio", { name: "Fog over the Island" }));
   await user.click(screen.getByRole("button", { name: "Play this game" }));
-  await chooseGame();
-  expect(warning()).toBeVisible();
-
-  cleanup();
-  renderModerator(room.host());
-  playerOf(room.join(), "Anna");
-  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
   await chooseGame();
   expect(warning()).toHaveTextContent("Guesses and notes of the Players");
   currentLanguage.choose("de");

@@ -11,7 +11,7 @@
   type Pair = { rulebook: Rulebook; roleSet: RoleSet };
 
   interface Props {
-    /** Whether there is something that choosing clears. */
+    /** Whether a game was chosen before, which choosing another one clears. */
     clearsGame: boolean;
     onchoose: (pair: Pair) => void;
     onback: () => void;

@@ -68,9 +68,6 @@
   const nomination = $derived(publicNomination($game));
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
-  /** A Seat is enough, because only its Player's browser knows whether they noted something. */
-  const clearsGame = $derived($game.seats.length > 0 || $game.rulebook !== undefined);
-
   /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
   function clickSeat(seat: SeatId) {
     if (picking === undefined) {
@@ -192,7 +189,7 @@
 </div>
 <div hidden={!isChoosingGame} {@attach droppingDoubleClicks}>
   <ChooseGameScreen
-    {clearsGame}
+    clearsGame={$game.rulebook !== undefined}
     onchoose={chooseGame}
     onback={() => (isChoosingGame = false)}
   />
