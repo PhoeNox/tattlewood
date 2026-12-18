@@ -3,7 +3,7 @@
 
 import type { BrowserStorage } from "../browserStorage";
 import { parseJson } from "../json";
-import { noNotes, type PrivateNotes } from "../table/privateNotes";
+import type { PrivateNotes } from "../table/privateNotes";
 import type { SeatProof } from "./gameStorage";
 
 export interface KeptSeat {
@@ -22,8 +22,11 @@ export interface PlayerStorage {
   readonly seat: () => KeptSeat | undefined;
   readonly keepSeat: (seat: KeptSeat) => void;
   readonly forgetSeat: () => void;
-  readonly notes: () => KeptNotes;
+  readonly notes: () => KeptNotes | undefined;
   readonly keepNotes: (notes: KeptNotes) => void;
+  readonly forgetNotes: () => void;
+  /** Tells of notes changed in another tab; the result ends that. */
+  readonly onNotesChangedElsewhere: (listener: () => void) => () => void;
   readonly forgetRoom: () => void;
 }
 
@@ -34,9 +37,10 @@ export function playerStorage(storage: BrowserStorage, roomSecret: string): Play
     seat: () => parseJson(storage.read(seatKey) ?? "") as KeptSeat | undefined,
     keepSeat: (seat) => storage.write(seatKey, JSON.stringify(seat)),
     forgetSeat: () => storage.remove(seatKey),
-    notes: () => (parseJson(storage.read(notesKey) ?? "") as KeptNotes | undefined)
-      ?? { notes: noNotes },
+    notes: () => parseJson(storage.read(notesKey) ?? "") as KeptNotes | undefined,
     keepNotes: (notes) => storage.write(notesKey, JSON.stringify(notes)),
+    forgetNotes: () => storage.remove(notesKey),
+    onNotesChangedElsewhere: (listener) => storage.onChangeElsewhere(notesKey, listener),
     forgetRoom: () => [seatKey, notesKey].forEach((key) => storage.remove(key)),
   };
 }

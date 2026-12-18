@@ -11,12 +11,24 @@ export type StorageTrouble = "blocked" | "full";
  */
 export class BrowserStorage {
   readonly #access: () => Storage;
+  readonly #tab?: EventTarget;
   readonly #unsaved = new Map<string, string>();
   readonly #trouble = writable<StorageTrouble | undefined>();
   readonly trouble = readonly(this.#trouble);
 
-  constructor(access: () => Storage) {
+  /** The tab gets a `storage` event when another tab of the browser changes something. */
+  constructor(access: () => Storage, tab?: EventTarget) {
     this.#access = access;
+    this.#tab = tab;
+  }
+
+  /** The listener is told of changes by other tabs only; the result ends that. */
+  onChangeElsewhere(key: string, listener: () => void): () => void {
+    const onStorage = (event: Event) => {
+      if ((event as StorageEvent).key === key) listener();
+    };
+    this.#tab?.addEventListener("storage", onStorage);
+    return () => this.#tab?.removeEventListener("storage", onStorage);
   }
 
   read(key: string): string | null {
@@ -66,4 +78,4 @@ export class BrowserStorage {
   }
 }
 
-export const browserStorage = new BrowserStorage(() => localStorage);
+export const browserStorage = new BrowserStorage(() => localStorage, globalThis.window);

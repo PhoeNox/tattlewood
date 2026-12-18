@@ -37,13 +37,15 @@ export function openPlayerSession(
 ): PlayerSession {
   const state = writable<PlayerState>("connecting");
   const view = writable<PlayerView | undefined>(undefined);
-  let kept = storage.notes();
+  let kept: KeptNotes = storage.notes() ?? { notes: noNotes };
   const notes = writable(kept.notes);
+  const stopFollowingNotes = storage.onNotesChangedElsewhere(takeOverNotes);
   let link: PeerLink | undefined;
   let open = true;
 
   function close() {
     open = false;
+    stopFollowingNotes();
     room.close();
     link?.close();
   }
@@ -86,6 +88,7 @@ export function openPlayerSession(
     if (message?.type === "seatProof") {
       storage.keepSeat({ playerName, proof: message.proof });
     } else if (message?.type === "view") {
+      takeOverNotes();
       if (message.view.gameNumber !== kept.gameNumber) {
         keepNotes({ gameNumber: message.view.gameNumber, notes: noNotes });
       }
@@ -93,12 +96,12 @@ export function openPlayerSession(
       state.set("seated");
     } else if (message?.type === "seatDeleted") {
       storage.forgetSeat();
-      keepNotes({ ...kept, notes: noNotes });
+      storage.forgetNotes();
+      notes.set(noNotes);
       state.set("seatDeleted");
       close();
     } else if (message?.type === "roomClosed") {
       storage.forgetRoom();
-      kept = { notes: noNotes };
       notes.set(noNotes);
       state.set("roomClosed");
       close();
@@ -115,7 +118,18 @@ export function openPlayerSession(
     notes.set(next.notes);
   }
 
+  /**
+   * Another tab forgets the notes when its own Seat is deleted; this one may have another Seat, and
+   * otherwise hears of it itself.
+   */
+  function takeOverNotes() {
+    kept = storage.notes() ?? kept;
+    notes.set(kept.notes);
+  }
+
+  /** Starts from the stored notes, because another tab may have changed them. */
   function note(change: NoteChange) {
+    takeOverNotes();
     keepNotes({ ...kept, notes: changeNotes(kept.notes, change) });
   }
 

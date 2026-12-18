@@ -310,13 +310,13 @@ test("a Player who was away during a new game returns to their Seat in the new g
   moderator.act({ type: "newGame" });
   await everythingDelivered();
   expect(get(ben.notes)).toEqual(noNotes);
-  expect(playerStorages[0].notes().notes.guesses).toEqual({ [seatIds[1]]: "lantern-thief" });
+  expect(playerStorages[0].notes()?.notes.guesses).toEqual({ [seatIds[1]]: "lantern-thief" });
   const annaAgain = playerOf(room.join(), "Anna", playerStorages[0]);
   await everythingDelivered();
 
   expect(get(annaAgain.view)).toMatchObject({ ownSeat: seatIds[0], gameNumber: firstGame! + 1 });
   expect(get(annaAgain.notes)).toEqual(noNotes);
-  expect(playerStorages[0].notes().notes).toEqual(noNotes);
+  expect(playerStorages[0].notes()?.notes).toEqual(noNotes);
 });
 
 test("a game kept by an earlier version gains the fields it lacks", () => {

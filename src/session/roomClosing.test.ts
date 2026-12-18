@@ -35,7 +35,7 @@ test("a Moderator who leaves the Room closes it for every Player, and no browser
   expect([anna, dora].map((player) => get(player.state))).toEqual(["roomClosed", "roomClosed"]);
   expect(get(anna.notes)).toEqual(noNotes);
   expect(annaStorage.seat()).toBeUndefined();
-  expect(annaStorage.notes()).toEqual({ notes: noNotes });
+  expect(annaStorage.notes()).toBeUndefined();
   expect(gameStorage.room()).toBeUndefined();
   expect(gameStorage.game()).toBeUndefined();
   expect(gameStorage.seatProofs()).toEqual({});

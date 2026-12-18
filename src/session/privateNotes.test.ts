@@ -3,9 +3,11 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
+import { BrowserStorage } from "../browserStorage";
 import { inMemoryRoom } from "../connection/inMemoryRoom";
 import type { JoinedRoom } from "../connection/room";
 import { noNotes } from "../table/privateNotes";
+import { playerStorage } from "./playerStorage";
 import { emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf } from "./sessions.fixtures";
 
 function everythingDelivered(): Promise<void> {
@@ -71,6 +73,66 @@ async function annaTakingNotes() {
   return { room, moderator, storage, anna, own };
 }
 
+/** Like localStorage: one store for all tabs, and an event in the tabs that did not write. */
+function tabsOfOneBrowser() {
+  const saved = new Map<string, string>();
+  const tabs: EventTarget[] = [];
+  return () => {
+    const tab = new EventTarget();
+    tabs.push(tab);
+    const tellOthers = (key: string) => {
+      const others = tabs.filter((other) => other !== tab);
+      others.forEach((other) => other.dispatchEvent(Object.assign(new Event("storage"), { key })));
+    };
+    const access = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => (saved.set(key, value), tellOthers(key)),
+      removeItem: (key: string) => (saved.delete(key), tellOthers(key)),
+    };
+    const storage = new BrowserStorage(() => access as Storage, tab);
+    return playerStorage(storage, "in-memory");
+  };
+}
+
+test("two tabs of one Player keep the Guesses and notes of both", () => {
+  const openTab = tabsOfOneBrowser();
+  const room = inMemoryRoom();
+  const first = playerOf(room.join(), "Anna", openTab());
+  const second = playerOf(room.join(), "Anna", openTab());
+
+  first.note({ seat: "s2", guess: "lantern-thief" });
+  second.note({ seat: "s3", note: "Watches the harbour" });
+
+  const both = { guesses: { s2: "lantern-thief" }, notes: { s3: "Watches the harbour" } };
+  expect(get(first.notes)).toEqual(both);
+  expect(get(second.notes)).toEqual(both);
+  const later = playerOf(room.join(), "Anna", openTab());
+  expect(get(later.notes)).toEqual(both);
+});
+
+test("a tab keeps its notes when the Seat of another tab is deleted", async () => {
+  const openTab = tabsOfOneBrowser();
+  const room = inMemoryRoom();
+  const moderator = moderatorOf(room.host());
+  const first = playerOf(room.join(), "Anna", openTab());
+  const second = playerOf(room.join(), "Anna", openTab());
+  await everythingDelivered();
+  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
+  await everythingDelivered();
+  const [, duplicate] = get(moderator.game).seats.map((seat) => seat.id);
+  first.note({ seat: "s2", guess: "lantern-thief" });
+
+  moderator.act({ type: "deleteSeat", seat: duplicate });
+  await everythingDelivered();
+  first.note({ seat: "s3", note: "Watches the harbour" });
+
+  expect(get(second.notes)).toEqual(noNotes);
+  expect(get(first.notes)).toEqual({
+    guesses: { s2: "lantern-thief" },
+    notes: { s3: "Watches the harbour" },
+  });
+});
+
 test("a Player whose Seat is deleted loses their Guesses and notes of that Room", async () => {
   const { moderator, storage, anna, own } = await annaTakingNotes();
 
@@ -79,7 +141,7 @@ test("a Player whose Seat is deleted loses their Guesses and notes of that Room"
 
   expect(get(anna.state)).toBe("seatDeleted");
   expect(get(anna.notes)).toEqual(noNotes);
-  expect(storage.notes().notes).toEqual(noNotes);
+  expect(storage.notes()).toBeUndefined();
 });
 
 test("a Player whose Seat was deleted while away loses their Guesses and notes on return", async () => {
@@ -93,7 +155,7 @@ test("a Player whose Seat was deleted while away loses their Guesses and notes o
 
   expect(get(annaAgain.state)).toBe("seatDeleted");
   expect(get(annaAgain.notes)).toEqual(noNotes);
-  expect(storage.notes().notes).toEqual(noNotes);
+  expect(storage.notes()).toBeUndefined();
 });
 
 test("a Player whose Seat goes to someone else loses their Guesses and notes too", async () => {
@@ -108,5 +170,5 @@ test("a Player whose Seat goes to someone else loses their Guesses and notes too
 
   expect(get(annaAgain.state)).toBe("seatDeleted");
   expect(get(annaAgain.notes)).toEqual(noNotes);
-  expect(storage.notes().notes).toEqual(noNotes);
+  expect(storage.notes()).toBeUndefined();
 });
