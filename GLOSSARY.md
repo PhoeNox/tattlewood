@@ -63,6 +63,26 @@ _Avoid_: Faction, Alignment, Party
 
 ### Running game
 
+**Phase**:
+One day or one night of a game; the two alternate, the Moderator switches between them, and the Rulebook says which comes first.
+_Avoid_: Round, Turn, Stage
+
+**Nomination**:
+The proposal of one Player, called by voice during the day and entered by the Moderator, to execute a Player; a Vote on it follows.
+_Avoid_: Accusation, Charge, Motion
+
+**Vote**:
+The decision of the table on a Nomination by raised hands, taken in turn or all at once; also the raised hand of a single Seat in it, which the Moderator can give another weight.
+_Avoid_: Ballot, Poll, Election
+
+**Last Vote**:
+The one vote that a dead Player still has and can use up, if the Rulebook gives the dead one per death or per game; it belongs to the Seat.
+_Avoid_: Ghost vote, Dead vote, Vote token
+
+**Pointer**:
+What goes around the circle in a Vote taken in turn, clockwise from the Seat after the nominated one, and locks the vote of each Seat it reaches.
+_Avoid_: Clock hand, Cursor, Timer
+
 **History**:
 The record of what happened in a game, above all nominations and votes, for the Moderator to look things up.
 _Avoid_: Log, Protocol, Journal

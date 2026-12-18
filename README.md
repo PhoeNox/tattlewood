@@ -1,7 +1,8 @@
 # Tattlewood
 
 A browser-based virtual table for social deduction games, played peer-to-peer without a server.
-Nothing is playable yet; the language is in [GLOSSARY.md](GLOSSARY.md), the founding decisions are in [docs/adr](docs/adr).
+One person opens a Room as the Moderator, sends the Invitation to the others and runs the game; the games are imported as files.
+The language is in [GLOSSARY.md](GLOSSARY.md), the founding decisions are in [docs/adr](docs/adr).
 
 ## Development
 
