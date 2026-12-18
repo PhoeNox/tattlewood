@@ -13,13 +13,12 @@ export function showRoles(game: Game): Game {
 }
 
 /**
- * A Believed Role other than the true one brings the Team of its Role Type, because the true Team
- * would give it away.
+ * The Team shown is that of the Role Type of the Believed Role, because the true Team could give
+ * a Believed Role or a secret change of Team away.
  */
 function withBelievedValues(game: Game, seat: Seat): Seat {
   const believedRole = seat.believedRole ?? seat.trueRole;
-  const isMistaken = believedRole !== undefined && believedRole !== seat.trueRole;
-  const teamOfBelief = isMistaken ? defaultTeamOf(game, believedRole) : seat.team;
-  const believedTeam = seat.believedTeam ?? teamOfBelief;
+  const teamOfRole = believedRole === undefined ? undefined : defaultTeamOf(game, believedRole);
+  const believedTeam = seat.believedTeam ?? teamOfRole;
   return { ...seat, believedRole, believedTeam };
 }

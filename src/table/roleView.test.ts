@@ -37,7 +37,7 @@ test("nobody sees a Role or Team until the Moderator shows the Roles", () => {
   expect(identityFor(game, "s2")).toEqual({});
 });
 
-test("showing fills each empty believed value from the true one", () => {
+test("showing fills an empty Believed Role from the true one and an empty Team to match the Role", () => {
   const prepared = change(dealtGame(), "s3", "believedTeam", "islanders");
 
   const shown = show(prepared);
@@ -58,6 +58,14 @@ test("a Seat that got no Role learns as well that the Roles are shown", () => {
 
   expect(viewFor(shown, "s3")).toMatchObject({ rolesShown: true });
   expect(identityFor(shown, "s3")).toEqual({});
+});
+
+test("a Team changed before the Roles are shown stays secret", () => {
+  const changed = change(dealtGame(), "s1", "team", "wreckers");
+
+  const shown = show(changed);
+
+  expect(identityFor(shown, "s1").believedTeam).toBe("islanders");
 });
 
 test("a prepared Believed Role brings the Team of its Role Type, not the true Team", () => {
