@@ -33,6 +33,11 @@ _Avoid_: Invite code, Room code
 The live picture of a Player or the Moderator that the others in the Room see, if that person has turned it on.
 _Avoid_: Webcam, Video, Stream
 
+**Presence**:
+The Moderator or a seated Player taking part in Cameras and voices with one open page.
+A Seat has at most one, that of the page opened last; reloading the page begins a new one.
+_Avoid_: Participant, Peer, Connection
+
 ### Game content
 
 **Rulebook**:
