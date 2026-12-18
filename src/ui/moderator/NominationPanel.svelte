@@ -3,10 +3,12 @@
 
 <script lang="ts">
   import { votesFor } from "../../table/changeVote";
-  import type { Game, SeatId } from "../../table/game";
+  import { playerNameAt, type Game } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
-  import { currentNomination } from "../../table/nomination";
-  import { nominationsToday, standing, todaysNominations } from "../../table/voteStanding";
+  import { currentNomination, nameIn } from "../../table/nomination";
+  import {
+    nominationsToday, standing, todaysNominations, type NominationCount,
+  } from "../../table/voteStanding";
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts } from "../table/nominationTexts";
@@ -42,12 +44,8 @@
     onact({ type: "abortVote" });
   });
 
-  function playerName(seat: SeatId): string {
-    return game.seats.find((other) => other.id === seat)?.playerName ?? "";
-  }
-
-  function countLine(counts: Readonly<Record<SeatId, number>>): string {
-    const entries = Object.entries(counts).map(([seat, count]) => `${playerName(seat)} ${count}`);
+  function countLine(counts: readonly NominationCount[]): string {
+    const entries = counts.map(({ playerName, count }) => `${playerName} ${count}`);
     return entries.length === 0 ? texts.nobody[language] : entries.join(", ");
   }
 
@@ -69,7 +67,7 @@
     <p>
       {picking.nominator === undefined
         ? texts.whoNominates[language]
-        : texts.whomNominates[language](playerName(picking.nominator))}
+        : texts.whomNominates[language](playerNameAt(game.seats, picking.nominator) ?? "")}
       {texts.clickSeat[language]}
     </p>
   {/if}
@@ -99,12 +97,11 @@
   {/if}
   {#if leading !== undefined}
     {@const votes = nominationTexts.votes[language](leading.votes)}
-    {@const names = leading.leaders.map(playerName)}
     <p>
       <strong>
-        {names.length > 1
-          ? texts.tie[language](names.join(texts.and[language]), votes)
-          : texts.leads[language](names[0], votes)}.
+        {leading.leaders.length > 1
+          ? texts.tie[language](leading.leaders.join(texts.and[language]), votes)
+          : texts.leads[language](leading.leaders[0], votes)}.
       </strong>
       {leading.needed === undefined
         ? nominationTexts.noMinimum[language]
@@ -116,10 +113,10 @@
     {#each todaysNominations(game) as nomination, index (index)}
       <li>
         {nominationTexts.nominates[language](
-          playerName(nomination.nominator),
-          playerName(nomination.nominee),
+          nameIn(game, nomination, nomination.nominator),
+          nameIn(game, nomination, nomination.nominee),
         )}:
-        {nominationTexts.votes[language](votesFor(game, nomination))}
+        {nominationTexts.votes[language](votesFor(nomination))}
       </li>
     {/each}
   </ol>

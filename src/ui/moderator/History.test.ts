@@ -67,7 +67,7 @@ test("the History tells by day and night, newest first, who nominated whom, who 
   ]);
 });
 
-test("a nomination by a Seat deleted since names it as deleted", async () => {
+test("a nomination by a Seat deleted since still names everyone who took part", async () => {
   const user = userEvent.setup();
   const storage = emptyGameStorage();
   storage.keepGame(played([{ type: "deleteSeat", seat: "s3" }]));
@@ -76,7 +76,10 @@ test("a nomination by a Seat deleted since names it as deleted", async () => {
   await user.click(screen.getByText("History"));
 
   const history = within(screen.getByRole("group", { name: "History" }));
-  expect(history.getAllByRole("listitem")[1]).toHaveTextContent(
-    "(deleted Seat) nominates Anna: 0 votes nobody",
-  );
+  const [, second, first] = history.getAllByRole("listitem");
+  expect(second).toHaveTextContent("Clara nominates Anna: 0 votes nobody");
+  expect(first).toHaveTextContent("Anna nominates Ben: 3 votes Clara ×2, Dora");
+
+  await user.click(screen.getByRole("button", { name: /^Anna/ }));
+  expect(screen.getByRole("group", { name: "Day 1: Clara nominates Anna" })).toBeVisible();
 });

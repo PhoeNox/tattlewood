@@ -9,7 +9,7 @@
   import { textIn } from "../../content/text";
   import type { GameStorage } from "../../session/gameStorage";
   import { openModeratorSession, systemClock, type ArrivalId } from "../../session/moderatorSession";
-  import type { Seat, SeatId } from "../../table/game";
+  import { playerNameAt, type Seat, type SeatId } from "../../table/game";
   import { canVote } from "../../table/lastVote";
   import { lifeOf } from "../../table/life";
   import { markersOf } from "../../table/markers";
@@ -161,7 +161,7 @@
               {picking.nominator === undefined
                 ? nominationPanelTexts.whoNominates[currentLanguage.value]
                 : nominationPanelTexts.whomNominates[currentLanguage.value](
-                  $game.seats.find((seat) => seat.id === picking?.nominator)?.playerName ?? "",
+                  playerNameAt($game.seats, picking.nominator) ?? "",
                 )}
             </h2>
           {:else if nomination !== undefined}

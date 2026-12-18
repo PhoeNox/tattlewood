@@ -3,9 +3,10 @@
 
 import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
-import { emptyGame, type Game } from "./game";
+import { emptyGame, emptySeat, type Game } from "./game";
 import { historyOf } from "./history";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
+import { giveSeat, seatPlayer } from "./seats";
 
 const seats = ["Anna", "Ben", "Clara", "Dora"].map((playerName, index) => ({
   id: `s${index + 1}`,
@@ -49,17 +50,17 @@ test("the History lists what happened, newest first and grouped by day and night
       events: [
         {
           type: "nominated",
-          nominator: "s3",
-          nominee: "s1",
-          votes: [{ seat: "s1", raised: true, weight: 2 }],
+          nominatorName: "Clara",
+          nomineeName: "Anna",
+          voters: [{ playerName: "Anna", weight: 2 }],
           total: 2,
         },
         { type: "died", playerName: "Ben" },
         {
           type: "nominated",
-          nominator: "s1",
-          nominee: "s2",
-          votes: [{ seat: "s3", raised: true, weight: 1 }],
+          nominatorName: "Anna",
+          nomineeName: "Ben",
+          voters: [{ playerName: "Clara", weight: 1 }],
           total: 1,
         },
         { type: "died", playerName: "Dora" },
@@ -72,20 +73,31 @@ test("the History lists what happened, newest first and grouped by day and night
   ]);
 });
 
-test("a corrected vote appears corrected, while a renamed Seat leaves earlier entries as they were", () => {
+test("a corrected vote appears corrected, also after Seats were handed over, added and deleted", () => {
+  const handedOver = ["s1", "s2", "s3", "s4"].reduce(
+    (game, seat) => giveSeat(game, seat, "Eva"),
+    played(firstNightAndDay),
+  );
   const game = played(
     [
       { type: "changeVote", nomination: 0, seat: "s3", raised: false },
       { type: "changeVote", nomination: 0, seat: "s4", raised: true },
+      { type: "changeVote", nomination: 0, seat: "s5", raised: true },
+      { type: "deleteSeat", seat: "s5" },
     ],
-    played(firstNightAndDay),
+    seatPlayer(handedOver, emptySeat("s5", "Finn")),
   );
-  const renamed = { ...game, seats: game.seats.map((seat) => ({ ...seat, playerName: "Eva" })) };
 
-  const [, day] = historyOf(renamed);
+  const [, day] = historyOf(game);
 
   expect(day.events.at(-1)).toEqual({ type: "died", playerName: "Dora" });
-  expect(day.events.at(-2)).toMatchObject({ votes: [{ seat: "s4", raised: true }], total: 1 });
+  expect(day.events.at(-2)).toEqual({
+    type: "nominated",
+    nominatorName: "Anna",
+    nomineeName: "Ben",
+    voters: [{ playerName: "Dora", weight: 1 }, { playerName: "Finn", weight: 1 }],
+    total: 2,
+  });
 });
 
 test("a nomination whose vote was never closed is not listed", () => {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Game, SeatId } from "./game";
+import { playerNameAt, type Game, type SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
 import { startPointer, type Pointer } from "./pointer";
 
@@ -23,6 +23,8 @@ export interface Nomination {
   readonly nominee: SeatId;
   readonly state: NominationState;
   readonly votes: readonly Vote[];
+  /** Who sat on each Seat, as of entering the nomination and then of closing its vote. */
+  readonly names: Readonly<Record<SeatId, string>>;
   /** Only in a vote in turn. */
   readonly pointer?: Pointer;
   /** Set when the vote closes, so that a later death does not change its votes needed. */
@@ -55,7 +57,8 @@ export function currentNomination(game: Game): Nomination | undefined {
 /** Replaces a closed nomination in the centre, and an open one as well. */
 export function nominate(game: Game, { nominator, nominee }: Nominate): Game {
   const day = game.phase?.number ?? 1;
-  const nomination: Nomination = { day, nominator, nominee, state: "entered", votes: [] };
+  const names = namesOf(game);
+  const nomination: Nomination = { day, nominator, nominee, state: "entered", votes: [], names };
   const earlier = withoutOpen(game.nominations ?? []);
   return { ...game, nominations: [...earlier, nomination] };
 }
@@ -71,11 +74,34 @@ export function startVote(game: Game, { pace }: StartVote): Game {
   return changeCurrent(game, "entered", { state: "voting", pointer });
 }
 
-/** Nobody dies by it; the Moderator enters every execution. */
+/**
+ * Nobody dies by it; the Moderator enters every execution. From here on a Seat deleted or handed
+ * over changes nothing in it.
+ */
 export function closeVote(game: Game): Game {
   const livingAtClose = livingForPlayers(game);
   const lastVotesOf = game.seats.filter((seat) => !isAliveForPlayers(seat)).map(({ id }) => id);
-  return changeCurrent(game, "voting", { state: "closed", livingAtClose, lastVotesOf });
+  const names = { ...currentNomination(game)?.names, ...namesOf(game) };
+  return changeCurrent(game, "voting", { state: "closed", livingAtClose, lastVotesOf, names });
+}
+
+export function withoutOpenVoteOf(game: Game, seat: SeatId): Game {
+  const nominations = game.nominations?.map((nomination) => {
+    if (nomination.state === "closed") return nomination;
+    const votes = nomination.votes.filter((vote) => vote.seat !== seat);
+    return { ...nomination, votes };
+  });
+  return { ...game, nominations };
+}
+
+/** While the nomination is open, the one who sits there now; in a closed one, who sat there. */
+export function nameIn(game: Game, { state, names }: Nomination, seat: SeatId): string {
+  const nameNow = state === "closed" ? undefined : playerNameAt(game.seats, seat);
+  return nameNow ?? names[seat];
+}
+
+export function namesOf({ seats }: Game): Record<SeatId, string> {
+  return Object.fromEntries(seats.map(({ id, playerName }) => [id, playerName]));
 }
 
 /** Counts a Pending Death as alive, because the number would give the death away otherwise. */

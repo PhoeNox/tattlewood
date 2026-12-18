@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { raisedVotes, votesFor } from "./changeVote";
-import type { Game, SeatId } from "./game";
-import type { Nomination, Vote } from "./nomination";
+import type { Game } from "./game";
+import { nameIn, type Nomination } from "./nomination";
 import { firstPhase, type Phase } from "./phase";
 
 /** Keeps the name as it was, so that a Seat handed to someone else does not rewrite it. */
@@ -31,10 +31,10 @@ export interface HistoryRecord {
 
 export interface NominationEvent {
   readonly type: "nominated";
-  readonly nominator: SeatId;
-  readonly nominee: SeatId;
-  /** The raised hands of Seats still at the table. */
-  readonly votes: readonly Vote[];
+  readonly nominatorName: string;
+  readonly nomineeName: string;
+  /** Who raised a hand. */
+  readonly voters: readonly { readonly playerName: string; readonly weight: number }[];
   readonly total: number;
 }
 
@@ -78,9 +78,16 @@ function chronicle(game: Game): (HistoryEvent | PhaseChanged | NominationEvent)[
 }
 
 function nominationEvent(game: Game, nomination: Nomination): NominationEvent {
-  const { nominator, nominee } = nomination;
-  const votes = raisedVotes(game, nomination);
-  return { type: "nominated", nominator, nominee, votes, total: votesFor(game, nomination) };
+  return {
+    type: "nominated",
+    nominatorName: nameIn(game, nomination, nomination.nominator),
+    nomineeName: nameIn(game, nomination, nomination.nominee),
+    voters: raisedVotes(nomination).map(({ seat, weight }) => ({
+      playerName: nameIn(game, nomination, seat),
+      weight,
+    })),
+    total: votesFor(nomination),
+  };
 }
 
 function closedNominations(game: Game): Nomination[] {

@@ -3,8 +3,9 @@
 
 <script lang="ts">
   import { voteOf } from "../../table/changeVote";
-  import type { Game, Seat, SeatId } from "../../table/game";
+  import type { Game, Seat } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
+  import { nameIn } from "../../table/nomination";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts } from "../table/nominationTexts";
   import { seatVotesTexts as texts } from "./seatVotesTexts";
@@ -23,10 +24,6 @@
     (game.nominations ?? []).map((nomination, index) => ({ nomination, index })).reverse(),
   );
 
-  function playerName(id: SeatId): string {
-    return game.seats.find((other) => other.id === id)?.playerName ?? "";
-  }
-
   function changeWeight(nomination: number, value: string) {
     const weight = Number(value);
     if (value === "" || !Number.isInteger(weight) || weight < 0) return;
@@ -44,8 +41,8 @@
           {texts.day[language](
             nomination.day,
             nominationTexts.nominates[language](
-              playerName(nomination.nominator),
-              playerName(nomination.nominee),
+              nameIn(game, nomination, nomination.nominator),
+              nameIn(game, nomination, nomination.nominee),
             ),
           )}
         </legend>

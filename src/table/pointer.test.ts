@@ -95,8 +95,8 @@ test("ending the pointer early aborts the vote, and the nomination stands", () =
 
   const aborted = actions(reached, { type: "abortVote" });
 
-  expect(aborted.nominations).toEqual([
-    { day: 1, nominator: "s1", nominee: "s2", state: "entered", votes: [] },
+  expect(aborted.nominations).toMatchObject([
+    { nominator: "s1", nominee: "s2", state: "entered", votes: [], pointer: undefined },
   ]);
   expect(movePointer(aborted)).toBe(aborted);
   const listed = historyOf(aborted).flatMap(({ events }) => events);

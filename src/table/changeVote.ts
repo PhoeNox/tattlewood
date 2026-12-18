@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, SeatId } from "./game";
-import type { Nomination, NominationIndex, Vote } from "./nomination";
+import { namesOf, type Nomination, type NominationIndex, type Vote } from "./nomination";
 
 /** Before and after closing, for any day, because Abilities and mistakes need it. */
 export type ChangeVote = {
@@ -15,9 +15,15 @@ export type ChangeVote = {
 
 export function changeVote(game: Game, { nomination, seat, raised, weight }: ChangeVote): Game {
   const nominations = game.nominations?.map((other, index) =>
-    index === nomination ? withVote(other, seat, { raised, weight }) : other,
+    index === nomination ? withVote(withNewNames(game, other), seat, { raised, weight }) : other,
   );
   return { ...game, nominations };
+}
+
+/** A Seat added since the vote closed may get a vote in it as well. */
+function withNewNames(game: Game, nomination: Nomination): Nomination {
+  const names = { ...namesOf(game), ...nomination.names };
+  return { ...nomination, names };
 }
 
 export function voteOf({ votes }: Nomination, seat: SeatId): Vote {
@@ -42,12 +48,11 @@ export function withVote(
   return { ...nomination, votes };
 }
 
-/** Only of Seats still at the table. */
-export function raisedVotes(game: Game, { votes }: Nomination): Vote[] {
-  return votes.filter((vote) => vote.raised && game.seats.some((seat) => seat.id === vote.seat));
+export function raisedVotes({ votes }: Nomination): Vote[] {
+  return votes.filter((vote) => vote.raised);
 }
 
 /** Each raised hand counts as its weight. */
-export function votesFor(game: Game, nomination: Nomination): number {
-  return raisedVotes(game, nomination).reduce((sum, vote) => sum + vote.weight, 0);
+export function votesFor(nomination: Nomination): number {
+  return raisedVotes(nomination).reduce((sum, vote) => sum + vote.weight, 0);
 }

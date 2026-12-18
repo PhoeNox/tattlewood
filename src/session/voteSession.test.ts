@@ -32,8 +32,8 @@ test("each Player raises only their own hand, and everyone sees the hands, the c
   await everythingDelivered();
 
   const expected = {
-    nominator: anna,
-    nominee: ben,
+    nominatorName: "Anna",
+    nomineeName: "Ben",
     state: "voting",
     hands: [ben, clara],
     votes: 2,

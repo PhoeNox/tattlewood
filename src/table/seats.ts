@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, Seat, SeatId } from "./game";
+import { withoutOpenVoteOf } from "./nomination";
 import { noSnapshot } from "./snapshot";
 
 export type MoveSeat = {
@@ -40,5 +41,6 @@ export function moveSeat(game: Game, { seat, direction }: MoveSeat): Game {
 
 export function deleteSeat(game: Game, { seat }: DeleteSeat): Game {
   const seats = game.seats.filter((other) => other.id !== seat);
-  return seats.length === game.seats.length ? game : { ...game, seats };
+  if (seats.length === game.seats.length) return game;
+  return withoutOpenVoteOf({ ...game, seats }, seat);
 }

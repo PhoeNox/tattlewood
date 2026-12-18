@@ -3,11 +3,12 @@
 
 import { votesFor } from "./changeVote";
 import type { Game, SeatId } from "./game";
-import { livingForPlayers, type Nomination } from "./nomination";
+import { livingForPlayers, nameIn, type Nomination } from "./nomination";
 
 /** Who leads among today's closed votes; more than one leader is a tie. */
 export interface VoteStanding {
-  readonly leaders: readonly SeatId[];
+  /** By name. */
+  readonly leaders: readonly string[];
   readonly votes: number;
   /** Missing when the Rulebook asks for no minimum. */
   readonly needed?: number;
@@ -16,8 +17,13 @@ export interface VoteStanding {
 
 /** For display only; the Rulebook's numbers block nothing. */
 export interface NominationsToday {
-  readonly asNominator: Readonly<Record<SeatId, number>>;
-  readonly asNominee: Readonly<Record<SeatId, number>>;
+  readonly asNominator: readonly NominationCount[];
+  readonly asNominee: readonly NominationCount[];
+}
+
+export interface NominationCount {
+  readonly playerName: string;
+  readonly count: number;
 }
 
 /** Of an open vote by the living now, of a closed one by the living when it closed. */
@@ -37,9 +43,9 @@ export function votesNeeded(game: Game, nomination: Nomination): number | undefi
 export function standing(game: Game): VoteStanding | undefined {
   const closed = todaysNominations(game).filter((nomination) => nomination.state === "closed");
   if (closed.length === 0) return undefined;
-  const votes = Math.max(...closed.map((nomination) => votesFor(game, nomination)));
-  const leading = closed.filter((nomination) => votesFor(game, nomination) === votes);
-  const leaders = [...new Set(leading.map((nomination) => nomination.nominee))];
+  const votes = Math.max(...closed.map(votesFor));
+  const leading = closed.filter((nomination) => votesFor(nomination) === votes);
+  const leaders = countOf(game, leading, "nominee").map(({ playerName }) => playerName);
   const needed = votesNeeded(game, leading.at(-1)!);
   const suffices = votes > 0 && votes >= (needed ?? 0);
   return { leaders, votes, needed, suffices };
@@ -48,8 +54,8 @@ export function standing(game: Game): VoteStanding | undefined {
 export function nominationsToday(game: Game): NominationsToday {
   const nominations = todaysNominations(game);
   return {
-    asNominator: countOf(nominations.map((nomination) => nomination.nominator)),
-    asNominee: countOf(nominations.map((nomination) => nomination.nominee)),
+    asNominator: countOf(game, nominations, "nominator"),
+    asNominee: countOf(game, nominations, "nominee"),
   };
 }
 
@@ -59,8 +65,16 @@ export function todaysNominations(game: Game): Nomination[] {
   return (game.nominations ?? []).filter((nomination) => nomination.day === day);
 }
 
-function countOf(seats: SeatId[]): Record<SeatId, number> {
-  const counts: Record<SeatId, number> = {};
-  for (const seat of seats) counts[seat] = (counts[seat] ?? 0) + 1;
-  return counts;
+/** One entry for each Seat, because two Players may have the same name. */
+function countOf(
+  game: Game, nominations: readonly Nomination[], part: "nominator" | "nominee",
+): NominationCount[] {
+  const counts = new Map<SeatId, NominationCount>();
+  for (const nomination of nominations) {
+    const seat = nomination[part];
+    const playerName = nameIn(game, nomination, seat);
+    const count = (counts.get(seat)?.count ?? 0) + 1;
+    counts.set(seat, { playerName, count });
+  }
+  return [...counts.values()];
 }

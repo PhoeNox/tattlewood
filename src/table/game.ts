@@ -34,6 +34,13 @@ export interface Game extends GameContent, PhaseState, NominationRecord, History
 
 export const emptyGame: Game = { gameNumber: 1, seats: [], rolesDealtOut: false, everythingRevealed: false };
 
+/** Undefined for a Seat that is gone. */
+export function playerNameAt(
+  seats: readonly Pick<Seat, "id" | "playerName">[], seat: SeatId,
+): string | undefined {
+  return seats.find((other) => other.id === seat)?.playerName;
+}
+
 /** A Seat as it is in a game that has just begun. */
 export function emptySeat(id: SeatId, playerName: string): Seat {
   return { id, playerName };

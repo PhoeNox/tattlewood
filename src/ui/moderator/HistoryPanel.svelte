@@ -2,9 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Game, SeatId } from "../../table/game";
-  import { historyOf } from "../../table/history";
-  import type { Vote } from "../../table/nomination";
+  import type { Game } from "../../table/game";
+  import { historyOf, type NominationEvent } from "../../table/history";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts } from "../table/nominationTexts";
   import { phaseName } from "../table/phaseName";
@@ -17,14 +16,10 @@
   let isOpen = $state(false);
   const phases = $derived(isOpen ? historyOf(game) : []);
 
-  function playerName(seat: SeatId): string {
-    return game.seats.find((other) => other.id === seat)?.playerName ?? texts.deletedSeat[language];
-  }
-
-  function voters(votes: readonly Vote[]): string {
-    if (votes.length === 0) return texts.nobody[language];
-    const names = votes.map(({ seat, weight }) =>
-      weight === 1 ? playerName(seat) : texts.weighted[language](playerName(seat), weight),
+  function voterLine(voters: NominationEvent["voters"]): string {
+    if (voters.length === 0) return texts.nobody[language];
+    const names = voters.map(({ playerName, weight }) =>
+      weight === 1 ? playerName : texts.weighted[language](playerName, weight),
     );
     return names.join(", ");
   }
@@ -38,12 +33,10 @@
       {#each events as event, eventIndex (eventIndex)}
         <li>
           {#if event.type === "nominated"}
-            {nominationTexts.nominates[language](
-              playerName(event.nominator),
-              playerName(event.nominee),
-            )}: {nominationTexts.votes[language](event.total)}
+            {nominationTexts.nominates[language](event.nominatorName, event.nomineeName)}:
+            {nominationTexts.votes[language](event.total)}
             <br />
-            <span class="soft">{voters(event.votes)}</span>
+            <span class="soft">{voterLine(event.voters)}</span>
           {:else}
             {texts[event.type][language](event.playerName)}
           {/if}

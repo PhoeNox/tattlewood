@@ -22,5 +22,4 @@ export const historyPanelTexts = {
     en: (playerName: string, weight: number) => `${playerName} ×${weight}`,
   },
   nobody: { de: "niemand", en: "nobody" },
-  deletedSeat: { de: "(gelöschter Platz)", en: "(deleted Seat)" },
 } satisfies Texts;
