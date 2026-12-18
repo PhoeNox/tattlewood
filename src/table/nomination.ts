@@ -273,12 +273,6 @@ export function withoutOpenVoteOf(game: Game, { id, playerName }: Seat): Game {
   return { ...game, nominations };
 }
 
-/** As in a game without any vote so far, the last votes included. */
-export function withoutNominations(game: Game): Game {
-  const seats = game.seats.map((seat) => ({ ...seat, lastVoteTaken: undefined }));
-  return { ...game, seats, nominations: [] };
-}
-
 function readNomination(game: Game, nomination: StoredNomination): Nomination {
   const named = (seat: SeatId): NamedSeat => ({
     seat, playerName: nameIn(game, nomination, seat),

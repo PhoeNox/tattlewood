@@ -17,7 +17,7 @@ test("the game keeps its own copy of the chosen files", () => {
   expect(game.roleSet).toEqual(islandPair().roleSet);
 });
 
-test("choosing another game clears every Role and Team and hides them again", () => {
+test("choosing another game starts a new one that keeps only the Seats and their names", () => {
   const seat = {
     id: "s1",
     playerName: "Anna",
@@ -25,11 +25,38 @@ test("choosing another game clears every Role and Team and hides them again", ()
     team: "islanders",
     believedRole: "tide-reader",
     believedTeam: "islanders",
+    life: "dead" as const,
+    lastVoteTaken: true,
+    markers: [{ id: 1, text: "Asked twice" }],
+    snapshot: { madeAt: 0, seats: [] },
+    fieldAddedLater: "gone",
   };
-  const game: Game = { ...emptyGame, ...islandPair(), seats: [seat], rolesShown: true };
+  const game: Game = {
+    ...emptyGame,
+    ...islandPair(),
+    gameNumber: 4,
+    seats: [seat],
+    rolesShown: true,
+    everythingRevealed: true,
+    winner: "islanders",
+    phase: { kind: "day", number: 3 },
+    nightProgress: [0],
+    history: [{ event: { type: "died", playerName: "Anna" }, closedVotes: 0 }],
+  };
+  const { rulebook, roleSet } = islandPair();
+  const other = { rulebook: { ...rulebook, id: "other-rules" }, roleSet };
 
-  const chosen = applyModeratorAction(game, { type: "chooseGame", ...islandPair() }, Math.random);
+  const chosen = applyModeratorAction(game, { type: "chooseGame", ...other }, Math.random);
 
-  expect(chosen.rolesShown).toBe(false);
-  expect(chosen.seats).toEqual([{ id: "s1", playerName: "Anna" }]);
+  expect(chosen).toEqual({
+    ...other,
+    gameNumber: 5,
+    seats: [{ id: "s1", playerName: "Anna" }],
+    rolesShown: false,
+    everythingRevealed: false,
+    phase: { kind: "night", number: 1 },
+    nightProgress: [],
+    nominations: [],
+    history: [],
+  });
 });

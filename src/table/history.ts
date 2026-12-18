@@ -44,8 +44,6 @@ export interface HistoryPhase {
   readonly events: readonly (HistoryEvent | NominationEvent)[];
 }
 
-export const noHistory = { history: [] } satisfies HistoryRecord;
-
 export function recorded(game: Game, event: HistoryEvent | PhaseChanged): Game {
   const entry: HistoryEntry = { event, closedVotes: closedNominations(game).length };
   return { ...game, history: [...game.history, entry] };

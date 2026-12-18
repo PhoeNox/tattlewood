@@ -22,6 +22,7 @@ _Avoid_: Lobby, Session, Server
 
 **Seat**:
 A place in the circle of a Room that keeps its Role, its Markers and whether it is alive, even when its Player leaves or the Moderator gives it to someone else.
+A new game, which also begins when the Moderator chooses a Rulebook and a Role Set, keeps only the Seat and the name of its Player.
 _Avoid_: Slot, Position, Chair
 
 **Invitation**:
@@ -105,6 +106,7 @@ _Avoid_: Token, Reminder, Status
 
 **Guess**:
 A Role that a Player privately notes for another Player; nobody else ever sees it, not even the Moderator.
+It is forgotten when a new game begins, also by choosing a Rulebook and a Role Set.
 _Avoid_: Suspicion, Claim, Note
 
 ### Identity

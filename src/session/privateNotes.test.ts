@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { BrowserStorage } from "../browserStorage";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom } from "../connection/room";
+import { islandPair } from "../content/testing/islandContent";
 import { noNotes } from "../table/privateNotes";
 import { playerStorage } from "./playerStorage";
 import {
@@ -129,6 +130,21 @@ test("a tab keeps its notes when the Seat of another tab is deleted", async () =
     guesses: { s2: "lantern-thief" },
     notes: { s3: "Watches the harbour" },
   });
+});
+
+test("a Player keeps the Seat but loses their Guesses and notes when another game is chosen", async () => {
+  const { moderator, storage, anna, own } = await annaTakingNotes();
+  const connected = get(moderator.connectedSeats);
+
+  moderator.act({ type: "chooseGame", ...islandPair() });
+  await everythingDelivered();
+
+  expect(get(anna.notes)).toEqual(noNotes);
+  expect(storage.notes()?.notes).toEqual(noNotes);
+  expect(get(anna.state)).toBe("seated");
+  expect(get(anna.view)).toMatchObject({ ownSeat: own, roleSet: { name: islandPair().roleSet.name } });
+  expect(get(moderator.connectedSeats)).toEqual(connected);
+  expect(connected.size).toBe(2);
 });
 
 test("a Player whose Seat is deleted loses their Guesses and notes of that Room", async () => {

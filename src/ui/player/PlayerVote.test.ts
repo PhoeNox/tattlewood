@@ -20,11 +20,12 @@ function votingGame(): Game {
   const seats = [
     { id: "s1", playerName: "Anna" },
     { id: "s2", playerName: "Ben" },
-    { id: "s3", playerName: "Clara", life: "dead" as const },
+    { id: "s3", playerName: "Clara" },
   ];
   const { rulebook, roleSet } = islandPair();
   const actions: ModeratorAction[] = [
     { type: "chooseGame", rulebook: votingAllAtOnce(rulebook), roleSet },
+    { type: "changeLife", seat: "s3", life: "dead" },
     { type: "showRoles" },
     { type: "nextPhase" },
     { type: "nominate", nominator: "s1", nominee: "s2" },

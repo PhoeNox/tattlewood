@@ -11,13 +11,13 @@
   type Pair = { rulebook: Rulebook; roleSet: RoleSet };
 
   interface Props {
-    /** Whether choosing clears Roles already dealt. */
-    clearsRoles: boolean;
+    /** Whether there is something that choosing clears. */
+    clearsGame: boolean;
     onchoose: (pair: Pair) => void;
     onback: () => void;
   }
 
-  const { clearsRoles, onchoose, onback }: Props = $props();
+  const { clearsGame, onchoose, onback }: Props = $props();
 
   let pair = $state.raw<Pair>();
 
@@ -32,8 +32,8 @@
 <GameChoice onchoice={keep} />
 <div class="play">
   <p class="soft">{texts.copyAdvice[currentLanguage.value]}</p>
-  {#if clearsRoles}
-    <p>{texts.clearsRoles[currentLanguage.value]}</p>
+  {#if clearsGame}
+    <p>{texts.clearsGame[currentLanguage.value]}</p>
   {/if}
   <button
     type="button"
