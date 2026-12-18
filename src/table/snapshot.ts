@@ -38,8 +38,6 @@ export interface SeatSnapshot {
 
 export type SendSnapshot = { type: "sendSnapshot"; seat: SeatId; madeAt: number };
 
-export const noSnapshot = { snapshot: undefined } satisfies SeatSnapshot;
-
 /** Replaces any earlier Snapshot of the Seat. */
 export function sendSnapshot(game: Game, { seat, madeAt }: SendSnapshot): Game {
   const playerName = playerNameAt(game.seats, seat);

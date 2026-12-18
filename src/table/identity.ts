@@ -25,13 +25,6 @@ export type ChangeIdentity = {
   value: string | undefined;
 };
 
-export const noIdentity = {
-  trueRole: undefined,
-  team: undefined,
-  believedRole: undefined,
-  believedTeam: undefined,
-} satisfies Record<IdentityField, undefined>;
-
 /** A believed value is there only where it differs from the true one. */
 export function differingBeliefs(
   { trueRole, team, believedRole, believedTeam }: SeatIdentity,

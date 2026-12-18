@@ -27,9 +27,6 @@ export type PlaceMarker = { type: "placeMarker"; seat: SeatId; marker: Marker };
 /** Removing a Marker that is gone already changes nothing. */
 export type RemoveMarker = { type: "removeMarker"; seat: SeatId; marker: MarkerId };
 
-/** For a Seat whose Roles change wholesale, since its Markers belonged to the earlier ones. */
-export const noMarkers = { markers: undefined } satisfies SeatMarkers;
-
 export function markersOf(seat: SeatMarkers): readonly PlacedMarker[] {
   return seat.markers ?? [];
 }

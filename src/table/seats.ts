@@ -3,7 +3,7 @@
 
 import { changeSeat, type Game, type Seat, type SeatId } from "./game";
 import { withoutOpenVoteOf } from "./nomination";
-import { noSnapshot } from "./snapshot";
+import { seatAfter } from "./seatLifetimes";
 
 export type MoveSeat = {
   type: "moveSeat";
@@ -17,9 +17,8 @@ export function seatPlayer(game: Game, seat: Seat): Game {
   return { ...game, seats: [...game.seats, seat] };
 }
 
-/** Everything but the name and the Snapshot belongs to the Seat and stays with it. */
 export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
-  return changeSeat(game, seat, (other) => ({ ...other, ...noSnapshot, playerName }));
+  return changeSeat(game, seat, (other) => ({ ...seatAfter("newPlayer", other), playerName }));
 }
 
 /** Swaps the Seat with its neighbour, across the start of the circle as well. */
