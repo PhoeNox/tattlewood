@@ -10,6 +10,9 @@ import { islandPair } from "../../content/testing/islandContent";
 import islandRoleSet from "../../content/testing/islandRoleSet.yaml?raw";
 import islandRulebook from "../../content/testing/islandRulebook.yaml?raw";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
+import { chooseGame } from "../../table/chooseGame";
+import { dealRoles } from "../../table/dealRoles";
+import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import ModeratorScreen from "./ModeratorScreen.svelte";
 import RoleSetup from "./RoleSetup.svelte";
@@ -104,14 +107,33 @@ test("quick clicks on a Role count each count", async () => {
 test("two quick clicks deal the Roles once", async () => {
   const user = userEvent.setup();
   const onact = vi.fn();
-  render(RoleSetup, { ...islandPair(), seatCount: 5, isDealt: false, onact });
+  render(RoleSetup, { ...islandPair(), seatCount: 5, dealtRoles: [], onact });
   vi.setSystemTime(Date.UTC(2026, 0, 1));
   const deal = screen.getByRole("button", { name: "Deal the Roles" });
+  expect(deal).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "One more Tide Reader" }));
 
   await user.click(deal);
   await user.click(deal);
 
   expect(onact).toHaveBeenCalledOnce();
+});
+
+test("after a reload the Roles already dealt are still chosen and can be dealt again", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  const seats = names.map((playerName) => ({ id: playerName, playerName }));
+  const roles = ["tide-reader", "tide-reader", "lantern-thief"];
+  const chosen = chooseGame({ ...emptyGame, seats }, { type: "chooseGame", ...islandPair() });
+  storage.keepGame(dealRoles(chosen, roles, Math.random));
+  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+  expect(setup().getByText("3 Roles for 5 Seats")).toBeVisible();
+  expect(setup().getByText("Chosen 2, suggested 3")).toBeVisible();
+
+  await user.click(setup().getByRole("button", { name: "Deal again" }));
+
+  const dealt = storage.game()?.seats.flatMap((seat) => seat.trueRole ?? []);
+  expect(dealt?.sort()).toEqual(roles.sort());
 });
 
 test("the Moderator changes Role and Team of a Seat each on its own", async () => {

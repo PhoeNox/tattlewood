@@ -63,7 +63,7 @@
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
   const nomination = $derived(publicNomination($game));
-  const isDealt = $derived($game.seats.some((seat) => seat.trueRole !== undefined));
+  const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
   function roleName(role: string | undefined): string | undefined {
     return nameOf($game.roleSet?.roles, role, currentLanguage.value);
@@ -139,7 +139,7 @@
             rulebook={$game.rulebook}
             roleSet={$game.roleSet}
             seatCount={$game.seats.length}
-            {isDealt}
+            {dealtRoles}
             onact={session.act}
           />
         {/key}
@@ -219,7 +219,7 @@
 </div>
 <div hidden={!isChoosingGame} {@attach droppingDoubleClicks}>
   <ChooseGameScreen
-    clearsRoles={isDealt}
+    clearsRoles={dealtRoles.length > 0}
     onchoose={chooseGame}
     onback={() => (isChoosingGame = false)}
   />

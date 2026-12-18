@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { RoleId, RoleSet } from "../../content/roleSet";
   import type { Rulebook } from "../../content/rulebook";
   import { textIn } from "../../content/text";
@@ -15,16 +16,21 @@
     rulebook: Rulebook;
     roleSet: RoleSet;
     seatCount: number;
-    isDealt: boolean;
+    /** The True Roles on the Seats. */
+    dealtRoles: readonly RoleId[];
     onact: (action: ModeratorAction) => void;
   }
 
-  const { rulebook, roleSet, seatCount, isDealt, onact }: Props = $props();
+  const { rulebook, roleSet, seatCount, dealtRoles, onact }: Props = $props();
   const titleId = $props.id();
 
-  /** A Role chosen several times stands here several times. */
-  let chosen = $state<RoleId[]>([]);
+  /**
+   * A Role chosen several times stands here several times. After a reload the dealt Roles are all
+   * that is left of the choice.
+   */
+  let chosen = $state<RoleId[]>(untrack(() => [...dealtRoles]));
 
+  const isDealt = $derived(dealtRoles.length > 0);
   const counts = $derived(roleTypeCounts(rulebook, roleSet, seatCount, chosen));
 
   function countOf(role: RoleId): number {
@@ -82,6 +88,7 @@
   <button
     type="button"
     class:main={!isDealt}
+    disabled={chosen.length === 0}
     onclick={deal}
   >
     {texts[isDealt ? "dealAgain" : "deal"][currentLanguage.value]}
