@@ -23,7 +23,7 @@ function dealtTable() {
       { id: "s1", playerName: "Anna", trueRole: "net-mender" },
       { id: "s2", playerName: "Ben", trueRole: "lantern-thief" },
     ],
-    rolesDealtOut: true,
+    rolesShown: true,
   });
   render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
   return storage;

@@ -26,10 +26,10 @@ test("choosing another game clears every Role and Team and hides them again", ()
     believedRole: "tide-reader",
     believedTeam: "islanders",
   };
-  const game: Game = { ...emptyGame, ...islandPair(), seats: [seat], rolesDealtOut: true };
+  const game: Game = { ...emptyGame, ...islandPair(), seats: [seat], rolesShown: true };
 
   const chosen = applyModeratorAction(game, { type: "chooseGame", ...islandPair() }, Math.random);
 
-  expect(chosen.rolesDealtOut).toBe(false);
+  expect(chosen.rolesShown).toBe(false);
   expect(chosen.seats).toEqual([{ id: "s1", playerName: "Anna" }]);
 });

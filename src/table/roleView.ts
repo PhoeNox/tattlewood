@@ -33,7 +33,7 @@ export interface RoleView {
 export function roleViewFor(game: Game, seatId: SeatId): RoleView {
   const seat = game.seats.find((other) => other.id === seatId);
   const roleSet = game.roleSet && game.rulebook && publicRoleSet(game.roleSet, game.rulebook);
-  if (!game.rolesDealtOut || seat === undefined) {
+  if (!game.rolesShown || seat === undefined) {
     return { rolesShown: false, roleSet };
   }
   return {

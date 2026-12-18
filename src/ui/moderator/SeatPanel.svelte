@@ -55,7 +55,7 @@
         {seat}
         rulebook={game.rulebook}
         roleSet={game.roleSet}
-        rolesDealtOut={game.rolesDealtOut}
+        rolesShown={game.rolesShown}
         {onact}
       />
     {/if}

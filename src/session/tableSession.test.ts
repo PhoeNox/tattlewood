@@ -321,7 +321,7 @@ test("a Player who was away during a new game returns to their Seat in the new g
 
 test("a game kept by an earlier version gains the fields it lacks", () => {
   const storage = emptyGameStorage();
-  const earlierGame = { seats: [{ id: "s1", playerName: "Anna" }], rolesDealtOut: false };
+  const earlierGame = { seats: [{ id: "s1", playerName: "Anna" }], rolesShown: false };
   storage.keepGame(earlierGame as unknown as Game);
   const moderator = moderatorOf(inMemoryRoom().host(), storage);
 

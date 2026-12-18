@@ -15,11 +15,11 @@
     seat: Seat;
     rulebook: Rulebook;
     roleSet: RoleSet;
-    rolesDealtOut: boolean;
+    rolesShown: boolean;
     onact: (action: ModeratorAction) => void;
   }
 
-  const { seat, rulebook, roleSet, rolesDealtOut, onact }: Props = $props();
+  const { seat, rulebook, roleSet, rolesShown, onact }: Props = $props();
   const fieldId = $props.id();
 
   const trueRole = $derived(roleSet.roles.find((role) => role.id === seat.trueRole));
@@ -69,14 +69,14 @@
     )}
     {@render choice(
       "believedRole", texts.believedRole[currentLanguage.value](seat.playerName), roleSet.roles,
-      texts[rolesDealtOut ? "none" : "likeTrueRole"][currentLanguage.value],
+      texts[rolesShown ? "none" : "likeTrueRole"][currentLanguage.value],
     )}
     {@render choice(
       "believedTeam", texts.believedTeam[currentLanguage.value](seat.playerName), rulebook.teams,
-      texts[rolesDealtOut ? "none" : "likeRole"][currentLanguage.value],
+      texts[rolesShown ? "none" : "likeRole"][currentLanguage.value],
     )}
   </div>
-  <p class="soft">{texts[rolesDealtOut ? "secretTruth" : "secretUntilShown"][currentLanguage.value]}</p>
+  <p class="soft">{texts[rolesShown ? "secretTruth" : "secretUntilShown"][currentLanguage.value]}</p>
 </section>
 
 <style>

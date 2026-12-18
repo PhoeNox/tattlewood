@@ -11,7 +11,7 @@ function withSnapshot(): Game {
     { id: "s1", playerName: "Anna", trueRole: "net-mender" },
     { id: "s2", playerName: "Ben", trueRole: "lantern-thief" },
   ];
-  const game: Game = { ...emptyGame, ...islandPair(), seats, rolesDealtOut: true };
+  const game: Game = { ...emptyGame, ...islandPair(), seats, rolesShown: true };
   return applyModeratorAction(game, { type: "sendSnapshot", seat: "s2", madeAt: 1_000 }, Math.random);
 }
 

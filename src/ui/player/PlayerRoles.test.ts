@@ -14,7 +14,7 @@ beforeEach(() => currentLanguage.choose("en"));
 
 const withoutNotes = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact: () => {} };
 
-function islandGame(rolesDealtOut: boolean): Game {
+function islandGame(rolesShown: boolean): Game {
   const seats = [
     {
       id: "s1",
@@ -26,7 +26,7 @@ function islandGame(rolesDealtOut: boolean): Game {
     },
     { id: "s2", playerName: "Ben", trueRole: "lantern-thief", team: "wreckers" },
   ];
-  return { ...emptyGame, ...islandPair(), seats, rolesDealtOut };
+  return { ...emptyGame, ...islandPair(), seats, rolesShown };
 }
 
 function seatOf(playerName: string): HTMLElement {

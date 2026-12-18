@@ -43,11 +43,11 @@ test("dealing again replaces every Role, Team and prepared believed value", () =
     believedRole: "goat-keeper",
     believedTeam: "wreckers",
   }));
-  const game = { ...prepared, seats, rolesDealtOut: true };
+  const game = { ...prepared, seats, rolesShown: true };
 
   const dealt = dealRoles(game, ["kelp-farmer"], Math.random);
 
-  expect(dealt.rolesDealtOut).toBe(false);
+  expect(dealt.rolesShown).toBe(false);
   const identities = dealt.seats.map(({ trueRole, team, believedRole, believedTeam }) =>
     [trueRole, team, believedRole, believedTeam]);
   expect(identities).toContainEqual(["kelp-farmer", "islanders", undefined, undefined]);

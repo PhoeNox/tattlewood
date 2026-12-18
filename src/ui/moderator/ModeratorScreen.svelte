@@ -109,18 +109,18 @@
   onDestroy(session.close);
 </script>
 
-<PhaseGround phase={$game.rolesDealtOut ? $game.phase : undefined} />
+<PhaseGround phase={$game.rolesShown ? $game.phase : undefined} />
 <div hidden={isChoosingGame} {@attach droppingDoubleClicks}>
   <TableLayout>
     {#snippet left()}
       <RoomProblems {room} />
-      {#if $game.rolesDealtOut}
+      {#if $game.rolesShown}
         <PhaseSwitch game={$game} onact={session.act} />
       {/if}
       <PendingDeaths seats={$game.seats} onact={session.act} />
-      {#if $game.rolesDealtOut && $game.phase?.kind === "night"}
+      {#if $game.rolesShown && $game.phase?.kind === "night"}
         <NightOrderPanel game={$game} onact={session.act} />
-      {:else if $game.rolesDealtOut && $game.phase?.kind === "day"}
+      {:else if $game.rolesShown && $game.phase?.kind === "day"}
         <NominationPanel
           game={$game}
           {picking}
@@ -128,12 +128,12 @@
           onact={session.act}
         />
       {/if}
-      {#if $game.rolesDealtOut}
+      {#if $game.rolesShown}
         <HistoryPanel game={$game} />
       {/if}
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />
-      {#if $game.rulebook && $game.roleSet && !$game.rolesDealtOut}
+      {#if $game.rulebook && $game.roleSet && !$game.rolesShown}
         {#key $game.roleSet}
           <RoleSetup
             rulebook={$game.rulebook}
@@ -144,7 +144,7 @@
           />
         {/key}
       {/if}
-      {#if $game.rulebook && $game.rolesDealtOut}
+      {#if $game.rulebook && $game.rolesShown}
         <GameEnd game={$game} rulebook={$game.rulebook} onact={session.act} />
       {/if}
       <VotePaceSettings />
@@ -166,7 +166,7 @@
             </h2>
           {:else if nomination !== undefined}
             <NominationCentre {nomination} seats={$game.seats} />
-          {:else if $game.rolesDealtOut && $game.phase}
+          {:else if $game.rolesShown && $game.phase}
             <h2>{phaseName($game.phase, currentLanguage.value)}</h2>
           {:else if $game.seats.length === 0}
             <h2>{texts.noSeats[currentLanguage.value]}</h2>
@@ -176,7 +176,7 @@
           {#if $game.roleSet && nomination === undefined && picking === undefined}
             <p>{textIn($game.roleSet.name, currentLanguage.value)}</p>
           {/if}
-          {#if !$game.rolesDealtOut}
+          {#if !$game.rolesShown}
             <button type="button" class="main" onclick={() => (isChoosingGame = true)}>
               {gameChoiceTexts.title[currentLanguage.value]}
             </button>

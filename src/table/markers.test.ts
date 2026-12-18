@@ -14,7 +14,7 @@ function dealtGame(): Game {
     { id: "s3", playerName: "Clara", trueRole: "net-mender" },
     { id: "s4", playerName: "Dora", trueRole: "pebble-painter" },
   ];
-  return { ...emptyGame, ...islandPair(), seats, rolesDealtOut: true };
+  return { ...emptyGame, ...islandPair(), seats, rolesShown: true };
 }
 
 function textsOf(seat: SeatMarkers): Marker[] {

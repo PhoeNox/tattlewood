@@ -19,7 +19,7 @@ export type DealRoles = { type: "dealRoles"; roles: readonly RoleId[] };
 export function dealRoles(game: Game, roles: readonly RoleId[], random: Random): Game {
   const shuffled = shuffle(roles, random);
   const seats = game.seats.map((seat, index) => dealTo(game, seat, shuffled[index]));
-  return { ...game, seats, rolesDealtOut: false, everythingRevealed: false };
+  return { ...game, seats, rolesShown: false, everythingRevealed: false };
 }
 
 function dealTo(game: Game, seat: Seat, role: RoleId | undefined): Seat {

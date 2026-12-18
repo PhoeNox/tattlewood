@@ -18,7 +18,7 @@ const seats = [
   { id: "s2", playerName: "Ben", trueRole: "lantern-thief", believedRole: "lantern-thief" },
   { id: "s3", playerName: "Clara", trueRole: "net-mender", believedRole: "net-mender" },
 ];
-const game: Game = { ...emptyGame, ...islandPair(), seats, rolesDealtOut: true };
+const game: Game = { ...emptyGame, ...islandPair(), seats, rolesShown: true };
 
 function seatOf(playerName: string): HTMLElement {
   const circle = within(screen.getByRole("list", { name: "Seats" }));

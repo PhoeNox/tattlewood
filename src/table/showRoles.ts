@@ -9,7 +9,7 @@ export type ShowRoles = { type: "showRoles" };
 /** Fills what the Moderator left empty; values prepared beforehand stay. */
 export function showRoles(game: Game): Game {
   const seats = game.seats.map((seat) => withBelievedValues(game, seat));
-  return { ...game, seats, rolesDealtOut: true };
+  return { ...game, seats, rolesShown: true };
 }
 
 /**

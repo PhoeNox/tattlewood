@@ -27,7 +27,7 @@ function shownGame(): Game {
     },
     { id: "s3", playerName: "Clara" },
   ];
-  return { ...emptyGame, ...islandPair(), seats, rolesDealtOut: true };
+  return { ...emptyGame, ...islandPair(), seats, rolesShown: true };
 }
 
 function act(game: Game, ...actions: ModeratorAction[]): Game {

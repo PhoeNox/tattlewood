@@ -26,13 +26,13 @@ export interface Game extends GameContent, PhaseState, NominationRecord, History
   readonly gameNumber: number;
   readonly seats: readonly Seat[];
   /** Until then nobody sees a Role. */
-  readonly rolesDealtOut: boolean;
+  readonly rolesShown: boolean;
   readonly winner?: TeamId;
   /** Every Player then sees the Roles and Teams of every Seat. */
   readonly everythingRevealed: boolean;
 }
 
-export const emptyGame: Game = { gameNumber: 1, seats: [], rolesDealtOut: false, everythingRevealed: false };
+export const emptyGame: Game = { gameNumber: 1, seats: [], rolesShown: false, everythingRevealed: false };
 
 /** Undefined for a Seat that is gone. */
 export function playerNameAt(

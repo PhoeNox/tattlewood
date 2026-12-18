@@ -25,6 +25,6 @@ export function chooseGame(game: Game, { rulebook, roleSet }: ChooseGame): Game 
   const seats = game.seats.map((seat) => ({ ...seat, ...cleared }));
   const content = structuredClone({ rulebook, roleSet });
   const phase = firstPhase(rulebook);
-  const fresh = { rolesDealtOut: false, everythingRevealed: false, nominations: [] };
+  const fresh = { rolesShown: false, everythingRevealed: false, nominations: [] };
   return { ...game, ...content, ...phase, seats, ...fresh, ...noHistory };
 }
