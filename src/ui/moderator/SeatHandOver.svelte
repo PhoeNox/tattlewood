@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Arrival, ArrivalId } from "../../session/moderatorSession";
   import type { Readable } from "../../session/readable";
+  import type { Arrival, ArrivalId } from "../../session/seatLinks";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { seatHandOverTexts as texts } from "./seatHandOverTexts";
 

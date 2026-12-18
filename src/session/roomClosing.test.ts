@@ -7,7 +7,7 @@ import { createRoomIdentity } from "../connection/invitation";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { PeerLink } from "../connection/room";
 import { noNotes } from "../table/privateNotes";
-import { FAREWELL_LIMIT_MS } from "./moderatorSession";
+import { FAREWELL_LIMIT_MS } from "./seatLinks";
 import {
   emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
 } from "./sessions.fixtures";

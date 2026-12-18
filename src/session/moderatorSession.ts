@@ -1,38 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { HostedRoom, PeerLink } from "../connection/room";
+import type { HostedRoom } from "../connection/room";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
 import { currentNomination } from "../table/nomination";
-import { applyPlayerAction } from "../table/playerAction";
+import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
 import { movePointer, type Pointer } from "../table/pointer";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
-import type { GameStorage, SeatProof, SeatProofs } from "./gameStorage";
-import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messages";
+import type { Clock } from "./clock";
+import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
-
-export type ArrivalId = number;
-
-/** A connected Player without a Seat. */
-export interface Arrival {
-  readonly id: ArrivalId;
-  readonly playerName: string;
-}
-
-/** Calls back once after the given milliseconds; the returned function cancels it. */
-export interface Clock {
-  readonly after: (milliseconds: number, callback: () => void) => () => void;
-}
-
-export const systemClock: Clock = {
-  after: (milliseconds, callback) => {
-    const timer = setTimeout(callback, milliseconds);
-    return () => clearTimeout(timer);
-  },
-};
+import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
 
 export interface ModeratorSession {
   readonly invitation: string;
@@ -47,15 +28,6 @@ export interface ModeratorSession {
   readonly close: () => void;
 }
 
-/** How long a Player gets to take the news of a closed Room before the link is cut. */
-export const FAREWELL_LIMIT_MS = 5_000;
-
-/** What a link is to the Moderator; a link whose Seat was deleted gets nothing more. */
-type Place =
-  | { kind: "arriving"; arrival: ArrivalId }
-  | { kind: "seated"; seat: SeatId }
-  | { kind: "seatDeleted" };
-
 export function openModeratorSession(
   room: HostedRoom,
   storage: GameStorage,
@@ -63,81 +35,28 @@ export function openModeratorSession(
   random: Random,
 ): ModeratorSession {
   let current: Game = { ...emptyGame, ...storage.game() };
-  let seatProofs = storage.seatProofs();
   const game = writable<Game>(current);
-  const arrivals = writable<readonly Arrival[]>([]);
-  const noSeats: ReadonlySet<SeatId> = new Set();
-  const connectedSeats = writable(noSeats);
-  const places = new Map<PeerLink, Place>();
-  let waiting: readonly Arrival[] = [];
-  let lastId = 0;
-  /** A link may still open after leaving, from a knock answered just before. */
-  let hasLeft = false;
   let pointerStep: { pointer: Pointer; cancel: () => void } | undefined;
+  const links = openSeatLinks(room, storage, clock, { viewOf, act: actAsPlayer });
 
-  function setWaiting(next: readonly Arrival[]) {
-    waiting = next;
-    arrivals.set(next);
+  function hasSeat(seat: SeatId) {
+    return current.seats.some((other) => other.id === seat);
   }
 
-  function receive(link: PeerLink, text: string) {
-    const place = places.get(link);
-    const message = readPlayerMessage(text);
-    if (message?.type === "act" && place?.kind === "seated") {
-      const next = applyPlayerAction(current, place.seat, message.action);
-      change(next);
-      return;
-    }
-    if (place?.kind !== "arriving" || message?.type !== "hello") {
-      return;
-    }
-    if (message.seatProof === undefined) {
-      const arrival = { id: place.arrival, playerName: message.playerName };
-      setWaiting([...waiting.filter((other) => other.id !== arrival.id), arrival]);
-    } else {
-      setWaiting(waiting.filter((other) => other.id !== place.arrival));
-      returnToSeat(link, message.seatProof);
-    }
+  function viewOf(seat: SeatId) {
+    return hasSeat(seat) ? viewFor(current, seat) : undefined;
   }
 
-  function returnToSeat(link: PeerLink, proof: SeatProof) {
-    const seat = Object.keys(seatProofs).find((other) => seatProofs[other] === proof);
-    if (seat === undefined) {
-      dismiss(link);
-      return;
-    }
-    places.set(link, { kind: "seated", seat });
-    tell(link, seat);
-    showConnectedSeats();
-  }
-
-  function forget(link: PeerLink) {
-    const place = places.get(link);
-    places.delete(link);
-    if (place?.kind === "arriving") {
-      setWaiting(waiting.filter((arrival) => arrival.id !== place.arrival));
-    }
-    showConnectedSeats();
-  }
-
-  function showConnectedSeats() {
-    const seats = [...places.values()].flatMap((place) =>
-      place.kind === "seated" ? [place.seat] : [],
-    );
-    const distinctSeats = new Set(seats);
-    connectedSeats.set(distinctSeats);
+  function actAsPlayer(seat: SeatId, action: PlayerAction) {
+    const next = applyPlayerAction(current, seat, action);
+    change(next);
   }
 
   function change(next: Game) {
     current = next;
     storage.keepGame(next);
     game.set(next);
-    for (const [link, place] of places) {
-      if (place.kind === "seated") {
-        tell(link, place.seat);
-      }
-    }
-    showConnectedSeats();
+    links.showGame();
     followPointer();
   }
 
@@ -153,107 +72,41 @@ export function openModeratorSession(
     };
   }
 
-  function tell(link: PeerLink, seat: SeatId) {
-    if (!current.seats.some((other) => other.id === seat)) {
-      dismiss(link);
-      return;
-    }
-    const view = viewFor(current, seat);
-    send(link, { type: "view", view });
-  }
-
-  function dismiss(link: PeerLink) {
-    places.set(link, { kind: "seatDeleted" });
-    send(link, { type: "seatDeleted" });
-  }
-
-  function send(link: PeerLink, message: ModeratorMessage) {
-    const text = writeMessage(message);
-    link.send(text);
-  }
-
-  function admit(arrivalId: ArrivalId, seat?: SeatId) {
-    const arrival = waiting.find((other) => other.id === arrivalId);
-    const link = [...places.keys()].find((other) => {
-      const place = places.get(other);
-      return place?.kind === "arriving" && place.arrival === arrivalId;
-    });
-    const seatExists = seat === undefined || current.seats.some((other) => other.id === seat);
-    if (arrival === undefined || link === undefined || !seatExists) {
+  function admit(arrival: ArrivalId, seat?: SeatId) {
+    if (seat !== undefined && !hasSeat(seat)) {
       return;
     }
     const seatId = seat ?? crypto.randomUUID();
-    const next = seat === undefined
-      ? seatPlayer(current, emptySeat(seatId, arrival.playerName))
-      : giveSeat(current, seat, arrival.playerName);
-    dismissHoldersOf(seatId);
-    const proof = crypto.randomUUID();
-    keepSeatProofs({ ...seatProofs, [seatId]: proof });
-    places.set(link, { kind: "seated", seat: seatId });
-    setWaiting(waiting.filter((other) => other !== arrival));
-    send(link, { type: "seatProof", proof });
-    change(next);
-  }
-
-  function dismissHoldersOf(seat: SeatId) {
-    for (const [link, place] of places) {
-      if (place.kind === "seated" && place.seat === seat) {
-        dismiss(link);
-      }
+    const playerName = links.admit(arrival, seatId);
+    if (playerName === undefined) {
+      return;
     }
-  }
-
-  function keepSeatProofs(next: SeatProofs) {
-    seatProofs = next;
-    storage.keepSeatProofs(next);
-  }
-
-  function leave() {
-    hasLeft = true;
-    pointerStep?.cancel();
-    storage.forgetRoom();
-    room.close();
-    places.forEach((_, link) => sayFarewell(link));
-    places.clear();
-    setWaiting([]);
-    showConnectedSeats();
-  }
-
-  /** Closing at once could drop the news, which the Player closes the link on. */
-  function sayFarewell(link: PeerLink) {
-    send(link, { type: "roomClosed" });
-    const cancel = clock.after(FAREWELL_LIMIT_MS, link.close);
-    void link.closed.then(cancel);
+    const next = seat === undefined
+      ? seatPlayer(current, emptySeat(seatId, playerName))
+      : giveSeat(current, seat, playerName);
+    change(next);
   }
 
   followPointer();
 
-  room.onArrival((link) => {
-    if (hasLeft) {
-      sayFarewell(link);
-      return;
-    }
-    lastId += 1;
-    places.set(link, { kind: "arriving", arrival: lastId });
-    link.onMessage((text) => receive(link, text));
-    void link.closed.then(() => forget(link));
-  });
-
   return {
     invitation: room.invitation,
     game,
-    arrivals,
-    connectedSeats,
+    arrivals: links.arrivals,
+    connectedSeats: links.connectedSeats,
     admit,
     act: (action) => {
       const next = applyModeratorAction(current, action, random);
       change(next);
     },
-    leave,
+    leave: () => {
+      pointerStep?.cancel();
+      storage.forgetRoom();
+      links.sayFarewell();
+    },
     close: () => {
       pointerStep?.cancel();
-      room.close();
-      places.forEach((_, link) => link.close());
+      links.close();
     },
   };
 }

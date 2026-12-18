@@ -3,8 +3,9 @@
 
 import { BrowserStorage } from "../browserStorage";
 import type { HostedRoom, JoinedRoom } from "../connection/room";
+import type { Clock } from "./clock";
 import { gameStorage, type GameStorage } from "./gameStorage";
-import { openModeratorSession, type Clock } from "./moderatorSession";
+import { openModeratorSession } from "./moderatorSession";
 import { openPlayerSession } from "./playerSession";
 import { playerStorage, type PlayerStorage } from "./playerStorage";
 
