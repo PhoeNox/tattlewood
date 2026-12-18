@@ -274,6 +274,14 @@ test("an open nomination names who sits on a Seat now, or who last sat on a dele
   });
 });
 
+test("an open nomination keeps the last name of a Seat handed over and then deleted", () => {
+  const entered = actions(dayOne(), { type: "nominate", nominator: "s1", nominee: "s2" });
+
+  const deleted = actions(giveSeat(entered, "s2", "Greta"), { type: "deleteSeat", seat: "s2" });
+
+  expect(viewFor(deleted, "s3").nomination?.nomineeName).toBe("Greta");
+});
+
 test("choosing another game drops the nominations of the one before", () => {
   const closed = actions(nominated(dayOne(), "s1", "s2"), { type: "closeVote" });
 

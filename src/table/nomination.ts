@@ -85,11 +85,14 @@ export function closeVote(game: Game): Game {
   return changeCurrent(game, "voting", { state: "closed", livingAtClose, lastVotesOf, names });
 }
 
+/** Call it while the Seat is still at the table, so that its last name is kept. */
 export function withoutOpenVoteOf(game: Game, seat: SeatId): Game {
+  const namesNow = namesOf(game);
   const nominations = game.nominations.map((nomination) => {
     if (nomination.state === "closed") return nomination;
     const votes = nomination.votes.filter((vote) => vote.seat !== seat);
-    return { ...nomination, votes };
+    const names = { ...nomination.names, ...namesNow };
+    return { ...nomination, votes, names };
   });
   return { ...game, nominations };
 }
