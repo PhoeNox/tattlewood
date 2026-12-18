@@ -21,3 +21,4 @@ The Players connect directly to the browser of the Moderator, which holds the tr
 - Players behind strict firewalls cannot join without a TURN relay.
   The project runs none; the Moderator can enter their own.
 - The Moderator and the Players can see each other's IP addresses.
+  Cameras and voices extend this to the Players among themselves (ADR 0005).
