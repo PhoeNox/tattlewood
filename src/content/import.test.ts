@@ -58,7 +58,7 @@ test("a Role Set is read with its Roles and its Night Order", () => {
       en: "You believe you hold another Role, and your Ability has no effect.",
     },
     hint: {
-      de: "Gib diesem Platz vor dem Austeilen eine andere geglaubte Rolle vom Typ Bewohner.",
+      de: "Bevor du die Rollen zeigst, gib diesem Platz eine andere geglaubte Rolle vom Typ Bewohner.",
       en: "Before showing the Roles, give this Seat another Believed Role of the Role Type Resident.",
     },
     markers: [{ de: "Verwirrt", en: "Muddled" }],
