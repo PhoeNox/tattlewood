@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { applyModeratorAction } from "./moderatorAction";
-import type { Phase } from "./phase";
+import { phaseThatCounts, type Phase } from "./phase";
 import { viewFor } from "./playerView";
 
 function chosen(startsWith: "day" | "night"): Game {
@@ -56,4 +56,21 @@ test("switching the phase shows each Player the phase and nothing else", () => {
     ...viewFor(ticked, "s1"),
     phase: { kind: "day", number: 1 },
   });
+});
+
+test("a phase counts for the Moderator and the Players only once the Roles are shown", () => {
+  const hidden = chosen("night");
+  const night = applyModeratorAction(hidden, { type: "showRoles" }, Math.random);
+  const day = applyModeratorAction(night, { type: "nextPhase" }, Math.random);
+  const newGame = applyModeratorAction(day, { type: "newGame" }, Math.random);
+  const games = [hidden, night, day, newGame];
+
+  const forModerator = games.map(phaseThatCounts);
+  const forPlayer = games.map((game) => viewFor(game, "s1").phase);
+
+  const expected = [
+    undefined, { kind: "night", number: 1 }, { kind: "day", number: 1 }, undefined,
+  ];
+  expect(forModerator).toEqual(expected);
+  expect(forPlayer).toEqual(expected);
 });

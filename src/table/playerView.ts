@@ -6,7 +6,7 @@ import type { Game, Seat, SeatId } from "./game";
 import { canVote } from "./lastVote";
 import { isAliveForPlayers } from "./life";
 import { publicNomination, type PublicNomination } from "./nominationView";
-import type { Phase } from "./phase";
+import { phaseThatCounts, type Phase } from "./phase";
 import { roleViewFor, type RoleView } from "./roleView";
 import type { Snapshot } from "./snapshot";
 
@@ -25,6 +25,7 @@ export interface PlayerView extends RoleView, EndView {
   readonly gameNumber: number;
   readonly ownSeat: SeatId;
   readonly seats: readonly PublicSeat[];
+  /** Only the one that counts. */
   readonly phase?: Phase;
   /** Only ever the Player's own. */
   readonly snapshot?: Snapshot;
@@ -37,7 +38,7 @@ export function viewFor(game: Game, seat: SeatId): PlayerView {
     gameNumber: game.gameNumber,
     ownSeat: seat,
     seats: game.seats.map((other) => publicSeat(game, other)),
-    phase: game.phase,
+    phase: phaseThatCounts(game),
     snapshot: game.seats.find((other) => other.id === seat)?.snapshot,
     nomination: publicNomination(game),
     ...roleViewFor(game, seat),

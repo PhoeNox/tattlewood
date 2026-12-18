@@ -16,13 +16,18 @@ export interface Phase {
 export type NightEntryIndex = number;
 
 export interface PhaseState {
-  /** Set once a game is chosen. */
+  /** Set once a game is chosen, but `phaseThatCounts` tells whether it counts yet. */
   readonly phase?: Phase;
   /** The ticked entries of the current night. */
   readonly nightProgress: readonly NightEntryIndex[];
 }
 
 export type NextPhase = { type: "nextPhase" };
+
+/** None until the Roles are shown. */
+export function phaseThatCounts({ phase, rolesShown }: Game): Phase | undefined {
+  return rolesShown ? phase : undefined;
+}
 
 export function firstPhase(rulebook: Rulebook): Required<PhaseState> {
   return { phase: { kind: rulebook.startsWith, number: 1 }, nightProgress: [] };

@@ -16,6 +16,7 @@
   import { lifeOf } from "../../table/life";
   import { markersOf } from "../../table/markers";
   import { publicNomination } from "../../table/nominationView";
+  import { phaseThatCounts } from "../../table/phase";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nameOf } from "../table/nameOf";
@@ -63,6 +64,7 @@
   let picking = $state<Picking>();
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
+  const phase = $derived(phaseThatCounts($game));
   const nomination = $derived(publicNomination($game));
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
@@ -78,7 +80,7 @@
     return [...believed, ...offline];
   }
 
-  const phaseKey = $derived(`${$game.phase?.kind} ${$game.phase?.number}`);
+  const phaseKey = $derived(`${phase?.kind} ${phase?.number}`);
 
   $effect(() => {
     void phaseKey;
@@ -117,18 +119,18 @@
   onDestroy(session.close);
 </script>
 
-<PhaseGround phase={$game.rolesShown ? $game.phase : undefined} />
+<PhaseGround {phase} />
 <div hidden={isChoosingGame} {@attach droppingDoubleClicks}>
   <TableLayout>
     {#snippet left()}
       <RoomProblems {room} />
-      {#if $game.rolesShown}
+      {#if phase}
         <PhaseSwitch game={$game} onact={session.act} />
       {/if}
       <PendingDeaths seats={$game.seats} onact={session.act} />
-      {#if $game.rolesShown && $game.phase?.kind === "night"}
+      {#if phase?.kind === "night"}
         <NightOrderPanel game={$game} onact={session.act} />
-      {:else if $game.rolesShown && $game.phase?.kind === "day"}
+      {:else if phase?.kind === "day"}
         <NominationPanel
           game={$game}
           {picking}
@@ -168,8 +170,8 @@
             <h2><PickingQuestion {picking} seats={$game.seats} /></h2>
           {:else if nomination !== undefined}
             <NominationCentre {nomination} seats={$game.seats} />
-          {:else if $game.rolesShown && $game.phase}
-            <h2>{phaseName($game.phase, currentLanguage.value)}</h2>
+          {:else if phase}
+            <h2>{phaseName(phase, currentLanguage.value)}</h2>
           {:else if $game.seats.length === 0}
             <h2>{texts.noSeats[currentLanguage.value]}</h2>
           {:else}

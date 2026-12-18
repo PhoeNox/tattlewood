@@ -73,7 +73,7 @@
   }
 </script>
 
-<PhaseGround phase={view.rolesShown ? view.phase : undefined} />
+<PhaseGround phase={view.phase} />
 <div {@attach droppingDoubleClicks}>
   <TableLayout>
     {#snippet left()}
@@ -114,10 +114,10 @@
                 />
               {/if}
             </NominationCentre>
-          {:else if !view.rolesShown}
-            <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
           {:else if view.phase}
             <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
+          {:else if !view.rolesShown}
+            <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
           {/if}
           {#if view.roleSet && view.nomination === undefined}
             <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
