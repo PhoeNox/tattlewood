@@ -21,7 +21,6 @@ export interface PublicNomination {
 export interface PublicPointer {
   /** Missing until it reaches the first Seat. */
   readonly at?: SeatId;
-  readonly locked: readonly SeatId[];
 }
 
 export function publicNomination(game: Game): PublicNomination | undefined {
@@ -40,6 +39,5 @@ export function publicNomination(game: Game): PublicNomination | undefined {
 }
 
 function publicPointer({ reached }: Pointer): PublicPointer {
-  const at = reached.at(-1);
-  return at === undefined ? { locked: reached } : { at, locked: reached };
+  return { at: reached.at(-1) };
 }

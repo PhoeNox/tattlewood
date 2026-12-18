@@ -54,11 +54,11 @@ test("the pointer starts after the nominated Seat, goes clockwise and ends at it
   );
 
   expect(pointers).toEqual([
-    { locked: [] },
-    { at: "s3", locked: ["s3"] },
-    { at: "s4", locked: ["s3", "s4"] },
-    { at: "s1", locked: ["s3", "s4", "s1"] },
-    { at: "s2", locked: ["s3", "s4", "s1", "s2"] },
+    {},
+    { at: "s3" },
+    { at: "s4" },
+    { at: "s1" },
+    { at: "s2" },
   ]);
   expect(moved(started, 4).nominations?.[0].state).toBe("voting");
 });
@@ -102,10 +102,7 @@ test("ending the pointer early aborts the vote, and the nomination stands", () =
   const listed = historyOf(aborted).flatMap(({ events }) => events);
   expect(listed.filter((event) => event.type === "nominated")).toEqual([]);
   const restarted = actions(aborted, { type: "startVote", pace: 1000 });
-  expect(viewFor(moved(restarted, 1), "s1").nomination?.pointer).toEqual({
-    at: "s3",
-    locked: ["s3"],
-  });
+  expect(viewFor(moved(restarted, 1), "s1").nomination?.pointer).toEqual({ at: "s3" });
 });
 
 test("a Seat admitted during the vote is left out, and a deleted one is skipped", () => {
@@ -116,8 +113,8 @@ test("a Seat admitted during the vote is left out, and a deleted one is skipped"
 
   const pointers = [1, 2].map((times) => viewFor(moved(deleted, times), "s1").nomination?.pointer);
   expect(pointers).toEqual([
-    { at: "s1", locked: ["s3", "s1"] },
-    { at: "s2", locked: ["s3", "s1", "s2"] },
+    { at: "s1" },
+    { at: "s2" },
   ]);
   expect(moved(deleted, 3).nominations?.[0].state).toBe("closed");
 });
