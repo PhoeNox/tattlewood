@@ -75,6 +75,21 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   expect(nominations().getByText("Ben 1")).toBeVisible();
 });
 
+test("another Seat is picked as nominator when the first one is deleted meanwhile", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame(dayOne());
+  renderModerator(inMemoryRoom().host(), storage);
+  await user.click(seatButton("Anna"));
+  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+  await user.click(seatButton("Anna"));
+
+  await user.click(screen.getByRole("button", { name: "Delete Seat" }));
+  await user.click(seatButton("Ben"));
+
+  expect(screen.getByRole("heading", { name: "Whom does Ben nominate?" })).toBeVisible();
+});
+
 test("a nomination can be cancelled while it is entered", async () => {
   const user = userEvent.setup();
   const storage = emptyGameStorage();

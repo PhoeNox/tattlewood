@@ -85,6 +85,13 @@
     picking = undefined;
   });
 
+  $effect(() => {
+    const nominator = picking?.nominator;
+    if (nominator !== undefined && !$game.seats.some((seat) => seat.id === nominator)) {
+      picking = {};
+    }
+  });
+
   /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
   function clickSeat(seat: SeatId) {
     if (picking === undefined) {
