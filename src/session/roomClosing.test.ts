@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { get } from "svelte/store";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { createRoomIdentity } from "../connection/invitation";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { PeerLink } from "../connection/room";
 import { noNotes } from "../table/privateNotes";
 import { FAREWELL_LIMIT_MS } from "./moderatorSession";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 test("a Moderator who leaves the Room closes it for every Player, and no browser keeps it", async () => {
@@ -58,9 +58,9 @@ test("a Player whose link opens just after the Moderator left is told the Room i
 });
 
 test("the Moderator cuts the link of a Player who does not take the news of the closed Room", async () => {
-  vi.useFakeTimers();
   const room = inMemoryRoom();
-  const moderator = moderatorOf(room.host());
+  const clock = fakeClock();
+  const moderator = moderatorOf(room.host(), emptyGameStorage(), clock);
   const link = await room.join().connect();
   const received: unknown[] = [];
   link.onMessage((text) => received.push(JSON.parse(text)));
@@ -68,11 +68,12 @@ test("the Moderator cuts the link of a Player who does not take the news of the 
   void link.closed.then(() => (isClosed = true));
 
   moderator.leave();
-  await vi.advanceTimersByTimeAsync(FAREWELL_LIMIT_MS - 1);
+  clock.advance(FAREWELL_LIMIT_MS - 1);
+  await everythingDelivered();
   expect(received).toEqual([{ type: "roomClosed" }]);
   expect(isClosed).toBe(false);
 
-  await vi.advanceTimersByTimeAsync(1);
+  clock.advance(1);
+  await everythingDelivered();
   expect(isClosed).toBe(true);
-  vi.useRealTimers();
 });

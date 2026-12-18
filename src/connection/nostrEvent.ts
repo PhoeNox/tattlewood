@@ -28,7 +28,8 @@ export function createSigningKey(): string {
 
 export function publicKeyOf(signingKey: string): string {
   const key = hexToBytes(signingKey);
-  return bytesToHex(schnorr.getPublicKey(key));
+  const publicKey = schnorr.getPublicKey(key);
+  return bytesToHex(publicKey);
 }
 
 /** The same for both sides and unknown to everyone else. */
@@ -37,7 +38,8 @@ export function sharedSecretOf(signingKey: string, otherPublicKey: string): stri
   // Nostr leaves out the sign of a public key; the x coordinate is the same for either one.
   const otherKey = hexToBytes(`02${otherPublicKey}`);
   const sharedPoint = secp256k1.getSharedSecret(key, otherKey);
-  return bytesToHex(sharedPoint.slice(1));
+  const xCoordinate = sharedPoint.slice(1);
+  return bytesToHex(xCoordinate);
 }
 
 export async function signedRoomEvent(
@@ -51,7 +53,8 @@ export async function signedRoomEvent(
     content,
   };
   const digest = await digestOf(unsigned);
-  const signature = schnorr.sign(digest, hexToBytes(signingKey));
+  const key = hexToBytes(signingKey);
+  const signature = schnorr.sign(digest, key);
   return { ...unsigned, id: bytesToHex(digest), sig: bytesToHex(signature) };
 }
 
@@ -62,7 +65,9 @@ export async function isGenuine(event: Readonly<NostrEvent>): Promise<boolean> {
     return false;
   }
   try {
-    return schnorr.verify(hexToBytes(event.sig), digest, hexToBytes(event.pubkey));
+    const signature = hexToBytes(event.sig);
+    const publicKey = hexToBytes(event.pubkey);
+    return schnorr.verify(signature, digest, publicKey);
   } catch {
     return false;
   }

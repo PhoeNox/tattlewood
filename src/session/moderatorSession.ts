@@ -34,8 +34,6 @@ export const systemClock: Clock = {
   },
 };
 
-export type { Random } from "../table/random";
-
 export interface ModeratorSession {
   readonly invitation: string;
   readonly game: Readable<Game>;
@@ -68,7 +66,8 @@ export function openModeratorSession(
   let seatProofs = storage.seatProofs();
   const game = writable<Game>(current);
   const arrivals = writable<readonly Arrival[]>([]);
-  const connectedSeats = writable<ReadonlySet<SeatId>>(new Set());
+  const noSeats: ReadonlySet<SeatId> = new Set();
+  const connectedSeats = writable(noSeats);
   const places = new Map<PeerLink, Place>();
   let waiting: readonly Arrival[] = [];
   let lastId = 0;
@@ -125,7 +124,8 @@ export function openModeratorSession(
     const seats = [...places.values()].flatMap((place) =>
       place.kind === "seated" ? [place.seat] : [],
     );
-    connectedSeats.set(new Set(seats));
+    const distinctSeats = new Set(seats);
+    connectedSeats.set(distinctSeats);
   }
 
   function change(next: Game) {
@@ -219,16 +219,11 @@ export function openModeratorSession(
     showConnectedSeats();
   }
 
+  /** Closing at once could drop the news, which the Player closes the link on. */
   function sayFarewell(link: PeerLink) {
     send(link, { type: "roomClosed" });
-    void closeAfterFarewell(link);
-  }
-
-  /** Closing at once could drop the news, which the Player closes the link on. */
-  async function closeAfterFarewell(link: PeerLink) {
-    const limit = new Promise((resolve) => setTimeout(resolve, FAREWELL_LIMIT_MS));
-    await Promise.race([link.closed, limit]);
-    link.close();
+    const cancel = clock.after(FAREWELL_LIMIT_MS, link.close);
+    void link.closed.then(cancel);
   }
 
   followPointer();

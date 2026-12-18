@@ -3,7 +3,7 @@
 
 const repeatPause = 1000;
 
-/** For a button whose repeat would change the game once more: a double click must not skip ahead. */
+/** For a button whose repeat would change the game again: a double click must not skip ahead. */
 export function ignoringRepeats(action: () => void): () => void {
   let lastAccepted = -Infinity;
   return () => {
@@ -24,7 +24,8 @@ export const repeatable = { "data-repeatable": "" };
  */
 export function droppingDoubleClicks(element: HTMLElement): () => void {
   const drop = (event: MouseEvent) => {
-    const isRepeatable = event.target instanceof Element && event.target.closest("[data-repeatable]");
+    const isRepeatable = event.target instanceof Element
+      && event.target.closest("[data-repeatable]") !== null;
     if (event.detail > 1 && !isRepeatable) event.stopPropagation();
   };
   element.addEventListener("click", drop, { capture: true });

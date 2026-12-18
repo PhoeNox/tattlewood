@@ -11,8 +11,10 @@ export interface TurnRelay {
 }
 
 /** The form of RFC 7065: host or [IPv6], optional port and transport. */
-const TURN_ADDRESS
-    = /^turns?:(?:\[[0-9A-Fa-f:.]+\]|[\w.~%!$&'()*+,;=-]+)(?::(\d{1,5}))?(?:\?transport=(?:udp|tcp))?$/;
+const HOST = /(?:\[[0-9A-Fa-f:.]+\]|[\w.~%!$&'()*+,;=-]+)/.source;
+const PORT = /(?::(\d{1,5}))?/.source;
+const TRANSPORT = /(?:\?transport=(?:udp|tcp))?/.source;
+const TURN_ADDRESS = new RegExp(`^turns?:${HOST}${PORT}${TRANSPORT}$`);
 const MAX_PORT = 65_535;
 
 export function isTurnAddress(url: string): boolean {

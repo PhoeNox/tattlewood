@@ -49,7 +49,7 @@ const VISIT_LIMIT_MS = OFFER_LIMIT_MS + ANSWER_LIMIT_MS;
 export function hostRoom(
   identity: RoomIdentity,
   pageAddress: string,
-  currentTurnRelay: () => TurnRelay | undefined = () => undefined,
+  currentTurnRelay: () => TurnRelay | undefined,
   network: ConnectionNetwork = browserNetwork,
 ): HostedRoom {
   const ownKey = publicKeyOf(identity.signingKey);
@@ -69,25 +69,24 @@ export function hostRoom(
     return [...relayProblems, ...connectionProblems, ...turnProblems];
   }
 
-  /** Probes the TURN relay again only when the setting has changed. */
-  function isTurnRelayRefused(): boolean {
+  /** Probes it again only when the setting has changed. */
+  function probeTurnRelay() {
     const turnRelay = currentTurnRelay();
     const key = writeTurnRelayKey(turnRelay);
-    if (key !== probedTurnRelay) {
-      probedTurnRelay = key;
-      const withTurnRelay = () => network.createConnection(turnRelay);
-      turnRelayRefused = turnRelay !== undefined && canConnectDirectly && !canCreate(withTurnRelay);
-    }
-    return turnRelayRefused;
+    if (key === probedTurnRelay) return;
+    probedTurnRelay = key;
+    const withTurnRelay = () => network.createConnection(turnRelay);
+    turnRelayRefused = turnRelay !== undefined && canConnectDirectly && !canCreate(withTurnRelay);
   }
 
   async function checkProblems() {
     const before = problems().join();
     const channel = await channelOpening;
     reached = channel.reaches();
-    isTurnRelayRefused();
-    if (problems().join() !== before) {
-      tellProblems(problems());
+    probeTurnRelay();
+    const now = problems();
+    if (now.join() !== before) {
+      tellProblems(now);
     }
   }
 
@@ -132,7 +131,7 @@ export function hostRoom(
     }
   }
 
-  isTurnRelayRefused();
+  probeTurnRelay();
   const channelOpening = openRelayChannel(
     network,
     identity.roomSecret,
@@ -148,7 +147,8 @@ export function hostRoom(
     },
     onProblems: (listener) => {
       tellProblems = listener;
-      listener(problems());
+      const now = problems();
+      listener(now);
     },
     close: () => {
       open = false;
@@ -196,7 +196,10 @@ async function knockUntilConnected(
   };
   const channel = await openRelayChannel(network, invitation.roomSecret, signingKey, receive);
   let current: Signal = { type: "knock" };
-  const say = () => void channel.publish(writeSignal(current));
+  const say = () => {
+    const signal = writeSignal(current);
+    void channel.publish(signal);
+  };
   say();
   const repeating = setInterval(say, REPEAT_MS);
   try {
@@ -244,7 +247,9 @@ function within<T>(
   return new Promise((resolve, reject) => {
     const giveUp = () => {
       clearTimeout(timer);
-      reject(new ConnectionFailed(reason()));
+      const cause = reason();
+      const failure = new ConnectionFailed(cause);
+      reject(failure);
     };
     const timer = setTimeout(giveUp, limit);
     if (aborted.aborted) {

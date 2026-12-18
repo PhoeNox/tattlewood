@@ -12,7 +12,8 @@ export interface MissingName {
 export function missingNames(roleSet: RoleSet, rulebook: Rulebook): MissingName[] {
   const nightEntries = [...roleSet.firstNight, ...roleSet.laterNights];
   const usedRoleTypes = roleSet.roles.map((role) => role.roleType);
-  const usedTeams = nightEntries.flatMap(({ wakes }) => wakes && "team" in wakes ? [wakes.team] : []);
+  const usedTeams = nightEntries.flatMap(({ wakes }) =>
+    wakes && "team" in wakes ? [wakes.team] : []);
   return [
     ...missing("roleType", usedRoleTypes, rulebook.roleTypes),
     ...missing("team", usedTeams, rulebook.teams),

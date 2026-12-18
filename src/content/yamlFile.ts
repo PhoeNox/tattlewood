@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Node, type YAMLMap,
+  isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Node,
+  type YAMLMap,
 } from "yaml";
-import { importMessages as messages, syntaxMessage, type Message, type NameKind } from "./importMessages";
+import {
+  importMessages as messages, syntaxMessage, type Message, type NameKind,
+} from "./importMessages";
 import type { Text } from "./text";
 
 export interface FileError {
@@ -53,7 +56,8 @@ class Report {
   }
 
   error(node: Node, message: Message): undefined {
-    this.#errorAt(startOf(node), message);
+    const start = startOf(node);
+    this.#errorAt(start, message);
   }
 
   /** For a sign such as an anchor, which may stand on a line above its value. */
@@ -69,7 +73,8 @@ class Report {
   }
 
   #lineOf(node: Node) {
-    return this.#lineAt(startOf(node));
+    const start = startOf(node);
+    return this.#lineAt(start);
   }
 
   /** What seems absent may stand in a part of the file that could not be read. */
@@ -79,20 +84,27 @@ class Report {
 
   duplicateKey(key: string, node: Node, first: Node) {
     const firstLine = this.#lineOf(first);
-    this.error(node, messages.duplicateKey(key, firstLine));
+    const message = messages.duplicateKey(key, firstLine);
+    this.error(node, message);
   }
 
   define(kind: NameKind, name: string, node: Node) {
     const names = this.namesOf(kind);
     const firstLine = names.get(name);
-    if (firstLine === undefined) names.set(name, this.#lineOf(node));
-    else this.error(node, messages.duplicateName(kind, name, firstLine));
+    if (firstLine === undefined) {
+      const line = this.#lineOf(node);
+      names.set(name, line);
+      return;
+    }
+    const message = messages.duplicateName(kind, name, firstLine);
+    this.error(node, message);
   }
 
   refer(kind: NameKind, name: string, node: Node) {
     this.finally(() => {
       const isDefined = this.namesOf(kind).has(name);
-      if (!isDefined) this.absence(node, messages.unknownName(kind, name));
+      const message = messages.unknownName(kind, name);
+      if (!isDefined) this.absence(node, message);
     });
   }
 
@@ -150,8 +162,9 @@ function findDecisiveError(
   }
   const version = isMap(root) ? root.get("formatVersion", true) : undefined;
   if (isScalar(version) && Number.isInteger(version.value) && version.value !== supportedVersion) {
-    const message = messages.unsupportedVersion(Number(version.value), supportedVersion);
-    return { line: lineAt(startOf(version)), message };
+    const message = messages.unsupportedVersion(version.value as number, supportedVersion);
+    const start = startOf(version);
+    return { line: lineAt(start), message };
   }
   return undefined;
 }
@@ -204,13 +217,19 @@ export function record<R extends Fields, O extends Fields = Record<never, never>
     if (!isMap(node)) return report.error(node, messages.expectedKeys);
     const entries = entriesOf(node, report);
     for (const key of Object.keys(required)) {
-      if (!entries.has(key)) report.absence(node, messages.missingKey(key));
+      const message = messages.missingKey(key);
+      if (!entries.has(key)) report.absence(node, message);
     }
     const content: Record<string, unknown> = {};
     for (const [name, { key, value }] of entries) {
       const read = fields.get(name);
-      if (read) content[name] = readValue(value, read, report, messages.missingValue(name), key);
-      else report.error(key, messages.unknownKey(name, possibleKeys));
+      if (read) {
+        const ifEmpty = messages.missingValue(name);
+        content[name] = readValue(value, read, report, ifEmpty, key);
+      } else {
+        const message = messages.unknownKey(name, possibleKeys);
+        report.error(key, message);
+      }
     }
     return content as ContentOf<R> & Partial<ContentOf<O>>;
   };

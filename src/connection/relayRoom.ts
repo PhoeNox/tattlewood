@@ -19,32 +19,38 @@ const TAG_INFO = "room tag";
 const KEY_INFO = "message key";
 
 export function createRoomSecret(): string {
-  const secret = crypto.getRandomValues(new Uint8Array(SECRET_BYTES));
+  const secret = new Uint8Array(SECRET_BYTES);
+  crypto.getRandomValues(secret);
   return toBase64Url(secret);
 }
 
 export async function openRelayRoom(roomSecret: string): Promise<RelayRoom> {
   const secretBytes = utf8(roomSecret);
-  const material = await crypto.subtle.importKey("raw", secretBytes, "HKDF", false, ["deriveBits", "deriveKey"]);
+  const material = await crypto.subtle.importKey(
+    "raw", secretBytes, "HKDF", false, ["deriveBits", "deriveKey"],
+  );
   const tagParams = hkdfParams(TAG_INFO);
   const tagBits = await crypto.subtle.deriveBits(tagParams, material, TAG_BITS);
-  const tag = toBase64Url(new Uint8Array(tagBits));
+  const tagBytes = new Uint8Array(tagBits);
+  const tag = toBase64Url(tagBytes);
   const keyParams = hkdfParams(KEY_INFO);
   const aesParams: AesKeyGenParams = { name: "AES-GCM", length: KEY_BITS };
-  const key = await crypto.subtle.deriveKey(keyParams, material, aesParams, false, ["encrypt", "decrypt"]);
+  const key = await crypto.subtle.deriveKey(
+    keyParams, material, aesParams, false, ["encrypt", "decrypt"],
+  );
   const seal = (text: string, sender: string) => sealText(key, text, sender);
   const open = (sealed: string, sender: string) => openSealed(key, sealed, sender);
   return { tag, seal, open };
 }
 
 async function sealText(key: CryptoKey, text: string, sender: string): Promise<string> {
-  const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
+  const iv = new Uint8Array(IV_BYTES);
+  crypto.getRandomValues(iv);
   const params: AesGcmParams = { name: "AES-GCM", iv, additionalData: utf8(sender) };
   const plaintext = utf8(text);
   const ciphertext = await crypto.subtle.encrypt(params, key, plaintext);
-  const sealed = new Uint8Array(IV_BYTES + ciphertext.byteLength);
-  sealed.set(iv);
-  sealed.set(new Uint8Array(ciphertext), IV_BYTES);
+  const cipherBytes = new Uint8Array(ciphertext);
+  const sealed = new Uint8Array([...iv, ...cipherBytes]);
   return toBase64Url(sealed);
 }
 

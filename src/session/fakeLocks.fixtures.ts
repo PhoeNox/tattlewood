@@ -11,7 +11,8 @@ export function fakeLocks(): LockManager {
     const { ifAvailable = false } = (rest.length > 1 ? rest[0] : {}) as LockOptions;
     if (held.has(name)) {
       if (ifAvailable) return callback(null);
-      await new Promise<void>((resolve) => waiting.set(name, [...(waiting.get(name) ?? []), resolve]));
+      const queue = waiting.get(name) ?? [];
+      await new Promise<void>((resolve) => waiting.set(name, [...queue, resolve]));
     }
     held.add(name);
     try {

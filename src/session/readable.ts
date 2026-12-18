@@ -8,7 +8,6 @@ export interface Readable<T> {
 
 export interface Writable<T> extends Readable<T> {
   readonly set: (value: T) => void;
-  readonly update: (change: (value: T) => T) => void;
 }
 
 export function writable<T>(initial: T): Writable<T> {
@@ -20,7 +19,6 @@ export function writable<T>(initial: T): Writable<T> {
   };
   return {
     set,
-    update: (change) => set(change(current)),
     subscribe: (notify) => {
       const listener = { notify };
       listeners.add(listener);

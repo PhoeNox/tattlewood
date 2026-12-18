@@ -17,7 +17,6 @@ export type Signal =
   | { type: "offer"; to: string; sealedSdp: string }
   | { type: "answer"; sealedSdp: string };
 
-/** What the sealed part of an offer holds. */
 export interface Offer {
   readonly sdp: string;
   readonly turnRelay?: TurnRelay;
