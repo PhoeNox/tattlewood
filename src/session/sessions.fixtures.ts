@@ -54,6 +54,11 @@ export function fakeClock(): FakeClock {
   };
 }
 
+/** The in-memory Room delivers in microtasks, all of which run before the next timer. */
+export function everythingDelivered(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 export function moderatorOf(room: HostedRoom, storage = emptyGameStorage(), clock = fakeClock()) {
   return openModeratorSession(room, storage, clock, () => 0);
 }

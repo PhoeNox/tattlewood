@@ -1,17 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { beforeEach, expect, test, vi } from "vitest";
-import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import islandRoleSet from "../../content/testing/islandRoleSet.yaml?raw";
 import islandRulebook from "../../content/testing/islandRulebook.yaml?raw";
 import type { PlayerSession } from "../../session/playerSession";
-import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
+import { playerOf } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import ModeratorScreen from "./ModeratorScreen.svelte";
+import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => {
   localStorage.clear();
@@ -25,7 +25,7 @@ const names = ["Anna", "Ben", "Clara"];
 async function runningGame() {
   const user = userEvent.setup();
   const room = inMemoryRoom();
-  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
+  renderModerator(room.host());
   const players = names.map((name) => playerOf(room.join(), name));
   for (const name of names) {
     await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));

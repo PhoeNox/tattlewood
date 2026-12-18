@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
-import ModeratorScreen from "./ModeratorScreen.svelte";
+import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 afterEach(() => vi.useRealTimers());
@@ -36,7 +36,7 @@ test("the Moderator works through the Night Order and switches between night and
   const user = userEvent.setup();
   const storage = emptyGameStorage();
   storage.keepGame(shownGame());
-  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+  renderModerator(inMemoryRoom().host(), storage);
   expect(document.body.dataset.phase).toBe("night");
   expect(screen.getByRole("heading", { name: "Night 1" })).toBeVisible();
 

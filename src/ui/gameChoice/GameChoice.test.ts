@@ -49,7 +49,7 @@ test("imported files are chosen as a pair, with the recommended Rulebook presele
 });
 
 test("a recommended Rulebook is preselected even if it is imported last", async () => {
-  render(GameChoice);
+  render(GameChoice, { onchoice });
   await importInto("Rulebook", otherRulebook);
   await importInto("Role Set", islandRoleSet);
   await userEvent.click(radio("Other rules"));
@@ -66,7 +66,7 @@ test("a recommended Rulebook is preselected even if it is imported last", async 
 });
 
 test("a file imported in another tab appears", async () => {
-  render(GameChoice);
+  render(GameChoice, { onchoice });
 
   localStorage.setItem("tattlewood.rulebook.island-rules", islandRulebook);
   window.dispatchEvent(new StorageEvent("storage"));
@@ -87,21 +87,21 @@ test("a Rulebook that lacks names cannot be chosen with the Role Set", async () 
 });
 
 test("an imported file is there on the next visit and can be removed", async () => {
-  render(GameChoice);
+  render(GameChoice, { onchoice });
   await importInto("Rulebook", islandRulebook);
 
   cleanup();
-  render(GameChoice);
+  render(GameChoice, { onchoice });
   await userEvent.click(screen.getByRole("button", { name: "Remove Island rules" }));
   expect(screen.queryByRole("radio", { name: "Island rules" })).toBeNull();
 
   cleanup();
-  render(GameChoice);
+  render(GameChoice, { onchoice });
   expect(screen.queryByRole("radio", { name: "Island rules" })).toBeNull();
 });
 
 test("the errors of a file are shown with their lines in the chosen language", async () => {
-  render(GameChoice);
+  render(GameChoice, { onchoice });
   await importInto("Rulebook", "formatVersion: 1\nid: x\nname: X\nstartsWith: noon\n");
 
   const errors = within(group("Rulebook").getByRole("status")).getAllByRole("listitem")
@@ -117,7 +117,7 @@ test("the errors of a file are shown with their lines in the chosen language", a
 
 test("HTML in a text is shown as plain text", async () => {
   const name = "<img src=x onerror=alert(1)><b>Bold</b>";
-  render(GameChoice);
+  render(GameChoice, { onchoice });
 
   await importInto("Rulebook", islandRulebook.replace("en: Island rules", `en: "${name}"`));
 
@@ -126,7 +126,7 @@ test("HTML in a text is shown as plain text", async () => {
 });
 
 test("a text without the chosen language is shown in the other one", async () => {
-  render(GameChoice);
+  render(GameChoice, { onchoice });
 
   await importInto("Rulebook", islandRulebook.replace("  en: Island rules\n", ""));
 

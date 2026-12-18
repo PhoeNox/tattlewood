@@ -4,15 +4,13 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { BrowserStorage } from "../browserStorage";
-import { inMemoryRoom } from "../connection/inMemoryRoom";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom } from "../connection/room";
 import { noNotes } from "../table/privateNotes";
 import { playerStorage } from "./playerStorage";
-import { emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf } from "./sessions.fixtures";
-
-function everythingDelivered(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
+import {
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf,
+} from "./sessions.fixtures";
 
 function recordingSent(room: JoinedRoom, sent: string[]): JoinedRoom {
   const connect = async () => {

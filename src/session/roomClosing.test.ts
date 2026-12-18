@@ -4,15 +4,13 @@
 import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { createRoomIdentity } from "../connection/invitation";
-import { inMemoryRoom } from "../connection/inMemoryRoom";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { PeerLink } from "../connection/room";
 import { noNotes } from "../table/privateNotes";
 import { FAREWELL_LIMIT_MS } from "./moderatorSession";
-import { emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf } from "./sessions.fixtures";
-
-function everythingDelivered(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
+import {
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf,
+} from "./sessions.fixtures";
 
 test("a Moderator who leaves the Room closes it for every Player, and no browser keeps it", async () => {
   const room = inMemoryRoom();

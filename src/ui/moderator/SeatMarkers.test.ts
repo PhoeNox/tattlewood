@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
-import ModeratorScreen from "./ModeratorScreen.svelte";
+import { renderModerator } from "./moderatorScreen.fixtures";
 
 function dealtTable() {
   const storage = emptyGameStorage();
@@ -22,7 +22,7 @@ function dealtTable() {
     ],
     rolesShown: true,
   });
-  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+  renderModerator(inMemoryRoom().host(), storage);
 }
 
 function seat(name: string): HTMLElement {

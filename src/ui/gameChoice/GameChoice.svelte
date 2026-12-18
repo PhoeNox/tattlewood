@@ -15,7 +15,7 @@
 
   interface Props {
     /** Called with the pair whenever it changes, and with nothing while none can be played. */
-    onchoice?: (pair: { roleSet: RoleSet; rulebook: Rulebook } | undefined) => void;
+    onchoice: (pair: { roleSet: RoleSet; rulebook: Rulebook } | undefined) => void;
   }
 
   const { onchoice }: Props = $props();
@@ -40,7 +40,7 @@
     roleSet && rulebook && missing.length === 0 ? { roleSet, rulebook } : undefined,
   );
 
-  $effect(() => onchoice?.(pair));
+  $effect(() => onchoice(pair));
 
   function findRulebook(id: string | undefined) {
     return rulebooks.find(({ content }) => content.id === id)?.content;

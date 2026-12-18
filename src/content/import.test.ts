@@ -6,14 +6,10 @@ import guide from "../../docs/file-formats.md?raw";
 import { missingNames } from "./missingNames";
 import { readRoleSet } from "./roleSet";
 import { readRulebook } from "./rulebook";
+import { contentOf } from "./testing/contentOf";
 import islandRoleSet from "./testing/islandRoleSet.yaml?raw";
 import islandRulebook from "./testing/islandRulebook.yaml?raw";
 import type { ReadResult } from "./yamlFile";
-
-function contentOf<T>(result: ReadResult<T>): T {
-  if (!result.accepted) throw new Error(JSON.stringify(result.errors));
-  return result.content;
-}
 
 function errorsOf(result: ReadResult<unknown>) {
   if (result.accepted) throw new Error("The file was accepted");

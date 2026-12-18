@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { beforeEach, expect, test, vi } from "vitest";
-import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
-import ModeratorScreen from "./ModeratorScreen.svelte";
+import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -28,7 +28,7 @@ test("a double click reveals only the death clicked, not the one that moves up u
       { id: "s2", playerName: "Ben", life: "pendingDeath" },
     ],
   });
-  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+  renderModerator(inMemoryRoom().host(), storage);
   const pending = within(screen.getByRole("region", { name: "Pending Deaths" }));
   const anna = pending.getByRole("button", { name: "Reveal the death of Anna" });
   const ben = pending.getByRole("button", { name: "Reveal the death of Ben" });
@@ -45,7 +45,7 @@ test("a double click reveals only the death clicked, not the one that moves up u
 test("the Moderator marks a death in secret, reveals it and brings the Player back", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
-  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
+  renderModerator(room.host());
   const anna = playerOf(room.join(), "Anna");
   playerOf(room.join(), "Ben");
   await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));

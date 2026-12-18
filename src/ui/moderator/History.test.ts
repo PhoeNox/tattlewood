@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
-import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
-import ModeratorScreen from "./ModeratorScreen.svelte";
+import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -48,7 +48,7 @@ test("the History tells by day and night, newest first, who nominated whom, who 
   const user = userEvent.setup();
   const storage = emptyGameStorage();
   storage.keepGame(played());
-  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+  renderModerator(inMemoryRoom().host(), storage);
 
   await user.click(screen.getByText("History"));
 
@@ -71,7 +71,7 @@ test("a nomination by a Seat deleted since still names everyone who took part", 
   const user = userEvent.setup();
   const storage = emptyGameStorage();
   storage.keepGame(played([{ type: "deleteSeat", seat: "s3" }]));
-  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+  renderModerator(inMemoryRoom().host(), storage);
 
   await user.click(screen.getByText("History"));
 

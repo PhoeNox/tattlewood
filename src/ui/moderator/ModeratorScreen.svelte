@@ -8,7 +8,9 @@
   import type { Rulebook } from "../../content/rulebook";
   import { textIn } from "../../content/text";
   import type { GameStorage } from "../../session/gameStorage";
-  import { openModeratorSession, systemClock, type ArrivalId } from "../../session/moderatorSession";
+  import {
+    openModeratorSession, systemClock, type ArrivalId,
+  } from "../../session/moderatorSession";
   import { playerNameAt, type Seat, type SeatId } from "../../table/game";
   import { canVote } from "../../table/lastVote";
   import { lifeOf } from "../../table/life";
@@ -49,10 +51,10 @@
   interface Props {
     room: HostedRoom;
     storage: GameStorage;
-    onleave?: () => void;
+    onleave: () => void;
   }
 
-  const { room, storage, onleave = () => {} }: Props = $props();
+  const { room, storage, onleave }: Props = $props();
 
   const session = untrack(() => openModeratorSession(room, storage, systemClock, Math.random));
   const { game, connectedSeats } = session;

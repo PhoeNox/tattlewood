@@ -3,14 +3,10 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import { inMemoryRoom } from "../connection/inMemoryRoom";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { Life } from "../table/life";
 import type { PlayerView } from "../table/playerView";
-import { moderatorOf, playerOf } from "./sessions.fixtures";
-
-function everythingDelivered(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
+import { everythingDelivered, moderatorOf, playerOf } from "./sessions.fixtures";
 
 function aliveIn(view: PlayerView | undefined): boolean[] | undefined {
   return view?.seats.map((seat) => seat.alive);

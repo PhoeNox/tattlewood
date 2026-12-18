@@ -4,7 +4,7 @@
 import { render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { expect, test } from "vitest";
-import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import type { HostedRoom, RoomProblem } from "../../connection/room";
 import RoomProblems from "./RoomProblems.svelte";
 

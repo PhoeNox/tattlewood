@@ -3,14 +3,10 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import { inMemoryRoom } from "../connection/inMemoryRoom";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
 import { markersOf } from "../table/markers";
-import { moderatorOf } from "./sessions.fixtures";
-
-function everythingDelivered(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
+import { everythingDelivered, moderatorOf } from "./sessions.fixtures";
 
 test("no Marker reaches a Player, neither on their own Seat nor on another", async () => {
   const room = inMemoryRoom();

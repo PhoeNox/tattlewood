@@ -3,14 +3,9 @@
 
 import { readRoleSet, type RoleSet } from "../roleSet";
 import { readRulebook, type Rulebook } from "../rulebook";
-import type { ReadResult } from "../yamlFile";
+import { contentOf } from "./contentOf";
 import roleSetYaml from "./islandRoleSet.yaml?raw";
 import rulebookYaml from "./islandRulebook.yaml?raw";
-
-function contentOf<T>(result: ReadResult<T>): T {
-  if (!result.accepted) throw new Error(JSON.stringify(result.errors));
-  return result.content;
-}
 
 /** The invented test pair, read anew on every call so that no test can change another's copy. */
 export function islandPair(): { rulebook: Rulebook; roleSet: RoleSet } {

@@ -3,14 +3,10 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import { inMemoryRoom } from "../connection/inMemoryRoom";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
 import { historyOf } from "../table/history";
-import { emptyGameStorage, moderatorOf } from "./sessions.fixtures";
-
-function everythingDelivered(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
+import { emptyGameStorage, everythingDelivered, moderatorOf } from "./sessions.fixtures";
 
 test("the History survives a reload and reaches no Player", async () => {
   const room = inMemoryRoom();

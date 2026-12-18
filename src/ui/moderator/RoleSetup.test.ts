@@ -5,7 +5,7 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { inMemoryRoom } from "../../connection/inMemoryRoom";
+import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../content/testing/islandContent";
 import islandRoleSet from "../../content/testing/islandRoleSet.yaml?raw";
 import islandRulebook from "../../content/testing/islandRulebook.yaml?raw";
@@ -14,7 +14,7 @@ import { chooseGame } from "../../table/chooseGame";
 import { dealRoles } from "../../table/dealRoles";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
-import ModeratorScreen from "./ModeratorScreen.svelte";
+import { renderModerator } from "./moderatorScreen.fixtures";
 import RoleSetup from "./RoleSetup.svelte";
 
 beforeEach(() => {
@@ -30,7 +30,7 @@ const names = ["Anna", "Ben", "Clara", "David", "Emil"];
 async function seatedTable() {
   const user = userEvent.setup();
   const room = inMemoryRoom();
-  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
+  renderModerator(room.host());
   const players = names.map((name) => playerOf(room.join(), name));
   for (const name of names) {
     await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
@@ -126,7 +126,7 @@ test("after a reload the Roles already dealt are still chosen and can be dealt a
   const roles = ["tide-reader", "tide-reader", "lantern-thief"];
   const chosen = chooseGame({ ...emptyGame, seats }, { type: "chooseGame", ...islandPair() });
   storage.keepGame(dealRoles(chosen, roles, Math.random));
-  render(ModeratorScreen, { room: inMemoryRoom().host(), storage });
+  renderModerator(inMemoryRoom().host(), storage);
   expect(setup().getByText("3 Roles for 5 Seats")).toBeVisible();
   expect(setup().getByText("Chosen 2, suggested 3")).toBeVisible();
 

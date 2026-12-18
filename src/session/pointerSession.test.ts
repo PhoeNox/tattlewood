@@ -3,13 +3,11 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import { inMemoryRoom } from "../connection/inMemoryRoom";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
-import { emptyGameStorage, fakeClock, moderatorOf, playerOf } from "./sessions.fixtures";
-
-function everythingDelivered(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
+import {
+  emptyGameStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
+} from "./sessions.fixtures";
 
 async function tableOfThree() {
   const room = inMemoryRoom();

@@ -3,7 +3,7 @@
 
 import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
-import { inMemoryRoom } from "../connection/inMemoryRoom";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { ConnectionFailed, type PeerLink } from "../connection/room";
 import { islandPair } from "../content/testing/islandContent";
 import type { Game } from "../table/game";
@@ -12,18 +12,11 @@ import { noNotes } from "../table/privateNotes";
 import type { ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS } from "./playerSession";
 import {
-  emptyGameStorage,
-  emptyPlayerStorage,
-  moderatorOf,
-  playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 function waitingNames(moderator: ModeratorSession): string[] {
   return get(moderator.arrivals).map((arrival) => arrival.playerName);
-}
-
-function everythingDelivered(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 test("several Players who join at the same time wait at the Moderator by name", async () => {

@@ -3,15 +3,11 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import { inMemoryRoom } from "../connection/inMemoryRoom";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
 import {
-  emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf,
 } from "./sessions.fixtures";
-
-function everythingDelivered(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
 
 /** Anna listens on a bare link, so that every message to her is seen; Ben and Clara are sessions. */
 async function dealtTable() {

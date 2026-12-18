@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { afterEach, expect, test, vi } from "vitest";
-import { inMemoryRoom } from "../../connection/inMemoryRoom";
-import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
-import ModeratorScreen from "./ModeratorScreen.svelte";
+import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
+import { playerOf } from "../../session/sessions.fixtures";
+import { renderModerator } from "./moderatorScreen.fixtures";
 
 afterEach(() => vi.useRealTimers());
 
@@ -35,7 +35,7 @@ test("the Moderator copies the Invitation and sees who waits", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
   const hosted = room.host();
-  render(ModeratorScreen, { room: hosted, storage: emptyGameStorage() });
+  renderModerator(hosted);
   expect(screen.getByText("Nobody is waiting.")).toBeVisible();
   expect(screen.getByLabelText("Invitation")).toHaveValue(hosted.invitation);
 
@@ -55,7 +55,7 @@ test("the Moderator copies the Invitation and sees who waits", async () => {
 
 test("without access to the clipboard the Invitation is selected for copying by hand", async () => {
   const user = userEvent.setup();
-  render(ModeratorScreen, { room: inMemoryRoom().host(), storage: emptyGameStorage() });
+  renderModerator(inMemoryRoom().host());
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
   const field = screen.getByLabelText<HTMLInputElement>("Invitation");
 
@@ -68,7 +68,7 @@ test("without access to the clipboard the Invitation is selected for copying by 
 test("the Moderator seats waiting Players, reorders and deletes Seats", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
-  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
+  renderModerator(room.host());
   expect(screen.getByText("Nobody is seated yet")).toBeVisible();
   const anna = playerOf(room.join(), "Anna");
   playerOf(room.join(), "Ben");
@@ -108,7 +108,7 @@ test("the Moderator seats waiting Players, reorders and deletes Seats", async ()
 test("a Seat whose Player is not connected is marked", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
-  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
+  renderModerator(room.host());
   const anna = playerOf(room.join(), "Anna");
   playerOf(room.join(), "Ben");
   await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
@@ -124,7 +124,7 @@ test("a Seat whose Player is not connected is marked", async () => {
 test("the Moderator hands the Seat of an absent Player over to a waiting one", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
-  render(ModeratorScreen, { room: room.host(), storage: emptyGameStorage() });
+  renderModerator(room.host());
   const anna = playerOf(room.join(), "Anna");
   await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
   await user.click(screen.getByRole("button", { name: "Anna" }));
@@ -141,7 +141,7 @@ test("the Moderator hands the Seat of an absent Player over to a waiting one", a
 
 test("the Moderator chooses a game and returns to the table", async () => {
   const user = userEvent.setup();
-  render(ModeratorScreen, { room: inMemoryRoom().host(), storage: emptyGameStorage() });
+  renderModerator(inMemoryRoom().host());
 
   await user.click(screen.getByRole("button", { name: "Choose a game" }));
 
