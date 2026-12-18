@@ -28,6 +28,10 @@ _Avoid_: Slot, Position, Chair
 The link the Moderator shares to let Players join the Room.
 _Avoid_: Invite code, Room code
 
+**Camera**:
+The live picture of a Player or the Moderator that the others in the Room see, if that person has turned it on.
+_Avoid_: Webcam, Video, Stream
+
 ### Game content
 
 **Rulebook**:
