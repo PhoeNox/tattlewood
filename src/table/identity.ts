@@ -32,6 +32,16 @@ export const noIdentity = {
   believedTeam: undefined,
 } satisfies Record<IdentityField, undefined>;
 
+/** A believed value is there only where it differs from the true one. */
+export function differingBeliefs(
+  { trueRole, team, believedRole, believedTeam }: SeatIdentity,
+): Pick<SeatIdentity, "believedRole" | "believedTeam"> {
+  return {
+    believedRole: believedRole === trueRole ? undefined : believedRole,
+    believedTeam: believedTeam === team ? undefined : believedTeam,
+  };
+}
+
 export function changeIdentity(game: Game, { seat, field, value }: ChangeIdentity): Game {
   return changeSeat(game, seat, (other) => ({ ...other, [field]: value }));
 }

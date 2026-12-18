@@ -4,6 +4,7 @@
 import type { Text } from "../content/text";
 import { changeSeat, playerNameAt, type Game, type Seat, type SeatId } from "./game";
 import { recorded } from "./history";
+import { differingBeliefs } from "./identity";
 import { lifeOf, type Life } from "./life";
 import { markersOf, type Marker } from "./markers";
 import type { Phase } from "./phase";
@@ -53,13 +54,16 @@ export function sendSnapshot(game: Game, { seat, madeAt }: SendSnapshot): Game {
 function snapshotSeat({ roleSet, rulebook }: Game) {
   const roleName = (id: string | undefined) => roleSet?.roles.find((role) => role.id === id)?.name;
   const teamName = (id: string | undefined) => rulebook?.teams.find((team) => team.id === id)?.name;
-  return (seat: Seat): SnapshotSeat => ({
-    playerName: seat.playerName,
-    trueRole: roleName(seat.trueRole),
-    believedRole: seat.believedRole === seat.trueRole ? undefined : roleName(seat.believedRole),
-    team: teamName(seat.team),
-    believedTeam: seat.believedTeam === seat.team ? undefined : teamName(seat.believedTeam),
-    life: lifeOf(seat),
-    markers: markersOf(seat).map(({ text }) => text),
-  });
+  return (seat: Seat): SnapshotSeat => {
+    const { believedRole, believedTeam } = differingBeliefs(seat);
+    return {
+      playerName: seat.playerName,
+      trueRole: roleName(seat.trueRole),
+      believedRole: roleName(believedRole),
+      team: teamName(seat.team),
+      believedTeam: teamName(believedTeam),
+      life: lifeOf(seat),
+      markers: markersOf(seat).map(({ text }) => text),
+    };
+  };
 }

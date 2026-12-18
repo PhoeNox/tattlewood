@@ -7,20 +7,17 @@
   import type { SeatSpace } from "./circleLayout";
   import { lifeTexts } from "./lifeTexts";
   import { nominationTexts } from "./nominationTexts";
+  import type { SeatLabels } from "./seatLabels";
 
   interface Props {
     /** What the circle leaves to this Seat; it stands in an element of that width. */
     space: SeatSpace;
     playerName: string;
-    /** The name of a Role, shown on the disc. */
-    role?: string;
+    labels: SeatLabels;
     /** A Pending Death is passed only to the Moderator's table. */
     life?: Life;
     /** Shown only for the dead, because the living always can. */
     canVote?: boolean;
-    /** Short lines under the name, such as "you". */
-    notes?: readonly string[];
-    markers?: readonly string[];
     /** Raised in the current vote. */
     hand?: boolean;
     faded?: boolean;
@@ -29,10 +26,11 @@
   }
 
   const {
-    space, playerName, role, life = "alive", canVote = false, notes = [], markers = [],
-    hand = false, faded = false, selected = false, onselect,
+    space, playerName, labels, life = "alive", canVote = false, hand = false, faded = false,
+    selected = false, onselect,
   }: Props = $props();
 
+  const markers = $derived(labels.markers ?? []);
   const hasVoteInDeath = $derived(life === "dead" && canVote);
 </script>
 
@@ -45,9 +43,9 @@
     style:width="{space.discSize}cqi"
     style:height="{space.discSize}cqi"
   >
-    {#if role}<span
+    {#if labels.role}<span
         class="role"
-        style:max-width="{space.width}cqi">{role}</span>{/if}{#if hand}<span
+        style:max-width="{space.width}cqi">{labels.role}</span>{/if}{#if hand}<span
         class="hand {space.outwardSide}"
         style:--largest="{space.largestHand}cqi"
         aria-hidden="true">✋</span>{/if}{#if hasVoteInDeath}<span
@@ -66,7 +64,7 @@
   {#if hasVoteInDeath}
     <span class="hidden">{lifeTexts.hasVote[currentLanguage.value]}</span>
   {/if}
-  {#each notes as note (note)}
+  {#each labels.notes as note (note)}
     <span class="note" title={note}>{note}</span>
   {/each}
   {#if markers.length > 0}

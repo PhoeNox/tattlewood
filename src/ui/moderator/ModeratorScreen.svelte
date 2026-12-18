@@ -13,21 +13,18 @@
   import type { ArrivalId } from "../../session/seatLinks";
   import type { Seat, SeatId } from "../../table/game";
   import { lifeOf } from "../../table/life";
-  import { markersOf } from "../../table/markers";
   import { canVote } from "../../table/nomination";
   import { publicNomination } from "../../table/nominationView";
   import { phaseThatCounts } from "../../table/phase";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
-  import { nameOf } from "../table/nameOf";
   import NominationCentre from "../table/NominationCentre.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import { phaseName } from "../table/phaseName";
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
-  import { tableTexts } from "../table/tableTexts";
   import WinnerLine from "../table/WinnerLine.svelte";
   import ArrivalList from "./ArrivalList.svelte";
   import ChooseGameScreen from "./ChooseGameScreen.svelte";
@@ -36,6 +33,7 @@
   import InvitationPanel from "./InvitationPanel.svelte";
   import LeaveRoom from "./LeaveRoom.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
+  import { moderatorSeatLabels } from "./moderatorSeatLabels";
   import NightOrderPanel from "./NightOrderPanel.svelte";
   import { NominationEntry } from "./nominationEntry.svelte";
   import NominationPanel from "./NominationPanel.svelte";
@@ -69,18 +67,6 @@
   const picking = $derived(entry.picking);
   const nomination = $derived(publicNomination($game));
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
-
-  function roleName(role: string | undefined): string | undefined {
-    return nameOf($game.roleSet?.roles, role, currentLanguage.value);
-  }
-
-  function notesOf({ id, trueRole, believedRole }: Seat): string[] {
-    const believed = believedRole !== undefined && believedRole !== trueRole
-      ? [tableTexts.believes[currentLanguage.value](roleName(believedRole) ?? "")]
-      : [];
-    const offline = $connectedSeats.has(id) ? [] : [texts.offline[currentLanguage.value]];
-    return [...believed, ...offline];
-  }
 
   /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
   function clickSeat(seat: SeatId) {
@@ -167,16 +153,15 @@
           {/if}
         {/snippet}
         {#snippet seat(tableSeat: Seat, space: SeatSpace)}
+          {@const connected = $connectedSeats.has(tableSeat.id)}
           <SeatToken
             {space}
             playerName={tableSeat.playerName}
-            role={roleName(tableSeat.trueRole)}
+            labels={moderatorSeatLabels($game.roleSet, tableSeat, connected, currentLanguage.value)}
             life={lifeOf(tableSeat)}
             canVote={canVote($game, tableSeat)}
-            notes={notesOf(tableSeat)}
-            markers={markersOf(tableSeat).map(({ text }) => textIn(text, currentLanguage.value))}
             hand={nomination?.hands.includes(tableSeat.id)}
-            faded={!$connectedSeats.has(tableSeat.id)}
+            faded={!connected}
             selected={tableSeat.id === selectedSeatId}
             onselect={() => clickSeat(tableSeat.id)}
           />

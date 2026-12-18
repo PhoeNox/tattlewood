@@ -1,0 +1,63 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { expect, test } from "vitest";
+import { islandPair } from "../../content/testing/islandContent";
+import { emptyGame, type Game } from "../../table/game";
+import { viewFor } from "../../table/playerView";
+import { noNotes, type PrivateNotes } from "../../table/privateNotes";
+import { playerSeatLabels } from "./playerSeatLabels";
+
+const game: Game = {
+  ...emptyGame,
+  ...islandPair(),
+  seats: [
+    {
+      id: "s1",
+      playerName: "Anna",
+      trueRole: "muddled-cooper",
+      team: "islanders",
+      believedRole: "tide-reader",
+    },
+    {
+      id: "s2",
+      playerName: "Ben",
+      trueRole: "lantern-thief",
+      team: "wreckers",
+      believedRole: "lantern-thief",
+    },
+    { id: "s3", playerName: "Clara" },
+  ],
+  rolesShown: true,
+};
+
+const notesOnEverySeat: PrivateNotes = {
+  guesses: { s1: "goat-keeper", s2: "net-mender", s3: "kelp-farmer" },
+  notes: { s1: "Me", s2: "Quiet", s3: "Loud" },
+};
+
+test("a Player sees revealed Roles before their own Seat, and that before a Guess", () => {
+  const view = viewFor(game, "s1");
+  const revealedView = viewFor({ ...game, everythingRevealed: true }, "s1");
+  const own = playerSeatLabels(view, notesOnEverySeat, "s1", "en");
+  const other = playerSeatLabels(view, notesOnEverySeat, "s2", "en");
+  const ownRevealed = playerSeatLabels(revealedView, notesOnEverySeat, "s1", "en");
+  const otherRevealed = playerSeatLabels(revealedView, notesOnEverySeat, "s2", "en");
+  const withoutRole = playerSeatLabels(revealedView, notesOnEverySeat, "s3", "en");
+
+  expect(own).toEqual({ role: "Tide Reader", notes: ["you"] });
+  expect(other).toEqual({ role: "Net Mender?", notes: ["note"] });
+  expect(ownRevealed).toEqual({
+    role: "Muddled Cooper", notes: ["believes Tide Reader", "Islanders"],
+  });
+  expect(otherRevealed).toEqual({ role: "Lantern Thief", notes: ["Wreckers"] });
+  expect(withoutRole).toEqual({ role: undefined, notes: [] });
+});
+
+test("a Seat the Player noted nothing for shows neither Role nor notes", () => {
+  const view = viewFor(game, "s1");
+
+  const labels = playerSeatLabels(view, noNotes, "s2", "en");
+
+  expect(labels).toEqual({ role: undefined, notes: [] });
+});

@@ -10,24 +10,22 @@
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
-  import { nameOf } from "../table/nameOf";
   import NominationCentre from "../table/NominationCentre.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import { phaseName } from "../table/phaseName";
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
-  import { tableTexts } from "../table/tableTexts";
   import WinnerLine from "../table/WinnerLine.svelte";
   import HandButton from "./HandButton.svelte";
   import ModeratorAway from "./ModeratorAway.svelte";
   import OwnRole from "./OwnRole.svelte";
   import OwnSeatPanel from "./OwnSeatPanel.svelte";
   import { playerScreenTexts as texts } from "./playerScreenTexts";
+  import { playerSeatLabels } from "./playerSeatLabels";
   import PlayerSnapshot from "./PlayerSnapshot.svelte";
   import RoleList from "./RoleList.svelte";
   import SeatNotes from "./SeatNotes.svelte";
-  import { seatNotesTexts } from "./seatNotesTexts";
 
   interface Props {
     view: PlayerView;
@@ -45,33 +43,6 @@
   const selectedSeat = $derived(
     view.seats.find((seat) => seat.id === selectedSeatId && seat.id !== view.ownSeat),
   );
-
-  function roleName(role: string | undefined): string | undefined {
-    return nameOf(view.roleSet?.roles, role, currentLanguage.value);
-  }
-
-  /**
-   * Once everything is revealed, every Seat shows its Roles and Team instead of "you" or a Guess;
-   * the Team goes without "Team", because a longer line would wrap into the next Seat.
-   */
-  function tokenOf(id: SeatId): { role?: string; notes: string[] } {
-    const revealed = view.revealedRoles?.find((other) => other.seat === id);
-    if (revealed !== undefined) {
-      const believedName = roleName(revealed.believedRole);
-      const teamName = nameOf(view.roleSet?.teams, revealed.team, currentLanguage.value);
-      const believes = tableTexts.believes[currentLanguage.value];
-      const believed = believedName ? [believes(believedName)] : [];
-      const team = teamName ? [teamName] : [];
-      return { role: roleName(revealed.trueRole), notes: [...believed, ...team] };
-    }
-    if (id === view.ownSeat) {
-      return { role: roleName(view.believedRole), notes: [texts.you[currentLanguage.value]] };
-    }
-    const guess = roleName(notes.guesses[id]);
-    const role = guess && seatNotesTexts.guessOnSeat[currentLanguage.value](guess);
-    const lines = id in notes.notes ? [seatNotesTexts.hasNote[currentLanguage.value]] : [];
-    return { role, notes: lines };
-  }
 </script>
 
 <PhaseGround phase={view.phase} />
@@ -118,14 +89,12 @@
           {/if}
         {/snippet}
         {#snippet seat({ id, playerName, alive, canVote }: PublicSeat, space: SeatSpace)}
-          {@const token = tokenOf(id)}
           <SeatToken
             {space}
             {playerName}
             life={alive ? "alive" : "dead"}
             {canVote}
-            role={token.role}
-            notes={token.notes}
+            labels={playerSeatLabels(view, notes, id, currentLanguage.value)}
             hand={view.nomination?.hands.includes(id)}
             selected={id === (selectedSeat?.id ?? view.ownSeat)}
             onselect={() => (selectedSeatId = id)}

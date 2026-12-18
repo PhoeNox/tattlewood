@@ -4,6 +4,7 @@
 import type { RoleId } from "../content/roleSet";
 import type { TeamId } from "../content/rulebook";
 import type { Game, Seat, SeatId } from "./game";
+import { differingBeliefs } from "./identity";
 
 /** The Believed Role is there only where it differs from the True Role. */
 export interface RevealedRole {
@@ -24,7 +25,7 @@ export function endViewFor(game: Game): EndView {
   return { winner: game.winner, revealedRoles };
 }
 
-function revealedRole({ id, trueRole, believedRole, team }: Seat): RevealedRole {
-  const differingBelief = believedRole === trueRole ? undefined : believedRole;
-  return { seat: id, trueRole, believedRole: differingBelief, team };
+function revealedRole(seat: Seat): RevealedRole {
+  const { believedRole } = differingBeliefs(seat);
+  return { seat: seat.id, trueRole: seat.trueRole, believedRole, team: seat.team };
 }

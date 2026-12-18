@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/** What a Seat says about its Role, worded for the one who looks at the table. */
+export interface SeatLabels {
+  /** The name of a Role, shown on the disc. */
+  readonly role?: string;
+  /** Short lines under the name, such as "you". */
+  readonly notes: readonly string[];
+  /** Passed only to the Moderator's table. */
+  readonly markers?: readonly string[];
+}
