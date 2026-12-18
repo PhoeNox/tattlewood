@@ -19,7 +19,10 @@ export interface GameContent {
 
 export type ChooseGame = { type: "chooseGame"; rulebook: Rulebook; roleSet: RoleSet };
 
-/** Clears every Role, Team, nomination and the History, because the Role Set they came from may be gone. */
+/**
+ * Clears every Role, Team, nomination and the History, because the Role Set they came from may be
+ * gone.
+ */
 export function chooseGame(game: Game, { rulebook, roleSet }: ChooseGame): Game {
   const cleared = { ...noIdentity, ...noLastVoteTaken, ...noMarkers, ...noSnapshot };
   const seats = game.seats.map((seat) => ({ ...seat, ...cleared }));

@@ -3,7 +3,7 @@
 
 import { raisedVotes, votesFor } from "./changeVote";
 import type { Game } from "./game";
-import { nameIn, type Nomination } from "./nomination";
+import { closedNominations, nameIn, type Nomination } from "./nomination";
 import { firstPhase, type Phase } from "./phase";
 
 /** Keeps the name as it was, so that a Seat handed to someone else does not rewrite it. */
@@ -26,7 +26,7 @@ export interface HistoryEntry {
 
 export interface HistoryRecord {
   /** Oldest first. */
-  readonly history?: readonly HistoryEntry[];
+  readonly history: readonly HistoryEntry[];
 }
 
 export interface NominationEvent {
@@ -48,7 +48,7 @@ export const noHistory = { history: [] } satisfies HistoryRecord;
 
 export function recorded(game: Game, event: HistoryEvent | PhaseChanged): Game {
   const entry: HistoryEntry = { event, closedVotes: closedNominations(game).length };
-  return { ...game, history: [...(game.history ?? []), entry] };
+  return { ...game, history: [...game.history, entry] };
 }
 
 /** Newest first; empty until a game is chosen. */
@@ -66,10 +66,11 @@ export function historyOf(game: Game): HistoryPhase[] {
 
 /** Oldest first, each closed vote before every entry made after it closed. */
 function chronicle(game: Game): (HistoryEvent | PhaseChanged | NominationEvent)[] {
-  const nominations = closedNominations(game).map((nomination) => nominationEvent(game, nomination));
+  const nominations = closedNominations(game)
+    .map((nomination) => nominationEvent(game, nomination));
   const events: (HistoryEvent | PhaseChanged | NominationEvent)[] = [];
   let listed = 0;
-  for (const { event, closedVotes } of game.history ?? []) {
+  for (const { event, closedVotes } of game.history) {
     const due = nominations.slice(listed, closedVotes);
     events.push(...due, event);
     listed += due.length;
@@ -88,8 +89,4 @@ function nominationEvent(game: Game, nomination: Nomination): NominationEvent {
     })),
     total: votesFor(nomination),
   };
-}
-
-function closedNominations(game: Game): Nomination[] {
-  return (game.nominations ?? []).filter((nomination) => nomination.state === "closed");
 }

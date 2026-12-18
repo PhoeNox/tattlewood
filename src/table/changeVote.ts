@@ -14,7 +14,7 @@ export type ChangeVote = {
 };
 
 export function changeVote(game: Game, { nomination, seat, raised, weight }: ChangeVote): Game {
-  const nominations = game.nominations?.map((other, index) =>
+  const nominations = game.nominations.map((other, index) =>
     index === nomination ? withVote(withNewNames(game, other), seat, { raised, weight }) : other,
   );
   return { ...game, nominations };
@@ -52,7 +52,6 @@ export function raisedVotes({ votes }: Nomination): Vote[] {
   return votes.filter((vote) => vote.raised);
 }
 
-/** Each raised hand counts as its weight. */
 export function votesFor(nomination: Nomination): number {
   return raisedVotes(nomination).reduce((sum, vote) => sum + vote.weight, 0);
 }

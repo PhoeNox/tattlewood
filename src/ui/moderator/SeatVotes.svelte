@@ -21,7 +21,7 @@
 
   const language = $derived(currentLanguage.value);
   const newestFirst = $derived(
-    (game.nominations ?? []).map((nomination, index) => ({ nomination, index })).reverse(),
+    game.nominations.map((nomination, index) => ({ nomination, index })).reverse(),
   );
 
   function changeWeight(nomination: number, value: string) {

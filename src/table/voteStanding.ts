@@ -3,7 +3,7 @@
 
 import { votesFor } from "./changeVote";
 import type { Game, SeatId } from "./game";
-import { livingForPlayers, nameIn, type Nomination } from "./nomination";
+import { closedNominations, livingForPlayers, nameIn, type Nomination } from "./nomination";
 
 /**
  * Who leads among today's closed votes that got enough, or among all of them when none did; more
@@ -44,7 +44,8 @@ export function votesNeeded(game: Game, nomination: Nomination): number | undefi
 
 /** Undefined until a vote of today is closed. */
 export function standing(game: Game): VoteStanding | undefined {
-  const closed = todaysNominations(game).filter((nomination) => nomination.state === "closed");
+  const nominations = todaysNominations(game);
+  const closed = closedNominations({ nominations });
   if (closed.length === 0) return undefined;
   const sufficient = closed.filter((nomination) => hasEnoughVotes(game, nomination));
   const suffices = sufficient.length > 0;
@@ -73,7 +74,7 @@ export function nominationsToday(game: Game): NominationsToday {
 export function todaysNominations(game: Game): Nomination[] {
   if (game.phase?.kind !== "day") return [];
   const day = game.phase.number;
-  return (game.nominations ?? []).filter((nomination) => nomination.day === day);
+  return game.nominations.filter((nomination) => nomination.day === day);
 }
 
 /** One entry for each Seat, because two Players may have the same name. */

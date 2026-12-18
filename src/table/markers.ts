@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Text } from "../content/text";
-import type { Game, SeatId } from "./game";
+import { changeSeat, type Game, type SeatId } from "./game";
 
 /** A reminder of what is in effect on a Seat, from a Role or in the Moderator's own words. */
 export type Marker = Text;
@@ -35,10 +35,10 @@ export function markersOf(seat: SeatMarkers): readonly PlacedMarker[] {
 }
 
 export function placeMarker(game: Game, { seat, marker }: PlaceMarker): Game {
-  const seats = game.seats.map((other) =>
-    other.id === seat ? { ...other, markers: withMarker(markersOf(other), marker) } : other,
-  );
-  return { ...game, seats };
+  return changeSeat(game, seat, (other) => {
+    const markers = withMarker(markersOf(other), marker);
+    return { ...other, markers };
+  });
 }
 
 function withMarker(placed: readonly PlacedMarker[], text: Marker): PlacedMarker[] {
@@ -47,12 +47,10 @@ function withMarker(placed: readonly PlacedMarker[], text: Marker): PlacedMarker
 }
 
 export function removeMarker(game: Game, { seat, marker }: RemoveMarker): Game {
-  const seats = game.seats.map((other) =>
-    other.id === seat
-      ? { ...other, markers: markersOf(other).filter(({ id }) => id !== marker) }
-      : other,
-  );
-  return { ...game, seats };
+  return changeSeat(game, seat, (other) => {
+    const markers = markersOf(other).filter(({ id }) => id !== marker);
+    return { ...other, markers };
+  });
 }
 
 /** The Markers of the True Roles on the Seats, each once. */

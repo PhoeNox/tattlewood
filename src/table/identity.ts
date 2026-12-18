@@ -3,7 +3,7 @@
 
 import type { RoleId } from "../content/roleSet";
 import type { TeamId } from "../content/rulebook";
-import type { Game, SeatId } from "./game";
+import { changeSeat, type Game, type SeatId } from "./game";
 
 /**
  * Role and Team of a Seat, each changed on its own. The believed values are what its Player sees,
@@ -33,6 +33,5 @@ export const noIdentity = {
 } satisfies Record<IdentityField, undefined>;
 
 export function changeIdentity(game: Game, { seat, field, value }: ChangeIdentity): Game {
-  const seats = game.seats.map((other) => (other.id === seat ? { ...other, [field]: value } : other));
-  return { ...game, seats };
+  return changeSeat(game, seat, (other) => ({ ...other, [field]: value }));
 }

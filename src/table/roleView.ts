@@ -13,7 +13,9 @@ export interface PublicRole {
   readonly ability: Text;
 }
 
-/** What a Player needs to look up every Role; the Rulebook adds the names of Role Types and Teams. */
+/**
+ * What a Player needs to look up every Role; the Rulebook adds the names of Role Types and Teams.
+ */
 export interface PublicRoleSet {
   readonly name: Text;
   readonly roles: readonly PublicRole[];

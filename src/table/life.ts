@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Game, SeatId } from "./game";
+import { changeSeat, type Game, type SeatId } from "./game";
 import { recorded } from "./history";
 import { renewLastVote } from "./lastVote";
 
@@ -18,8 +18,7 @@ export type ChangeLife = { type: "changeLife"; seat: SeatId; life: Life };
 /** The History learns of a death only once the Players do. */
 export function changeLife(game: Game, { seat, life }: ChangeLife): Game {
   const before = game.seats.find((other) => other.id === seat);
-  const seats = game.seats.map((other) => (other.id === seat ? { ...other, life } : other));
-  const changed = { ...game, seats };
+  const changed = changeSeat(game, seat, (other) => ({ ...other, life }));
   if (before === undefined) return changed;
   const wasAlive = isAliveForPlayers(before);
   const isAlive = isAliveForPlayers({ life });

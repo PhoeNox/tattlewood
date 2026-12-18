@@ -4,7 +4,7 @@
 import type { Rulebook } from "../content/rulebook";
 import type { Game } from "./game";
 import { recorded } from "./history";
-import { withoutOpen } from "./nomination";
+import { closedNominations } from "./nomination";
 
 /** Day and night of the same number belong together, in the order the Rulebook starts with. */
 export interface Phase {
@@ -15,11 +15,11 @@ export interface Phase {
 /** Index into the Night Order of the current night. */
 export type NightEntryIndex = number;
 
-/** Both are set once a game is chosen. */
 export interface PhaseState {
+  /** Set once a game is chosen. */
   readonly phase?: Phase;
   /** The ticked entries of the current night. */
-  readonly nightProgress?: readonly NightEntryIndex[];
+  readonly nightProgress: readonly NightEntryIndex[];
 }
 
 export type NextPhase = { type: "nextPhase" };
@@ -34,7 +34,8 @@ export function nextPhase(game: Game): Game {
   const kind = game.phase.kind === "day" ? "night" : "day";
   const startsAnew = kind === game.rulebook.startsWith;
   const number = startsAnew ? game.phase.number + 1 : game.phase.number;
-  const nominations = withoutOpen(game.nominations ?? []);
+  const nominations = closedNominations(game);
   const phase: Phase = { kind, number };
-  return recorded({ ...game, phase, nightProgress: [], nominations }, { type: "phaseChanged", phase });
+  const next = { ...game, phase, nightProgress: [], nominations };
+  return recorded(next, { type: "phaseChanged", phase });
 }

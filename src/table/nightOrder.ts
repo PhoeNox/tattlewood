@@ -17,12 +17,11 @@ export interface NightStep {
 
 /** In any order, so that the Moderator may skip an entry and come back to it. */
 export function tickNightEntry(game: Game, { entry, ticked }: TickNightEntry): Game {
-  const others = (game.nightProgress ?? []).filter((other) => other !== entry);
+  const others = game.nightProgress.filter((other) => other !== entry);
   const nightProgress = ticked ? [...others, entry] : others;
   return { ...game, nightProgress };
 }
 
-/** Empty by day. */
 export function tonightsOrder(game: Game): NightStep[] {
   if (game.phase?.kind !== "night" || game.roleSet === undefined) return [];
   const { firstNight, laterNights } = game.roleSet;
@@ -30,7 +29,7 @@ export function tonightsOrder(game: Game): NightStep[] {
   return entries.map((entry, index) => ({
     entry,
     seats: game.seats.filter((seat) => isWokenFor(entry, seat)).map((seat) => seat.id),
-    ticked: game.nightProgress?.includes(index) ?? false,
+    ticked: game.nightProgress.includes(index),
   }));
 }
 

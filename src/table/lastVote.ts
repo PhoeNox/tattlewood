@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { voteOf } from "./changeVote";
-import type { Game, Seat, SeatId } from "./game";
+import { changeSeat, type Game, type Seat, type SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
 import type { Nomination } from "./nomination";
 
@@ -23,8 +23,8 @@ export function deadHaveLastVote(game: Game): boolean {
 
 /** Read from the closed votes, so that correcting one gives the last vote back or spends it. */
 export function isLastVoteSpent(game: Game, { id, lastVoteTaken }: Seat): boolean {
-  const isSpentByVoting = game.nominations?.some((nomination) => spendsLastVote(nomination, id));
-  return lastVoteTaken === true || isSpentByVoting === true;
+  const isSpentByVoting = game.nominations.some((nomination) => spendsLastVote(nomination, id));
+  return lastVoteTaken === true || isSpentByVoting;
 }
 
 export function canVote(game: Game, seat: Seat): boolean {
@@ -59,7 +59,7 @@ function withoutClaims(
   seat: SeatId,
   isSettled: (nomination: Nomination) => boolean,
 ): Game {
-  const nominations = game.nominations?.map((nomination) =>
+  const nominations = game.nominations.map((nomination) =>
     claims(nomination, seat) && isSettled(nomination)
       ? { ...nomination, lastVotesOf: nomination.lastVotesOf?.filter((other) => other !== seat) }
       : nomination,
@@ -68,6 +68,5 @@ function withoutClaims(
 }
 
 function withTaken(game: Game, id: SeatId, taken: SeatLastVote): Game {
-  const seats = game.seats.map((seat) => (seat.id === id ? { ...seat, ...taken } : seat));
-  return { ...game, seats };
+  return changeSeat(game, id, (seat) => ({ ...seat, ...taken }));
 }

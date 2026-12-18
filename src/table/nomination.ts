@@ -38,7 +38,7 @@ export type NominationIndex = number;
 
 export interface NominationRecord {
   /** Earlier days stay, because their votes can still be corrected. */
-  readonly nominations?: readonly Nomination[];
+  readonly nominations: readonly Nomination[];
 }
 
 export type Nominate = { type: "nominate"; nominator: SeatId; nominee: SeatId };
@@ -49,7 +49,7 @@ export type CloseVote = { type: "closeVote" };
 
 /** The latest nomination of the current day, whatever its state. */
 export function currentNomination(game: Game): Nomination | undefined {
-  const latest = game.nominations?.at(-1);
+  const latest = game.nominations.at(-1);
   const isToday = game.phase?.kind === "day" && latest?.day === game.phase.number;
   return isToday ? latest : undefined;
 }
@@ -59,12 +59,12 @@ export function nominate(game: Game, { nominator, nominee }: Nominate): Game {
   const day = game.phase?.number ?? 1;
   const names = namesOf(game);
   const nomination: Nomination = { day, nominator, nominee, state: "entered", votes: [], names };
-  const earlier = withoutOpen(game.nominations ?? []);
+  const earlier = closedNominations(game);
   return { ...game, nominations: [...earlier, nomination] };
 }
 
 export function cancelNomination(game: Game): Game {
-  return { ...game, nominations: withoutOpen(game.nominations ?? []) };
+  return { ...game, nominations: closedNominations(game) };
 }
 
 export function startVote(game: Game, { pace }: StartVote): Game {
@@ -86,7 +86,7 @@ export function closeVote(game: Game): Game {
 }
 
 export function withoutOpenVoteOf(game: Game, seat: SeatId): Game {
-  const nominations = game.nominations?.map((nomination) => {
+  const nominations = game.nominations.map((nomination) => {
     if (nomination.state === "closed") return nomination;
     const votes = nomination.votes.filter((vote) => vote.seat !== seat);
     return { ...nomination, votes };
@@ -110,14 +110,17 @@ export function livingForPlayers(game: Game): number {
 }
 
 /** A vote not closed does not count, so it ends with the day. */
-export function withoutOpen(nominations: readonly Nomination[]): Nomination[] {
+export function closedNominations({ nominations }: Pick<Game, "nominations">): Nomination[] {
   return nominations.filter((nomination) => nomination.state === "closed");
 }
 
-export function changeCurrent(game: Game, from: NominationState, change: Partial<Nomination>): Game {
+/** The same game when the current nomination is not in that state. */
+export function changeCurrent(
+  game: Game, from: NominationState, change: Partial<Nomination>,
+): Game {
   const current = currentNomination(game);
   if (current?.state !== from) return game;
-  const nominations = game.nominations!.map((nomination) =>
+  const nominations = game.nominations.map((nomination) =>
     nomination === current ? { ...nomination, ...change } : nomination,
   );
   return { ...game, nominations };

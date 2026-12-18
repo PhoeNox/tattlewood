@@ -4,7 +4,7 @@
 import { withVote } from "./changeVote";
 import type { Game, SeatId } from "./game";
 import { canVote } from "./lastVote";
-import { currentNomination } from "./nomination";
+import { changeCurrent, currentNomination } from "./nomination";
 import { isLocked } from "./pointer";
 
 /** All a Player can do at the table; everything else is the Moderator's. */
@@ -28,6 +28,5 @@ export function applyPlayerAction(game: Game, seatId: SeatId, { raised }: Player
     return game;
   }
   const changed = withVote(nomination, seatId, { raised });
-  const nominations = game.nominations!.map((other) => (other === nomination ? changed : other));
-  return { ...game, nominations };
+  return changeCurrent(game, "voting", changed);
 }

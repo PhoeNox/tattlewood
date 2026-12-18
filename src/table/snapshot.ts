@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Text } from "../content/text";
-import type { Game, Seat, SeatId } from "./game";
+import { changeSeat, playerNameAt, type Game, type Seat, type SeatId } from "./game";
 import { recorded } from "./history";
 import { lifeOf, type Life } from "./life";
 import { markersOf, type Marker } from "./markers";
@@ -41,11 +41,13 @@ export const noSnapshot = { snapshot: undefined } satisfies SeatSnapshot;
 
 /** Replaces any earlier Snapshot of the Seat. */
 export function sendSnapshot(game: Game, { seat, madeAt }: SendSnapshot): Game {
-  const snapshot: Snapshot = { madeAt, phase: game.phase, seats: game.seats.map(snapshotSeat(game)) };
-  const receiver = game.seats.find((other) => other.id === seat);
-  if (receiver === undefined) return game;
-  const seats = game.seats.map((other) => (other === receiver ? { ...other, snapshot } : other));
-  return recorded({ ...game, seats }, { type: "snapshotSent", playerName: receiver.playerName });
+  const playerName = playerNameAt(game.seats, seat);
+  if (playerName === undefined) return game;
+  const toSnapshotSeat = snapshotSeat(game);
+  const seats = game.seats.map(toSnapshotSeat);
+  const snapshot: Snapshot = { madeAt, phase: game.phase, seats };
+  const sent = changeSeat(game, seat, (other) => ({ ...other, snapshot }));
+  return recorded(sent, { type: "snapshotSent", playerName });
 }
 
 function snapshotSeat({ roleSet, rulebook }: Game) {

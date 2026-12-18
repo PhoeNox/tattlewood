@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Game, Seat, SeatId } from "./game";
+import { changeSeat, type Game, type Seat, type SeatId } from "./game";
 import { withoutOpenVoteOf } from "./nomination";
 import { noSnapshot } from "./snapshot";
 
@@ -19,10 +19,7 @@ export function seatPlayer(game: Game, seat: Seat): Game {
 
 /** Everything but the name and the Snapshot belongs to the Seat and stays with it. */
 export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
-  const seats = game.seats.map((other) =>
-    other.id === seat ? { ...other, ...noSnapshot, playerName } : other,
-  );
-  return { ...game, seats };
+  return changeSeat(game, seat, (other) => ({ ...other, ...noSnapshot, playerName }));
 }
 
 /** Swaps the Seat with its neighbour, across the start of the circle as well. */

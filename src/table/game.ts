@@ -32,7 +32,21 @@ export interface Game extends GameContent, PhaseState, NominationRecord, History
   readonly everythingRevealed: boolean;
 }
 
-export const emptyGame: Game = { gameNumber: 1, seats: [], rolesShown: false, everythingRevealed: false };
+export const emptyGame: Game = {
+  gameNumber: 1,
+  seats: [],
+  rolesShown: false,
+  everythingRevealed: false,
+  nightProgress: [],
+  nominations: [],
+  history: [],
+};
+
+/** The same game when there is no such Seat. */
+export function changeSeat(game: Game, id: SeatId, change: (seat: Seat) => Seat): Game {
+  const seats = game.seats.map((seat) => (seat.id === id ? change(seat) : seat));
+  return { ...game, seats };
+}
 
 /** Undefined for a Seat that is gone. */
 export function playerNameAt(
