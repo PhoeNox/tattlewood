@@ -2,33 +2,28 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { PlayerAction } from "../../table/playerAction";
+  import type { OwnHand, PlayerAction } from "../../table/playerAction";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts as texts } from "../table/nominationTexts";
 
   interface Props {
-    raised: boolean;
-    canVote: boolean;
-    /** Reached by the pointer of a vote in turn. */
-    locked: boolean;
+    hand: OwnHand;
     onact: (action: PlayerAction) => void;
   }
 
-  const { raised, canVote, locked, onact }: Props = $props();
+  const { hand, onact }: Props = $props();
 </script>
 
-{#if canVote && locked}
-  <p>{texts[raised ? "standsRaised" : "standsLowered"][currentLanguage.value]}</p>
-{:else if canVote}
+{#if hand === "canRaise" || hand === "canLower"}
   <button
     type="button"
     class="main"
-    onclick={() => onact({ type: "raiseHand", raised: !raised })}
+    onclick={() => onact({ type: "raiseHand", raised: hand === "canRaise" })}
   >
-    {texts[raised ? "lowerHand" : "raiseHand"][currentLanguage.value]}
+    {texts[hand === "canRaise" ? "raiseHand" : "lowerHand"][currentLanguage.value]}
   </button>
 {:else}
-  <p class="soft">{texts.cannotVote[currentLanguage.value]}</p>
+  <p class={{ soft: hand === "cannotVote" }}>{texts[hand][currentLanguage.value]}</p>
 {/if}
 
 <style>

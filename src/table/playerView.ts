@@ -7,6 +7,7 @@ import { canVote } from "./lastVote";
 import { isAliveForPlayers } from "./life";
 import { publicNomination, type PublicNomination } from "./nominationView";
 import { phaseThatCounts, type Phase } from "./phase";
+import { ownHand, type OwnHand } from "./playerAction";
 import { roleViewFor, type RoleView } from "./roleView";
 import type { Snapshot } from "./snapshot";
 
@@ -30,6 +31,8 @@ export interface PlayerView extends RoleView, EndView {
   /** Only ever the Player's own. */
   readonly snapshot?: Snapshot;
   readonly nomination?: PublicNomination;
+  /** Only while a vote runs. */
+  readonly ownHand?: OwnHand;
 }
 
 /** Names each field a Player may see, so that a new secret field stays with the Moderator. */
@@ -41,6 +44,7 @@ export function viewFor(game: Game, seat: SeatId): PlayerView {
     phase: phaseThatCounts(game),
     snapshot: game.seats.find((other) => other.id === seat)?.snapshot,
     nomination: publicNomination(game),
+    ownHand: ownHand(game, seat),
     ...roleViewFor(game, seat),
     ...endViewFor(game),
   };

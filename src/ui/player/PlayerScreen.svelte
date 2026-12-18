@@ -102,16 +102,9 @@
           {#if view.winner !== undefined}
             <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
           {:else if view.nomination}
-            {@const nomination = view.nomination}
-            <NominationCentre {nomination} seats={view.seats}>
-              {#if nomination.state === "voting"}
-                {@const raised = nomination.hands.includes(view.ownSeat)}
-                <HandButton
-                  {raised}
-                  locked={nomination.pointer?.locked.includes(view.ownSeat) ?? false}
-                  canVote={raised || (ownSeat?.canVote ?? false)}
-                  {onact}
-                />
+            <NominationCentre nomination={view.nomination} seats={view.seats}>
+              {#if view.ownHand}
+                <HandButton hand={view.ownHand} {onact} />
               {/if}
             </NominationCentre>
           {:else if view.phase}
