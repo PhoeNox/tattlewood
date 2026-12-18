@@ -180,6 +180,31 @@ test("the Moderator sees the leader of today, whether the votes suffice, and a t
   expect(tie.seats.every((seat) => seat.life === undefined)).toBe(true);
 });
 
+test("each vote of today is judged by the votes needed when it closed", () => {
+  const twoDead: ModeratorAction[] = [
+    { type: "changeLife", seat: "s4", life: "dead" },
+    { type: "changeLife", seat: "s5", life: "dead" },
+  ];
+  const twoVotesFor = (game: Game, nominee: SeatId) =>
+    actions(hands(nominated(game, "s1", nominee), true, "s1", "s2"), { type: "closeVote" });
+
+  const needingThree = twoVotesFor(dayOne(), "s2");
+  const thenTwo = twoVotesFor(actions(needingThree, ...twoDead), "s3");
+  expect(standing(thenTwo)).toEqual({ leaders: ["Clara"], votes: 2, needed: 2, suffices: true });
+
+  const needingTwo = twoVotesFor(actions(dayOne(), ...twoDead), "s2");
+  const revived = actions(
+    needingTwo,
+    { type: "changeLife", seat: "s4", life: "alive" },
+    { type: "changeLife", seat: "s5", life: "alive" },
+  );
+  const thenThree = twoVotesFor(revived, "s3");
+  expect(standing(thenThree)).toEqual({ leaders: ["Ben"], votes: 2, needed: 2, suffices: true });
+
+  const oneMore = actions(thenThree, { type: "changeVote", nomination: 0, seat: "s2", raised: false });
+  expect(standing(oneMore)).toEqual({ leaders: ["Clara"], votes: 2, needed: 3, suffices: false });
+});
+
 test("the votes needed of a closed vote stay as they were when it closed", () => {
   const closed = actions(hands(nominated(dayOne(), "s1", "s2"), true, "s1", "s3", "s4"), {
     type: "closeVote",

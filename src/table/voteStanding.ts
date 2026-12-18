@@ -5,12 +5,15 @@ import { votesFor } from "./changeVote";
 import type { Game, SeatId } from "./game";
 import { livingForPlayers, nameIn, type Nomination } from "./nomination";
 
-/** Who leads among today's closed votes; more than one leader is a tie. */
+/**
+ * Who leads among today's closed votes that got enough, or among all of them when none did; more
+ * than one leader is a tie.
+ */
 export interface VoteStanding {
   /** By name. */
   readonly leaders: readonly string[];
   readonly votes: number;
-  /** Missing when the Rulebook asks for no minimum. */
+  /** The highest among the leaders; missing when the Rulebook asks for no minimum. */
   readonly needed?: number;
   readonly suffices: boolean;
 }
@@ -43,12 +46,20 @@ export function votesNeeded(game: Game, nomination: Nomination): number | undefi
 export function standing(game: Game): VoteStanding | undefined {
   const closed = todaysNominations(game).filter((nomination) => nomination.state === "closed");
   if (closed.length === 0) return undefined;
-  const votes = Math.max(...closed.map(votesFor));
-  const leading = closed.filter((nomination) => votesFor(nomination) === votes);
+  const sufficient = closed.filter((nomination) => hasEnoughVotes(game, nomination));
+  const suffices = sufficient.length > 0;
+  const contenders = suffices ? sufficient : closed;
+  const votes = Math.max(...contenders.map(votesFor));
+  const leading = contenders.filter((nomination) => votesFor(nomination) === votes);
   const leaders = countOf(game, leading, "nominee").map(({ playerName }) => playerName);
-  const needed = votesNeeded(game, leading.at(-1)!);
-  const suffices = votes > 0 && votes >= (needed ?? 0);
+  const needs = leading.flatMap((nomination) => votesNeeded(game, nomination) ?? []);
+  const needed = needs.length === 0 ? undefined : Math.max(...needs);
   return { leaders, votes, needed, suffices };
+}
+
+function hasEnoughVotes(game: Game, nomination: Nomination): boolean {
+  const votes = votesFor(nomination);
+  return votes > 0 && votes >= (votesNeeded(game, nomination) ?? 0);
 }
 
 export function nominationsToday(game: Game): NominationsToday {
