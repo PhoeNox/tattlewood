@@ -48,7 +48,7 @@
     </div>
     <SeatLife {seat} {onact} />
     <SeatLastVote {seat} {game} {onact} />
-    {#key seat.id}<SeatMarkers {seat} {game} {onact} />{/key}
+    <SeatMarkers {seat} {game} {onact} />
     <SeatVotes {seat} {game} {onact} />
     {#if game.rulebook && game.roleSet}
       <SeatIdentity
@@ -59,7 +59,7 @@
         {onact}
       />
     {/if}
-    {#key seat.id}<SeatSnapshot {seat} {onact} />{/key}
+    <SeatSnapshot {seat} {onact} />
     <p class="soft">{texts.deleteAdvice[currentLanguage.value]}</p>
     <button type="button" onclick={() => onact({ type: "deleteSeat", seat: seat.id })}>
       {texts.deleteSeat[currentLanguage.value]}

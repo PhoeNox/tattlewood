@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
+  import { invitationPanelTexts as texts } from "./invitationPanelTexts";
 
   const { invitation }: { invitation: string } = $props();
 

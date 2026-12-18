@@ -103,10 +103,5 @@
   input[type="number"] {
     width: 4.5em;
     padding: 3px 6px;
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--raised);
-    color: inherit;
-    font: inherit;
   }
 </style>

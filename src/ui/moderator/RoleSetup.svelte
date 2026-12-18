@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { RoleId, RoleSet } from "../../content/roleSet";
+  import type { Role, RoleId, RoleSet } from "../../content/roleSet";
   import type { Rulebook } from "../../content/rulebook";
   import { textIn } from "../../content/text";
   import type { ModeratorAction } from "../../table/moderatorAction";
@@ -33,6 +33,10 @@
   const isDealt = $derived(dealtRoles.length > 0);
   const counts = $derived(roleTypeCounts(rulebook, roleSet, seatCount, chosen));
 
+  function rolesOf(roleType: string): Role[] {
+    return roleSet.roles.filter((role) => role.roleType === roleType);
+  }
+
   function countOf(role: RoleId): number {
     return chosen.filter((other) => other === role).length;
   }
@@ -55,7 +59,7 @@
       <h3>{textIn(count.roleType.name, currentLanguage.value)}</h3>
       <p class="soft">{texts.counts[currentLanguage.value](count.chosen, count.suggested)}</p>
       <ul>
-        {#each roleSet.roles.filter((role) => role.roleType === count.roleType.id) as role (role.id)}
+        {#each rolesOf(count.roleType.id) as role (role.id)}
           {@const name = textIn(role.name, currentLanguage.value)}
           {@const roleCount = countOf(role.id)}
           <li>

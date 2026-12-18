@@ -8,7 +8,7 @@
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { phaseName } from "../table/phaseName";
-  import { nightOrderTexts as texts } from "./nightOrderTexts";
+  import { phaseSwitchTexts as texts } from "./phaseSwitchTexts";
 
   const { game, onact }: { game: Game; onact: (action: ModeratorAction) => void } = $props();
 

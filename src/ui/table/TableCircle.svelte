@@ -41,7 +41,8 @@
     const inward = cos > 0 ? -1 : 1;
     if (Math.abs(sin) < 0.6) {
       const grow = Math.abs(sin) < 0.25 ? -50 : sin < 0 ? 0 : -100;
-      return `--room-left: calc(50% + ${inward} * (50% + 4px)); --room-top: calc(var(--disc-size) / 2);`
+      return `--room-left: calc(50% + ${inward} * (50% + 4px));`
+        + ` --room-top: calc(var(--disc-size) / 2);`
         + ` --room-shift: ${-50 + inward * 50}% ${grow}%`;
     }
     const lean = Math.abs(cos) <= 0.3 ? 0 : sin > 0 ? inward : -inward;
@@ -84,6 +85,10 @@
     place-content: center;
     gap: 6px;
     text-align: center;
+  }
+
+  .centre :global(h2) {
+    font-size: clamp(22px, 6cqi, 40px);
   }
 
   /* From the edge of the centre towards the Seat, so that it covers neither text nor disc. */

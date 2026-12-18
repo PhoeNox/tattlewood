@@ -12,9 +12,4 @@ export const seatLifeTexts = {
     de: "Einen vorgemerkten Tod sieht niemand außer dir. Erst „Tot“ zeigt ihn allen.",
     en: "Nobody but you sees a Pending Death. Only “Dead” shows it to everyone.",
   },
-  pendingDeaths: { de: "Vorgemerkte Tode", en: "Pending Deaths" },
-  reveal: {
-    de: (playerName: string) => `Tod von ${playerName} aufdecken`,
-    en: (playerName: string) => `Reveal the death of ${playerName}`,
-  },
 } satisfies Texts;

@@ -5,7 +5,7 @@
   import type { Arrival, ArrivalId } from "../../session/moderatorSession";
   import type { Readable } from "../../session/readable";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
+  import { arrivalListTexts as texts } from "./arrivalListTexts";
 
   interface Props {
     arrivals: Readable<readonly Arrival[]>;

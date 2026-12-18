@@ -58,7 +58,8 @@
     if (revealed !== undefined) {
       const believedName = roleName(revealed.believedRole);
       const teamName = nameOf(view.roleSet?.teams, revealed.team, currentLanguage.value);
-      const believed = believedName ? [tableTexts.believes[currentLanguage.value](believedName)] : [];
+      const believes = tableTexts.believes[currentLanguage.value];
+      const believed = believedName ? [believes(believedName)] : [];
       const team = teamName ? [teamName] : [];
       return { role: roleName(revealed.trueRole), notes: [...believed, ...team] };
     }
@@ -146,10 +147,6 @@
 </div>
 
 <style>
-  h2 {
-    font-size: clamp(22px, 6cqi, 40px);
-  }
-
   p {
     font-size: clamp(14px, 2.5cqi, 18px);
   }

@@ -13,9 +13,3 @@
 </script>
 
 <h2>{texts.wins[currentLanguage.value](teamName)}</h2>
-
-<style>
-  h2 {
-    font-size: clamp(22px, 6cqi, 40px);
-  }
-</style>

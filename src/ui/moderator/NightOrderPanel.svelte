@@ -25,8 +25,8 @@
   function seatNames({ entry, seats }: NightStep): string | undefined {
     if (entry.wakes === undefined) return undefined;
     if (seats.length === 0) return texts.notInPlay[currentLanguage.value];
-    const names = game.seats.filter((seat) => seats.includes(seat.id)).map((seat) => seat.playerName);
-    return names.join(", ");
+    const woken = game.seats.filter((seat) => seats.includes(seat.id));
+    return woken.map((seat) => seat.playerName).join(", ");
   }
 </script>
 

@@ -70,13 +70,6 @@
   }
 
   textarea {
-    width: 100%;
-    padding: 5px 8px;
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--raised);
-    color: inherit;
-    font: inherit;
     resize: vertical;
   }
 

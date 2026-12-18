@@ -6,11 +6,6 @@ import type { Texts } from "../texts";
 export const nominationPanelTexts = {
   nominations: { de: "Nominierungen", en: "Nominations" },
   enter: { de: "Nominierung eintragen", en: "Enter a nomination" },
-  whoNominates: { de: "Wer nominiert?", en: "Who nominates?" },
-  whomNominates: {
-    de: (nominator: string) => `Wen nominiert ${nominator}?`,
-    en: (nominator: string) => `Whom does ${nominator} nominate?`,
-  },
   clickSeat: { de: "Klicke einen Platz an.", en: "Click a Seat." },
   cancel: { de: "Nominierung abbrechen", en: "Cancel the nomination" },
   startVote: { de: "Abstimmung starten", en: "Start the vote" },

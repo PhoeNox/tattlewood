@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { votesFor } from "../../table/changeVote";
-  import { playerNameAt, type Game } from "../../table/game";
+  import type { Game } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentNomination, nameIn } from "../../table/nomination";
   import {
@@ -14,6 +14,7 @@
   import { nominationTexts } from "../table/nominationTexts";
   import { nominationPanelTexts as texts } from "./nominationPanelTexts";
   import type { Picking } from "./picking";
+  import PickingQuestion from "./PickingQuestion.svelte";
   import { rememberedVotePace } from "./votePaceSetting";
 
   interface Props {
@@ -65,9 +66,7 @@
   <h2 id={headingId}>{texts.nominations[language]}</h2>
   {#if picking !== undefined}
     <p>
-      {picking.nominator === undefined
-        ? texts.whoNominates[language]
-        : texts.whomNominates[language](playerNameAt(game.seats, picking.nominator) ?? "")}
+      <PickingQuestion {picking} seats={game.seats} />
       {texts.clickSeat[language]}
     </p>
   {/if}

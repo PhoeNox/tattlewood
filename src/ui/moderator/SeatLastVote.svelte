@@ -27,6 +27,7 @@
       {#each [false, true] as spent (spent)}
         <button
           type="button"
+          class="choice"
           aria-pressed={isSpent === spent}
           onclick={() => onact({ type: "changeLastVote", seat: seat.id, spent })}
         >
@@ -51,9 +52,6 @@
   }
 
   [aria-pressed="true"] {
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--ground);
     font-weight: 700;
   }
 </style>

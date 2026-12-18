@@ -7,6 +7,7 @@
   import type { Game } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import ConfirmedButton from "./ConfirmedButton.svelte";
   import { gameEndTexts as texts } from "./gameEndTexts";
 
   interface Props {
@@ -18,20 +19,8 @@
   const { game, rulebook, onact }: Props = $props();
   const titleId = $props.id();
 
-  let isConfirming = $state(false);
-
   function chooseWinner(team: string) {
     onact({ type: "chooseWinner", team: team === "" ? undefined : team });
-  }
-
-  /** The safe answer gets the focus, so that a stray Enter keeps the game. */
-  function focus(button: HTMLButtonElement) {
-    button.focus();
-  }
-
-  function startAnew() {
-    isConfirming = false;
-    onact({ type: "newGame" });
   }
 </script>
 
@@ -59,21 +48,13 @@
       {texts.revealEverything[currentLanguage.value]}
     </button>
   {/if}
-  {#if isConfirming}
-    <div class="confirm" role="group" aria-label={texts.newGame[currentLanguage.value]}>
-      <p>{texts.newGameQuestion[currentLanguage.value]}</p>
-      <button type="button" {@attach focus} onclick={() => (isConfirming = false)}>
-        {texts.keepGame[currentLanguage.value]}
-      </button>
-      <button type="button" class="main" onclick={startAnew}>
-        {texts.startAnew[currentLanguage.value]}
-      </button>
-    </div>
-  {:else}
-    <button type="button" onclick={() => (isConfirming = true)}>
-      {texts.newGame[currentLanguage.value]}
-    </button>
-  {/if}
+  <ConfirmedButton
+    label={texts.newGame[currentLanguage.value]}
+    question={texts.newGameQuestion[currentLanguage.value]}
+    keep={texts.keepGame[currentLanguage.value]}
+    confirm={texts.startAnew[currentLanguage.value]}
+    onconfirm={() => onact({ type: "newGame" })}
+  />
 </section>
 
 <style>
@@ -83,8 +64,7 @@
     overflow-wrap: anywhere;
   }
 
-  section > button,
-  .confirm > button {
+  section > button {
     justify-self: start;
   }
 
@@ -96,13 +76,5 @@
   label {
     color: var(--soft);
     font-size: 15px;
-  }
-
-  .confirm {
-    display: grid;
-    gap: 8px;
-    padding: 12px;
-    border: 1px solid var(--lantern);
-    border-radius: 8px;
   }
 </style>

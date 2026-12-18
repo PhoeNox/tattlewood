@@ -25,6 +25,7 @@
     {#each lives as life (life)}
       <button
         type="button"
+        class="choice"
         class:pending-death={life === "pendingDeath"}
         aria-pressed={lifeOf(seat) === life}
         onclick={() => onact({ type: "changeLife", seat: seat.id, life })}
@@ -49,9 +50,6 @@
   }
 
   [aria-pressed="true"] {
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--ground);
     font-weight: 700;
   }
 

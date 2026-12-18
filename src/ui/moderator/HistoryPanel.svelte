@@ -53,11 +53,9 @@
   }
 
   summary {
-    font-family: var(--display);
     font-size: 1.5em;
     font-weight: 600;
     line-height: 1.1;
-    cursor: pointer;
   }
 
   h3 {

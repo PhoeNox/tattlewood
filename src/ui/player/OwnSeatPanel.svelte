@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { playerScreenTexts as texts } from "./playerScreenTexts";
+  import { ownSeatPanelTexts as texts } from "./ownSeatPanelTexts";
 
   const { playerName }: { playerName: string } = $props();
 </script>

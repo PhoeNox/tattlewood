@@ -51,10 +51,6 @@
     gap: 4px;
   }
 
-  h2 {
-    font-size: clamp(22px, 6cqi, 40px);
-  }
-
   p {
     font-size: clamp(14px, 2.5cqi, 18px);
     overflow-wrap: anywhere;

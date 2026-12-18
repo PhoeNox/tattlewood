@@ -66,17 +66,6 @@
 </details>
 
 <style>
-  summary {
-    font-family: var(--display);
-    font-size: 1.2em;
-    cursor: pointer;
-  }
-
-  summary .soft {
-    font-family: var(--text);
-    font-size: 0.8em;
-  }
-
   form {
     display: grid;
     gap: 10px;

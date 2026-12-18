@@ -24,8 +24,9 @@
 
   const trueRole = $derived(roleSet.roles.find((role) => role.id === seat.trueRole));
 
-  function change(field: IdentityField, value: string) {
-    onact({ type: "changeIdentity", seat: seat.id, field, value: value === "" ? undefined : value });
+  function change(field: IdentityField, choice: string) {
+    const value = choice === "" ? undefined : choice;
+    onact({ type: "changeIdentity", seat: seat.id, field, value });
   }
 </script>
 
@@ -76,7 +77,9 @@
       texts[rolesShown ? "none" : "likeRole"][currentLanguage.value],
     )}
   </div>
-  <p class="soft">{texts[rolesShown ? "secretTruth" : "secretUntilShown"][currentLanguage.value]}</p>
+  <p class="soft">
+    {texts[rolesShown ? "secretTruth" : "secretUntilShown"][currentLanguage.value]}
+  </p>
 </section>
 
 <style>

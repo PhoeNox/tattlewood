@@ -26,7 +26,8 @@
   function withBelief(value: Text | undefined, believed: Text | undefined): string {
     const name = value === undefined ? "" : textIn(value, currentLanguage.value);
     if (believed === undefined) return name;
-    const belief = tableTexts.believes[currentLanguage.value](textIn(believed, currentLanguage.value));
+    const believedName = textIn(believed, currentLanguage.value);
+    const belief = tableTexts.believes[currentLanguage.value](believedName);
     return name === "" ? belief : `${name}, ${belief}`;
   }
 

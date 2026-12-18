@@ -16,6 +16,9 @@ export const seatNotesTexts = {
     de: "Klicke einen Platz an, um eine Vermutung oder Notiz einzutragen.",
     en: "Click a Seat to note a Guess or a note.",
   },
-  guessOnSeat: { de: (roleName: string) => `${roleName}?`, en: (roleName: string) => `${roleName}?` },
+  guessOnSeat: {
+    de: (roleName: string) => `${roleName}?`,
+    en: (roleName: string) => `${roleName}?`,
+  },
   hasNote: { de: "Notiz", en: "note" },
 } satisfies Texts;

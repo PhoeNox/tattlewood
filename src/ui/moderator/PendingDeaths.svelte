@@ -6,7 +6,7 @@
   import { lifeOf } from "../../table/life";
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { seatLifeTexts as texts } from "./seatLifeTexts";
+  import { pendingDeathsTexts as texts } from "./pendingDeathsTexts";
 
   interface Props {
     seats: readonly Seat[];

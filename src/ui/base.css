@@ -92,8 +92,16 @@ button.main {
   font-weight: 700;
 }
 
+button.choice[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
 input[type="text"],
 input[type="password"],
+input[type="number"],
+textarea,
 select {
   width: 100%;
   padding: 5px 8px;
@@ -104,8 +112,19 @@ select {
   font: inherit;
 }
 
+summary {
+  font-family: var(--display);
+  font-size: 1.2em;
+  cursor: pointer;
+}
+
 .soft {
   color: var(--soft);
+}
+
+summary .soft {
+  font-family: var(--text);
+  font-size: 0.8em;
 }
 
 .message-screen {

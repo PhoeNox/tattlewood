@@ -11,14 +11,13 @@
   import {
     openModeratorSession, systemClock, type ArrivalId,
   } from "../../session/moderatorSession";
-  import { playerNameAt, type Seat, type SeatId } from "../../table/game";
+  import type { Seat, SeatId } from "../../table/game";
   import { canVote } from "../../table/lastVote";
   import { lifeOf } from "../../table/life";
   import { markersOf } from "../../table/markers";
   import { publicNomination } from "../../table/nominationView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { gameChoiceTexts } from "../gameChoice/gameChoiceTexts";
   import { nameOf } from "../table/nameOf";
   import NominationCentre from "../table/NominationCentre.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
@@ -37,10 +36,10 @@
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
   import NightOrderPanel from "./NightOrderPanel.svelte";
   import NominationPanel from "./NominationPanel.svelte";
-  import { nominationPanelTexts } from "./nominationPanelTexts";
   import PendingDeaths from "./PendingDeaths.svelte";
   import PhaseSwitch from "./PhaseSwitch.svelte";
   import type { Picking } from "./picking";
+  import PickingQuestion from "./PickingQuestion.svelte";
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
   import SeatHandOver from "./SeatHandOver.svelte";
@@ -159,13 +158,7 @@
           {#if $game.rulebook && $game.winner !== undefined}
             <WinnerLine teams={$game.rulebook.teams} winner={$game.winner} />
           {:else if picking !== undefined}
-            <h2>
-              {picking.nominator === undefined
-                ? nominationPanelTexts.whoNominates[currentLanguage.value]
-                : nominationPanelTexts.whomNominates[currentLanguage.value](
-                  playerNameAt($game.seats, picking.nominator) ?? "",
-                )}
-            </h2>
+            <h2><PickingQuestion {picking} seats={$game.seats} /></h2>
           {:else if nomination !== undefined}
             <NominationCentre {nomination} seats={$game.seats} />
           {:else if $game.rolesShown && $game.phase}
@@ -180,7 +173,7 @@
           {/if}
           {#if !$game.rolesShown}
             <button type="button" class="main" onclick={() => (isChoosingGame = true)}>
-              {gameChoiceTexts.title[currentLanguage.value]}
+              {texts.chooseGame[currentLanguage.value]}
             </button>
           {/if}
         {/snippet}
@@ -228,10 +221,6 @@
 </div>
 
 <style>
-  h2 {
-    font-size: clamp(22px, 6cqi, 40px);
-  }
-
   p {
     font-size: clamp(14px, 2.5cqi, 18px);
   }

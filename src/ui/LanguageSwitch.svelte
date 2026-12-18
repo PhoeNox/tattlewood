@@ -13,6 +13,7 @@
   {#each languages as language (language)}
     <button
       type="button"
+      class="choice"
       lang={language}
       aria-pressed={language === currentLanguage.value}
       onclick={() => currentLanguage.choose(language)}
@@ -37,11 +38,5 @@
 
   button:last-child {
     border-radius: 0 5px 5px 0;
-  }
-
-  button[aria-pressed="true"] {
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--ground);
   }
 </style>
