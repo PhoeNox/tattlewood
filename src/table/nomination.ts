@@ -1,22 +1,34 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { playerNameAt, type Game, type SeatId } from "./game";
+import { changeSeat, playerNameAt, type Game, type Seat, type SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
-import { startPointer, type Pointer } from "./pointer";
 
 /** Players raise and lower their hands only while it is "voting". */
 export type NominationState = "entered" | "voting" | "closed";
 
+/** Index into the nominations of the whole game, oldest first. */
+export type NominationIndex = number;
+
+/** Goes around the circle in a vote in turn; the Moderator's session moves it at its pace. */
+export interface Pointer {
+  /** Milliseconds from one Seat to the next. */
+  readonly pace: number;
+  /** Fixed at the start, so that a Seat admitted or deleted meanwhile does not send it astray. */
+  readonly order: readonly SeatId[];
+  /** In the order reached; their votes are locked for the Players. */
+  readonly reached: readonly SeatId[];
+}
+
 /** A Seat without a Vote has not raised its hand and would count once. */
-export interface Vote {
+interface Vote {
   readonly seat: SeatId;
   readonly raised: boolean;
   /** How many votes the raised hand counts as. */
   readonly weight: number;
 }
 
-export interface Nomination {
+interface StoredNomination {
   /** The number of the day it was made on. */
   readonly day: number;
   readonly nominator: SeatId;
@@ -33,45 +45,153 @@ export interface Nomination {
   readonly lastVotesOf?: readonly SeatId[];
 }
 
-/** Index into the nominations of the whole game, oldest first. */
-export type NominationIndex = number;
-
+/** Only the functions here change it, and others read it through them. */
 export interface NominationRecord {
   /** Earlier days stay, because their votes can still be corrected. */
-  readonly nominations: readonly Nomination[];
+  readonly nominations: readonly StoredNomination[];
 }
+
+export interface SeatLastVote {
+  /** By the Moderator's hand; a vote spent by voting is read from the nominations. */
+  readonly lastVoteTaken?: boolean;
+}
+
+/** While the nomination is open, the one who sits there now; in a closed one, who sat there. */
+export interface NamedSeat {
+  readonly seat: SeatId;
+  readonly playerName: string;
+}
+
+export interface RaisedHand extends NamedSeat {
+  readonly weight: number;
+}
+
+/** A nomination with its vote as it stands now, corrections included. */
+export interface Nomination {
+  readonly nominator: NamedSeat;
+  readonly nominee: NamedSeat;
+  readonly state: NominationState;
+  readonly hands: readonly RaisedHand[];
+  /** The sum of the weights. */
+  readonly votes: number;
+  /**
+   * Of an open vote by the living now, of a closed one by the living when it closed; missing when
+   * the Rulebook asks for no minimum.
+   */
+  readonly needed?: number;
+  /** Only while a vote in turn runs; the same object until it moves. */
+  readonly pointer?: Pointer;
+}
+
+/** What one Seat did in one nomination. */
+export interface SeatVote {
+  readonly nomination: NominationIndex;
+  readonly day: number;
+  readonly nominatorName: string;
+  readonly nomineeName: string;
+  readonly raised: boolean;
+  readonly weight: number;
+}
+
+/** What a Player can do with their hand in the running vote, or why they can do nothing. */
+export type OwnHand =
+  | "canRaise" | "canLower"
+  /** Locked by the Pointer. */
+  | "standsRaised" | "standsLowered"
+  | "cannotVote";
 
 export type Nominate = { type: "nominate"; nominator: SeatId; nominee: SeatId };
 export type CancelNomination = { type: "cancelNomination" };
 /** The pace is the Moderator's setting; only a vote in turn uses it. */
 export type StartVote = { type: "startVote"; pace: number };
+/** Ends the pointer early; the vote does not count, but the nomination stands. */
+export type AbortVote = { type: "abortVote" };
 export type CloseVote = { type: "closeVote" };
+/** Before and after closing, for any day, because Abilities and mistakes need it. */
+export type ChangeVote = {
+  type: "changeVote";
+  nomination: NominationIndex;
+  seat: SeatId;
+  raised?: boolean;
+  weight?: number;
+};
+export type ChangeLastVote = { type: "changeLastVote"; seat: SeatId; spent: boolean };
+export type RaiseHand = { type: "raiseHand"; raised: boolean };
 
 /** The latest nomination of the current day, whatever its state. */
 export function currentNomination(game: Game): Nomination | undefined {
-  const latest = game.nominations.at(-1);
-  const isToday = game.phase?.kind === "day" && latest?.day === game.phase.number;
-  return isToday ? latest : undefined;
+  const current = storedCurrent(game);
+  return current && readNomination(game, current);
+}
+
+/** Oldest first, the open one included. */
+export function todaysNominations(game: Game): Nomination[] {
+  if (game.phase?.kind !== "day") return [];
+  const day = game.phase.number;
+  return game.nominations
+    .filter((nomination) => nomination.day === day)
+    .map((nomination) => readNomination(game, nomination));
+}
+
+/** Of the whole game, oldest first. */
+export function closedNominations(game: Game): Nomination[] {
+  return storedClosed(game).map((nomination) => readNomination(game, nomination));
+}
+
+/** In every nomination of the game, oldest first. */
+export function votesOf(game: Game, seat: SeatId): SeatVote[] {
+  return game.nominations.map((nomination, index) => {
+    const { raised, weight } = voteOf(nomination, seat);
+    return {
+      nomination: index,
+      day: nomination.day,
+      nominatorName: nameIn(game, nomination, nomination.nominator),
+      nomineeName: nameIn(game, nomination, nomination.nominee),
+      raised,
+      weight,
+    };
+  });
 }
 
 /** Replaces a closed nomination in the centre, and an open one as well. */
 export function nominate(game: Game, { nominator, nominee }: Nominate): Game {
   const day = game.phase?.number ?? 1;
   const names = namesOf(game);
-  const nomination: Nomination = { day, nominator, nominee, state: "entered", votes: [], names };
-  const earlier = closedNominations(game);
-  return { ...game, nominations: [...earlier, nomination] };
+  const nomination: StoredNomination = {
+    day, nominator, nominee, state: "entered", votes: [], names,
+  };
+  return { ...game, nominations: [...storedClosed(game), nomination] };
 }
 
+/** A vote not closed does not count, so nothing of the open nomination stays. */
 export function cancelNomination(game: Game): Game {
-  return { ...game, nominations: closedNominations(game) };
+  return { ...game, nominations: storedClosed(game) };
 }
 
 export function startVote(game: Game, { pace }: StartVote): Game {
-  const current = currentNomination(game);
+  const current = storedCurrent(game);
   const isInTurn = current !== undefined && game.rulebook?.voting.order === "inTurn";
-  const pointer = isInTurn ? startPointer(game, current, pace) : undefined;
+  const pointer: Pointer | undefined = isInTurn
+    ? { pace, order: turnOrder(game, current.nominee), reached: [] }
+    : undefined;
   return changeCurrent(game, "entered", { state: "voting", pointer });
+}
+
+/** Reaches the next Seat still at the table, and closes the vote one step after the last one. */
+export function movePointer(game: Game): Game {
+  const current = storedCurrent(game);
+  const pointer = current?.pointer;
+  if (current?.state !== "voting" || pointer === undefined) return game;
+  const next = pointer.order.find(
+    (seat) => !pointer.reached.includes(seat) && game.seats.some((other) => other.id === seat),
+  );
+  if (next === undefined) return closeVote(game);
+  const reached = [...pointer.reached, next];
+  return changeCurrent(game, "voting", { pointer: { ...pointer, reached } });
+}
+
+export function abortVote(game: Game): Game {
+  return changeCurrent(game, "voting", { state: "entered", votes: [], pointer: undefined });
 }
 
 /**
@@ -81,50 +201,210 @@ export function startVote(game: Game, { pace }: StartVote): Game {
 export function closeVote(game: Game): Game {
   const livingAtClose = livingForPlayers(game);
   const lastVotesOf = game.seats.filter((seat) => !isAliveForPlayers(seat)).map(({ id }) => id);
-  const names = { ...currentNomination(game)?.names, ...namesOf(game) };
+  const names = { ...storedCurrent(game)?.names, ...namesOf(game) };
   return changeCurrent(game, "voting", { state: "closed", livingAtClose, lastVotesOf, names });
 }
 
-/** Call it while the Seat is still at the table, so that its last name is kept. */
-export function withoutOpenVoteOf(game: Game, seat: SeatId): Game {
-  const namesNow = namesOf(game);
+export function changeVote(game: Game, { nomination, seat, raised, weight }: ChangeVote): Game {
+  const nominations = game.nominations.map((other, index) =>
+    index === nomination ? withVote(withNewNames(game, other), seat, { raised, weight }) : other,
+  );
+  return { ...game, nominations };
+}
+
+/**
+ * Undefined while no vote runs. Lowering needs no vote, because a hand raised before the vote was
+ * taken away would be stuck otherwise.
+ */
+export function ownHand(game: Game, seatId: SeatId): OwnHand | undefined {
+  const seat = game.seats.find((other) => other.id === seatId);
+  const nomination = storedCurrent(game);
+  if (seat === undefined || nomination?.state !== "voting") return undefined;
+  const { raised } = voteOf(nomination, seatId);
+  if (!raised && !canVote(game, seat)) return "cannotVote";
+  const isLocked = nomination.pointer?.reached.includes(seatId) ?? false;
+  if (isLocked) return raised ? "standsRaised" : "standsLowered";
+  return raised ? "canLower" : "canRaise";
+}
+
+/** By the Player; the same game when their hand cannot do that now. */
+export function raiseHand(game: Game, seat: SeatId, { raised }: RaiseHand): Game {
+  const nomination = storedCurrent(game);
+  const needed: OwnHand = raised ? "canRaise" : "canLower";
+  if (nomination === undefined || ownHand(game, seat) !== needed) return game;
+  const changed = withVote(nomination, seat, { raised });
+  return changeCurrent(game, "voting", changed);
+}
+
+export function canVote(game: Game, seat: Seat): boolean {
+  if (isAliveForPlayers(seat) || game.rulebook?.voting.deadVotes === "unlimited") return true;
+  return lastVoteOf(game, seat) === "available";
+}
+
+/** Undefined when the Rulebook gives the dead no vote that can be used up. */
+export function lastVoteOf(game: Game, seat: Seat): "available" | "spent" | undefined {
+  const deadVotes = game.rulebook?.voting.deadVotes;
+  if (deadVotes !== "onePerDeath" && deadVotes !== "onePerGame") return undefined;
+  return isLastVoteSpent(game, seat) ? "spent" : "available";
+}
+
+/** Giving it back settles only the votes that spent it; a hand raised later in others counts. */
+export function changeLastVote(game: Game, { seat: id, spent }: ChangeLastVote): Game {
+  const seat = game.seats.find((other) => other.id === id);
+  if (seat === undefined || isLastVoteSpent(game, seat) === spent) return game;
+  if (spent) return changeSeat(game, id, (other) => ({ ...other, lastVoteTaken: true }));
+  return withoutClaims(game, id, (nomination) => spendsLastVote(nomination, id));
+}
+
+/** For a Player returning to life: no earlier vote touches the last vote of their next death. */
+export function renewLastVote(game: Game, seat: SeatId): Game {
+  if (game.rulebook?.voting.deadVotes !== "onePerDeath") return game;
+  return withoutClaims(game, seat, () => true);
+}
+
+/** For a Seat being deleted: its hand leaves an open vote, and its last name is kept. */
+export function withoutOpenVoteOf(game: Game, { id, playerName }: Seat): Game {
   const nominations = game.nominations.map((nomination) => {
     if (nomination.state === "closed") return nomination;
-    const votes = nomination.votes.filter((vote) => vote.seat !== seat);
-    const names = { ...nomination.names, ...namesNow };
+    const votes = nomination.votes.filter((vote) => vote.seat !== id);
+    const names = { ...nomination.names, [id]: playerName };
     return { ...nomination, votes, names };
   });
   return { ...game, nominations };
 }
 
-/** While the nomination is open, the one who sits there now; in a closed one, who sat there. */
-export function nameIn(game: Game, { state, names }: Nomination, seat: SeatId): string {
-  const nameNow = state === "closed" ? undefined : playerNameAt(game.seats, seat);
-  return nameNow ?? names[seat];
+/** As in a game without any vote so far, the last votes included. */
+export function withoutNominations(game: Game): Game {
+  const seats = game.seats.map((seat) => ({ ...seat, lastVoteTaken: undefined }));
+  return { ...game, seats, nominations: [] };
 }
 
-export function namesOf({ seats }: Game): Record<SeatId, string> {
-  return Object.fromEntries(seats.map(({ id, playerName }) => [id, playerName]));
+function readNomination(game: Game, nomination: StoredNomination): Nomination {
+  const named = (seat: SeatId): NamedSeat => ({
+    seat, playerName: nameIn(game, nomination, seat),
+  });
+  const { state, pointer } = nomination;
+  const hands = nomination.votes
+    .filter((vote) => vote.raised)
+    .map(({ seat, weight }) => ({ ...named(seat), weight }));
+  return {
+    nominator: named(nomination.nominator),
+    nominee: named(nomination.nominee),
+    state,
+    hands,
+    votes: hands.reduce((sum, hand) => sum + hand.weight, 0),
+    needed: votesNeeded(game, nomination),
+    pointer: state === "voting" ? pointer : undefined,
+  };
+}
+
+function votesNeeded(game: Game, { livingAtClose }: StoredNomination): number | undefined {
+  const living = livingAtClose ?? livingForPlayers(game);
+  switch (game.rulebook?.voting.needed) {
+    case "atLeastHalf":
+      return Math.ceil(living / 2);
+    case "moreThanHalf":
+      return Math.floor(living / 2) + 1;
+    default:
+      return undefined;
+  }
 }
 
 /** Counts a Pending Death as alive, because the number would give the death away otherwise. */
-export function livingForPlayers(game: Game): number {
+function livingForPlayers(game: Game): number {
   return game.seats.filter(isAliveForPlayers).length;
 }
 
-/** A vote not closed does not count, so it ends with the day. */
-export function closedNominations({ nominations }: Pick<Game, "nominations">): Nomination[] {
+function storedCurrent(game: Game): StoredNomination | undefined {
+  const latest = game.nominations.at(-1);
+  const isToday = game.phase?.kind === "day" && latest?.day === game.phase.number;
+  return isToday ? latest : undefined;
+}
+
+function storedClosed({ nominations }: Game): StoredNomination[] {
   return nominations.filter((nomination) => nomination.state === "closed");
 }
 
 /** The same game when the current nomination is not in that state. */
-export function changeCurrent(
-  game: Game, from: NominationState, change: Partial<Nomination>,
+function changeCurrent(
+  game: Game, from: NominationState, change: Partial<StoredNomination>,
 ): Game {
-  const current = currentNomination(game);
+  const current = storedCurrent(game);
   if (current?.state !== from) return game;
   const nominations = game.nominations.map((nomination) =>
     nomination === current ? { ...nomination, ...change } : nomination,
   );
   return { ...game, nominations };
+}
+
+function nameIn(game: Game, { state, names }: StoredNomination, seat: SeatId): string {
+  const nameNow = state === "closed" ? undefined : playerNameAt(game.seats, seat);
+  return nameNow ?? names[seat];
+}
+
+function namesOf({ seats }: Game): Record<SeatId, string> {
+  return Object.fromEntries(seats.map(({ id, playerName }) => [id, playerName]));
+}
+
+/** A Seat added since the vote closed may get a vote in it as well. */
+function withNewNames(game: Game, nomination: StoredNomination): StoredNomination {
+  const names = { ...namesOf(game), ...nomination.names };
+  return { ...nomination, names };
+}
+
+/** Clockwise from the Seat after the nominated one, ending at it. */
+function turnOrder(game: Game, nominee: SeatId): SeatId[] {
+  const seats = game.seats.map((seat) => seat.id);
+  const after = seats.indexOf(nominee) + 1;
+  return [...seats.slice(after), ...seats.slice(0, after)];
+}
+
+function voteOf({ votes }: StoredNomination, seat: SeatId): Vote {
+  return votes.find((vote) => vote.seat === seat) ?? { seat, raised: false, weight: 1 };
+}
+
+function withVote(
+  nomination: StoredNomination,
+  seat: SeatId,
+  change: Partial<Pick<Vote, "raised" | "weight">>,
+): StoredNomination {
+  const before = voteOf(nomination, seat);
+  const vote: Vote = {
+    seat,
+    raised: change.raised ?? before.raised,
+    weight: change.weight ?? before.weight,
+  };
+  const isKnown = nomination.votes.some((other) => other.seat === seat);
+  const votes = isKnown
+    ? nomination.votes.map((other) => (other.seat === seat ? vote : other))
+    : [...nomination.votes, vote];
+  return { ...nomination, votes };
+}
+
+/** Read from the closed votes, so that correcting one gives the last vote back or spends it. */
+function isLastVoteSpent(game: Game, { id, lastVoteTaken }: Seat): boolean {
+  const isSpentByVoting = game.nominations.some((nomination) => spendsLastVote(nomination, id));
+  return lastVoteTaken === true || isSpentByVoting;
+}
+
+function spendsLastVote(nomination: StoredNomination, seat: SeatId): boolean {
+  return claims(nomination, seat) && voteOf(nomination, seat).raised;
+}
+
+function claims({ lastVotesOf }: StoredNomination, seat: SeatId): boolean {
+  return lastVotesOf?.includes(seat) ?? false;
+}
+
+function withoutClaims(
+  game: Game,
+  seat: SeatId,
+  isSettled: (nomination: StoredNomination) => boolean,
+): Game {
+  const nominations = game.nominations.map((nomination) =>
+    claims(nomination, seat) && isSettled(nomination)
+      ? { ...nomination, lastVotesOf: nomination.lastVotesOf?.filter((other) => other !== seat) }
+      : nomination,
+  );
+  const settled = { ...game, nominations };
+  return changeSeat(settled, seat, (other) => ({ ...other, lastVoteTaken: undefined }));
 }

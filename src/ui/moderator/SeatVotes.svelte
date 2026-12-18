@@ -2,10 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import { voteOf } from "../../table/changeVote";
   import type { Game, Seat } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
-  import { nameIn } from "../../table/nomination";
+  import { votesOf } from "../../table/nomination";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts } from "../table/nominationTexts";
   import { seatVotesTexts as texts } from "./seatVotesTexts";
@@ -20,9 +19,7 @@
   const headingId = $props.id();
 
   const language = $derived(currentLanguage.value);
-  const newestFirst = $derived(
-    game.nominations.map((nomination, index) => ({ nomination, index })).reverse(),
-  );
+  const newestFirst = $derived(votesOf(game, seat.id).reverse());
 
   function changeWeight(nomination: number, value: string) {
     const weight = Number(value);
@@ -34,16 +31,12 @@
 {#if newestFirst.length > 0}
   <section aria-labelledby={headingId}>
     <h3 id={headingId}>{texts.title[language]}</h3>
-    {#each newestFirst as { nomination, index } (index)}
-      {@const vote = voteOf(nomination, seat.id)}
+    {#each newestFirst as vote (vote.nomination)}
       <fieldset>
         <legend>
           {texts.day[language](
-            nomination.day,
-            nominationTexts.nominates[language](
-              nameIn(game, nomination, nomination.nominator),
-              nameIn(game, nomination, nomination.nominee),
-            ),
+            vote.day,
+            nominationTexts.nominates[language](vote.nominatorName, vote.nomineeName),
           )}
         </legend>
         <label>
@@ -51,7 +44,7 @@
             type="checkbox"
             checked={vote.raised}
             onchange={(event) => onact({
-              type: "changeVote", nomination: index, seat: seat.id,
+              type: "changeVote", nomination: vote.nomination, seat: seat.id,
               raised: event.currentTarget.checked,
             })}
           />
@@ -64,7 +57,7 @@
             min="0"
             step="1"
             value={vote.weight}
-            onchange={(event) => changeWeight(index, event.currentTarget.value)}
+            onchange={(event) => changeWeight(vote.nomination, event.currentTarget.value)}
           />
         </label>
       </fieldset>

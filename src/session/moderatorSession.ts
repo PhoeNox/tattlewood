@@ -4,10 +4,9 @@
 import type { HostedRoom } from "../connection/room";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
-import { currentNomination } from "../table/nomination";
+import { currentNomination, movePointer, type Pointer } from "../table/nomination";
 import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
-import { movePointer, type Pointer } from "../table/pointer";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
 import type { Clock } from "./clock";
@@ -62,8 +61,7 @@ export function openModeratorSession(
 
   /** Each Seat the pointer reaches gets the full pace, also after a reload. */
   function followPointer() {
-    const nomination = currentNomination(current);
-    const pointer = nomination?.state === "voting" ? nomination.pointer : undefined;
+    const pointer = currentNomination(current)?.pointer;
     if (pointerStep?.pointer === pointer) return;
     pointerStep?.cancel();
     pointerStep = pointer && {

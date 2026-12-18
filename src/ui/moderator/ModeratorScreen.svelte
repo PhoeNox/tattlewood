@@ -12,9 +12,9 @@
   import { openModeratorSession } from "../../session/moderatorSession";
   import type { ArrivalId } from "../../session/seatLinks";
   import type { Seat, SeatId } from "../../table/game";
-  import { canVote } from "../../table/lastVote";
   import { lifeOf } from "../../table/life";
   import { markersOf } from "../../table/markers";
+  import { canVote } from "../../table/nomination";
   import { publicNomination } from "../../table/nominationView";
   import { phaseThatCounts } from "../../table/phase";
   import { droppingDoubleClicks } from "../clickGuards";

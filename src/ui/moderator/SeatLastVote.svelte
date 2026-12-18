@@ -3,8 +3,8 @@
 
 <script lang="ts">
   import type { Game, Seat } from "../../table/game";
-  import { deadHaveLastVote, isLastVoteSpent } from "../../table/lastVote";
   import type { ModeratorAction } from "../../table/moderatorAction";
+  import { lastVoteOf } from "../../table/nomination";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { seatLastVoteTexts as texts } from "./seatLastVoteTexts";
 
@@ -17,21 +17,21 @@
   const { seat, game, onact }: Props = $props();
   const headingId = $props.id();
 
-  const isSpent = $derived(isLastVoteSpent(game, seat));
+  const lastVote = $derived(lastVoteOf(game, seat));
 </script>
 
-{#if deadHaveLastVote(game)}
+{#if lastVote !== undefined}
   <section aria-labelledby={headingId}>
     <h3 id={headingId}>{texts.title[currentLanguage.value]}</h3>
     <div>
-      {#each [false, true] as spent (spent)}
+      {#each ["available", "spent"] as const as choice (choice)}
         <button
           type="button"
           class="choice"
-          aria-pressed={isSpent === spent}
-          onclick={() => onact({ type: "changeLastVote", seat: seat.id, spent })}
+          aria-pressed={lastVote === choice}
+          onclick={() => onact({ type: "changeLastVote", seat: seat.id, spent: choice === "spent" })}
         >
-          {texts[spent ? "spent" : "available"][currentLanguage.value]}
+          {texts[choice][currentLanguage.value]}
         </button>
       {/each}
     </div>

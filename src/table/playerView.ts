@@ -3,11 +3,10 @@
 
 import { endViewFor, type EndView } from "./endView";
 import type { Game, Seat, SeatId } from "./game";
-import { canVote } from "./lastVote";
 import { isAliveForPlayers } from "./life";
+import { canVote, ownHand, type OwnHand } from "./nomination";
 import { publicNomination, type PublicNomination } from "./nominationView";
 import { phaseThatCounts, type Phase } from "./phase";
-import { ownHand, type OwnHand } from "./playerAction";
 import { roleViewFor, type RoleView } from "./roleView";
 import type { Snapshot } from "./snapshot";
 

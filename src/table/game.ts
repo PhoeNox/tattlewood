@@ -5,10 +5,9 @@ import type { TeamId } from "../content/rulebook";
 import type { GameContent } from "./chooseGame";
 import type { HistoryRecord } from "./history";
 import type { SeatIdentity } from "./identity";
-import type { SeatLastVote } from "./lastVote";
 import type { SeatLife } from "./life";
 import type { SeatMarkers } from "./markers";
-import type { NominationRecord } from "./nomination";
+import type { NominationRecord, SeatLastVote } from "./nomination";
 import type { PhaseState } from "./phase";
 import type { SeatSnapshot } from "./snapshot";
 

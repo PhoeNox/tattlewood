@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { raisedVotes, votesFor } from "./changeVote";
 import type { Game, SeatId } from "./game";
-import { currentNomination, nameIn, type Nomination, type NominationState } from "./nomination";
-import { votesNeeded } from "./voteStanding";
+import { currentNomination, type NominationState, type Pointer } from "./nomination";
 
 /** The current nomination as everyone at the table sees it. */
 export interface PublicNomination {
@@ -29,19 +27,19 @@ export interface PublicPointer {
 export function publicNomination(game: Game): PublicNomination | undefined {
   const nomination = currentNomination(game);
   if (nomination === undefined) return undefined;
+  const { nominator, nominee, state, hands, votes, needed, pointer } = nomination;
   return {
-    nominatorName: nameIn(game, nomination, nomination.nominator),
-    nomineeName: nameIn(game, nomination, nomination.nominee),
-    state: nomination.state,
-    hands: raisedVotes(nomination).map((vote) => vote.seat),
-    votes: votesFor(nomination),
-    needed: votesNeeded(game, nomination),
-    pointer: publicPointer(nomination),
+    nominatorName: nominator.playerName,
+    nomineeName: nominee.playerName,
+    state,
+    hands: hands.map(({ seat }) => seat),
+    votes,
+    needed,
+    pointer: pointer && publicPointer(pointer),
   };
 }
 
-function publicPointer({ state, pointer }: Nomination): PublicPointer | undefined {
-  if (state !== "voting" || pointer === undefined) return undefined;
-  const at = pointer.reached.at(-1);
-  return at === undefined ? { locked: pointer.reached } : { at, locked: pointer.reached };
+function publicPointer({ reached }: Pointer): PublicPointer {
+  const at = reached.at(-1);
+  return at === undefined ? { locked: reached } : { at, locked: reached };
 }

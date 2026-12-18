@@ -5,9 +5,9 @@ import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
-import { applyPlayerAction, type OwnHand } from "./playerAction";
+import { movePointer, type OwnHand } from "./nomination";
+import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
-import { movePointer } from "./pointer";
 
 /** The pointer reaches her first. */
 const clara = "s3";

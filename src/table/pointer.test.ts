@@ -6,9 +6,9 @@ import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import { emptyGame, type Game, type SeatId } from "./game";
 import { historyOf } from "./history";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
+import { movePointer } from "./nomination";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
-import { movePointer } from "./pointer";
 
 function dayOne(rulebook = islandPair().rulebook): Game {
   const seats = ["Anna", "Ben", "Clara", "Dora"].map((playerName, index) => ({

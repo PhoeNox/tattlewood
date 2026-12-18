@@ -6,8 +6,8 @@ import type { Rulebook } from "../content/rulebook";
 import type { Game } from "./game";
 import { noHistory } from "./history";
 import { noIdentity } from "./identity";
-import { noLastVoteTaken } from "./lastVote";
 import { noMarkers } from "./markers";
+import { withoutNominations } from "./nomination";
 import { noSnapshot } from "./snapshot";
 import { firstPhase } from "./phase";
 
@@ -24,10 +24,11 @@ export type ChooseGame = { type: "chooseGame"; rulebook: Rulebook; roleSet: Role
  * gone.
  */
 export function chooseGame(game: Game, { rulebook, roleSet }: ChooseGame): Game {
-  const cleared = { ...noIdentity, ...noLastVoteTaken, ...noMarkers, ...noSnapshot };
-  const seats = game.seats.map((seat) => ({ ...seat, ...cleared }));
+  const cleared = { ...noIdentity, ...noMarkers, ...noSnapshot };
+  const voteless = withoutNominations(game);
+  const seats = voteless.seats.map((seat) => ({ ...seat, ...cleared }));
   const content = structuredClone({ rulebook, roleSet });
   const phase = firstPhase(rulebook);
-  const fresh = { rolesShown: false, everythingRevealed: false, nominations: [] };
-  return { ...game, ...content, ...phase, seats, ...fresh, ...noHistory };
+  const fresh = { rolesShown: false, everythingRevealed: false };
+  return { ...voteless, ...content, ...phase, seats, ...fresh, ...noHistory };
 }

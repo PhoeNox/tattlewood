@@ -2,13 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import { votesFor } from "../../table/changeVote";
   import type { Game } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
-  import { currentNomination, nameIn } from "../../table/nomination";
-  import {
-    nominationsToday, standing, todaysNominations, type NominationCount,
-  } from "../../table/voteStanding";
+  import { currentNomination, todaysNominations } from "../../table/nomination";
+  import { nominationsToday, standing, type NominationCount } from "../../table/voteStanding";
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts } from "../table/nominationTexts";
@@ -33,7 +30,7 @@
   const leading = $derived(standing(game));
   const counts = $derived(nominationsToday(game));
   const limits = $derived(game.rulebook?.voting.nominationsPerDay);
-  const isPointerRunning = $derived(current?.state === "voting" && current.pointer !== undefined);
+  const isPointerRunning = $derived(current?.pointer !== undefined);
   let isAborted = $state(false);
 
   const startVote = ignoringRepeats(() => {
@@ -112,10 +109,10 @@
     {#each todaysNominations(game) as nomination, index (index)}
       <li>
         {nominationTexts.nominates[language](
-          nameIn(game, nomination, nomination.nominator),
-          nameIn(game, nomination, nomination.nominee),
+          nomination.nominator.playerName,
+          nomination.nominee.playerName,
         )}:
-        {nominationTexts.votes[language](votesFor(nomination))}
+        {nominationTexts.votes[language](nomination.votes)}
       </li>
     {/each}
   </ol>

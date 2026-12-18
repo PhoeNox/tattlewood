@@ -1,23 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { changeVote, type ChangeVote } from "./changeVote";
+import { changeLife, type ChangeLife } from "./changeLife";
 import { chooseGame, type ChooseGame } from "./chooseGame";
 import { chooseWinner, type ChooseWinner } from "./chooseWinner";
 import { dealRoles, type DealRoles } from "./dealRoles";
 import type { Game } from "./game";
 import { changeIdentity, type ChangeIdentity } from "./identity";
-import { changeLastVote, type ChangeLastVote } from "./lastVote";
-import { changeLife, type ChangeLife } from "./life";
 import { placeMarker, removeMarker, type PlaceMarker, type RemoveMarker } from "./markers";
 import { newGame, type NewGame } from "./newGame";
+import { nextPhase, type NextPhase } from "./nextPhase";
 import { tickNightEntry, type TickNightEntry } from "./nightOrder";
 import {
-  cancelNomination, closeVote, nominate, startVote, type CancelNomination, type CloseVote,
+  abortVote, cancelNomination, changeLastVote, changeVote, closeVote, nominate, startVote,
+  type AbortVote, type CancelNomination, type ChangeLastVote, type ChangeVote, type CloseVote,
   type Nominate, type StartVote,
 } from "./nomination";
-import { nextPhase, type NextPhase } from "./phase";
-import { abortVote, type AbortVote } from "./pointer";
 import type { Random } from "./random";
 import { revealEverything, type RevealEverything } from "./revealEverything";
 import { deleteSeat, moveSeat, type DeleteSeat, type MoveSeat } from "./seats";

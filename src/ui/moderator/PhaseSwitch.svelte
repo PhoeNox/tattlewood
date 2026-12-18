@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { Game } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
-  import { nextPhase } from "../../table/phase";
+  import { nextPhase } from "../../table/nextPhase";
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { phaseName } from "../table/phaseName";

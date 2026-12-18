@@ -7,9 +7,9 @@ import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import type { Life } from "./life";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
+import { movePointer } from "./nomination";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
-import { movePointer } from "./pointer";
 import { giveSeat } from "./seats";
 
 type DeadVotes = VotingRules["deadVotes"];

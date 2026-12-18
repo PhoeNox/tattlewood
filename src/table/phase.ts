@@ -3,8 +3,6 @@
 
 import type { Rulebook } from "../content/rulebook";
 import type { Game } from "./game";
-import { recorded } from "./history";
-import { closedNominations } from "./nomination";
 
 /** Day and night of the same number belong together, in the order the Rulebook starts with. */
 export interface Phase {
@@ -22,8 +20,6 @@ export interface PhaseState {
   readonly nightProgress: readonly NightEntryIndex[];
 }
 
-export type NextPhase = { type: "nextPhase" };
-
 /** None until the Roles are shown. */
 export function phaseThatCounts({ phase, rolesShown }: Game): Phase | undefined {
   return rolesShown ? phase : undefined;
@@ -31,16 +27,4 @@ export function phaseThatCounts({ phase, rolesShown }: Game): Phase | undefined 
 
 export function firstPhase(rulebook: Rulebook): Required<PhaseState> {
   return { phase: { kind: rulebook.startsWith, number: 1 }, nightProgress: [] };
-}
-
-/** A new night starts with no entry ticked, and a vote left open does not count. */
-export function nextPhase(game: Game): Game {
-  if (game.phase === undefined || game.rulebook === undefined) return game;
-  const kind = game.phase.kind === "day" ? "night" : "day";
-  const startsAnew = kind === game.rulebook.startsWith;
-  const number = startsAnew ? game.phase.number + 1 : game.phase.number;
-  const nominations = closedNominations(game);
-  const phase: Phase = { kind, number };
-  const next = { ...game, phase, nightProgress: [], nominations };
-  return recorded(next, { type: "phaseChanged", phase });
 }

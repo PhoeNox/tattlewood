@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { raisedVotes, votesFor } from "./changeVote";
 import type { Game } from "./game";
-import { closedNominations, nameIn, type Nomination } from "./nomination";
+import { closedNominations, type Nomination } from "./nomination";
 import { firstPhase, type Phase } from "./phase";
 import type { Snapshot } from "./snapshot";
 
@@ -67,8 +66,7 @@ export function historyOf(game: Game): HistoryPhase[] {
 
 /** Oldest first, each closed vote before every entry made after it closed. */
 function chronicle(game: Game): (HistoryEvent | PhaseChanged | NominationEvent)[] {
-  const nominations = closedNominations(game)
-    .map((nomination) => nominationEvent(game, nomination));
+  const nominations = closedNominations(game).map(nominationEvent);
   const events: (HistoryEvent | PhaseChanged | NominationEvent)[] = [];
   let listed = 0;
   for (const { event, closedVotes } of game.history) {
@@ -79,15 +77,12 @@ function chronicle(game: Game): (HistoryEvent | PhaseChanged | NominationEvent)[
   return [...events, ...nominations.slice(listed)];
 }
 
-function nominationEvent(game: Game, nomination: Nomination): NominationEvent {
+function nominationEvent({ nominator, nominee, hands, votes }: Nomination): NominationEvent {
   return {
     type: "nominated",
-    nominatorName: nameIn(game, nomination, nomination.nominator),
-    nomineeName: nameIn(game, nomination, nomination.nominee),
-    voters: raisedVotes(nomination).map(({ seat, weight }) => ({
-      playerName: nameIn(game, nomination, seat),
-      weight,
-    })),
-    total: votesFor(nomination),
+    nominatorName: nominator.playerName,
+    nomineeName: nominee.playerName,
+    voters: hands.map(({ playerName, weight }) => ({ playerName, weight })),
+    total: votes,
   };
 }

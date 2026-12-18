@@ -37,7 +37,9 @@ export function moveSeat(game: Game, { seat, direction }: MoveSeat): Game {
 }
 
 export function deleteSeat(game: Game, { seat }: DeleteSeat): Game {
-  const seats = game.seats.filter((other) => other.id !== seat);
-  if (seats.length === game.seats.length) return game;
-  return { ...withoutOpenVoteOf(game, seat), seats };
+  const deleted = game.seats.find((other) => other.id === seat);
+  if (deleted === undefined) return game;
+  const seats = game.seats.filter((other) => other !== deleted);
+  const remaining = { ...game, seats };
+  return withoutOpenVoteOf(remaining, deleted);
 }
