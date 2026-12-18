@@ -190,8 +190,9 @@
     font-weight: 700;
   }
 
-  /* One line each, because a wrapped note reaches the next Seat at 15 Seats. */
+  /* One line each and narrower than the Seat, or at 15 Seats it reaches the next one's Markers. */
   .note {
+    max-width: 90%;
     overflow: hidden;
     font-size: clamp(12px, 2cqi, 15px);
     text-overflow: ellipsis;
