@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { chunkReader, chunksOf } from "./chunks";
 import { inbox } from "./inbox";
 import { ConnectionFailed, type PeerLink } from "./room";
 import type { TurnRelay } from "./turnRelay";
@@ -149,18 +150,28 @@ function openedOrFailed(link: Promise<PeerLink>, closer: Closer): Promise<PeerLi
   return opened;
 }
 
+/** A channel that takes nothing more lacks a part of the text, so only a new link can go on. */
+function sendInChunks(channel: RTCDataChannel, text: string, closer: Closer) {
+  try {
+    chunksOf(text).forEach((chunk) => channel.send(chunk));
+  } catch {
+    closer.close();
+  }
+}
+
 function openLink(channel: RTCDataChannel, closer: Closer): Promise<PeerLink> {
   const received = inbox();
+  const readChunk = chunkReader(received.deliver, closer.close);
   channel.addEventListener("message", (event) => {
     if (typeof event.data === "string") {
-      received.deliver(event.data);
+      readChunk(event.data);
     }
   });
   channel.addEventListener("close", closer.close);
   const link: PeerLink = {
     send: (text) => {
       if (channel.readyState === "open") {
-        channel.send(text);
+        sendInChunks(channel, text, closer);
       }
     },
     onMessage: received.listen,

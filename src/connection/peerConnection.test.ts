@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, test, vi } from "vitest";
+import { LONGEST_TEXT } from "./chunks";
 import { fakeConnections } from "./fakeConnection.fixtures";
 import { answerPeerConnection, GATHERING_LIMIT_MS, offerPeerConnection } from "./peerConnection";
 import { ConnectionFailed, type PeerLink } from "./room";
@@ -119,6 +120,41 @@ describe("an open link", () => {
     await delivered();
 
     expect(received).toEqual(["first", "second", "third"]);
+  });
+
+  test("carries a text larger than one message of the channel whole, between two others", async () => {
+    const { links } = await connectPair();
+    const received = receivedBy(links.answering);
+    const large = `x${"🌊".repeat(200_000)}`;
+
+    ["before", large, "after"].forEach((text) => links.offering.send(text));
+    await delivered();
+
+    expect(received).toEqual(["before", large, "after"]);
+  });
+
+  test("closes instead of throwing when the channel takes nothing more", async () => {
+    const { links, offeringConnection } = await connectPair();
+    vi.spyOn(offeringConnection.channel, "send").mockImplementation(() => {
+      throw new DOMException("The send queue is full", "OperationError");
+    });
+
+    links.offering.send("one too many");
+
+    await expect(links.offering.closed).resolves.toBeUndefined();
+  });
+
+  test("closes when the other side sends a text without end", async () => {
+    const { links, offeringConnection } = await connectPair();
+    const received = receivedBy(links.answering);
+    const endless = `+${"x".repeat(200_000)}`;
+
+    for (let sent = 0; sent <= LONGEST_TEXT; sent += 200_000) {
+      offeringConnection.channel.send(endless);
+    }
+
+    await expect(links.answering.closed).resolves.toBeUndefined();
+    expect(received).toEqual([]);
   });
 
   test("ignores binary messages", async () => {

@@ -9,11 +9,16 @@ export interface FakeConnectionOptions {
   gathersForever?: boolean;
 }
 
+/** As in Chromium. */
+const LARGEST_MESSAGE_BYTES = 256 * 1024;
+
 class FakeChannel extends EventTarget {
   readyState: RTCDataChannelState = "connecting";
   peer?: FakeChannel;
 
   send(data: unknown) {
+    const bytes = typeof data === "string" ? new TextEncoder().encode(data).length : 0;
+    if (bytes > LARGEST_MESSAGE_BYTES) throw new TypeError("The message is too large");
     const event = new MessageEvent("message", { data });
     queueMicrotask(() => this.peer?.dispatchEvent(event));
   }

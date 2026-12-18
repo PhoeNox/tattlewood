@@ -22,6 +22,7 @@ export interface JoinedRoom {
 }
 
 export interface PeerLink {
+  /** Never throws; a link that cannot send closes. */
   readonly send: (text: string) => void;
   readonly onMessage: (listener: (text: string) => void) => void;
   readonly closed: Promise<void>;
