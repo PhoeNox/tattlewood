@@ -19,6 +19,7 @@
   import { phaseThatCounts } from "../../table/phase";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import type { SeatSpace } from "../table/circleLayout";
   import { nameOf } from "../table/nameOf";
   import NominationCentre from "../table/NominationCentre.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
@@ -186,8 +187,9 @@
             </button>
           {/if}
         {/snippet}
-        {#snippet seat(tableSeat: Seat)}
+        {#snippet seat(tableSeat: Seat, space: SeatSpace)}
           <SeatToken
+            {space}
             playerName={tableSeat.playerName}
             role={roleName(tableSeat.trueRole)}
             life={lifeOf(tableSeat)}

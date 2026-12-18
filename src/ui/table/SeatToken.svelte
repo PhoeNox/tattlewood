@@ -4,10 +4,13 @@
 <script lang="ts">
   import type { Life } from "../../table/life";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import type { SeatSpace } from "./circleLayout";
   import { lifeTexts } from "./lifeTexts";
   import { nominationTexts } from "./nominationTexts";
 
   interface Props {
+    /** What the circle leaves to this Seat; it stands in an element of that width. */
+    space: SeatSpace;
     playerName: string;
     /** The name of a Role, shown on the disc. */
     role?: string;
@@ -17,7 +20,6 @@
     canVote?: boolean;
     /** Short lines under the name, such as "you". */
     notes?: readonly string[];
-    /** Set beside the disc, where the circle has room. */
     markers?: readonly string[];
     /** Raised in the current vote. */
     hand?: boolean;
@@ -27,8 +29,8 @@
   }
 
   const {
-    playerName, role, life = "alive", canVote = false, notes = [], markers = [], hand = false,
-    faded = false, selected = false, onselect,
+    space, playerName, role, life = "alive", canVote = false, notes = [], markers = [],
+    hand = false, faded = false, selected = false, onselect,
   }: Props = $props();
 
   const hasVoteInDeath = $derived(life === "dead" && canVote);
@@ -40,11 +42,17 @@
     class:faded
     class:pending-death={life === "pendingDeath"}
     class:dead={life === "dead"}
+    style:width="{space.discSize}cqi"
+    style:height="{space.discSize}cqi"
   >
-    {#if role}<span class="role">{role}</span>{/if}{#if hand}<span
-        class="hand"
+    {#if role}<span
+        class="role"
+        style:max-width="{space.width}cqi">{role}</span>{/if}{#if hand}<span
+        class="hand {space.outwardSide}"
+        style:--largest="{space.largestHand}cqi"
         aria-hidden="true">✋</span>{/if}{#if hasVoteInDeath}<span
-        class="vote"
+        class="vote {space.outwardSide}"
+        style:--largest="{space.largestVote}cqi"
         aria-hidden="true"
         title={lifeTexts.hasVote[currentLanguage.value]}>🗳️</span>{/if}
   </span>
@@ -62,7 +70,13 @@
     <span class="note" title={note}>{note}</span>
   {/each}
   {#if markers.length > 0}
-    <span class="markers" role="list">
+    <span
+      class="markers"
+      role="list"
+      style:left="calc({space.markers.left}cqi + {space.markers.gapX}px)"
+      style:top="calc({space.markers.top}cqi + {space.markers.gapY}px)"
+      style:translate="{space.markers.shiftX}% {space.markers.shiftY}%"
+    >
       {#each markers as marker, index (index)}
         <span class="marker" role="listitem" title={marker}>{marker}</span>
       {/each}
@@ -80,6 +94,7 @@
 
 <style>
   .seat {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -96,8 +111,6 @@
     position: relative;
     display: grid;
     place-content: center;
-    width: var(--disc-size);
-    height: var(--disc-size);
     border: 3px solid var(--edge);
     border-radius: 50%;
     background: var(--disc);
@@ -105,7 +118,6 @@
 
   /* A long name may reach beyond the disc, but not beyond the Seat. */
   .role {
-    max-width: min(17cqi, 0.98 * var(--chord));
     padding: 1px 3px;
     border-radius: 4px;
     background: var(--disc);
@@ -134,25 +146,32 @@
     text-decoration: line-through;
   }
 
-  /* Away from the centre, because Markers take the room towards it or above the disc. */
   .hand,
   .vote {
     position: absolute;
-    left: calc(50% + var(--outward, 1) * 50%);
-    translate: calc(-50% + var(--outward, 1) * 30%) -50%;
     line-height: 1;
     filter: drop-shadow(0 1px 1px #0006);
   }
 
+  .right {
+    left: 100%;
+    translate: -20% -50%;
+  }
+
+  .left {
+    left: 0;
+    translate: -80% -50%;
+  }
+
   .hand {
     top: 1px;
-    font-size: min(clamp(18px, 3.5cqi, 24px), 0.19 * var(--chord));
+    font-size: min(clamp(18px, 3.5cqi, 24px), var(--largest));
   }
 
   /* Small and low, so that it clears the name of a Role above it. */
   .vote {
     top: 87%;
-    font-size: min(clamp(14px, 2.7cqi, 19px), 0.145 * var(--chord));
+    font-size: min(clamp(14px, 2.7cqi, 19px), var(--largest));
   }
 
   /* Told in words to assistive technology only, because a line more would not fit at 15 Seats. */
@@ -199,18 +218,15 @@
     white-space: nowrap;
   }
 
-  /* Off the flow, so that a Seat keeps its height; the circle says where there is room. */
+  /* Off the flow, so that a Seat keeps its height. */
   .markers {
     position: absolute;
-    top: var(--room-top);
-    left: var(--room-left);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 2px;
     width: max-content;
-    max-width: min(17cqi, 0.98 * var(--chord));
-    translate: var(--room-shift);
+    max-width: 100%;
   }
 
   .marker {

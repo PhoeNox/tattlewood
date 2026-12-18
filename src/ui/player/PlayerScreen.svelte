@@ -9,6 +9,7 @@
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import type { SeatSpace } from "../table/circleLayout";
   import { nameOf } from "../table/nameOf";
   import NominationCentre from "../table/NominationCentre.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
@@ -116,9 +117,10 @@
             <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
           {/if}
         {/snippet}
-        {#snippet seat({ id, playerName, alive, canVote }: PublicSeat)}
+        {#snippet seat({ id, playerName, alive, canVote }: PublicSeat, space: SeatSpace)}
           {@const token = tokenOf(id)}
           <SeatToken
+            {space}
             {playerName}
             life={alive ? "alive" : "dead"}
             {canVote}
