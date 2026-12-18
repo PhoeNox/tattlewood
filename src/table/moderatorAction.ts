@@ -7,6 +7,7 @@ import { chooseWinner, type ChooseWinner } from "./chooseWinner";
 import { dealRoles, type DealRoles } from "./dealRoles";
 import type { Game } from "./game";
 import { changeIdentity, type ChangeIdentity } from "./identity";
+import { changeLastVote, type ChangeLastVote } from "./lastVote";
 import { changeLife, type ChangeLife } from "./life";
 import { placeMarker, removeMarker, type PlaceMarker, type RemoveMarker } from "./markers";
 import { newGame, type NewGame } from "./newGame";
@@ -33,6 +34,7 @@ export type ModeratorAction =
   | NextPhase
   | TickNightEntry
   | ChangeLife
+  | ChangeLastVote
   | SendSnapshot
   | ChooseWinner
   | RevealEverything
@@ -59,6 +61,7 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   nextPhase,
   tickNightEntry,
   changeLife,
+  changeLastVote,
   sendSnapshot,
   chooseWinner,
   revealEverything,

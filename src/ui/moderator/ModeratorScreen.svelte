@@ -10,6 +10,7 @@
   import type { GameStorage } from "../../session/gameStorage";
   import { openModeratorSession, systemClock, type ArrivalId } from "../../session/moderatorSession";
   import type { Seat, SeatId } from "../../table/game";
+  import { canVote } from "../../table/lastVote";
   import { lifeOf } from "../../table/life";
   import { markersOf } from "../../table/markers";
   import { publicNomination } from "../../table/nominationView";
@@ -186,6 +187,7 @@
             playerName={tableSeat.playerName}
             role={roleName(tableSeat.trueRole)}
             life={lifeOf(tableSeat)}
+            canVote={canVote($game, tableSeat)}
             notes={notesOf(tableSeat)}
             markers={markersOf(tableSeat).map(({ text }) => textIn(text, currentLanguage.value))}
             hand={nomination?.hands.includes(tableSeat.id)}

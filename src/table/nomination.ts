@@ -27,6 +27,8 @@ export interface Nomination {
   readonly pointer?: Pointer;
   /** Set when the vote closes, so that a later death does not change its votes needed. */
   readonly livingAtClose?: number;
+  /** Set when the vote closes: the dead Seats whose raised hand in it spends their last vote. */
+  readonly lastVotesOf?: readonly SeatId[];
 }
 
 /** Index into the nominations of the whole game, oldest first. */
@@ -72,7 +74,8 @@ export function startVote(game: Game, { pace }: StartVote): Game {
 /** Nobody dies by it; the Moderator enters every execution. */
 export function closeVote(game: Game): Game {
   const livingAtClose = livingForPlayers(game);
-  return changeCurrent(game, "voting", { state: "closed", livingAtClose });
+  const lastVotesOf = game.seats.filter((seat) => !isAliveForPlayers(seat)).map(({ id }) => id);
+  return changeCurrent(game, "voting", { state: "closed", livingAtClose, lastVotesOf });
 }
 
 /** Counts a Pending Death as alive, because the number would give the death away otherwise. */

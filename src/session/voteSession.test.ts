@@ -11,7 +11,7 @@ function everythingDelivered(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-test("each Player raises only their own hand, and everyone sees the hands and the count", async () => {
+test("each Player raises only their own hand, and everyone sees the hands, the count and a spent last vote", async () => {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
   const players = ["Anna", "Ben", "Clara"].map((name) => playerOf(room.join(), name));
@@ -35,8 +35,8 @@ test("each Player raises only their own hand, and everyone sees the hands and th
     nominator: anna,
     nominee: ben,
     state: "voting",
-    hands: [ben],
-    votes: 1,
+    hands: [ben, clara],
+    votes: 2,
     needed: 1,
   };
   expect(players.map((player) => get(player.view)?.nomination)).toEqual([
@@ -46,5 +46,15 @@ test("each Player raises only their own hand, and everyone sees the hands and th
   ]);
   expect(get(moderator.game).nominations?.[0].votes).toEqual([
     { seat: ben, raised: true, weight: 1 },
+    { seat: clara, raised: true, weight: 1 },
   ]);
+
+  const votersSeen = () =>
+    players.map((player) => get(player.view)?.seats.map((seat) => seat.canVote));
+  expect(votersSeen()).toEqual(players.map(() => [true, true, true]));
+
+  moderator.act({ type: "closeVote" });
+  await everythingDelivered();
+
+  expect(votersSeen()).toEqual(players.map(() => [true, true, false]));
 });

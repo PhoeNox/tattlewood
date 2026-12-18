@@ -195,7 +195,7 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
         gameNumber: 1,
         ownSeat: seat.id,
         rolesShown: false,
-        seats: [{ id: seat.id, playerName: "Anna", alive: true }],
+        seats: [{ id: seat.id, playerName: "Anna", alive: true, canVote: true }],
       },
     },
     { type: "seatDeleted" },

@@ -8,6 +8,7 @@
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import SeatIdentity from "./SeatIdentity.svelte";
+  import SeatLastVote from "./SeatLastVote.svelte";
   import SeatLife from "./SeatLife.svelte";
   import SeatMarkers from "./SeatMarkers.svelte";
   import SeatSnapshot from "./SeatSnapshot.svelte";
@@ -46,6 +47,7 @@
       </button>
     </div>
     <SeatLife {seat} {onact} />
+    <SeatLastVote {seat} {game} {onact} />
     {#key seat.id}<SeatMarkers {seat} {game} {onact} />{/key}
     <SeatVotes {seat} {game} {onact} />
     {#if game.rulebook && game.roleSet}

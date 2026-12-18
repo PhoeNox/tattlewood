@@ -104,10 +104,11 @@
             {@const nomination = view.nomination}
             <NominationCentre {nomination} seats={view.seats}>
               {#if nomination.state === "voting"}
+                {@const raised = nomination.hands.includes(view.ownSeat)}
                 <HandButton
-                  raised={nomination.hands.includes(view.ownSeat)}
+                  {raised}
                   locked={nomination.pointer?.locked.includes(view.ownSeat) ?? false}
-                  canVote={ownSeat?.alive ?? false}
+                  canVote={raised || (ownSeat?.canVote ?? false)}
                   {onact}
                 />
               {/if}
@@ -121,11 +122,12 @@
             <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
           {/if}
         {/snippet}
-        {#snippet seat({ id, playerName, alive }: PublicSeat)}
+        {#snippet seat({ id, playerName, alive, canVote }: PublicSeat)}
           {@const token = tokenOf(id)}
           <SeatToken
             {playerName}
             life={alive ? "alive" : "dead"}
+            {canVote}
             role={token.role}
             notes={token.notes}
             hand={view.nomination?.hands.includes(id)}

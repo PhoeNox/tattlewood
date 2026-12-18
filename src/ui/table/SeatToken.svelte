@@ -13,6 +13,8 @@
     role?: string;
     /** A Pending Death is passed only to the Moderator's table. */
     life?: Life;
+    /** Shown only for the dead, because the living always can. */
+    canVote?: boolean;
     /** Short lines under the name, such as "you". */
     notes?: readonly string[];
     /** Set beside the disc, where the circle has room. */
@@ -25,9 +27,11 @@
   }
 
   const {
-    playerName, role, life = "alive", notes = [], markers = [], hand = false, faded = false,
-    selected = false, onselect,
+    playerName, role, life = "alive", canVote = false, notes = [], markers = [], hand = false,
+    faded = false, selected = false, onselect,
   }: Props = $props();
+
+  const hasVoteInDeath = $derived(life === "dead" && canVote);
 </script>
 
 {#snippet token()}
@@ -39,7 +43,10 @@
   >
     {#if role}<span class="role">{role}</span>{/if}{#if hand}<span
         class="hand"
-        aria-hidden="true">✋</span>{/if}
+        aria-hidden="true">✋</span>{/if}{#if hasVoteInDeath}<span
+        class="vote"
+        aria-hidden="true"
+        title={lifeTexts.hasVote[currentLanguage.value]}>🗳️</span>{/if}
   </span>
   <span class="name" class:dead={life === "dead"}>{playerName}</span>
   {#if hand}
@@ -47,6 +54,9 @@
   {/if}
   {#if life !== "alive"}
     <span class="life">{lifeTexts[life][currentLanguage.value]}</span>
+  {/if}
+  {#if hasVoteInDeath}
+    <span class="hidden">{lifeTexts.hasVote[currentLanguage.value]}</span>
   {/if}
   {#each notes as note (note)}
     <span class="note" title={note}>{note}</span>
@@ -125,14 +135,24 @@
   }
 
   /* Away from the centre, because Markers take the room towards it or above the disc. */
-  .hand {
+  .hand,
+  .vote {
     position: absolute;
-    top: 1px;
     left: calc(50% + var(--outward, 1) * 50%);
     translate: calc(-50% + var(--outward, 1) * 30%) -50%;
-    font-size: min(clamp(18px, 3.5cqi, 24px), 0.19 * var(--chord));
     line-height: 1;
     filter: drop-shadow(0 1px 1px #0006);
+  }
+
+  .hand {
+    top: 1px;
+    font-size: min(clamp(18px, 3.5cqi, 24px), 0.19 * var(--chord));
+  }
+
+  /* Small and low, so that it clears the name of a Role above it. */
+  .vote {
+    top: 87%;
+    font-size: min(clamp(14px, 2.7cqi, 19px), 0.145 * var(--chord));
   }
 
   /* Told in words to assistive technology only, because a line more would not fit at 15 Seats. */

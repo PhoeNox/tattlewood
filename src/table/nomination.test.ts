@@ -83,14 +83,13 @@ test("the votes needed count a Pending Death as alive and follow the Rulebook", 
       .toEqual([2, 3, undefined]);
 });
 
-test("the dead cannot raise a hand, and nobody else's hand", () => {
+test("a Pending Death raises a hand like the living, a Seat not at the table does not", () => {
   const game = actions(
     nominated(dayOne(), "s1", "s2"),
-    { type: "changeLife", seat: "s5", life: "dead" },
     { type: "changeLife", seat: "s4", life: "pendingDeath" },
   );
 
-  const raised = hands(game, true, "s5", "s4", "unknown");
+  const raised = hands(game, true, "s4", "unknown");
 
   expect(viewFor(raised, "s1").nomination?.hands).toEqual(["s4"]);
 });

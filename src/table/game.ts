@@ -5,6 +5,7 @@ import type { TeamId } from "../content/rulebook";
 import type { GameContent } from "./chooseGame";
 import type { HistoryRecord } from "./history";
 import type { SeatIdentity } from "./identity";
+import type { SeatLastVote } from "./lastVote";
 import type { SeatLife } from "./life";
 import type { SeatMarkers } from "./markers";
 import type { NominationRecord } from "./nomination";
@@ -13,7 +14,8 @@ import type { SeatSnapshot } from "./snapshot";
 
 export type SeatId = string;
 
-export interface Seat extends SeatIdentity, SeatLife, SeatMarkers, SeatSnapshot {
+export interface Seat
+  extends SeatIdentity, SeatLife, SeatLastVote, SeatMarkers, SeatSnapshot {
   readonly id: SeatId;
   readonly playerName: string;
 }

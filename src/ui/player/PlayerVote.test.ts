@@ -60,11 +60,27 @@ test("a Player raises their hand and sees the hands, the count and the votes nee
   expect(screen.getByRole("button", { name: "Lower hand" })).toBeVisible();
 });
 
-test("a dead Player gets no hand to raise", () => {
+test("a dead Player raises a hand only with a last vote left, which everyone sees", async () => {
+  const game = votingGame();
+  const spent = applyModeratorAction(
+    game,
+    { type: "changeLastVote", seat: "s3", spent: true },
+    Math.random,
+  );
+  const raised = applyPlayerAction(game, "s3", { type: "raiseHand", raised: true });
+  const takenWhileRaised = { ...raised, seats: spent.seats };
   const props = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact: () => {} };
+  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s3"), ...props });
+  const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
+  expect(seats.map((seat) => seat.textContent?.includes("has a vote"))).toEqual([false, false, true]);
+  expect(screen.getByRole("button", { name: "Raise hand" })).toBeVisible();
 
-  render(PlayerScreen, { view: viewFor(votingGame(), "s3"), ...props });
+  await rerender({ view: viewFor(takenWhileRaised, "s3"), ...props });
+  expect(screen.getByRole("button", { name: "Lower hand" })).toBeVisible();
 
+  await rerender({ view: viewFor(spent, "s3"), ...props });
+
+  expect(seats[2]).not.toHaveTextContent("has a vote");
   expect(screen.queryByRole("button", { name: "Raise hand" })).toBeNull();
   expect(screen.getByText("You do not vote.")).toBeVisible();
 });

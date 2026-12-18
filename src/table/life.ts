@@ -3,6 +3,7 @@
 
 import type { Game, SeatId } from "./game";
 import { recorded } from "./history";
+import { renewLastVote } from "./lastVote";
 
 /** A Pending Death is known only to the Moderator until they reveal it by changing it to dead. */
 export type Life = "alive" | "pendingDeath" | "dead";
@@ -23,7 +24,10 @@ export function changeLife(game: Game, { seat, life }: ChangeLife): Game {
   const wasAlive = isAliveForPlayers(before);
   const isAlive = isAliveForPlayers({ life });
   if (wasAlive === isAlive) return changed;
-  return recorded(changed, { type: isAlive ? "returned" : "died", playerName: before.playerName });
+  const { playerName } = before;
+  if (!isAlive) return recorded(changed, { type: "died", playerName });
+  const renewed = renewLastVote(changed, seat);
+  return recorded(renewed, { type: "returned", playerName });
 }
 
 export function lifeOf(seat: SeatLife): Life {

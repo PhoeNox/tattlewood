@@ -3,6 +3,7 @@
 
 import { endViewFor, type EndView } from "./endView";
 import type { Game, Seat, SeatId } from "./game";
+import { canVote } from "./lastVote";
 import { isAliveForPlayers } from "./life";
 import { publicNomination, type PublicNomination } from "./nominationView";
 import type { Phase } from "./phase";
@@ -14,6 +15,8 @@ export interface PublicSeat {
   readonly playerName: string;
   /** A Pending Death is alive here. */
   readonly alive: boolean;
+  /** Always true for the living; of the dead it tells who still has a vote. */
+  readonly canVote: boolean;
 }
 
 /** Everything one Player may know; it is sent whole after every change. */
@@ -33,7 +36,7 @@ export function viewFor(game: Game, seat: SeatId): PlayerView {
   return {
     gameNumber: game.gameNumber,
     ownSeat: seat,
-    seats: game.seats.map(publicSeat),
+    seats: game.seats.map((other) => publicSeat(game, other)),
     phase: game.phase,
     snapshot: game.seats.find((other) => other.id === seat)?.snapshot,
     nomination: publicNomination(game),
@@ -42,6 +45,11 @@ export function viewFor(game: Game, seat: SeatId): PlayerView {
   };
 }
 
-function publicSeat(seat: Seat): PublicSeat {
-  return { id: seat.id, playerName: seat.playerName, alive: isAliveForPlayers(seat) };
+function publicSeat(game: Game, seat: Seat): PublicSeat {
+  return {
+    id: seat.id,
+    playerName: seat.playerName,
+    alive: isAliveForPlayers(seat),
+    canVote: canVote(game, seat),
+  };
 }
