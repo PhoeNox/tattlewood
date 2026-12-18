@@ -37,10 +37,10 @@
   import LeaveRoom from "./LeaveRoom.svelte";
   import { moderatorScreenTexts as texts } from "./moderatorScreenTexts";
   import NightOrderPanel from "./NightOrderPanel.svelte";
+  import { NominationEntry } from "./nominationEntry.svelte";
   import NominationPanel from "./NominationPanel.svelte";
   import PendingDeaths from "./PendingDeaths.svelte";
   import PhaseSwitch from "./PhaseSwitch.svelte";
-  import type { Picking } from "./picking";
   import PickingQuestion from "./PickingQuestion.svelte";
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
@@ -59,13 +59,14 @@
 
   const session = untrack(() => openModeratorSession(room, storage, systemClock, Math.random));
   const { game, connectedSeats } = session;
+  const entry = new NominationEntry(game, session.act);
 
   let selectedSeatId = $state<SeatId>();
   let isChoosingGame = $state(false);
-  let picking = $state<Picking>();
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
   const phase = $derived(phaseThatCounts($game));
+  const picking = $derived(entry.picking);
   const nomination = $derived(publicNomination($game));
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
@@ -81,29 +82,12 @@
     return [...believed, ...offline];
   }
 
-  const phaseKey = $derived(`${phase?.kind} ${phase?.number}`);
-
-  $effect(() => {
-    void phaseKey;
-    picking = undefined;
-  });
-
-  $effect(() => {
-    const nominator = picking?.nominator;
-    if (nominator !== undefined && !$game.seats.some((seat) => seat.id === nominator)) {
-      picking = {};
-    }
-  });
-
   /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
   function clickSeat(seat: SeatId) {
     if (picking === undefined) {
       selectedSeatId = seat;
-    } else if (picking.nominator === undefined) {
-      picking = { nominator: seat };
     } else {
-      session.act({ type: "nominate", nominator: picking.nominator, nominee: seat });
-      picking = undefined;
+      entry.pick(seat);
     }
   }
 
@@ -132,12 +116,7 @@
       {#if phase?.kind === "night"}
         <NightOrderPanel game={$game} onact={session.act} />
       {:else if phase?.kind === "day"}
-        <NominationPanel
-          game={$game}
-          {picking}
-          onpick={(next: Picking | undefined) => (picking = next)}
-          onact={session.act}
-        />
+        <NominationPanel game={$game} {entry} onact={session.act} />
       {/if}
       {#if $game.rolesShown}
         <HistoryPanel game={$game} />

@@ -4,7 +4,7 @@
 <script lang="ts">
   import { playerNameAt, type Seat } from "../../table/game";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import type { Picking } from "./picking";
+  import type { Picking } from "./nominationEntry.svelte";
   import { pickingQuestionTexts as texts } from "./pickingQuestionTexts";
 
   const { picking, seats }: { picking: Picking; seats: readonly Seat[] } = $props();

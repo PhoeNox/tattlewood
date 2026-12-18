@@ -9,22 +9,22 @@
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts } from "../table/nominationTexts";
+  import type { NominationEntry } from "./nominationEntry.svelte";
   import { nominationPanelTexts as texts } from "./nominationPanelTexts";
-  import type { Picking } from "./picking";
   import PickingQuestion from "./PickingQuestion.svelte";
   import { rememberedVotePace } from "./votePaceSetting";
 
   interface Props {
     game: Game;
-    picking: Picking | undefined;
-    onpick: (picking: Picking | undefined) => void;
+    entry: NominationEntry;
     onact: (action: ModeratorAction) => void;
   }
 
-  const { game, picking, onpick, onact }: Props = $props();
+  const { game, entry, onact }: Props = $props();
   const headingId = $props.id();
 
   const language = $derived(currentLanguage.value);
+  const picking = $derived(entry.picking);
   const current = $derived(currentNomination(game));
   const isOpen = $derived(current !== undefined && current.state !== "closed");
   const leading = $derived(standing(game));
@@ -49,12 +49,12 @@
 
   function enter() {
     isAborted = false;
-    onpick({});
+    entry.start();
   }
 
   function cancel() {
     isAborted = false;
-    onpick(undefined);
+    entry.cancel();
     if (isOpen) onact({ type: "cancelNomination" });
   }
 </script>

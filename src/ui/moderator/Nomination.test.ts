@@ -90,6 +90,21 @@ test("another Seat is picked as nominator when the first one is deleted meanwhil
   expect(screen.getByRole("heading", { name: "Whom does Ben nominate?" })).toBeVisible();
 });
 
+test("a change of Phase ends the entering of a nomination", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame(dayOne());
+  renderModerator(inMemoryRoom().host(), storage);
+  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+  await user.click(seatButton("Anna"));
+
+  await user.click(screen.getByRole("button", { name: "Begin Night 2" }));
+  await user.click(seatButton("Ben"));
+
+  expect(screen.getByRole("heading", { name: "Night 2" })).toBeVisible();
+  expect(seatButton("Ben")).toHaveAttribute("aria-pressed", "true");
+});
+
 test("a nomination can be cancelled while it is entered", async () => {
   const user = userEvent.setup();
   const storage = emptyGameStorage();
