@@ -11,3 +11,5 @@ There is no undo: the Moderator changes the current state by hand.
 ## Consequences
 
 - Changing the state does not rewrite the History, so the two may differ.
+- Closed votes are the exception: they are part of the state and the History shows them from there, so a vote the Moderator corrects reads corrected in the History too.
+- Whether a dead Player has used up their Last Vote is read from the closed votes, so correcting a vote gives it back or takes it away.
