@@ -5,12 +5,13 @@ import { raisedVotes, votesFor } from "./changeVote";
 import type { Game } from "./game";
 import { closedNominations, nameIn, type Nomination } from "./nomination";
 import { firstPhase, type Phase } from "./phase";
+import type { Snapshot } from "./snapshot";
 
 /** Keeps the name as it was, so that a Seat handed to someone else does not rewrite it. */
 export type HistoryEvent =
   | { readonly type: "died"; readonly playerName: string }
   | { readonly type: "returned"; readonly playerName: string }
-  | { readonly type: "snapshotSent"; readonly playerName: string };
+  | { readonly type: "snapshotSent"; readonly playerName: string; readonly snapshot: Snapshot };
 
 export type PhaseChanged = { readonly type: "phaseChanged"; readonly phase: Phase };
 

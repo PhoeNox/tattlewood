@@ -68,8 +68,24 @@ test("the History lists what happened, newest first and grouped by day and night
     },
     {
       phase: { kind: "night", number: 1 },
-      events: [{ type: "snapshotSent", playerName: "Anna" }],
+      events: [{ type: "snapshotSent", playerName: "Anna", snapshot: expect.anything() as unknown }],
     },
+  ]);
+});
+
+test("the History keeps each Snapshot as it was sent", () => {
+  const sentTwice = played([
+    ...firstNightAndDay.slice(0, 4),
+    { type: "changeLife", seat: "s4", life: "dead" },
+    { type: "sendSnapshot", seat: "s1", madeAt: 1 },
+  ]);
+
+  const [{ events }] = historyOf(sentTwice);
+
+  const sent = events.flatMap((event) => (event.type === "snapshotSent" ? [event.snapshot] : []));
+  expect(sent.map(({ madeAt, seats }) => [madeAt, seats[3].life])).toEqual([
+    [1, "dead"],
+    [0, "pendingDeath"],
   ]);
 });
 

@@ -47,7 +47,7 @@ export function sendSnapshot(game: Game, { seat, madeAt }: SendSnapshot): Game {
   const seats = game.seats.map(toSnapshotSeat);
   const snapshot: Snapshot = { madeAt, phase: game.phase, seats };
   const sent = changeSeat(game, seat, (other) => ({ ...other, snapshot }));
-  return recorded(sent, { type: "snapshotSent", playerName });
+  return recorded(sent, { type: "snapshotSent", playerName, snapshot });
 }
 
 function snapshotSeat({ roleSet, rulebook }: Game) {

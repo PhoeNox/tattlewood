@@ -7,6 +7,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts } from "../table/nominationTexts";
   import { phaseName } from "../table/phaseName";
+  import SnapshotButton from "../table/SnapshotButton.svelte";
   import { historyPanelTexts as texts } from "./historyPanelTexts";
 
   const { game }: { game: Game } = $props();
@@ -27,10 +28,10 @@
 
 <details aria-labelledby={summaryId} bind:open={isOpen}>
   <summary id={summaryId}>{texts.history[language]}</summary>
-  {#each phases as { phase, events }, index (index)}
+  {#each phases as { phase, events }, index (phases.length - index)}
     <h3>{phaseName(phase, language)}</h3>
     <ul>
-      {#each events as event, eventIndex (eventIndex)}
+      {#each events as event, eventIndex (events.length - eventIndex)}
         <li>
           {#if event.type === "nominated"}
             {nominationTexts.nominates[language](event.nominatorName, event.nomineeName)}:
@@ -39,6 +40,9 @@
             <span class="soft">{voterLine(event.voters)}</span>
           {:else}
             {texts[event.type][language](event.playerName)}
+            {#if event.type === "snapshotSent"}
+              <SnapshotButton snapshot={event.snapshot} />
+            {/if}
           {/if}
         </li>
       {/each}

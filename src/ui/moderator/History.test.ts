@@ -58,12 +58,12 @@ test("the History tells by day and night, newest first, who nominated whom, who 
     "Day 1",
     "Night 1",
   ]);
-  expect(history.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " "))).toEqual([
+  expect(history.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim())).toEqual([
     "Dora returned to life.",
     "Clara nominates Anna: 0 votes nobody",
     "Anna nominates Ben: 3 votes Clara ×2, Dora",
     "Dora died.",
-    "Anna received a Snapshot.",
+    "Anna received a Snapshot. View Snapshot",
   ]);
 });
 
@@ -82,4 +82,21 @@ test("a nomination by a Seat deleted since still names everyone who took part", 
 
   await user.click(screen.getByRole("button", { name: /^Anna/ }));
   expect(screen.getByRole("group", { name: "Day 1: Clara nominates Anna" })).toBeVisible();
+});
+
+test("an opened Snapshot stays open while the History grows", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame(played([{ type: "sendSnapshot", seat: "s2", madeAt: 0 }]));
+  renderModerator(inMemoryRoom().host(), storage);
+  await user.click(screen.getByText("History"));
+
+  await user.click(screen.getAllByRole("button", { name: "View Snapshot" })[0]);
+  await user.click(screen.getByRole("button", { name: /^Ben/ }));
+  await user.click(screen.getByRole("button", { name: "Dead" }));
+  await user.click(screen.getByRole("button", { name: "Begin Day 2" }));
+
+  expect(screen.getByText("Ben died.")).toBeInTheDocument();
+  const dialog = screen.getByRole("dialog", { name: "Snapshot" });
+  expect(within(dialog).getByText(/^As of Night 2, /)).toBeInTheDocument();
 });
