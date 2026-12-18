@@ -3,13 +3,8 @@
 
 import type { Texts } from "../texts";
 
-export const snapshotTexts = {
+export const snapshotSheetTexts = {
   title: { de: "Momentaufnahme", en: "Snapshot" },
-  received: {
-    de: "Die Spielleitung hat dir eine Momentaufnahme des ganzen Tisches geschickt.",
-    en: "The Moderator sent you a Snapshot of the whole table.",
-  },
-  open: { de: "Momentaufnahme ansehen", en: "View Snapshot" },
   close: { de: "Schließen", en: "Close" },
   madeAt: {
     de: (moment: string) => `Stand: ${moment}. Sie ändert sich nicht mehr.`,

@@ -5,10 +5,10 @@
   import { textIn, type Text } from "../../content/text";
   import type { Snapshot } from "../../table/snapshot";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { lifeTexts } from "../table/lifeTexts";
-  import { snapshotMoment } from "../table/snapshotMoment";
-  import { tableTexts } from "../table/tableTexts";
-  import { snapshotTexts as texts } from "./snapshotTexts";
+  import { lifeTexts } from "./lifeTexts";
+  import { snapshotMoment } from "./snapshotMoment";
+  import { tableTexts } from "./tableTexts";
+  import { snapshotSheetTexts as texts } from "./snapshotSheetTexts";
 
   interface Props {
     snapshot: Snapshot;
