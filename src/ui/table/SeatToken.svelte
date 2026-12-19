@@ -10,7 +10,7 @@
   import type { SeatLabels } from "./seatLabels";
 
   interface Props {
-    /** What the circle leaves to this Seat; it stands in an element of that width. */
+    /** What the circle leaves to this Seat; it stands in an element as wide as its disc. */
     space: SeatSpace;
     playerName: string;
     labels: SeatLabels;
@@ -45,41 +45,52 @@
   >
     {#if labels.role}<span
         class="role"
-        style:max-width="{space.width}cqi">{labels.role}</span>{/if}{#if hand}<span
-        class="hand {space.outwardSide}"
-        style:--largest="{space.largestHand}cqi"
-        aria-hidden="true">✋</span>{/if}{#if hasVoteInDeath}<span
-        class="vote {space.outwardSide}"
-        style:--largest="{space.largestVote}cqi"
-        aria-hidden="true"
-        title={lifeTexts.hasVote[currentLanguage.value]}>🗳️</span>{/if}
+        style:max-width="{space.labelWidth}cqi"
+        style:padding-inline="{space.labelPadding}cqi"
+        style:--font-size="{space.labelFontSize}cqi">{labels.role}</span>{/if}
   </span>
-  <span class="name" class:dead={life === "dead"}>{playerName}</span>
-  {#if hand}
-    <span class="hidden">{nominationTexts.handRaised[currentLanguage.value]}</span>
-  {/if}
-  {#if life !== "alive"}
-    <span class="life">{lifeTexts[life][currentLanguage.value]}</span>
-  {/if}
-  {#if hasVoteInDeath}
-    <span class="hidden">{lifeTexts.hasVote[currentLanguage.value]}</span>
-  {/if}
-  {#each labels.notes as note (note)}
-    <span class="note" title={note}>{note}</span>
-  {/each}
-  {#if markers.length > 0}
-    <span
-      class="markers"
-      role="list"
-      style:left="calc({space.markers.left}cqi + {space.markers.gapX}px)"
-      style:top="calc({space.markers.top}cqi + {space.markers.gapY}px)"
-      style:translate="{space.markers.shiftX}% {space.markers.shiftY}%"
-    >
-      {#each markers as marker, index (index)}
-        <span class="marker" role="listitem" title={marker}>{marker}</span>
-      {/each}
-    </span>
-  {/if}
+  {#if hand}<span
+      class="sign hand"
+      style:left="calc(50% + {space.handAt.x}cqi)"
+      style:top="calc(50% + {space.handAt.y}cqi)"
+      style:--largest="{space.largestHand}cqi"
+      aria-hidden="true">✋</span>{/if}{#if hasVoteInDeath}<span
+      class="sign vote"
+      style:left="calc(50% + {space.voteAt.x}cqi)"
+      style:top="calc(50% + {space.voteAt.y}cqi)"
+      style:--largest="{space.largestVote}cqi"
+      aria-hidden="true"
+      title={lifeTexts.hasVote[currentLanguage.value]}>🗳️</span>{/if}
+  <span
+    class="caption {space.caption.side}"
+    style:--width="{space.caption.width}cqi"
+    style:--gap="{space.caption.gap}cqi"
+  >
+    <span class="name" class:dead={life === "dead"}>{playerName}</span>
+    {#if hand}
+      <span class="hidden">{nominationTexts.handRaised[currentLanguage.value]}</span>
+    {/if}
+    {#if life !== "alive"}
+      <span class="life">{lifeTexts[life][currentLanguage.value]}</span>
+    {/if}
+    {#if hasVoteInDeath}
+      <span class="hidden">{lifeTexts.hasVote[currentLanguage.value]}</span>
+    {/if}
+    {#if labels.notes.length > 0}
+      <span class="notes">
+        {#each labels.notes as note (note)}
+          <span class="note" title={note}>{note}</span>
+        {/each}
+      </span>
+    {/if}
+    {#if markers.length > 0}
+      <span class="markers" role="list">
+        {#each markers as marker, index (index)}
+          <span class="marker" role="listitem" title={marker}>{marker}</span>
+        {/each}
+      </span>
+    {/if}
+  </span>
 {/snippet}
 
 {#if onselect}
@@ -91,12 +102,10 @@
 {/if}
 
 <style>
+  /* As large as the disc only; the caption and the signs stand beside it, outside the flow. */
   .seat {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
+    display: block;
     width: 100%;
     padding: 0;
     border: 0;
@@ -107,21 +116,24 @@
 
   .disc {
     position: relative;
-    display: grid;
-    place-content: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border: 3px solid var(--edge);
     border-radius: 50%;
     background: var(--disc);
   }
 
-  /* A long name may reach beyond the disc, but not beyond the Seat. */
+  /* A long name may reach beyond the disc, as far as the layout has kept room; a word longer still breaks. */
   .role {
-    padding: 1px 3px;
+    flex: none;
+    padding-block: 1px;
     border-radius: 4px;
     background: var(--disc);
     color: var(--disc-ink);
-    font: 600 clamp(11px, 2.1cqi, 17px) / 1 var(--display);
+    font: 600 clamp(9px, var(--font-size), 17px) / 1 var(--display);
     text-align: center;
+    overflow-wrap: anywhere;
   }
 
   .disc.faded {
@@ -144,31 +156,19 @@
     text-decoration: line-through;
   }
 
-  .hand,
-  .vote {
+  /* On the corner of the frame nearest to the disc. */
+  .sign {
     position: absolute;
+    translate: -50% -50%;
     line-height: 1;
     filter: drop-shadow(0 1px 1px #0006);
   }
 
-  .right {
-    left: 100%;
-    translate: -20% -50%;
-  }
-
-  .left {
-    left: 0;
-    translate: -80% -50%;
-  }
-
   .hand {
-    top: 1px;
     font-size: min(clamp(18px, 3.5cqi, 24px), var(--largest));
   }
 
-  /* Small and low, so that it clears the name of a Role above it. */
   .vote {
-    top: 87%;
     font-size: min(clamp(14px, 2.7cqi, 19px), var(--largest));
   }
 
@@ -192,6 +192,52 @@
     box-shadow: 0 0 0 4px var(--lantern);
   }
 
+  /* On the side of the disc towards the middle of the table, off the flow, so that a Seat keeps its size. */
+  .caption {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: var(--width);
+
+    /* Its empty area belongs to nothing; only what is written takes clicks, for the button. */
+    pointer-events: none;
+  }
+
+  .below,
+  .above {
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  .below {
+    top: calc(100% + var(--gap));
+  }
+
+  .above {
+    bottom: calc(100% + var(--gap));
+    flex-direction: column-reverse;
+  }
+
+  .left,
+  .right {
+    top: 50%;
+    translate: 0 -50%;
+    width: max-content;
+    max-width: var(--width);
+  }
+
+  .left {
+    right: calc(100% + var(--gap));
+    align-items: flex-end;
+  }
+
+  .right {
+    left: calc(100% + var(--gap));
+    align-items: flex-start;
+  }
+
   .name,
   .note {
     max-width: 100%;
@@ -199,32 +245,30 @@
     border-radius: 4px;
     background: var(--ground);
     line-height: 1.1;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    pointer-events: auto;
   }
 
   .name {
-    font-size: clamp(13px, 2.6cqi, 19px);
+    font-size: clamp(13px, 1.9cqi, 19px);
     font-weight: 700;
   }
 
-  /* One line each and narrower than the Seat, or at 15 Seats it reaches the next one's Markers. */
-  .note {
-    max-width: 90%;
-    overflow: hidden;
-    font-size: clamp(12px, 2cqi, 15px);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Off the flow, so that a Seat keeps its height. */
+  .notes,
   .markers {
-    position: absolute;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: inherit;
     gap: 2px;
-    width: max-content;
     max-width: 100%;
+  }
+
+  /* One line each, or at 15 Seats it reaches the next one's Markers. */
+  .note {
+    overflow: hidden;
+    font-size: clamp(12px, 1.5cqi, 15px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .marker {
@@ -233,8 +277,9 @@
     border-radius: 3px 9px 9px 3px;
     background: var(--lantern);
     color: var(--lantern-ink);
-    font-size: clamp(12px, 2cqi, 14px);
+    font-size: clamp(12px, 1.6cqi, 14px);
     font-weight: 500;
+    pointer-events: auto;
     line-height: 1.25;
     white-space: nowrap;
 

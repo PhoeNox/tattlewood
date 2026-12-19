@@ -1,12 +1,13 @@
 <!-- SPDX-FileCopyrightText: 2026 Thomas Eggerling -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-<script lang="ts" generics="TableSeat extends { readonly id: SeatId }">
+<script lang="ts" generics="TableSeat extends { readonly id: SeatId; readonly playerName: string }">
   import type { Snippet } from "svelte";
   import type { SeatId } from "../../table/game";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import CameraFrame from "./CameraFrame.svelte";
   import {
-    centreInset, circleCentre, pointerLength, seatPlace, type SeatSpace,
+    centreInset, moderatorCamera, pointerThickness, seatPlace, type SeatSpace,
   } from "./circleLayout";
   import { tableTexts as texts } from "./tableTexts";
 
@@ -22,39 +23,48 @@
   const { seats, seat, centre, pointer }: Props = $props();
 
   const pointerIndex = $derived(seats.findIndex((other) => other.id === pointer));
+  const pointerPlace = $derived(pointerIndex < 0 ? undefined : seatPlace(pointerIndex, seats.length).pointer);
 </script>
 
 <div class="table">
-  {#if pointerIndex >= 0}
-    <div
-      class="pointer"
-      aria-hidden="true"
-      style:left="{circleCentre.left}%"
-      style:top="{circleCentre.top}%"
-      style:width="{pointerLength}%"
-      style:rotate="{seatPlace(pointerIndex, seats.length).angle}deg"
-    ></div>
-  {/if}
   <div class="centre" style:inset="{centreInset}%">{@render centre()}</div>
+  <CameraFrame place={moderatorCamera} label={texts.moderatorCamera[currentLanguage.value]} />
+  {#each seats as tableSeat, index (tableSeat.id)}
+    <CameraFrame
+      place={seatPlace(index, seats.length).camera}
+      label={texts.camera[currentLanguage.value](tableSeat.playerName)}
+    />
+  {/each}
   <ol aria-label={texts.seats[currentLanguage.value]}>
     {#each seats as tableSeat, index (tableSeat.id)}
       {@const { left, top, space } = seatPlace(index, seats.length)}
       <li
         style:left="{left}%"
         style:top="{top}%"
-        style:width="{space.width}cqi"
-        style:translate="-50% {-space.discSize / 2}cqi"
+        style:width="{space.discSize}cqi"
+        style:height="{space.discSize}cqi"
       >
         {@render seat(tableSeat, space)}
       </li>
     {/each}
   </ol>
+  {#if pointerPlace}
+    <div
+      class="pointer"
+      aria-hidden="true"
+      style:left="{pointerPlace.left}%"
+      style:top="{pointerPlace.top}%"
+      style:width="{pointerPlace.length}%"
+      style:height="{pointerThickness}%"
+      style:rotate="{pointerPlace.angle}deg"
+    ></div>
+  {/if}
 </div>
 
 <style>
   .table {
     position: relative;
-    width: min(100%, 100vh - 80px);
+    width: min(100%, 100vh - 16px);
     aspect-ratio: 1;
     container-type: inline-size;
   }
@@ -71,23 +81,12 @@
     font-size: clamp(22px, 6cqi, 40px);
   }
 
-  /* Only its outer end is drawn, so that it covers neither text nor disc. */
   .pointer {
     position: absolute;
-    height: 16px;
-    margin-top: -8px;
-    transform-origin: 0 50%;
-    pointer-events: none;
-  }
-
-  .pointer::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    width: 40%;
-    height: 100%;
+    translate: -50% -50%;
     background: var(--lantern);
-    clip-path: polygon(0 30%, 75% 30%, 75% 0, 100% 50%, 75% 100%, 75% 70%, 0 70%);
+    clip-path: polygon(0 28%, 45% 28%, 45% 0, 100% 50%, 45% 100%, 45% 72%, 0 72%);
+    pointer-events: none;
   }
 
   ol {
@@ -98,6 +97,7 @@
 
   li {
     position: absolute;
+    translate: -50% -50%;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -105,6 +105,13 @@
       transition:
         left 0.4s ease-in-out,
         top 0.4s ease-in-out;
+    }
+
+    .pointer {
+      transition:
+        left 0.4s ease-in-out,
+        top 0.4s ease-in-out,
+        rotate 0.4s ease-in-out;
     }
   }
 </style>

@@ -154,3 +154,23 @@ test("the Moderator chooses a game and returns to the table", async () => {
   const choice = screen.getByRole("heading", { name: "Choose a game", hidden: true });
   expect(choice).not.toBeVisible();
 });
+
+test("every Seat has a frame for its Camera, outside its button, and the Moderator has one too", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  renderModerator(room.host());
+  playerOf(room.join(), "Anna");
+  playerOf(room.join(), "Ben");
+  for (const name of ["Anna", "Ben"]) {
+    await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
+  }
+
+  const frames = await screen.findAllByRole("group", { name: /^Camera of / });
+
+  expect(frames.map((frame) => frame.getAttribute("aria-label"))).toEqual([
+    "Camera of the Moderator",
+    "Camera of Anna",
+    "Camera of Ben",
+  ]);
+  frames.forEach((frame) => expect(frame.closest("button")).toBeNull());
+});

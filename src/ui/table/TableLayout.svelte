@@ -22,7 +22,7 @@
 <style>
   .layout {
     display: grid;
-    grid-template-columns: minmax(270px, 340px) 1fr minmax(290px, 360px);
+    grid-template-columns: clamp(270px, 20vw, 340px) 1fr clamp(290px, 20vw, 360px);
     height: 100vh;
   }
 
