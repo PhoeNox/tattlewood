@@ -12,6 +12,7 @@ import {
   emptyPlayerStorage,
   moderatorOf,
   playerOf,
+  sharedMedia,
 } from "../../session/sessions.fixtures";
 import JoinScreen from "./JoinScreen.svelte";
 
@@ -19,9 +20,9 @@ test("a Player is told who sees what before anything is connected, then joins by
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
   const openRoom = vi.fn(room.join);
-  render(JoinScreen, { openRoom, storage: emptyPlayerStorage() });
+  render(JoinScreen, { openRoom, storage: emptyPlayerStorage(), media: sharedMedia });
 
-  expect(screen.getByText(/can see each other’s IP address/)).toBeVisible();
+  expect(screen.getByText(/everyone at the table can see your IP address/)).toBeVisible();
   expect(screen.getByText(/Public relays .* encrypted/)).toBeVisible();
   const join = screen.getByRole("button", { name: "Join" });
   await userEvent.type(screen.getByLabelText("Your name"), "   ");
@@ -37,7 +38,7 @@ test("a Player is told who sees what before anything is connected, then joins by
 test("an admitted Player sees the circle with their own Seat, until the Seat is deleted", async () => {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
-  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage() });
+  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: sharedMedia });
   playerOf(room.join(), "Ben");
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(2));
@@ -50,6 +51,9 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   expect(seats.map((seat) => within(seat).getAllByText(/./)[0].textContent)).toEqual(["Ben", "Anna"]);
   expect(within(seats[1]).getByText("you")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Choose a game" })).toBeNull();
+  await vi.waitFor(() => expect(screen.queryByRole("img", { name: "Not connected" })).toBeNull());
+  sharedMedia.breakLinks();
+  expect(await screen.findAllByRole("img", { name: "Not connected" })).toHaveLength(2);
 
   const annaSeat = get(moderator.game).seats[1].id;
   moderator.act({ type: "deleteSeat", seat: annaSeat });
@@ -61,7 +65,7 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
 test("a seated Player is told when the Moderator has closed the Room", async () => {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
-  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage() });
+  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: sharedMedia });
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
   moderator.admit(get(moderator.arrivals)[0].id);
@@ -84,7 +88,7 @@ test.each([
   const failure = new ConnectionFailed(reason);
   const connect = vi.fn(joined.connect).mockRejectedValueOnce(failure);
   const storage = emptyPlayerStorage();
-  render(JoinScreen, { openRoom: () => ({ ...joined, connect }), storage });
+  render(JoinScreen, { openRoom: () => ({ ...joined, connect }), storage, media: sharedMedia });
 
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
 
@@ -99,14 +103,14 @@ test("a reloaded Player returns unasked and sees when the Moderator is away", as
   const gameStorage = emptyGameStorage();
   const moderator = moderatorOf(room.host(), gameStorage);
   const storage = emptyPlayerStorage();
-  render(JoinScreen, { openRoom: room.join, storage });
+  render(JoinScreen, { openRoom: room.join, storage, media: sharedMedia });
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
   moderator.admit(get(moderator.arrivals)[0].id);
   await screen.findByRole("list", { name: "Seats" });
 
   cleanup();
-  render(JoinScreen, { openRoom: room.join, storage });
+  render(JoinScreen, { openRoom: room.join, storage, media: sharedMedia });
 
   expect(await screen.findByRole("list", { name: "Seats" })).toBeVisible();
   expect(get(moderator.arrivals)).toEqual([]);

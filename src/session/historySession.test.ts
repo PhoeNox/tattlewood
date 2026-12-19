@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
 import { historyOf } from "../table/history";
-import { emptyGameStorage, everythingDelivered, moderatorOf } from "./sessions.fixtures";
+import { emptyGameStorage, everythingDelivered, helloOf, moderatorOf } from "./sessions.fixtures";
 
 test("the History survives a reload and reaches no Player", async () => {
   const room = inMemoryRoom();
@@ -16,7 +16,7 @@ test("the History survives a reload and reaches no Player", async () => {
   const received: string[] = [];
   links.forEach((link, index) => {
     link.onMessage((text) => received.push(text));
-    link.send(JSON.stringify({ type: "hello", playerName: ["Anna", "Ben"][index] }));
+    link.send(helloOf(["Anna", "Ben"][index]));
   });
   await everythingDelivered();
   get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));

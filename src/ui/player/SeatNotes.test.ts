@@ -9,6 +9,7 @@ import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { changeNotes, noNotes, type NoteChange } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { besidesView } from "./playerScreen.fixtures";
 import PlayerScreen from "./PlayerScreen.svelte";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -34,7 +35,7 @@ test("a Player notes a Guess and a note for another Seat, both shown at that Sea
     void rerender({ notes });
   };
   const { rerender } = render(PlayerScreen, {
-    view: viewFor(game, "s1"), moderatorAway: false, notes, onnote, onact: () => {},
+    view: viewFor(game, "s1"), ...besidesView, notes, onnote,
   });
   expect(screen.getByText("Click a Seat to note a Guess or a note.")).toBeVisible();
 

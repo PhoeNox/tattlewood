@@ -6,9 +6,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { emptyGame } from "../../table/game";
 import { viewFor } from "../../table/playerView";
-import { noNotes } from "../../table/privateNotes";
 import type { Snapshot } from "../../table/snapshot";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { besidesView } from "./playerScreen.fixtures";
 import PlayerScreen from "./PlayerScreen.svelte";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -35,8 +35,7 @@ function screenWith(snapshotOfAnna: Snapshot | undefined) {
     { id: "s2", playerName: "Ben" },
   ];
   const view = viewFor({ ...emptyGame, seats }, "s1");
-  const unused = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact: () => {} };
-  return render(PlayerScreen, { view, ...unused });
+  return render(PlayerScreen, { view, ...besidesView });
 }
 
 function rowsOf(dialog: HTMLElement): string[][] {

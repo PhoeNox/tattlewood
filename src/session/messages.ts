@@ -2,18 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { isRecord, parseJson } from "../json";
+import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { SeatProof } from "./gameStorage";
 
 /** With a Seat proof the Player returns to that Seat, and the name does not matter. */
 export type PlayerMessage =
-  | { type: "hello"; playerName: string; seatProof?: SeatProof }
-  | { type: "act"; action: PlayerAction };
+  | { type: "hello"; playerName: string; seatProof?: SeatProof; presence: PresenceClaim }
+  | { type: "act"; action: PlayerAction }
+  /** For another Presence, to connect with it directly. */
+  | { type: "signal"; to: PresenceId; signal: string };
 
 export type ModeratorMessage =
   | { type: "seatProof"; proof: SeatProof }
   | { type: "view"; view: PlayerView }
+  | { type: "roster"; roster: Roster }
+  | { type: "signal"; from: PresenceId; signal: string }
   | { type: "seatDeleted" }
   | { type: "roomClosed" };
 
@@ -21,22 +26,48 @@ export function writeMessage(message: PlayerMessage | ModeratorMessage): string 
   return JSON.stringify(message);
 }
 
+/** Many times what a browser writes to describe a connection with sound and picture. */
+export const LONGEST_SIGNAL = 50_000;
+/** More than a random id needs; everyone at the table receives it. */
+const LONGEST_PRESENCE_ID = 100;
+
 export function readPlayerMessage(text: string): PlayerMessage | undefined {
   const message = parseJson(text);
-  if (isRecord(message) && message.type === "act") {
-    return readAction(message.action);
+  if (!isRecord(message)) {
+    return undefined;
   }
+  switch (message.type) {
+    case "hello": return readHello(message);
+    case "act": return readAction(message.action);
+    case "signal": return readSignal(message);
+    default: return undefined;
+  }
+}
+
+function readHello(message: Record<string, unknown>): PlayerMessage | undefined {
+  const presence = readPresenceClaim(message.presence);
   if (
-    !isRecord(message)
-    || message.type !== "hello"
-    || typeof message.playerName !== "string"
+    typeof message.playerName !== "string"
     || !["string", "undefined"].includes(typeof message.seatProof)
+    || presence === undefined
   ) {
     return undefined;
   }
   const playerName = message.playerName.trim();
   const seatProof = message.seatProof as SeatProof | undefined;
-  return playerName === "" ? undefined : { type: "hello", playerName, seatProof };
+  return playerName === "" ? undefined : { type: "hello", playerName, seatProof, presence };
+}
+
+function readPresenceClaim(claim: unknown): PresenceClaim | undefined {
+  if (
+    !isRecord(claim)
+    || typeof claim.id !== "string"
+    || claim.id.length > LONGEST_PRESENCE_ID
+    || typeof claim.openedAt !== "number"
+  ) {
+    return undefined;
+  }
+  return { id: claim.id, openedAt: claim.openedAt };
 }
 
 function readAction(action: unknown): PlayerMessage | undefined {
@@ -44,6 +75,13 @@ function readAction(action: unknown): PlayerMessage | undefined {
     return undefined;
   }
   return { type: "act", action: { type: "raiseHand", raised: action.raised } };
+}
+
+function readSignal({ to, signal }: Record<string, unknown>): PlayerMessage | undefined {
+  if (typeof to !== "string" || typeof signal !== "string" || signal.length > LONGEST_SIGNAL) {
+    return undefined;
+  }
+  return { type: "signal", to, signal };
 }
 
 /** Checks only the frame, because the Player accepts a link only from the Moderator's key. */

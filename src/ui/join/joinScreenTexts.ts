@@ -8,8 +8,8 @@ export const joinScreenTexts = {
   name: { de: "Dein Name", en: "Your name" },
   join: { de: "Beitreten", en: "Join" },
   addresses: {
-    de: "Wenn du beitrittst, können du und die Spielleitung gegenseitig eure IP-Adresse sehen. Auch die Relays und die Adressdienste von Google und Cloudflare sehen deine.",
-    en: "If you join, you and the Moderator can see each other’s IP address. The relays and the address services of Google and Cloudflare see yours, too.",
+    de: "Wenn du beitrittst, können alle am Tisch deine IP-Adresse sehen und du ihre. Auch die Relays und die Adressdienste von Google und Cloudflare sehen deine.",
+    en: "If you join, everyone at the table can see your IP address, and you can see theirs. The relays and the address services of Google and Cloudflare see yours, too.",
   },
   relays: {
     de: "Öffentliche Relays übertragen die verschlüsselten Nachrichten für den Verbindungsaufbau. Danach sind eure Browser direkt verbunden.",

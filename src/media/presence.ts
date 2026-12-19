@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import type { TurnRelay } from "../connection/turnRelay";
+import type { SeatId } from "../table/game";
+
+/** Random, made once for each page that is opened. */
+export type PresenceId = string;
+
+/** What a page says about itself; among several of one Seat the one opened last takes part. */
+export interface PresenceClaim {
+  readonly id: PresenceId;
+  /** Milliseconds since 1970. */
+  readonly openedAt: number;
+}
+
+export interface Presence {
+  readonly id: PresenceId;
+  /** The Moderator has none. */
+  readonly seat?: SeatId;
+}
+
+/** Everyone who takes part, as the Moderator's browser tells the Players with a Seat. */
+export interface Roster {
+  readonly presences: readonly Presence[];
+  readonly turnRelay?: TurnRelay;
+}

@@ -7,6 +7,7 @@
   import type { RoleSet } from "../../content/roleSet";
   import type { Rulebook } from "../../content/rulebook";
   import { textIn } from "../../content/text";
+  import type { MediaAdapters } from "../../media/mediaLink";
   import { systemClock } from "../../session/clock";
   import type { GameStorage } from "../../session/gameStorage";
   import { openModeratorSession } from "../../session/moderatorSession";
@@ -44,19 +45,24 @@
   import RoomProblems from "./RoomProblems.svelte";
   import SeatHandOver from "./SeatHandOver.svelte";
   import SeatPanel from "./SeatPanel.svelte";
+  import { rememberedTurnRelay } from "./turnRelaySetting";
   import TurnRelaySettings from "./TurnRelaySettings.svelte";
   import VotePaceSettings from "./VotePaceSettings.svelte";
 
   interface Props {
     room: HostedRoom;
     storage: GameStorage;
+    media: MediaAdapters;
     onleave: () => void;
   }
 
-  const { room, storage, onleave }: Props = $props();
+  const { room, storage, media, onleave }: Props = $props();
 
-  const session = untrack(() => openModeratorSession(room, storage, systemClock, Math.random));
+  const session = untrack(() => openModeratorSession(
+    room, storage, systemClock, Math.random, media, rememberedTurnRelay,
+  ));
   const { game, connectedSeats } = session;
+  const { others } = session.mesh;
   const entry = new NominationEntry(game, session.act);
 
   let selectedSeatId = $state<SeatId>();
@@ -124,11 +130,11 @@
         <GameEnd game={$game} rulebook={$game.rulebook} onact={session.act} />
       {/if}
       <VotePaceSettings />
-      <TurnRelaySettings />
+      <TurnRelaySettings onchange={session.turnRelayChanged} />
       <LeaveRoom onleave={leave} />
     {/snippet}
     {#snippet table()}
-      <TableCircle seats={$game.seats} pointer={nomination?.pointer?.at}>
+      <TableCircle seats={$game.seats} others={$others} pointer={nomination?.pointer?.at}>
         {#snippet centre()}
           {#if $game.rulebook && $game.winner !== undefined}
             <WinnerLine teams={$game.rulebook.teams} winner={$game.winner} />

@@ -5,6 +5,7 @@ import type { BrowserStorage } from "../browserStorage";
 import type { RoomIdentity } from "../connection/invitation";
 import { parseJson } from "../json";
 import type { Game, SeatId } from "../table/game";
+import type { KeptPresences } from "./seatPresences";
 
 /** Lets the browser that holds a Seat return to it; a Seat given to someone else gets a new one. */
 export type SeatProof = string;
@@ -21,11 +22,15 @@ export interface GameStorage {
   readonly keepGame: (game: Game) => void;
   readonly seatProofs: () => SeatProofs;
   readonly keepSeatProofs: (proofs: SeatProofs) => void;
+  /** Lets the direct connections between Players outlive a reload of the Moderator's page. */
+  readonly presences: () => KeptPresences;
+  readonly keepPresences: (presences: KeptPresences) => void;
 }
 
 const ROOM = "tattlewood.room";
 const GAME = "tattlewood.game";
 const SEAT_PROOFS = "tattlewood.seatProofs";
+const PRESENCES = "tattlewood.presences";
 
 export function gameStorage(storage: BrowserStorage): GameStorage {
   const read = <T>(key: string) => parseJson(storage.read(key) ?? "") as T | undefined;
@@ -35,12 +40,15 @@ export function gameStorage(storage: BrowserStorage): GameStorage {
     keepRoom: (identity) => {
       storage.remove(GAME);
       storage.remove(SEAT_PROOFS);
+      storage.remove(PRESENCES);
       write(ROOM, identity);
     },
-    forgetRoom: () => [ROOM, GAME, SEAT_PROOFS].forEach((key) => storage.remove(key)),
+    forgetRoom: () => [ROOM, GAME, SEAT_PROOFS, PRESENCES].forEach((key) => storage.remove(key)),
     game: () => read<Game>(GAME),
     keepGame: (game) => write(GAME, game),
     seatProofs: () => read<SeatProofs>(SEAT_PROOFS) ?? {},
     keepSeatProofs: (proofs) => write(SEAT_PROOFS, proofs),
+    presences: () => read<KeptPresences>(PRESENCES) ?? { current: [], known: [] },
+    keepPresences: (presences) => write(PRESENCES, presences),
   };
 }

@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
 import { markersOf } from "../table/markers";
-import { everythingDelivered, moderatorOf } from "./sessions.fixtures";
+import { everythingDelivered, helloOf, moderatorOf } from "./sessions.fixtures";
 
 test("no Marker reaches a Player, neither on their own Seat nor on another", async () => {
   const room = inMemoryRoom();
@@ -15,7 +15,7 @@ test("no Marker reaches a Player, neither on their own Seat nor on another", asy
   const received: string[] = [];
   links.forEach((link, index) => {
     link.onMessage((text) => received.push(text));
-    link.send(JSON.stringify({ type: "hello", playerName: ["Anna", "Ben"][index] }));
+    link.send(helloOf(["Anna", "Ben"][index]));
   });
   await everythingDelivered();
   get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));

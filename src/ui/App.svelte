@@ -7,6 +7,7 @@
   import { createRoomIdentity, readInvitation, type RoomIdentity } from "../connection/invitation";
   import { hostRoom, joinRoom } from "../connection/nostrRoom";
   import type { HostedRoom } from "../connection/room";
+  import { browserMedia } from "../media/browserMedia";
   import { gameStorage } from "../session/gameStorage";
   import { playerStorage } from "../session/playerStorage";
   import { claimRoom } from "../session/roomClaim";
@@ -99,7 +100,7 @@
   <LanguageSwitch />
 </header>
 {#if hostedRoom !== undefined}
-  <ModeratorScreen room={hostedRoom} {storage} onleave={leaveForGood} />
+  <ModeratorScreen room={hostedRoom} {storage} media={browserMedia} onleave={leaveForGood} />
 {:else if claim === "inOtherTab"}
   <RoomInOtherTab />
 {:else if claim === "asking"}
@@ -110,7 +111,7 @@
   {@const content = invitation.content}
   {@const seatStorage = playerStorage(browserStorage, content.roomSecret)}
   {#key address}
-    <JoinScreen openRoom={() => joinRoom(content)} storage={seatStorage} />
+    <JoinScreen openRoom={() => joinRoom(content)} storage={seatStorage} media={browserMedia} />
   {/key}
 {:else}
   <DamagedInvitation />

@@ -52,7 +52,7 @@ test("Guesses and notes stay with their Seat in the Player's browser and are nev
   expect(get(anna.notes)).toEqual(expected);
   expect(get(reloaded.notes)).toEqual(expected);
   expect(get(reloaded.state)).toBe("seated");
-  expect(sent).toHaveLength(3);
+  expect(sent.filter((text) => text.includes("hello"))).toHaveLength(3);
   const secrets = ["lantern-thief", "tide-reader", "tide turned"];
   secrets.forEach((secret) => expect(sent.join()).not.toContain(secret));
 });

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { chunkReader, chunksOf } from "./chunks";
+import { chunkReader, chunksOf, LONGEST_TEXT } from "./chunks";
 import { inbox } from "./inbox";
 import { ConnectionFailed, type PeerLink } from "./room";
 import type { TurnRelay } from "./turnRelay";
@@ -21,6 +21,13 @@ export interface AnsweringConnection {
   /** Rejects with ConnectionFailed when the connection fails or is closed before it opens. */
   readonly opened: Promise<PeerLink>;
   readonly close: () => void;
+}
+
+export interface AttemptOptions {
+  /** Closes the connection at once, also while its addresses are still gathered. */
+  readonly aborted?: AbortSignal;
+  /** The connection closes when the other side sends a longer one. */
+  readonly longestText?: number;
 }
 
 interface Closer {
@@ -46,11 +53,12 @@ export function createBrowserConnection(turnRelay?: TurnRelay): RTCPeerConnectio
 export async function offerPeerConnection(
   createConnection: CreateConnection,
   turnRelay?: TurnRelay,
+  { aborted, longestText }: AttemptOptions = {},
 ): Promise<OfferingConnection> {
   const connection = createdOrFailed(createConnection, turnRelay);
-  const closer = closerFor(connection);
+  const closer = closerFor(connection, aborted);
   const channel = connection.createDataChannel(CHANNEL_LABEL);
-  const opened = openedOrFailed(openLink(channel, closer), closer);
+  const opened = openedOrFailed(openLink(channel, closer, longestText), closer);
   const offer = await gatherLocalDescription(connection, closer);
   let accepted = false;
   const accept = async (answer: string) => {
@@ -66,12 +74,15 @@ export async function answerPeerConnection(
   offer: string,
   createConnection: CreateConnection,
   turnRelay?: TurnRelay,
+  { aborted, longestText }: AttemptOptions = {},
 ): Promise<AnsweringConnection> {
   let connection: RTCPeerConnection | undefined;
   try {
+    aborted?.throwIfAborted();
     connection = createConnection(turnRelay);
-    const closer = closerFor(connection);
-    const link = incomingChannel(connection).then((channel) => openLink(channel, closer));
+    const closer = closerFor(connection, aborted);
+    const link = incomingChannel(connection)
+      .then((channel) => openLink(channel, closer, longestText));
     const opened = openedOrFailed(link, closer);
     await connection.setRemoteDescription({ type: "offer", sdp: offer });
     const answer = await gatherLocalDescription(connection, closer);
@@ -92,7 +103,7 @@ function createdOrFailed(
   }
 }
 
-function closerFor(connection: RTCPeerConnection): Closer {
+function closerFor(connection: RTCPeerConnection, aborted?: AbortSignal): Closer {
   let markClosed = () => {};
   const closed = new Promise<void>((resolve) => {
     markClosed = resolve;
@@ -106,6 +117,7 @@ function closerFor(connection: RTCPeerConnection): Closer {
       close();
     }
   });
+  aborted?.addEventListener("abort", close, { once: true });
   return { closed, close };
 }
 
@@ -159,9 +171,11 @@ function sendInChunks(channel: RTCDataChannel, text: string, closer: Closer) {
   }
 }
 
-function openLink(channel: RTCDataChannel, closer: Closer): Promise<PeerLink> {
+function openLink(
+  channel: RTCDataChannel, closer: Closer, longestText = LONGEST_TEXT,
+): Promise<PeerLink> {
   const received = inbox();
-  const readChunk = chunkReader(received.deliver, closer.close);
+  const readChunk = chunkReader(received.deliver, closer.close, longestText);
   channel.addEventListener("message", (event) => {
     if (typeof event.data === "string") {
       readChunk(event.data);

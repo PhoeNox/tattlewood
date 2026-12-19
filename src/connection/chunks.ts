@@ -24,14 +24,14 @@ export function chunksOf(text: string): string[] {
 
 /** Delivers each text once its last chunk is there, and refuses one that grows too long. */
 export function chunkReader(
-  deliver: (text: string) => void, refuse: () => void,
+  deliver: (text: string) => void, refuse: () => void, longestText: number,
 ): (chunk: string) => void {
   let received = "";
   return (chunk) => {
     const text = received + chunk.slice(1);
     const isComplete = chunk.startsWith(LAST);
     received = "";
-    if (text.length > LONGEST_TEXT) {
+    if (text.length > longestText) {
       refuse();
     } else if (isComplete) {
       deliver(text);

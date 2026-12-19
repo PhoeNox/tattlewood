@@ -4,6 +4,9 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import type { JoinedRoom } from "../../connection/room";
+  import type { MediaAdapters } from "../../media/mediaLink";
+  import type { OtherMedia } from "../../media/mesh";
+  import { systemClock } from "../../session/clock";
   import {
     openPlayerSession,
     type PlayerSession,
@@ -19,12 +22,19 @@
   import JoinForm from "./JoinForm.svelte";
   import { joinScreenTexts as texts } from "./joinScreenTexts";
 
-  const { openRoom, storage }: { openRoom: () => JoinedRoom; storage: PlayerStorage } = $props();
+  interface Props {
+    openRoom: () => JoinedRoom;
+    storage: PlayerStorage;
+    media: MediaAdapters;
+  }
+
+  const { openRoom, storage, media }: Props = $props();
 
   let session = $state.raw<PlayerSession>();
   let playerState = $state<PlayerState>("connecting");
   let view = $state.raw<PlayerView>();
   let notes = $state.raw<PrivateNotes>(noNotes);
+  let others = $state.raw<readonly OtherMedia[]>([]);
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
     seatDeleted: "seatDeletedHeading",
     roomClosed: "roomClosedHeading",
@@ -39,16 +49,18 @@
     const stopState = session.state.subscribe((value) => (playerState = value));
     const stopView = session.view.subscribe((value) => (view = value));
     const stopNotes = session.notes.subscribe((value) => (notes = value));
+    const stopOthers = session.mesh.others.subscribe((value) => (others = value));
     return () => {
       stopState();
       stopView();
       stopNotes();
+      stopOthers();
     };
   });
 
   function join(playerName: string) {
     const room = openRoom();
-    session = openPlayerSession(room, storage, playerName);
+    session = openPlayerSession(room, storage, playerName, systemClock, media);
   }
 
   const keptSeat = untrack(() => storage.seat());
@@ -64,6 +76,7 @@
     {view}
     moderatorAway={playerState !== "seated"}
     {notes}
+    {others}
     onnote={(change: NoteChange) => session?.note(change)}
     onact={(action: PlayerAction) => session?.act(action)}
   />

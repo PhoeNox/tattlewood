@@ -6,7 +6,10 @@ import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { afterEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
-import { playerOf } from "../../session/sessions.fixtures";
+import { inMemoryMedia } from "../../media/inMemoryMedia.fixtures";
+import {
+  emptyGameStorage, emptyPlayerStorage, fakeClock, playerOf,
+} from "../../session/sessions.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 afterEach(() => vi.useRealTimers());
@@ -173,4 +176,19 @@ test("every Seat has a frame for its Camera, outside its button, and the Moderat
     "Camera of Ben",
   ]);
   frames.forEach((frame) => expect(frame.closest("button")).toBeNull());
+});
+
+test("the Moderator sees at the frame of a Player that the direct connection broke", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  const media = inMemoryMedia();
+  renderModerator(room.host(), emptyGameStorage(), media);
+  playerOf(room.join(), "Anna", emptyPlayerStorage(), fakeClock(), media);
+  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
+  const frame = within(screen.getByRole("group", { name: "Camera of Anna" }));
+  await vi.waitFor(() => expect(frame.queryByRole("img")).toBeNull());
+
+  media.breakLinks();
+
+  expect(await frame.findByRole("img", { name: "Not connected" })).toBeInTheDocument();
 });

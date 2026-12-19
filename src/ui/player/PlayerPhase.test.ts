@@ -7,13 +7,11 @@ import { islandPair } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction } from "../../table/moderatorAction";
 import { viewFor } from "../../table/playerView";
-import { noNotes } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { besidesView } from "./playerScreen.fixtures";
 import PlayerScreen from "./PlayerScreen.svelte";
 
 beforeEach(() => currentLanguage.choose("de"));
-
-const withoutNotes = { moderatorAway: false, notes: noNotes, onnote: () => {}, onact: () => {} };
 
 function chosenGame(): Game {
   const chosen = applyModeratorAction(
@@ -23,13 +21,13 @@ function chosenGame(): Game {
 
 test("a Player sees the phase once the Roles are shown, on a dark ground by night", async () => {
   const before = viewFor(chosenGame(), "s1");
-  const { rerender } = render(PlayerScreen, { view: before, ...withoutNotes });
+  const { rerender } = render(PlayerScreen, { view: before, ...besidesView });
   expect(screen.queryByRole("heading", { name: "Nacht 1" })).toBeNull();
   expect(document.body.dataset.phase).toBeUndefined();
 
   const shown = applyModeratorAction(chosenGame(), { type: "showRoles" }, Math.random);
   const night = viewFor(shown, "s1");
-  await rerender({ view: night, ...withoutNotes });
+  await rerender({ view: night, ...besidesView });
 
   expect(screen.getByRole("heading", { name: "Nacht 1" })).toBeVisible();
   expect(document.body.dataset.phase).toBe("night");
@@ -41,7 +39,7 @@ test("by day the ground is light", () => {
 
   const view = viewFor(day, "s1");
 
-  render(PlayerScreen, { view, ...withoutNotes });
+  render(PlayerScreen, { view, ...besidesView });
 
   expect(screen.getByRole("heading", { name: "Tag 1" })).toBeVisible();
   expect(document.body.dataset.phase).toBe("day");

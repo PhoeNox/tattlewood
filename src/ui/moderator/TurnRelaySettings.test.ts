@@ -3,7 +3,7 @@
 
 import { cleanup, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { rememberedTurnRelay } from "./turnRelaySetting";
 import TurnRelaySettings from "./TurnRelaySettings.svelte";
 
@@ -22,8 +22,10 @@ async function enter(user: ReturnType<typeof userEvent.setup>, url: string, user
 
 test("the Moderator enters, changes and removes a TURN relay, which the browser remembers", async () => {
   const user = userEvent.setup();
-  render(TurnRelaySettings);
+  const onchange = vi.fn();
+  render(TurnRelaySettings, { onchange });
   await user.click(screen.getByText("TURN relay"));
+  expect(screen.getByText(/to connect directly with each other/)).toBeVisible();
   expect(screen.getByText(/every Player who joins receives its credentials/)).toBeVisible();
 
   await enter(user, "turn:turn.example:3478");
@@ -31,10 +33,10 @@ test("the Moderator enters, changes and removes a TURN relay, which the browser 
   expect(rememberedTurnRelay()).toEqual({
     url: "turn:turn.example:3478", username: "table", credential: "hidden-word",
   });
-  expect(await screen.findByText(/counts for everyone who joins from now on/)).toBeVisible();
+  expect(await screen.findByText(/counts for every connection that opens from now on/)).toBeVisible();
 
   cleanup();
-  render(TurnRelaySettings);
+  render(TurnRelaySettings, { onchange });
   await user.click(screen.getByText("TURN relay"));
   expect(screen.getByLabelText("Address")).toHaveValue("turn:turn.example:3478");
 
@@ -46,6 +48,7 @@ test("the Moderator enters, changes and removes a TURN relay, which the browser 
   await user.click(screen.getByRole("button", { name: "Remove" }));
   expect(rememberedTurnRelay()).toBeUndefined();
   expect(screen.getByLabelText("Address")).toHaveValue("");
+  expect(onchange).toHaveBeenCalledTimes(3);
 });
 
 test.each([
@@ -57,7 +60,7 @@ test.each([
   "turn:table@turn.example",
 ])("the address %s is not saved", async (url) => {
   const user = userEvent.setup();
-  render(TurnRelaySettings);
+  render(TurnRelaySettings, { onchange: () => {} });
   await user.click(screen.getByText("TURN relay"));
 
   await enter(user, url);

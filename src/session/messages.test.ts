@@ -4,25 +4,36 @@
 import { expect, test } from "vitest";
 import { readPlayerMessage } from "./messages";
 
+const presence = { id: "page", openedAt: 7 };
+
 test.each([
   "not json",
   "null",
-  JSON.stringify({ type: "unknown", playerName: "Anna" }),
-  JSON.stringify({ type: "hello" }),
-  JSON.stringify({ type: "hello", playerName: 7 }),
-  JSON.stringify({ type: "hello", playerName: "  " }),
-  JSON.stringify({ type: "hello", playerName: "Anna", seatProof: 7 }),
+  JSON.stringify({ type: "unknown", playerName: "Anna", presence }),
+  JSON.stringify({ type: "hello", presence }),
+  JSON.stringify({ type: "hello", playerName: 7, presence }),
+  JSON.stringify({ type: "hello", playerName: "  ", presence }),
+  JSON.stringify({ type: "hello", playerName: "Anna", seatProof: 7, presence }),
+  JSON.stringify({ type: "hello", playerName: "Anna" }),
+  JSON.stringify({ type: "hello", playerName: "Anna", presence: { ...presence, id: 7 } }),
+  JSON.stringify({
+    type: "hello", playerName: "Anna", presence: { ...presence, id: "x".repeat(101) },
+  }),
+  JSON.stringify({ type: "hello", playerName: "Anna", presence: { id: "page" } }),
   JSON.stringify({ type: "act" }),
   JSON.stringify({ type: "act", action: { type: "deleteSeat", seat: "s1" } }),
   JSON.stringify({ type: "act", action: { type: "raiseHand", raised: "yes" } }),
+  JSON.stringify({ type: "signal", signal: "offer" }),
+  JSON.stringify({ type: "signal", to: "page", signal: 7 }),
 ])("the message %j of a Player is not accepted", (text) => {
   expect(readPlayerMessage(text)).toBeUndefined();
 });
 
 test("the name in a hello is taken without the spaces around it", () => {
-  const text = JSON.stringify({ type: "hello", playerName: " Anna ", seatProof: "proof" });
+  const hello = { type: "hello", playerName: "Anna", seatProof: "proof", presence };
+  const text = JSON.stringify({ ...hello, playerName: " Anna " });
 
-  expect(readPlayerMessage(text)).toEqual({ type: "hello", playerName: "Anna", seatProof: "proof" });
+  expect(readPlayerMessage(text)).toEqual(hello);
 });
 
 test("an action passes with nothing but its own fields", () => {

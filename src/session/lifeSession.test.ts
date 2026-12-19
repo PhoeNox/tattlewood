@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { Life } from "../table/life";
 import type { PlayerView } from "../table/playerView";
-import { everythingDelivered, moderatorOf, playerOf } from "./sessions.fixtures";
+import { everythingDelivered, helloOf, moderatorOf, playerOf } from "./sessions.fixtures";
 
 function aliveIn(view: PlayerView | undefined): boolean[] | undefined {
   return view?.seats.map((seat) => seat.alive);
@@ -18,7 +18,7 @@ test("a Pending Death changes nothing sent to the Players until the Moderator re
   const link = await room.join().connect();
   const received: string[] = [];
   link.onMessage((text) => received.push(text));
-  link.send(JSON.stringify({ type: "hello", playerName: "Anna" }));
+  link.send(helloOf("Anna"));
   const ben = playerOf(room.join(), "Ben");
   await everythingDelivered();
   get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));

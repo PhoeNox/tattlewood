@@ -3,6 +3,7 @@
 
 <script lang="ts">
   import { textIn } from "../../content/text";
+  import type { OtherMedia } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
   import type { PlayerAction } from "../../table/playerAction";
   import type { PlayerView, PublicSeat } from "../../table/playerView";
@@ -31,11 +32,12 @@
     view: PlayerView;
     moderatorAway: boolean;
     notes: PrivateNotes;
+    others: readonly OtherMedia[];
     onnote: (change: NoteChange) => void;
     onact: (action: PlayerAction) => void;
   }
 
-  const { view, moderatorAway, notes, onnote, onact }: Props = $props();
+  const { view, moderatorAway, notes, others, onnote, onact }: Props = $props();
 
   let selectedSeatId = $state<SeatId>();
 
@@ -69,7 +71,7 @@
       {/if}
     {/snippet}
     {#snippet table()}
-      <TableCircle seats={view.seats} pointer={view.nomination?.pointer?.at}>
+      <TableCircle seats={view.seats} {others} pointer={view.nomination?.pointer?.at}>
         {#snippet centre()}
           {#if view.winner !== undefined}
             <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />

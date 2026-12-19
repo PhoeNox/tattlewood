@@ -4,10 +4,14 @@
 import {
   ConnectionFailed, type ConnectionFailure, type JoinedRoom, type PeerLink,
 } from "../connection/room";
+import type { MediaAdapters } from "../media/mediaLink";
+import { openMediaMesh, type MediaMesh } from "../media/mesh";
+import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import { changeNotes, noNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
-import { readModeratorMessage, writeMessage } from "./messages";
+import type { Clock } from "./clock";
+import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
 import type { KeptNotes, PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 
@@ -22,6 +26,7 @@ export interface PlayerSession {
   readonly state: Readable<PlayerState>;
   readonly view: Readable<PlayerView | undefined>;
   readonly notes: Readable<PrivateNotes>;
+  readonly mesh: MediaMesh;
   /** Lost while no link is open, because a hand raised later could no longer be right. */
   readonly act: (action: PlayerAction) => void;
   readonly note: (change: NoteChange) => void;
@@ -34,6 +39,8 @@ export function openPlayerSession(
   room: JoinedRoom,
   storage: PlayerStorage,
   playerName: string,
+  clock: Clock,
+  media: MediaAdapters,
 ): PlayerSession {
   const state = writable<PlayerState>("connecting");
   const view = writable<PlayerView | undefined>(undefined);
@@ -42,9 +49,20 @@ export function openPlayerSession(
   const stopFollowingNotes = storage.onNotesChangedElsewhere(takeOverNotes);
   let link: PeerLink | undefined;
   let open = true;
+  const presence: PresenceClaim = { id: crypto.randomUUID(), openedAt: clock.now() };
+  /** The last one stays in place while the Moderator is offline, so that connections go on. */
+  const roster = writable<Roster>({ presences: [] });
+  let takeSignal: (from: PresenceId, signal: string) => void = () => {};
+  const table = {
+    roster,
+    sendSignal: (to: PresenceId, signal: string) => say({ type: "signal", to, signal }),
+    onSignal: (listener: typeof takeSignal) => (takeSignal = listener),
+  };
+  const mesh = openMediaMesh(presence.id, table, media, clock);
 
   function close() {
     open = false;
+    mesh.close();
     stopFollowingNotes();
     room.close();
     link?.close();
@@ -63,7 +81,7 @@ export function openPlayerSession(
           throw error;
         }
         state.set(error.reason);
-        await pauseBetweenAttempts();
+        await pause(clock, ATTEMPT_PAUSE_MS);
       }
     }
   }
@@ -78,8 +96,7 @@ export function openPlayerSession(
       state.set("waiting");
     }
     link.onMessage(receive);
-    const hello = writeMessage({ type: "hello", playerName, seatProof });
-    link.send(hello);
+    say({ type: "hello", playerName, seatProof, presence });
     await link.closed;
   }
 
@@ -94,6 +111,10 @@ export function openPlayerSession(
       }
       view.set(message.view);
       state.set("seated");
+    } else if (message?.type === "roster") {
+      roster.set(message.roster);
+    } else if (message?.type === "signal") {
+      takeSignal(message.from, message.signal);
     } else if (message?.type === "seatDeleted") {
       storage.forgetSeat();
       storage.forgetNotes();
@@ -134,16 +155,20 @@ export function openPlayerSession(
   }
 
   function act(action: PlayerAction) {
-    const message = writeMessage({ type: "act", action });
-    link?.send(message);
+    say({ type: "act", action });
+  }
+
+  function say(message: PlayerMessage) {
+    const text = writeMessage(message);
+    link?.send(text);
   }
 
   void stayConnected();
 
-  return { state, view, notes, act, note, close };
+  return { state, view, notes, mesh, act, note, close };
 }
 
 /** Some attempts fail at once, such as in a browser without WebRTC. */
-function pauseBetweenAttempts(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ATTEMPT_PAUSE_MS));
+function pause(clock: Clock, milliseconds: number): Promise<void> {
+  return new Promise((resolve) => clock.after(milliseconds, resolve));
 }

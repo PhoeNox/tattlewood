@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, helloOf, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 /** Anna listens on a bare link, so that every message to her is seen; Ben and Clara are sessions. */
@@ -16,7 +16,7 @@ async function dealtTable() {
   const link = await room.join().connect();
   const toAnna: string[] = [];
   link.onMessage((text) => toAnna.push(text));
-  link.send(JSON.stringify({ type: "hello", playerName: "Anna" }));
+  link.send(helloOf("Anna"));
   const benStorage = emptyPlayerStorage();
   const ben = playerOf(room.join(), "Ben", benStorage);
   const clara = playerOf(room.join(), "Clara");

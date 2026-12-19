@@ -12,7 +12,7 @@ import { noNotes } from "../table/privateNotes";
 import type { ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS } from "./playerSession";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 function waitingNames(moderator: ModeratorSession): string[] {
@@ -74,19 +74,21 @@ test("a Player learns that the Room is gone and joins again when it returns", as
 });
 
 test("a Player is told why an attempt failed, while the attempts go on", async () => {
-  vi.useFakeTimers();
+  const clock = fakeClock();
   const room = inMemoryRoom();
   const joined = room.join();
   const relaysFailed = new ConnectionFailed("relaysUnreachable");
   const connect = vi.fn(joined.connect).mockRejectedValueOnce(relaysFailed);
-  const player = playerOf({ ...joined, connect }, "Anna");
-  await vi.advanceTimersByTimeAsync(ATTEMPT_PAUSE_MS - 1);
+  const player = playerOf({ ...joined, connect }, "Anna", emptyPlayerStorage(), clock);
+  await everythingDelivered();
+  clock.advance(ATTEMPT_PAUSE_MS - 1);
+  await everythingDelivered();
   expect(get(player.state)).toBe("relaysUnreachable");
   expect(connect).toHaveBeenCalledTimes(1);
 
   const moderator = moderatorOf(room.host());
-  await vi.advanceTimersByTimeAsync(1);
-  vi.useRealTimers();
+  clock.advance(1);
+  await everythingDelivered();
 
   expect(waitingNames(moderator)).toEqual(["Anna"]);
   expect(get(player.state)).toBe("waiting");
@@ -169,19 +171,25 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
   const link = await room.join().connect();
   const received: unknown[] = [];
   link.onMessage((text) => received.push(JSON.parse(text)));
-  link.send(JSON.stringify({ type: "hello", playerName: "Anna" }));
+  link.send(helloOf("Anna"));
   await everythingDelivered();
   moderator.admit(get(moderator.arrivals)[0].id);
   const [seat] = get(moderator.game).seats;
 
   moderator.act({ type: "deleteSeat", seat: seat.id });
-  link.send(JSON.stringify({ type: "hello", playerName: "Anna" }));
+  link.send(helloOf("Anna"));
   await everythingDelivered();
   moderator.act({ type: "moveSeat", seat: seat.id, direction: "clockwise" });
   await everythingDelivered();
 
   expect(received).toEqual([
     { type: "seatProof", proof: expect.any(String) as string },
+    {
+      type: "roster",
+      roster: {
+        presences: [{ id: expect.any(String) as string }, { id: "!Anna", seat: seat.id }],
+      },
+    },
     {
       type: "view",
       view: {
@@ -284,7 +292,7 @@ test("the Moderator sends nothing more to a Player whose Seat went to someone el
   const link = await room.join().connect();
   const received: string[] = [];
   link.onMessage((text) => received.push((JSON.parse(text) as { type: string }).type));
-  link.send(JSON.stringify({ type: "hello", playerName: "Anna" }));
+  link.send(helloOf("Anna"));
   await everythingDelivered();
   moderator.admit(get(moderator.arrivals)[0].id);
   const [seat] = get(moderator.game).seats;
@@ -295,7 +303,7 @@ test("the Moderator sends nothing more to a Player whose Seat went to someone el
   moderator.act({ type: "moveSeat", seat: seat.id, direction: "clockwise" });
   await everythingDelivered();
 
-  expect(received).toEqual(["seatProof", "view", "seatDeleted"]);
+  expect(received).toEqual(["seatProof", "roster", "view", "seatDeleted"]);
 });
 
 test("a Player whose Seat was deleted while away is told so on return", async () => {
@@ -350,7 +358,7 @@ test("no True Role, true Team or Role of another Seat reaches a Player", async (
   const link = await room.join().connect();
   const received: string[] = [];
   link.onMessage((text) => received.push(text));
-  link.send(JSON.stringify({ type: "hello", playerName: "Anna" }));
+  link.send(helloOf("Anna"));
   const others = ["Ben", "Clara"].map((name) => playerOf(room.join(), name));
   await everythingDelivered();
   get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
@@ -385,7 +393,7 @@ test("the Moderator ignores a malformed message and still takes a valid one", as
   await everythingDelivered();
   expect(waitingNames(moderator)).toEqual([]);
 
-  link.send(JSON.stringify({ type: "hello", playerName: " Anna " }));
+  link.send(helloOf(" Anna "));
   await everythingDelivered();
   expect(waitingNames(moderator)).toEqual(["Anna"]);
 });

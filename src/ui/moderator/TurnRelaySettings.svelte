@@ -7,6 +7,8 @@
   import { rememberedTurnRelay, rememberTurnRelay } from "./turnRelaySetting";
   import { turnRelaySettingsTexts as texts } from "./turnRelaySettingsTexts";
 
+  const { onchange }: { onchange: () => void } = $props();
+
   const remembered = rememberedTurnRelay();
   let url = $state(remembered?.url ?? "");
   let username = $state(remembered?.username ?? "");
@@ -22,12 +24,14 @@
       return;
     }
     rememberTurnRelay({ url: trimmedUrl, username, credential });
+    onchange();
     isSet = true;
     outcome = "saved";
   }
 
   function remove() {
     rememberTurnRelay(undefined);
+    onchange();
     url = "";
     username = "";
     credential = "";
