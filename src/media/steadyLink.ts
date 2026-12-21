@@ -14,6 +14,10 @@ export interface LinkMedia {
   readonly connection: LinkState;
   /** Only while the other side is connected and has its Camera on. */
   readonly picture?: MediaStream;
+  /** Only while the other side is connected; it is silent while their microphone is off. */
+  readonly sound?: MediaStream;
+  /** Only while the other side is connected and has told it. */
+  readonly microphoneOn?: boolean;
   /** Only while the other side is connected and has told whether it hides the Cameras. */
   readonly camerasHidden?: boolean;
 }
@@ -128,8 +132,11 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
     const isSeen = hasStatus && status.cameraOn && !status.camerasHidden;
     media.set({
       connection,
+      sound: received.sound,
       ...(isSeen && { picture: received.picture }),
-      ...(hasStatus && { camerasHidden: status.camerasHidden }),
+      ...(hasStatus && {
+        microphoneOn: status.microphoneOn, camerasHidden: status.camerasHidden,
+      }),
     });
   }
 

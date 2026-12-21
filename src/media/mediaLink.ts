@@ -16,13 +16,15 @@ export interface SignalPath {
   readonly onSignal: (listener: (signal: string) => void) => void;
 }
 
-/** Without a picture none is sent. */
+/** Without a picture or a sound none is sent. */
 export interface SentMedia {
+  readonly sound?: MediaStream;
   readonly picture?: MediaStream;
 }
 
 /** What a browser says about itself, directly to each other one. */
 export interface MediaStatus {
+  readonly microphoneOn: boolean;
   readonly cameraOn: boolean;
   /** Whether this browser sends no picture, because it is night. */
   readonly camerasHidden: boolean;
@@ -31,7 +33,10 @@ export interface MediaStatus {
 /** One attempt to connect two Presences directly; it is never used again once it has failed. */
 export interface MediaLink {
   readonly state: Readable<LinkState>;
-  /** May hold a picture that shows nothing, so the status of the other side decides. */
+  /**
+   * Holds a picture and a sound as soon as it is connected, also while they show and say nothing;
+   * whether there is a picture is told by the status of the other side.
+   */
   readonly received: Readable<SentMedia>;
   /** Only while connected, like tell; replaces what was sent before. */
   readonly send: (media: SentMedia) => void;

@@ -58,6 +58,8 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   await vi.waitFor(() => expect(frame.querySelector("video")).toBeInTheDocument());
   const annasPicture = frame.querySelector("video")?.srcObject;
   expect(get(moderator.mesh.others).map(({ picture }) => picture)).toEqual([undefined, annasPicture]);
+  await userEvent.click(screen.getByRole("button", { name: "Turn microphone on" }));
+  await vi.waitFor(() => expect(sharedMedia.voicesReceived()).toHaveLength(2));
   sharedMedia.breakLinks();
   expect(await screen.findAllByRole("img", { name: "Not connected" })).toHaveLength(2);
 
@@ -65,8 +67,29 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   moderator.act({ type: "deleteSeat", seat: annaSeat });
 
   expect(await screen.findByText(/The Moderator has removed your Seat/)).toBeVisible();
-  expect(screen.queryByRole("button", { name: /^Turn Camera/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Turn / })).toBeNull();
   expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
+});
+
+test("a seated Player hears the others without a click, or is offered to turn on the blocked sound", async () => {
+  const room = inMemoryRoom();
+  const moderator = moderatorOf(room.host());
+  moderator.mesh.turnMicrophone(true);
+  const blocked = new DOMException("no", "NotAllowedError");
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValueOnce(blocked);
+  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: sharedMedia });
+  await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
+  await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
+  moderator.admit(get(moderator.arrivals)[0].id);
+
+  const button = await screen.findByRole("button", { name: "Turn sound on" });
+  const [voice] = sharedMedia.voicesReceived();
+  await vi.waitFor(() => expect(document.querySelector("audio")?.srcObject).toBe(voice));
+  play.mockClear();
+  await userEvent.click(button);
+
+  expect(play).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: "Turn sound on" })).toBeNull();
 });
 
 test("a seated Player is told when the Moderator has closed the Room", async () => {

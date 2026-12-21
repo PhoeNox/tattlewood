@@ -42,6 +42,11 @@
     padding-top: 64px;
   }
 
+  /* and for the offer below it to turn on the sound */
+  :global(body:has(.blocked-sound)) .right {
+    padding-top: 108px;
+  }
+
   main {
     display: grid;
     place-items: center;

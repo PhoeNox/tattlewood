@@ -27,6 +27,7 @@
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
+  import TableSound from "../table/TableSound.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
   import TopBar from "../TopBar.svelte";
   import ArrivalList from "./ArrivalList.svelte";
@@ -100,7 +101,13 @@
 
 <PhaseGround {phase} />
 <TopBar>
-  <MediaControls own={$own} onturncamera={session.mesh.turnCamera} />
+  <MediaControls
+    own={$own}
+    onturnmicrophone={session.mesh.turnMicrophone}
+    onturncamera={session.mesh.turnCamera}
+  >
+    <TableSound others={$others} />
+  </MediaControls>
 </TopBar>
 <div hidden={isChoosingGame} {@attach droppingDoubleClicks}>
   <TableLayout>

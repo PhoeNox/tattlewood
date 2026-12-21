@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { OwnMedia } from "../../media/mesh";
@@ -11,42 +11,59 @@ import MediaControls from "./MediaControls.svelte";
 beforeEach(() => currentLanguage.choose("en"));
 
 function renderControls(own: Partial<OwnMedia>) {
-  const onturncamera = vi.fn();
-  const full: OwnMedia = { takesPart: true, camera: "off", ...own };
-  render(MediaControls, { own: full, onturncamera });
-  return onturncamera;
+  const turned = { microphone: vi.fn(), camera: vi.fn() };
+  const full: OwnMedia = { takesPart: true, microphone: "off", camera: "off", ...own };
+  render(MediaControls, {
+    own: full, onturnmicrophone: turned.microphone, onturncamera: turned.camera,
+  });
+  return turned;
 }
 
-test.each([
-  { camera: "off", action: "Turn Camera on", turnsOn: true },
-  { camera: "starting", action: "Turn Camera off", turnsOn: false },
-  { camera: "on", action: "Turn Camera off", turnsOn: false },
-  { camera: "failed", action: "Turn Camera on", turnsOn: true },
-] as const)("one button does the opposite while the Camera is $camera", async ({ camera, action, turnsOn }) => {
-  const onturncamera = renderControls({ camera });
+const devices = [
+  { device: "microphone", other: "camera", name: "microphone" },
+  { device: "camera", other: "microphone", name: "Camera" },
+] as const;
 
-  await userEvent.click(screen.getByRole("button", { name: action }));
+test.each(devices.flatMap((device) => [
+  { ...device, state: "off", action: "on", turnsOn: true } as const,
+  { ...device, state: "starting", action: "off", turnsOn: false } as const,
+  { ...device, state: "on", action: "off", turnsOn: false } as const,
+  { ...device, state: "failed", action: "on", turnsOn: true } as const,
+]))("one button does the opposite while the $name is $state", async ({ device, other, name, state, action, turnsOn }) => {
+  const turned = renderControls({ [device]: state });
 
-  expect(onturncamera.mock.calls).toEqual([[turnsOn]]);
+  await userEvent.click(screen.getByRole("button", { name: `Turn ${name} ${action}` }));
+
+  expect(turned[device].mock.calls).toEqual([[turnsOn]]);
+  expect(turned[other]).not.toHaveBeenCalled();
 });
 
-test("whoever does not take part cannot turn the Camera on", () => {
+test("whoever does not take part can turn nothing on", () => {
   renderControls({ takesPart: false });
 
+  expect(screen.getByRole("button", { name: "Turn microphone on" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Turn Camera on" })).toBeDisabled();
 });
 
 test.each([
-  { camera: "refused", en: /Allow it for this page/, de: /Erlaube sie dieser Seite/ },
-  { camera: "missing", en: /finds no camera.*Connect one/, de: /findet keine Kamera.*Schließe eine an/ },
-  { camera: "failed", en: /Close the other program/, de: /Schließe das andere Programm/ },
-] as const)("a $camera Camera is reported in both languages, with what to change", async ({ camera, en, de }) => {
-  const onturncamera = renderControls({ camera });
+  { state: "refused", en: /Allow it for this page/, de: [/Erlaube es dieser Seite/, /Erlaube sie dieser Seite/] },
+  { state: "missing", en: /finds no.*Connect one/, de: [/kein Mikrofon.*Schließe eines an/, /keine Kamera.*Schließe eine an/] },
+  { state: "failed", en: /Close the other program/, de: [/Mikrofon liefert keinen Ton/, /Kamera liefert kein Bild/] },
+] as const)("two devices that are $state are both reported in both languages, with what to change", async ({ state, en, de }) => {
+  const turned = renderControls({ microphone: state, camera: state });
 
-  expect(screen.getByRole("alert")).toHaveTextContent(en);
+  const alerts = screen.getAllByRole("alert");
+  expect(alerts).toHaveLength(2);
+  alerts.forEach((alert) => expect(alert).toHaveTextContent(en));
+  expect(alerts[0]).toHaveTextContent(/microphone/);
+  expect(alerts[1]).toHaveTextContent(/camera/);
   currentLanguage.choose("de");
-  await vi.waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(de));
+  await vi.waitFor(() => expect(alerts[0]).toHaveTextContent(de[0]));
+  expect(alerts[1]).toHaveTextContent(de[1]);
 
-  await userEvent.click(screen.getByRole("button", { name: "Hinweis schließen" }));
-  expect(onturncamera.mock.calls).toEqual([[false]]);
+  await userEvent.click(within(alerts[0]).getByRole("button", { name: "Hinweis schließen" }));
+
+  expect(turned.microphone.mock.calls).toEqual([[false]]);
+  expect(turned.camera).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Mikrofon einschalten" })).toHaveFocus();
 });

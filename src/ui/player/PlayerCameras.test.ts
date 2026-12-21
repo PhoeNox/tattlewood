@@ -53,7 +53,7 @@ test("each picture stands in the frame of its person, and only the own one is mi
   const game: Game = { ...emptyGame, seats };
   const [annas, bens, moderators] = ["a", "b", "m"].map((id) => ({ id }) as MediaStream);
   const others = [other("connected", "s2", bens), other("connected", undefined, moderators)];
-  const own: OwnMedia = { takesPart: true, camera: "on", picture: annas };
+  const own: OwnMedia = { takesPart: true, microphone: "off", camera: "on", picture: annas };
 
   render(PlayerScreen, { view: viewFor(game, "s1"), ...besidesView, own, others });
 
@@ -73,7 +73,7 @@ test("a picture is not loaded again when something else at the table changes", a
   const seats = [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }];
   const view = viewFor({ ...emptyGame, seats }, "s1");
   const [annas, bens, laterOnes] = ["a", "b", "c"].map((id) => ({ id }) as MediaStream);
-  const own: OwnMedia = { takesPart: true, camera: "on", picture: annas };
+  const own: OwnMedia = { takesPart: true, microphone: "off", camera: "on", picture: annas };
   const others = [other("connected", "s2", bens), other("connecting")];
   const { rerender } = render(PlayerScreen, { view, ...besidesView, own, others });
   const [annasVideo, bensVideo] = ["Anna", "Ben"].map((name) =>
@@ -109,13 +109,39 @@ test("a symbol marks whoever takes part without a connection, but no absent Play
   expect(marked).toEqual(["Camera of the Moderator", "Camera of Ben"]);
 });
 
+test("a symbol marks whose microphone is off, but nobody of whom that is not known", async () => {
+  const names = ["Anna", "Ben", "Clara", "Dora", "Emil"];
+  const seats = names.map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
+  const game: Game = { ...emptyGame, seats };
+  const others = [
+    { ...other("connected"), microphoneOn: false },
+    { ...other("connected", "s2"), microphoneOn: true },
+    { ...other("connected", "s3"), microphoneOn: false },
+    other("connected", "s4"),
+  ];
+  const view = viewFor(game, "s1");
+  const marked = () => screen.getAllByRole("group", { name: /^Camera of / })
+    .filter((frame) => within(frame).queryByRole("img", { name: "Microphone off" }) !== null)
+    .map((frame) => frame.getAttribute("aria-label"));
+
+  const { rerender } = render(PlayerScreen, { view, ...besidesView, others });
+  expect(marked()).toEqual(["Camera of the Moderator", "Camera of Anna", "Camera of Clara"]);
+
+  const own: OwnMedia = { takesPart: true, microphone: "on", camera: "off" };
+  await rerender({ own });
+  expect(marked()).toEqual(["Camera of the Moderator", "Camera of Clara"]);
+
+  await rerender({ own: { ...own, takesPart: false, microphone: "off" } });
+  expect(marked()).toEqual(["Camera of the Moderator", "Camera of Clara"]);
+});
+
 test.each([
   { camera: "on", camerasHidden: true, isTold: true },
   { camera: "on", camerasHidden: false, isTold: false },
   { camera: "off", camerasHidden: true, isTold: false },
 ] as const)("with the Camera $camera and the Cameras hidden $camerasHidden, the own frame tells that nobody sees it: $isTold", ({ camera, camerasHidden, isTold }) => {
   const game: Game = { ...emptyGame, seats: [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }] };
-  const own: OwnMedia = { takesPart: true, camera };
+  const own: OwnMedia = { takesPart: true, microphone: "off", camera };
 
   render(PlayerScreen, { view: viewFor(game, "s1"), ...besidesView, own, camerasHidden });
 
@@ -128,7 +154,7 @@ test.each([
 test("the hint in the own frame is given in German as well, and explains more when asked", () => {
   currentLanguage.choose("de");
   const game: Game = { ...emptyGame, seats: [{ id: "s1", playerName: "Anna" }] };
-  const own: OwnMedia = { takesPart: true, camera: "on" };
+  const own: OwnMedia = { takesPart: true, microphone: "off", camera: "on" };
 
   render(PlayerScreen, { view: viewFor(game, "s1"), ...besidesView, own, camerasHidden: true });
 

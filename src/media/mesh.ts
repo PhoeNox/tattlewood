@@ -5,7 +5,7 @@ import { allowance, type Limit } from "../session/allowance";
 import type { Clock } from "../session/clock";
 import { writable, type Readable } from "../session/readable";
 import { STATUS_LIMIT } from "./calmStatus";
-import type { CameraDevice } from "./captureDevices";
+import type { CameraDevice, Microphone } from "./captureDevices";
 import { openDeviceSwitch, type DeviceState, type SwitchState } from "./deviceSwitch";
 import type { LinkRole, MediaAdapters } from "./mediaLink";
 import type { Presence, PresenceId, Roster } from "./presence";
@@ -16,6 +16,7 @@ import { openSteadyLink, type LinkMedia, type SharedMedia, type SteadyLink } fro
 export interface OwnMedia {
   /** Whoever does not can turn nothing on. */
   readonly takesPart: boolean;
+  readonly microphone: DeviceState;
   readonly camera: DeviceState;
   /** Only while the Camera is on and not hidden. */
   readonly picture?: MediaStream;
@@ -35,7 +36,8 @@ export interface MediaMesh {
    * counts too, because the game connection of a Player may be down at nightfall.
    */
   readonly camerasHidden: Readable<boolean>;
-  /** Asks the browser for the device, or releases it. */
+  /** Asks the browser for the device, or releases it, like turnCamera. */
+  readonly turnMicrophone: (on: boolean) => void;
   readonly turnCamera: (on: boolean) => void;
 }
 
@@ -63,13 +65,15 @@ interface Neighbour {
 export function openMediaMesh(
   self: PresenceId, table: MeshTable, media: MediaAdapters, clock: Clock,
 ): MediaMesh & { readonly close: () => void } {
+  const microphone = openDeviceSwitch(media.devices.openMicrophone);
   const camera = openDeviceSwitch(media.devices.openCamera);
+  let microphoneNow: SwitchState<Microphone> = { deviceState: "off" };
   let cameraNow: SwitchState<CameraDevice> = { deviceState: "off" };
   let isPresent = false;
   let isHidden = false;
   let isShownHidden = false;
-  let lastShared: SharedMedia = { sent: {}, status: { cameraOn: false, camerasHidden: false } };
-  const own = writable<OwnMedia>({ takesPart: isPresent, camera: cameraNow.deviceState });
+  let lastShared = sharedNow();
+  const own = writable(ownNow());
   const others = writable<readonly OtherMedia[]>([]);
   const camerasHidden = writable(isShownHidden);
   const neighbours = new Map<PresenceId, Neighbour>();
@@ -85,7 +89,15 @@ export function openMediaMesh(
     close.forEach(leave);
     open.forEach(({ to, role }) => meet(to, role));
     isPresent = takesPart(self, roster);
-    if (!isPresent) camera.turn(false);
+    if (!isPresent) {
+      microphone.turn(false);
+      camera.turn(false);
+    }
+    update();
+  }
+
+  function followMicrophone(next: SwitchState<Microphone>) {
+    microphoneNow = next;
     update();
   }
 
@@ -107,10 +119,24 @@ export function openMediaMesh(
   }
 
   function sharedNow(): SharedMedia {
+    const sound = microphoneNow.device?.sound;
     const picture = cameraNow.device?.picture;
     return {
-      sent: { picture: isHidden ? undefined : picture },
-      status: { cameraOn: picture !== undefined, camerasHidden: isHidden },
+      sent: { sound, picture: isHidden ? undefined : picture },
+      status: {
+        microphoneOn: sound !== undefined,
+        cameraOn: picture !== undefined,
+        camerasHidden: isHidden,
+      },
+    };
+  }
+
+  function ownNow(): OwnMedia {
+    return {
+      takesPart: isPresent,
+      microphone: microphoneNow.deviceState,
+      camera: cameraNow.deviceState,
+      picture: isHidden ? undefined : cameraNow.device?.picture,
     };
   }
 
@@ -126,11 +152,8 @@ export function openMediaMesh(
       neighbours.forEach(({ link }) => link.share(shared));
     }
     show();
-    own.set({
-      takesPart: isPresent,
-      camera: cameraNow.deviceState,
-      picture: isHidden ? undefined : cameraNow.device?.picture,
-    });
+    const nextOwn = ownNow();
+    own.set(nextOwn);
   }
 
   function meet(presence: Presence, role: LinkRole) {
@@ -162,6 +185,8 @@ export function openMediaMesh(
     const shown = [...neighbours.values()].map(({ presence, media }): OtherMedia => ({
       presence,
       connection: media.connection,
+      sound: media.sound,
+      microphoneOn: media.microphoneOn,
       picture: isHidden ? undefined : media.picture,
     }));
     others.set(shown);
@@ -169,6 +194,7 @@ export function openMediaMesh(
 
   table.onSignal((from, signal) => neighbours.get(from)?.link.receive(signal));
   table.camerasHidden.subscribe(followModerator);
+  microphone.state.subscribe(followMicrophone);
   camera.state.subscribe(followCamera);
   const stopFollowing = table.roster.subscribe(follow);
 
@@ -176,6 +202,9 @@ export function openMediaMesh(
     own,
     others,
     camerasHidden,
+    turnMicrophone: (on) => {
+      if (isPresent) microphone.turn(on);
+    },
     turnCamera: (on) => {
       if (isPresent) camera.turn(on);
     },
@@ -187,7 +216,9 @@ export function openMediaMesh(
 }
 
 function isSameShared(shared: SharedMedia, other: SharedMedia): boolean {
-  return shared.sent.picture === other.sent.picture
+  return shared.sent.sound === other.sent.sound
+    && shared.sent.picture === other.sent.picture
+    && shared.status.microphoneOn === other.status.microphoneOn
     && shared.status.cameraOn === other.status.cameraOn
     && shared.status.camerasHidden === other.status.camerasHidden;
 }

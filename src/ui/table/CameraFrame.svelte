@@ -12,6 +12,8 @@
     label: string;
     /** This person takes part, but has no direct connection with this browser. */
     disconnected: boolean;
+    /** As far as it is known. */
+    microphoneOff: boolean;
     /** Without one the frame is empty. */
     picture?: MediaStream;
     /** As people know themselves from a mirror. */
@@ -20,7 +22,7 @@
     unseen: boolean;
   }
 
-  const { place, label, disconnected, picture, mirrored, unseen }: Props = $props();
+  const { place, label, disconnected, microphoneOff, picture, mirrored, unseen }: Props = $props();
 
   /** Setting the same picture again would load it anew and leave the frame blank meanwhile. */
   function show(video: HTMLVideoElement) {
@@ -47,9 +49,15 @@
     </p>
   {/if}
   {#if disconnected}
-    <svg viewBox="0 0 24 24" role="img">
+    <svg class="disconnected" viewBox="0 0 24 24" role="img">
       <title>{texts.disconnected[currentLanguage.value]}</title>
       <path d="M9 15l-2 2a3.5 3.5 0 0 1-5-5l3-3M15 9l2-2a3.5 3.5 0 0 1 5 5l-3 3M4 4l16 16" />
+    </svg>
+  {/if}
+  {#if microphoneOff}
+    <svg class="microphone-off {place.symbolCorner}" viewBox="0 0 24 24" role="img">
+      <title>{texts.microphoneOff[currentLanguage.value]}</title>
+      <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M4 4l16 16" />
     </svg>
   {/if}
 </div>
@@ -90,11 +98,40 @@
   }
 
   svg {
-    width: 40%;
     fill: none;
-    stroke: var(--soft);
     stroke-width: 2;
     stroke-linecap: round;
+  }
+
+  .disconnected {
+    width: 40%;
+    stroke: var(--soft);
+  }
+
+  /* On a ground of its own, so that it can be told from any picture. */
+  .microphone-off {
+    position: absolute;
+    width: clamp(15px, 20cqi, 24px);
+    padding: 1px;
+    border-radius: 4px;
+    background: var(--panel);
+    stroke: var(--ink);
+  }
+
+  .top {
+    top: 2px;
+  }
+
+  .bottom {
+    bottom: 2px;
+  }
+
+  .left {
+    left: 2px;
+  }
+
+  .right {
+    right: 2px;
   }
 
   @media (prefers-reduced-motion: no-preference) {

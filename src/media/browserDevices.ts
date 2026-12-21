@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { DeviceUnavailable, type CaptureDevices, type DeviceProblem } from "./captureDevices";
+import {
+  DeviceUnavailable, type CaptureDevice, type CaptureDevices, type DeviceProblem,
+} from "./captureDevices";
 
 /** By the name of the error; every other one means that the device does not work. */
 const problems: Record<string, DeviceProblem | undefined> = {
@@ -10,14 +12,13 @@ const problems: Record<string, DeviceProblem | undefined> = {
 };
 
 export const browserDevices: CaptureDevices = {
+  openMicrophone: async () => {
+    const sound = await capture({ audio: true });
+    return { sound, ...deviceOf(sound) };
+  },
   openCamera: async () => {
     const picture = await capture({ video: true });
-    const tracks = picture.getTracks();
-    return {
-      picture,
-      ended: endOf(tracks),
-      release: () => tracks.forEach((track) => track.stop()),
-    };
+    return { picture, ...deviceOf(picture) };
   },
 };
 
@@ -28,6 +29,14 @@ async function capture(constraints: MediaStreamConstraints): Promise<MediaStream
     const name = cause instanceof Error ? cause.name : "";
     throw new DeviceUnavailable(problems[name] ?? "failed", { cause });
   }
+}
+
+function deviceOf(captured: MediaStream): CaptureDevice {
+  const tracks = captured.getTracks();
+  return {
+    ended: endOf(tracks),
+    release: () => tracks.forEach((track) => track.stop()),
+  };
 }
 
 /** A browser does not report the end of a track that was stopped here. */

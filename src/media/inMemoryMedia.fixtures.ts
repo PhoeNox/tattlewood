@@ -4,7 +4,9 @@
 import { get } from "svelte/store";
 import type { TurnRelay } from "../connection/turnRelay";
 import { writable, type Writable } from "../session/readable";
-import { DeviceUnavailable, type CameraDevice, type DeviceProblem } from "./captureDevices";
+import {
+  DeviceUnavailable, type CameraDevice, type CaptureDevice, type DeviceProblem, type Microphone,
+} from "./captureDevices";
 import type {
   LinkState, MediaAdapters, MediaStatus, SentMedia, SignalPath,
 } from "./mediaLink";
@@ -18,13 +20,16 @@ export interface InMemoryMedia extends MediaAdapters {
   readonly turnRelays: readonly (TurnRelay | undefined)[];
   /** From now on no Camera can be opened, until it is called with undefined. */
   readonly failCameras: (reason: DeviceProblem | undefined) => void;
+  readonly failMicrophones: (reason: DeviceProblem | undefined) => void;
   /** Every one opened so far, by whomever. */
-  readonly cameras: readonly InMemoryCamera[];
+  readonly cameras: readonly (CameraDevice & InMemoryDevice)[];
+  readonly microphones: readonly (Microphone & InMemoryDevice)[];
   /** What now arrives over all links, whether or not it is shown. */
   readonly picturesReceived: () => MediaStream[];
+  readonly voicesReceived: () => MediaStream[];
 }
 
-export interface InMemoryCamera extends CameraDevice {
+export interface InMemoryDevice extends CaptureDevice {
   readonly isReleased: boolean;
   readonly unplug: () => void;
 }
@@ -36,12 +41,12 @@ interface End {
   partner?: End;
 }
 
-function inMemoryCamera(number: number): InMemoryCamera {
+function inMemoryDevice<Media>(media: Media): Media & InMemoryDevice {
   let isReleased = false;
   let unplug = () => {};
   const ended = new Promise<void>((resolve) => (unplug = resolve));
   return {
-    picture: { id: `picture ${number}` } as MediaStream,
+    ...media,
     ended,
     release: () => (isReleased = true),
     get isReleased() {
@@ -51,23 +56,37 @@ function inMemoryCamera(number: number): InMemoryCamera {
   };
 }
 
-/** As in a browser, an open link always has a picture, which shows nothing until one is sent. */
+function openedOrRefused<Device>(
+  device: Device, opened: Device[], problem?: DeviceProblem,
+): Promise<Device> {
+  if (problem !== undefined) {
+    const refusal = new DeviceUnavailable(problem);
+    return Promise.reject(refusal);
+  }
+  opened.push(device);
+  return Promise.resolve(device);
+}
+
+/** As in a browser, an open link always has a picture and a sound, empty until one is sent. */
 const blank = { id: "blank" } as MediaStream;
+export const silence = { id: "silence" } as MediaStream;
 
 /** Links that find each other through their signals, like those of a browser. */
 export function inMemoryMedia(): InMemoryMedia {
   const ends: End[] = [];
   const turnRelays: (TurnRelay | undefined)[] = [];
-  const cameras: InMemoryCamera[] = [];
+  const cameras: (CameraDevice & InMemoryDevice)[] = [];
+  const microphones: (Microphone & InMemoryDevice)[] = [];
   let isBlocked = false;
   let cameraProblem: DeviceProblem | undefined;
+  let microphoneProblem: DeviceProblem | undefined;
 
   function open(end: End, partner: End) {
     if (isBlocked) return;
     end.partner = partner;
     partner.partner = end;
-    end.received.set({ picture: blank });
-    partner.received.set({ picture: blank });
+    end.received.set({ sound: silence, picture: blank });
+    partner.received.set({ sound: silence, picture: blank });
     end.state.set("connected");
     partner.state.set("connected");
   }
@@ -97,13 +116,15 @@ export function inMemoryMedia(): InMemoryMedia {
   }
 
   function openCamera() {
-    if (cameraProblem !== undefined) {
-      const refusal = new DeviceUnavailable(cameraProblem);
-      return Promise.reject(refusal);
-    }
-    const camera = inMemoryCamera(cameras.length + 1);
-    cameras.push(camera);
-    return Promise.resolve(camera);
+    const picture = { id: `picture ${cameras.length + 1}` } as MediaStream;
+    const camera = inMemoryDevice({ picture });
+    return openedOrRefused(camera, cameras, cameraProblem);
+  }
+
+  function openMicrophone() {
+    const sound = { id: `voice ${microphones.length + 1}` } as MediaStream;
+    const microphone = inMemoryDevice({ sound });
+    return openedOrRefused(microphone, microphones, microphoneProblem);
   }
 
   return {
@@ -119,13 +140,14 @@ export function inMemoryMedia(): InMemoryMedia {
       return {
         state: end.state,
         received: end.received,
-        send: ({ picture = blank }) => end.partner?.received.set({ picture }),
+        send: ({ sound = silence, picture = blank }) =>
+          end.partner?.received.set({ sound, picture }),
         tell: (status) => end.partner?.hear(status),
         onStatus: (listener) => (end.hear = listener),
         close: () => fail(end),
       };
     },
-    devices: { openCamera },
+    devices: { openMicrophone, openCamera },
     block: (blocked) => {
       isBlocked = blocked;
     },
@@ -134,9 +156,16 @@ export function inMemoryMedia(): InMemoryMedia {
     failCameras: (reason) => {
       cameraProblem = reason;
     },
+    failMicrophones: (reason) => {
+      microphoneProblem = reason;
+    },
     cameras,
+    microphones,
     picturesReceived: () => ends
       .flatMap(({ received }) => get(received).picture ?? [])
       .filter((picture) => picture !== blank),
+    voicesReceived: () => ends
+      .flatMap(({ received }) => get(received).sound ?? [])
+      .filter((sound) => sound !== silence),
   };
 }

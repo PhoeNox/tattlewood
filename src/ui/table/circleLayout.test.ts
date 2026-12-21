@@ -127,6 +127,18 @@ test.each(everySeatCount)("with %i Seats captions and discs stay on the table an
   });
 });
 
+test.each(everySeatCount)("with %i Seats the raised hand and the vote sign leave the corner for a symbol free", (seatCount) => {
+  tableOf(seatCount).forEach(({ left, top, camera, space }) => {
+    const frame = frameOf(camera);
+    const [block, inline] = camera.symbolCorner.split(" ") as ["top" | "bottom", "left" | "right"];
+    const corner = { x: frame[inline], y: frame[block] };
+    [space.handAt, space.voteAt].forEach((sign) => {
+      const toSign = Math.hypot(left + sign.x - corner.x, top + sign.y - corner.y);
+      expect(toSign).toBeGreaterThan(camera.width / 2);
+    });
+  });
+});
+
 test.each([
   { tableWidth: 1064, smallest: 115 },
   { tableWidth: 704, smallest: 75 },

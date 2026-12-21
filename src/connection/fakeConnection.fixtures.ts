@@ -37,15 +37,30 @@ class FakeChannel extends EventTarget {
   }
 }
 
+/** As Chromium describes it. */
+const offeredCodec = ["a=rtpmap:111 opus/48000/2", "a=fmtp:111 minptime=10;useinbandfec=1"];
+
+/** Whatever else was changed on the way makes a description unusable. */
+function isBy({ sdp }: FakeConnection, description: RTCSessionDescriptionInit): boolean {
+  const withoutParameters = (text?: string) => text?.replace(/^a=fmtp:.*$/m, "");
+  return withoutParameters(sdp) === withoutParameters(description.sdp);
+}
+
 /** Sends and receives one kind of media, as far as both sides have agreed on it. */
 class FakeTransceiver {
   direction: RTCRtpTransceiverDirection;
+  private parameters = { encodings: [{}] } as unknown as RTCRtpSendParameters;
   partner?: FakeTransceiver;
   readonly receiver: { readonly track: { readonly kind: string } };
   readonly sender = {
     track: null as MediaStreamTrack | null,
     replaceTrack: (track: MediaStreamTrack | null) => {
       this.sender.track = track;
+      return Promise.resolve();
+    },
+    getParameters: () => this.parameters,
+    setParameters: (parameters: RTCRtpSendParameters) => {
+      this.parameters = parameters;
       return Promise.resolve();
     },
   };
@@ -79,7 +94,7 @@ export class FakeConnection extends EventTarget {
     this.all = all;
     this.options = options;
     this.turnRelay = turnRelay;
-    this.sdp = `sdp of connection ${all.length}`;
+    this.sdp = [`sdp of connection ${all.length}`, ...offeredCodec, ""].join("\r\n");
   }
 
   createDataChannel() {
@@ -117,7 +132,7 @@ export class FakeConnection extends EventTarget {
   }
 
   setRemoteDescription(description: RTCSessionDescriptionInit) {
-    const peer = this.all.find((other) => other.sdp === description.sdp);
+    const peer = this.all.find((other) => isBy(other, description));
     if (peer === undefined || this.remoteDescription !== null) {
       return Promise.reject(new Error("unusable description"));
     }
@@ -125,7 +140,7 @@ export class FakeConnection extends EventTarget {
     if (description.type === "offer") {
       this.takeOverTransceivers(peer);
     }
-    const answersThis = peer.remoteDescription?.sdp === this.sdp;
+    const answersThis = peer.remoteDescription !== null && isBy(this, peer.remoteDescription);
     if (description.type === "answer" && answersThis && !this.options.blocked) {
       this.connectTo(peer);
     }

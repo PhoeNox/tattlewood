@@ -11,28 +11,36 @@ function browserAnswering(getUserMedia: () => Promise<unknown>) {
   return asked;
 }
 
-test("a Camera is opened without the microphone, and its device is released", async () => {
-  const track = Object.assign(new EventTarget(), { stop: vi.fn() });
-  const picture = { getTracks: () => [track] };
-  const asked = browserAnswering(() => Promise.resolve(picture));
+const { openCamera, openMicrophone } = browserDevices;
 
-  const camera = await browserDevices.openCamera();
-  expect(asked.mock.calls).toEqual([[{ video: true }]]);
-  expect(camera.picture).toBe(picture);
+test.each([
+  { device: "Camera", open: openCamera, asksFor: { video: true }, as: "picture" },
+  { device: "microphone", open: openMicrophone, asksFor: { audio: true }, as: "sound" },
+])("a $device is opened alone, and its device is released", async ({ open, asksFor, as }) => {
+  const track = Object.assign(new EventTarget(), { stop: vi.fn() });
+  const captured = { getTracks: () => [track] };
+  const asked = browserAnswering(() => Promise.resolve(captured));
+
+  const device = await open();
+  expect(asked.mock.calls).toEqual([[asksFor]]);
+  expect(device).toHaveProperty(as, captured);
   expect(track.stop).not.toHaveBeenCalled();
 
-  camera.release();
+  device.release();
   expect(track.stop).toHaveBeenCalledOnce();
 });
 
-test("a Camera tells when its device stops by itself", async () => {
+test.each([
+  { device: "Camera", open: openCamera },
+  { device: "microphone", open: openMicrophone },
+])("a $device tells when it stops by itself", async ({ open }) => {
   const track = new EventTarget();
   browserAnswering(() => Promise.resolve({ getTracks: () => [track] }));
-  const camera = await browserDevices.openCamera();
+  const device = await open();
 
   track.dispatchEvent(new Event("ended"));
 
-  await expect(camera.ended).resolves.toBeUndefined();
+  await expect(device.ended).resolves.toBeUndefined();
 });
 
 test.each([
@@ -42,7 +50,7 @@ test.each([
 ])("$error of the browser means that the device is $reason", async ({ error, reason }) => {
   browserAnswering(() => Promise.reject(new DOMException("no", error)));
 
-  const opening = browserDevices.openCamera();
+  const opening = openCamera();
 
   await expect(opening).rejects.toBeInstanceOf(DeviceUnavailable);
   await expect(opening).rejects.toMatchObject({ reason });
@@ -51,5 +59,5 @@ test.each([
 test("a browser that offers no devices, as on a page without encryption, has failed", async () => {
   vi.stubGlobal("navigator", {});
 
-  await expect(browserDevices.openCamera()).rejects.toMatchObject({ reason: "failed" });
+  await expect(openCamera()).rejects.toMatchObject({ reason: "failed" });
 });

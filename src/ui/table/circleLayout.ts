@@ -73,7 +73,11 @@ export interface CameraPlace {
   readonly left: number;
   readonly top: number;
   readonly width: number;
+  /** Away from the disc, whose raised hand and vote sign take the corners next to it. */
+  readonly symbolCorner: SymbolCorner;
 }
+
+export type SymbolCorner = "top left" | "bottom left" | "bottom right";
 
 /** From the centre of a disc. */
 export interface Offset {
@@ -129,7 +133,9 @@ export interface SeatPlace {
 }
 
 /** The Moderator's frame, in the top left corner of the table so that it is told apart from the Players'. */
-export const moderatorCamera: CameraPlace = { left: tableMargin, top: tableMargin, width: cameraWidth };
+export const moderatorCamera: CameraPlace = {
+  left: tableMargin, top: tableMargin, width: cameraWidth, symbolCorner: "bottom left",
+};
 
 /** Seats are counted from 0, clockwise from the top. */
 export function seatPlace(index: number, seatCount: number): SeatPlace {
@@ -184,6 +190,10 @@ function capacity(edge: Edge): number {
   return 1 + Math.floor((to - from) / spacings[edge].least);
 }
 
+const symbolCorners: Record<Edge, SymbolCorner> = {
+  top: "top left", right: "bottom right", bottom: "bottom left", left: "bottom left",
+};
+
 const edges: readonly Edge[] = ["top", "right", "bottom", "left"];
 
 /** Few Seats go to the top and the bottom, many fill every edge in proportion to what it holds. */
@@ -227,7 +237,12 @@ function slotsClockwise(seatCount: number): Slot[] {
 }
 
 function placeAt({ edge, x, y, spacing }: Slot): SeatPlace {
-  const camera = { left: x - cameraWidth / 2, top: y - cameraHeight / 2, width: cameraWidth };
+  const camera = {
+    left: x - cameraWidth / 2,
+    top: y - cameraHeight / 2,
+    width: cameraWidth,
+    symbolCorner: symbolCorners[edge],
+  };
   const left = edge === "top" || edge === "bottom"
     ? x
     : edge === "right" ? x - cameraWidth / 2 - cameraGap - labelReach : x + cameraWidth / 2 + cameraGap + labelReach;

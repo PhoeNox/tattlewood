@@ -19,8 +19,16 @@ class FakeStream {
     this.tracks = tracks;
   }
 
-  getVideoTracks() {
+  getTracks() {
     return this.tracks;
+  }
+
+  getAudioTracks() {
+    return this.tracks.filter(({ kind }) => kind === "audio");
+  }
+
+  getVideoTracks() {
+    return this.tracks.filter(({ kind }) => kind === "video");
   }
 }
 
@@ -28,9 +36,9 @@ beforeEach(() => {
   vi.stubGlobal("MediaStream", FakeStream);
 });
 
-function pictureOf(name: string) {
-  const track = { id: name, kind: "video" } as MediaStreamTrack;
-  return { track, picture: new MediaStream([track]) };
+function captured(kind: "audio" | "video", name: string) {
+  const track = { id: name, kind } as MediaStreamTrack;
+  return { track, stream: new MediaStream([track]) };
 }
 
 function connectPair(create: CreateConnection) {
@@ -63,25 +71,58 @@ test("two browsers connect through their signals, with the TURN relay of the Mod
   expect(turnRelays).toEqual([turnRelay, turnRelay]);
 });
 
-test("both sides swap their picture on the open connection, however it was opened", async () => {
+test("both sides swap their picture and their sound on the open connection, however it was opened", async () => {
   const connections = fakeConnections();
   const { links } = connectPair(connections.create);
   await delivered();
   const [offering, answering] = connections.all;
-  const pictures = [pictureOf("offering"), pictureOf("answering")];
-  expect(links.map((link) => get(link.received).picture?.getVideoTracks()))
-    .toEqual(connections.all.map(({ transceivers }) => [transceivers[1].receiver.track]));
+  const pictures = [captured("video", "offering"), captured("video", "answering")];
+  const sounds = [captured("audio", "offering"), captured("audio", "answering")];
+  const received = links.map((link) => {
+    const { sound, picture } = get(link.received);
+    return [sound?.getTracks(), picture?.getTracks()];
+  });
+  expect(received).toEqual(connections.all.map(({ transceivers }) =>
+    transceivers.map(({ receiver }) => [receiver.track])));
 
-  links.forEach((link, index) => link.send({ picture: pictures[index].picture }));
+  links.forEach((link, index) =>
+    link.send({ sound: sounds[index].stream, picture: pictures[index].stream }));
   await delivered();
-  expect(offering.arriving("video")).toBe(pictures[1].track);
-  expect(answering.arriving("video")).toBe(pictures[0].track);
+  expect([offering.arriving("audio"), offering.arriving("video")])
+    .toEqual([sounds[1].track, pictures[1].track]);
+  expect([answering.arriving("audio"), answering.arriving("video")])
+    .toEqual([sounds[0].track, pictures[0].track]);
 
-  links[0].send({});
+  links[0].send({ sound: sounds[0].stream });
+  links[1].send({ picture: pictures[1].stream });
   await delivered();
-  expect(offering.arriving("video")).toBe(pictures[1].track);
-  expect(answering.arriving("video")).toBeNull();
+  expect([offering.arriving("audio"), offering.arriving("video")]).toEqual([null, pictures[1].track]);
+  expect([answering.arriving("audio"), answering.arriving("video")]).toEqual([sounds[0].track, null]);
   expect(connections.all).toHaveLength(2);
+});
+
+test("both sides ask the other one for voices without packets during silence", async () => {
+  const connections = fakeConnections();
+  connectPair(connections.create);
+  await delivered();
+
+  const parameters = connections.all.map(({ remoteDescription }) =>
+    /^a=fmtp:.*$/m.exec(remoteDescription?.sdp ?? "")?.[0]);
+
+  const withSilenceSuppression = "a=fmtp:111 minptime=10;useinbandfec=1;usedtx=1";
+  expect(parameters).toEqual([withSilenceSuppression, withSilenceSuppression]);
+});
+
+test("the voice goes before the picture at both sides", async () => {
+  const connections = fakeConnections();
+  connectPair(connections.create);
+  await delivered();
+
+  const priorities = connections.all.map(({ transceivers }) =>
+    transceivers.map(({ sender }) => sender.getParameters().encodings));
+
+  const voiceFirst = [[{ priority: "high", networkPriority: "high" }], [{}]];
+  expect(priorities).toEqual([voiceFirst, voiceFirst]);
 });
 
 test("a way for sound in both directions is agreed on from the start", async () => {
@@ -103,24 +144,32 @@ test("each side hears the status of the other one and ignores what it cannot rea
   links[1].onStatus(heard);
   await delivered();
 
-  links[0].tell({ cameraOn: true, camerasHidden: false });
-  const garbled = ["garbage", "null", "{}", '{"cameraOn":"yes","camerasHidden":false}', '{"cameraOn":true}'];
+  const status = { microphoneOn: true, cameraOn: true, camerasHidden: false };
+  const later = { microphoneOn: false, cameraOn: false, camerasHidden: true };
+  links[0].tell(status);
+  const garbled = [
+    "garbage", "null", "{}",
+    '{"microphoneOn":true,"cameraOn":"yes","camerasHidden":false}',
+    '{"microphoneOn":true,"cameraOn":true}',
+    '{"cameraOn":true,"camerasHidden":false}',
+  ];
   for (const garbage of garbled) {
     connections.all[0].channel.send(`.${garbage}`);
   }
-  links[0].tell({ cameraOn: false, camerasHidden: true });
+  links[0].tell(later);
   await delivered();
 
-  expect(heard.mock.calls).toEqual([
-    [{ cameraOn: true, camerasHidden: false }],
-    [{ cameraOn: false, camerasHidden: true }],
-  ]);
+  expect(heard.mock.calls).toEqual([[status], [later]]);
   expect(states()).toEqual(["connected", "connected"]);
 });
 
-test("an offer without a way for pictures ends only the attempt", async () => {
+test.each([
+  { offered: "audio", missing: "pictures" },
+  { offered: "video", missing: "sound" },
+])("an offer without a way for $missing ends only the attempt", async ({ offered }) => {
   const connections = fakeConnections();
   const offer = connections.create() as unknown as FakeConnection;
+  offer.addTransceiver(offered);
   const signals = inbox();
   const link = connectOver(connections.create)("answering", {
     send: () => {}, onSignal: signals.listen,

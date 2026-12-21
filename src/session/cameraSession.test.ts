@@ -76,7 +76,7 @@ test("a Camera that is turned off is released and sent to nobody", async () => {
   await turnCamera(anna, false);
 
   expect(media.cameras.map(({ isReleased }) => isReleased)).toEqual([true, false]);
-  expect(get(anna.mesh.own)).toEqual({ takesPart: true, camera: "off" });
+  expect(get(anna.mesh.own)).toEqual({ takesPart: true, microphone: "off", camera: "off" });
   expect(camerasSeenBy(moderator, moderator)).toEqual({ Ben: ownPicture(ben) });
   expect(camerasSeenBy(ben, moderator)).toEqual({});
   expect(media.picturesReceived()).toEqual([ownPicture(ben), ownPicture(ben)]);
@@ -113,7 +113,7 @@ test.each(["refused", "missing", "failed"] as const)(
     media.failCameras(reason);
 
     await turnCamera(anna, true);
-    expect(get(anna.mesh.own)).toEqual({ takesPart: true, camera: reason });
+    expect(get(anna.mesh.own)).toEqual({ takesPart: true, microphone: "off", camera: reason });
     expect(camerasSeenBy(moderator, moderator)).toEqual({});
 
     await turnCamera(anna, false);
@@ -132,7 +132,7 @@ test("a Camera whose device ends by itself has failed and is seen by nobody", as
   media.cameras[0].unplug();
   await everythingDelivered();
 
-  expect(get(anna.mesh.own)).toEqual({ takesPart: true, camera: "failed" });
+  expect(get(anna.mesh.own)).toEqual({ takesPart: true, microphone: "off", camera: "failed" });
   expect(camerasSeenBy(moderator, moderator)).toEqual({});
 });
 
@@ -184,7 +184,7 @@ async function tellingAnything() {
   const shown: boolean[] = [];
   moderator.mesh.others.subscribe(([{ picture }]) => shown.push(picture !== undefined));
   const tell = (cameraOn: boolean, camerasHidden = false) =>
-    links.forEach((link) => link.tell({ cameraOn, camerasHidden }));
+    links.forEach((link) => link.tell({ microphoneOn: false, cameraOn, camerasHidden }));
   return { ...table, shown, tell };
 }
 

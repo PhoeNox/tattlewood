@@ -13,9 +13,10 @@ import type {
   ConnectMedia, LinkState, MediaAdapters, MediaLink, MediaStatus, SentMedia, SignalPath,
 } from "./mediaLink";
 
-/** An open connection that carries the status as texts, and pictures both ways. */
+/** An open connection that carries the status as texts, and sound and pictures both ways. */
 interface MediaConnection {
   readonly link: PeerLink;
+  readonly sounds: RTCRtpTransceiver;
   readonly pictures: RTCRtpTransceiver;
 }
 
@@ -70,8 +71,8 @@ const offer: OpenConnection = async (createConnection, signals, aborted, turnRel
     createConnection, turnRelay, { aborted, longestText: LONGEST_MESSAGE, negotiate: offerMedia },
   );
   signals.onSignal((answer) => void accept(answer));
-  signals.send(offer);
-  return { link: await opened, pictures: wayForPictures(connection) };
+  signals.send(suppressingSilence(offer));
+  return { link: await opened, ...waysThrough(connection) };
 };
 
 const answer: OpenConnection = async (createConnection, signals, aborted, turnRelay) => {
@@ -80,9 +81,19 @@ const answer: OpenConnection = async (createConnection, signals, aborted, turnRe
     offer, createConnection, turnRelay,
     { aborted, longestText: LONGEST_MESSAGE, negotiate: acceptMedia },
   );
-  signals.send(answer);
-  return { link: await opened, pictures: wayForPictures(connection) };
+  signals.send(suppressingSilence(answer));
+  return { link: await opened, ...waysThrough(connection) };
 };
+
+/**
+ * Asks the other side to send almost nothing while it is silent (DTX). Browsers have no other way to
+ * ask for it than the parameters of Opus in the description that the other side gets.
+ */
+function suppressingSilence(description: string): string {
+  const opus = /^a=rtpmap:(\d+) opus\//im.exec(description)?.[1];
+  const parameters = new RegExp(`^a=fmtp:${opus} .*$`, "m");
+  return description.replace(parameters, "$&;usedtx=1");
+}
 
 /**
  * Sound and pictures are agreed on once, before there are any, so that turning a device on or off
@@ -95,14 +106,30 @@ function offerMedia(connection: RTCPeerConnection) {
 
 function acceptMedia(connection: RTCPeerConnection) {
   connection.getTransceivers().forEach((transceiver) => (transceiver.direction = "sendrecv"));
-  wayForPictures(connection);
+  waysThrough(connection);
 }
 
-function wayForPictures(connection: RTCPeerConnection): RTCRtpTransceiver {
-  const pictures = connection.getTransceivers()
-    .find(({ receiver }) => receiver.track.kind === "video");
-  if (pictures === undefined) throw new Error("The other side offers no way for pictures");
-  return pictures;
+function waysThrough(connection: RTCPeerConnection): Pick<MediaConnection, "sounds" | "pictures"> {
+  return { sounds: wayFor("audio", connection), pictures: wayFor("video", connection) };
+}
+
+function wayFor(kind: "audio" | "video", connection: RTCPeerConnection): RTCRtpTransceiver {
+  const way = connection.getTransceivers().find(({ receiver }) => receiver.track.kind === kind);
+  if (way === undefined) throw new Error(`The other side offers no way for ${kind}`);
+  return way;
+}
+
+/**
+ * When the connection is too slow for both, the voice goes before the picture. A browser that
+ * refuses this still sends both.
+ */
+async function preferSound({ sender }: RTCRtpTransceiver) {
+  const parameters = sender.getParameters();
+  parameters.encodings.forEach((encoding) => {
+    encoding.priority = "high";
+    encoding.networkPriority = "high";
+  });
+  await sender.setParameters(parameters).catch(() => {});
 }
 
 function linkOver(opened: Promise<MediaConnection>, closing: AbortController): MediaLink {
@@ -114,10 +141,12 @@ function linkOver(opened: Promise<MediaConnection>, closing: AbortController): M
   async function follow() {
     try {
       open = await opened;
-      const { link, pictures } = open;
+      const { link, sounds, pictures } = open;
       link.onMessage(hearText);
+      void preferSound(sounds);
+      const sound = new MediaStream([sounds.receiver.track]);
       const picture = new MediaStream([pictures.receiver.track]);
-      received.set({ picture });
+      received.set({ sound, picture });
       state.set("connected");
       await link.closed;
       state.set("failed");
@@ -136,10 +165,12 @@ function linkOver(opened: Promise<MediaConnection>, closing: AbortController): M
     closing.abort();
   }
 
-  /** A connection that cannot take the picture gives way to a new one. */
-  function send({ picture }: SentMedia) {
-    const track = picture?.getVideoTracks()[0] ?? null;
-    open?.pictures.sender.replaceTrack(track).catch(close);
+  /** A connection that cannot take the sound or the picture gives way to a new one. */
+  function send({ sound, picture }: SentMedia) {
+    const soundTrack = sound?.getAudioTracks()[0] ?? null;
+    const pictureTrack = picture?.getVideoTracks()[0] ?? null;
+    open?.sounds.sender.replaceTrack(soundTrack).catch(close);
+    open?.pictures.sender.replaceTrack(pictureTrack).catch(close);
   }
 
   void follow();
@@ -161,8 +192,10 @@ function writeStatus(status: MediaStatus): string {
 function readStatus(text: string): MediaStatus | undefined {
   const status = parseJson(text);
   if (!isRecord(status)) return undefined;
-  const { cameraOn, camerasHidden } = status;
-  return typeof cameraOn === "boolean" && typeof camerasHidden === "boolean"
-    ? { cameraOn, camerasHidden }
+  const { microphoneOn, cameraOn, camerasHidden } = status;
+  return typeof microphoneOn === "boolean"
+    && typeof cameraOn === "boolean"
+    && typeof camerasHidden === "boolean"
+    ? { microphoneOn, cameraOn, camerasHidden }
     : undefined;
 }

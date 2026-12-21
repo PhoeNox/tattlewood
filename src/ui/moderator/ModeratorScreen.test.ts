@@ -186,7 +186,7 @@ test("the Moderator sees at the frame of a Player that the direct connection bro
   playerOf(room.join(), "Anna", emptyPlayerStorage(), fakeClock(), media);
   await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
   const frame = within(screen.getByRole("group", { name: "Camera of Anna" }));
-  await vi.waitFor(() => expect(frame.queryByRole("img")).toBeNull());
+  await vi.waitFor(() => expect(frame.queryByRole("img", { name: "Not connected" })).toBeNull());
 
   media.breakLinks();
 
@@ -209,4 +209,61 @@ test("the Moderator turns their Camera on and off, also while choosing a game", 
 
   expect(frame.querySelector("video")).toBeNull();
   expect(media.cameras[0].isReleased).toBe(true);
+});
+
+test("the Moderator hears the Players and turns their microphone on and off, also while choosing a game", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  const media = inMemoryMedia();
+  renderModerator(room.host(), emptyGameStorage(), media);
+  const anna = playerOf(room.join(), "Anna", emptyPlayerStorage(), fakeClock(), media);
+  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
+  await vi.waitFor(() => expect(get(anna.mesh.own).takesPart).toBe(true));
+  anna.mesh.turnMicrophone(true);
+  const voice = await vi.waitFor(() => {
+    const audio = document.querySelector("audio")!;
+    expect(audio.srcObject).toBe(media.microphones[0].sound);
+    return audio;
+  });
+  const played = vi.spyOn(HTMLMediaElement.prototype, "play");
+
+  await user.click(screen.getByRole("button", { name: "Choose a game" }));
+  await user.click(screen.getByRole("button", { name: "Turn microphone on" }));
+
+  expect(document.querySelector("audio")).toBe(voice);
+  expect(voice.srcObject).toBe(media.microphones[0].sound);
+  expect(played).not.toHaveBeenCalled();
+  await vi.waitFor(() =>
+    expect(get(anna.mesh.others)[0].sound).toBe(media.microphones[1].sound));
+
+  await user.click(screen.getByRole("button", { name: "Turn microphone off" }));
+  expect(media.microphones[1].isReleased).toBe(true);
+});
+
+test("each of several quick clicks on a button for a device counts", async () => {
+  const media = inMemoryMedia();
+  renderModerator(inMemoryRoom().host(), emptyGameStorage(), media);
+  const microphone = screen.getByRole("button", { name: "Turn microphone on" });
+
+  await userEvent.dblClick(microphone);
+  expect(microphone).toHaveAccessibleName("Turn microphone on");
+
+  await userEvent.tripleClick(microphone);
+  expect(microphone).toHaveAccessibleName("Turn microphone off");
+  await vi.waitFor(() => expect(microphone).not.toHaveClass("starting"));
+});
+
+test("the Moderator is offered to turn on the sound that the browser has blocked", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  const media = inMemoryMedia();
+  const blocked = new DOMException("no", "NotAllowedError");
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValueOnce(blocked);
+  renderModerator(room.host(), emptyGameStorage(), media);
+  playerOf(room.join(), "Anna", emptyPlayerStorage(), fakeClock(), media);
+  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
+
+  await user.click(await screen.findByRole("button", { name: "Turn sound on" }));
+
+  expect(screen.queryByRole("button", { name: "Turn sound on" })).toBeNull();
 });

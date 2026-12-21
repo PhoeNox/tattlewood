@@ -19,6 +19,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import PlayerScreen from "../player/PlayerScreen.svelte";
   import MediaControls from "../table/MediaControls.svelte";
+  import TableSound from "../table/TableSound.svelte";
   import TopBar from "../TopBar.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
   import JoinForm from "./JoinForm.svelte";
@@ -36,7 +37,9 @@
   let playerState = $state<PlayerState>("connecting");
   let view = $state.raw<PlayerView>();
   let notes = $state.raw<PrivateNotes>(noNotes);
-  let own = $state.raw<OwnMedia>({ takesPart: false, camera: "off" });
+  let own = $state.raw<OwnMedia>({
+    takesPart: false, microphone: "off", camera: "off",
+  });
   let others = $state.raw<readonly OtherMedia[]>([]);
   let camerasHidden = $state(false);
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
@@ -82,7 +85,13 @@
 
 <TopBar>
   {#if seenTable !== undefined}
-    <MediaControls {own} onturncamera={(on: boolean) => session?.mesh.turnCamera(on)} />
+    <MediaControls
+      {own}
+      onturnmicrophone={(on: boolean) => session?.mesh.turnMicrophone(on)}
+      onturncamera={(on: boolean) => session?.mesh.turnCamera(on)}
+    >
+      <TableSound {others} />
+    </MediaControls>
   {/if}
 </TopBar>
 {#if seenTable !== undefined}

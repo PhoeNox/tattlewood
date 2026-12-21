@@ -37,11 +37,13 @@
   function mediaAt(seat?: SeatId) {
     if (seat === ownSeat) {
       const unseen = own.camera === "on" && camerasHidden;
-      return { picture: own.picture, mirrored: true, disconnected: false, unseen };
+      const microphoneOff = own.takesPart && own.microphone !== "on";
+      return { picture: own.picture, mirrored: true, disconnected: false, microphoneOff, unseen };
     }
     const other = others.find(({ presence }) => presence.seat === seat);
     const disconnected = other !== undefined && other.connection !== "connected";
-    return { picture: other?.picture, mirrored: false, disconnected, unseen: false };
+    const microphoneOff = other?.microphoneOn === false;
+    return { picture: other?.picture, mirrored: false, disconnected, microphoneOff, unseen: false };
   }
 </script>
 
