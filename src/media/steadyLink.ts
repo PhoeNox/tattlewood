@@ -4,21 +4,42 @@
 import { isRecord, parseJson } from "../json";
 import type { Clock } from "../session/clock";
 import { writable, type Readable } from "../session/readable";
-import type { LinkRole, LinkState, MediaLink, SignalPath } from "./mediaLink";
+import { calmStatus, type CalmStatus } from "./calmStatus";
+import type {
+  LinkRole, LinkState, MediaLink, MediaStatus, SentMedia, SignalPath,
+} from "./mediaLink";
+
+/** What this page has of the other side. */
+export interface LinkMedia {
+  readonly connection: LinkState;
+  /** Only while the other side is connected and has its Camera on. */
+  readonly picture?: MediaStream;
+}
+
+/** What this page gives to the other side. */
+export interface SharedMedia {
+  readonly sent: SentMedia;
+  readonly status: MediaStatus;
+}
 
 /** Stays connected with one other Presence by a new attempt after each failed one. */
 export interface SteadyLink {
-  readonly state: Readable<LinkState>;
+  readonly media: Readable<LinkMedia>;
+  /** Holds for every later attempt as well. */
+  readonly share: (media: SharedMedia) => void;
   readonly receive: (text: string) => void;
   readonly close: () => void;
 }
 
 export interface SteadyLinkOptions {
   readonly role: LinkRole;
+  readonly shared: SharedMedia;
   readonly send: (text: string) => void;
   readonly connect: (signals: SignalPath) => MediaLink;
   /** Asked before each attempt that the other side starts; a refused one is ignored. */
   readonly mayAnswer: () => boolean;
+  /** Asked before each change of the other side's status; a refused one has to wait. */
+  readonly mayChangeStatus: () => boolean;
   /** Always greater than before, even for a Presence that was gone in between. */
   readonly nextAttempt: () => number;
   readonly clock: Clock;
@@ -34,6 +55,10 @@ interface Attempt {
   readonly number: number;
   deliver: (signal: string) => void;
   link?: MediaLink;
+  connection: LinkState;
+  received: SentMedia;
+  status?: MediaStatus;
+  calm?: CalmStatus;
 }
 
 export const ATTEMPT_LIMIT_MS = 20_000;
@@ -41,41 +66,74 @@ export const RETRY_PAUSE_MS = 10_000;
 
 /** The offering side starts each attempt, and the answering side follows with the next offer. */
 export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
-  const { role, send, connect, mayAnswer, nextAttempt, clock } = options;
-  const state = writable<LinkState>("connecting");
+  const { role, send, connect, mayAnswer, mayChangeStatus, nextAttempt, clock } = options;
+  const media = writable<LinkMedia>({ connection: "connecting" });
+  let { shared } = options;
   let current: Attempt | undefined;
   let lastNumber = 0;
   let cancelTimer = () => {};
 
   function start(number: number) {
     end();
-    const attempt: Attempt = { number, deliver: () => {} };
+    const attempt: Attempt = {
+      number, deliver: () => {}, connection: "connecting", received: {},
+    };
     current = attempt;
     lastNumber = number;
-    state.set("connecting");
+    show(attempt);
     cancelTimer = clock.after(ATTEMPT_LIMIT_MS, fail);
-    attempt.link = connect({
+    const link = connect({
       send: (signal) => {
         if (attempt === current) send(writeAttemptSignal({ attempt: number, signal }));
       },
       onSignal: (listener) => (attempt.deliver = listener),
     });
-    attempt.link.state.subscribe((linkState) => follow(attempt, linkState));
+    attempt.link = link;
+    link.received.subscribe((received) => {
+      attempt.received = received;
+      show(attempt);
+    });
+    attempt.calm = calmStatus(clock, mayChangeStatus, (status) => {
+      attempt.status = status;
+      show(attempt);
+    });
+    link.onStatus(attempt.calm.hear);
+    link.state.subscribe((linkState) => follow(attempt, linkState));
   }
 
   function follow(attempt: Attempt, linkState: LinkState) {
     if (attempt !== current) return;
+    attempt.connection = linkState;
     if (linkState === "connected") {
       cancelTimer();
-      state.set("connected");
+      give(attempt);
+      show(attempt);
     } else if (linkState === "failed") {
       fail();
     }
   }
 
+  function give({ link, connection }: Attempt) {
+    if (connection !== "connected") return;
+    link?.send(shared.sent);
+    link?.tell(shared.status);
+  }
+
+  function show(attempt: Attempt) {
+    if (attempt !== current) return;
+    const { connection, received, status } = attempt;
+    const isSeen = connection === "connected" && status?.cameraOn === true;
+    media.set(isSeen ? { connection, picture: received.picture } : { connection });
+  }
+
+  function share(next: SharedMedia) {
+    shared = next;
+    if (current !== undefined) give(current);
+  }
+
   function fail() {
     end();
-    state.set("failed");
+    media.set({ connection: "failed" });
     if (role === "offering") {
       cancelTimer = clock.after(RETRY_PAUSE_MS, startNext);
     }
@@ -88,9 +146,10 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
 
   function end() {
     cancelTimer();
-    const link = current?.link;
+    const ended = current;
     current = undefined;
-    link?.close();
+    ended?.calm?.stop();
+    ended?.link?.close();
   }
 
   function receive(text: string) {
@@ -108,7 +167,7 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
     startNext();
   }
 
-  return { state, receive, close: end };
+  return { media, share, receive, close: end };
 }
 
 function writeAttemptSignal(signal: AttemptSignal): string {

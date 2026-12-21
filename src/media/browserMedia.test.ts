@@ -2,22 +2,43 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { get } from "svelte/store";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { fakeConnections, type FakeConnection } from "../connection/fakeConnection.fixtures";
 import { inbox } from "../connection/inbox";
 import type { CreateConnection } from "../connection/peerConnection";
 import type { TurnRelay } from "../connection/turnRelay";
-import { LONGEST_MESSAGE, mediaOver, MOST_CONNECTIONS } from "./browserMedia";
+import { connectOver, LONGEST_MESSAGE, MOST_CONNECTIONS } from "./browserMedia";
 import type { SignalPath } from "./mediaLink";
 
 const turnRelay: TurnRelay = { url: "turn:turn.example", username: "table", credential: "word" };
+
+class FakeStream {
+  readonly tracks: readonly MediaStreamTrack[];
+
+  constructor(tracks: readonly MediaStreamTrack[]) {
+    this.tracks = tracks;
+  }
+
+  getVideoTracks() {
+    return this.tracks;
+  }
+}
+
+beforeEach(() => {
+  vi.stubGlobal("MediaStream", FakeStream);
+});
+
+function pictureOf(name: string) {
+  const track = { id: name, kind: "video" } as MediaStreamTrack;
+  return { track, picture: new MediaStream([track]) };
+}
 
 function connectPair(create: CreateConnection) {
   const toOffering = inbox();
   const toAnswering = inbox();
   const offeringPath: SignalPath = { send: toAnswering.deliver, onSignal: toOffering.listen };
   const answeringPath: SignalPath = { send: toOffering.deliver, onSignal: toAnswering.listen };
-  const { connect } = mediaOver(create);
+  const connect = connectOver(create);
   const links = [
     connect("offering", offeringPath, turnRelay),
     connect("answering", answeringPath, turnRelay),
@@ -40,6 +61,71 @@ test("two browsers connect through their signals, with the TURN relay of the Mod
   expect(states()).toEqual(["connected", "connected"]);
   const turnRelays = connections.all.map((connection) => connection.turnRelay);
   expect(turnRelays).toEqual([turnRelay, turnRelay]);
+});
+
+test("both sides swap their picture on the open connection, however it was opened", async () => {
+  const connections = fakeConnections();
+  const { links } = connectPair(connections.create);
+  await delivered();
+  const [offering, answering] = connections.all;
+  const pictures = [pictureOf("offering"), pictureOf("answering")];
+  expect(links.map((link) => get(link.received).picture?.getVideoTracks()))
+    .toEqual(connections.all.map(({ transceivers }) => [transceivers[1].receiver.track]));
+
+  links.forEach((link, index) => link.send({ picture: pictures[index].picture }));
+  await delivered();
+  expect(offering.arriving("video")).toBe(pictures[1].track);
+  expect(answering.arriving("video")).toBe(pictures[0].track);
+
+  links[0].send({});
+  await delivered();
+  expect(offering.arriving("video")).toBe(pictures[1].track);
+  expect(answering.arriving("video")).toBeNull();
+  expect(connections.all).toHaveLength(2);
+});
+
+test("a way for sound in both directions is agreed on from the start", async () => {
+  const connections = fakeConnections();
+  connectPair(connections.create);
+  await delivered();
+
+  const directions = connections.all.map(({ transceivers }) =>
+    transceivers.map(({ direction, receiver }) => [receiver.track.kind, direction]));
+
+  const bothWays = [["audio", "sendrecv"], ["video", "sendrecv"]];
+  expect(directions).toEqual([bothWays, bothWays]);
+});
+
+test("each side hears the status of the other one and ignores what it cannot read", async () => {
+  const connections = fakeConnections();
+  const { links, states } = connectPair(connections.create);
+  const heard = vi.fn();
+  links[1].onStatus(heard);
+  await delivered();
+
+  links[0].tell({ cameraOn: true });
+  for (const garbage of ["garbage", "null", "{}", '{"cameraOn":"yes"}']) {
+    connections.all[0].channel.send(`.${garbage}`);
+  }
+  links[0].tell({ cameraOn: false });
+  await delivered();
+
+  expect(heard.mock.calls).toEqual([[{ cameraOn: true }], [{ cameraOn: false }]]);
+  expect(states()).toEqual(["connected", "connected"]);
+});
+
+test("an offer without a way for pictures ends only the attempt", async () => {
+  const connections = fakeConnections();
+  const offer = connections.create() as unknown as FakeConnection;
+  const signals = inbox();
+  const link = connectOver(connections.create)("answering", {
+    send: () => {}, onSignal: signals.listen,
+  });
+
+  signals.deliver(offer.sdp);
+  await delivered();
+
+  expect(get(link.state)).toBe("failed");
 });
 
 test("a connection that breaks or is closed by one side has failed for the other side", async () => {
@@ -73,7 +159,7 @@ test("a side that sends more than a short message loses the connection", async (
 });
 
 test("a signal that cannot be read ends only the attempt", async () => {
-  const { connect } = mediaOver(fakeConnections().create);
+  const connect = connectOver(fakeConnections().create);
   const signals = [inbox(), inbox()];
   const send = vi.fn();
   const links = [
@@ -89,7 +175,7 @@ test("a signal that cannot be read ends only the attempt", async () => {
 
 test("closed connections that the browser still counts leave room for those of the game", async () => {
   const connections = fakeConnections();
-  const { connect } = mediaOver(connections.create);
+  const connect = connectOver(connections.create);
   const offerOnce = () => connect("offering", { send: () => {}, onSignal: () => {} });
 
   for (let attempts = 0; attempts < MOST_CONNECTIONS; attempts += 1) {
@@ -119,8 +205,10 @@ test.each(["offering", "answering"] as const)(
     const connections = fakeConnections({ gathersForever: true });
     const signals = inbox();
     const send = vi.fn();
-    const { connect } = mediaOver(connections.create);
+    const connect = connectOver(connections.create);
     const offer = connections.create() as unknown as FakeConnection;
+    offer.addTransceiver("audio");
+    offer.addTransceiver("video");
     const link = connect(role, { send, onSignal: signals.listen });
     signals.deliver(offer.sdp);
     await delivered();
@@ -135,7 +223,7 @@ test.each(["offering", "answering"] as const)(
 test("a link closed before it could answer creates no connection", async () => {
   const connections = fakeConnections();
   const signals = inbox();
-  const { connect } = mediaOver(connections.create);
+  const connect = connectOver(connections.create);
   const link = connect("answering", { send: () => {}, onSignal: signals.listen });
 
   signals.deliver("an offer");

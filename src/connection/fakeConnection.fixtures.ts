@@ -37,12 +37,38 @@ class FakeChannel extends EventTarget {
   }
 }
 
+/** Sends and receives one kind of media, as far as both sides have agreed on it. */
+class FakeTransceiver {
+  direction: RTCRtpTransceiverDirection;
+  partner?: FakeTransceiver;
+  readonly receiver: { readonly track: { readonly kind: string } };
+  readonly sender = {
+    track: null as MediaStreamTrack | null,
+    replaceTrack: (track: MediaStreamTrack | null) => {
+      this.sender.track = track;
+      return Promise.resolve();
+    },
+  };
+
+  constructor(kind: string, direction: RTCRtpTransceiverDirection) {
+    this.direction = direction;
+    this.receiver = { track: { kind } };
+  }
+
+  /** What the other side sends at the moment. */
+  arriving(): MediaStreamTrack | null {
+    const isAgreed = this.direction === "sendrecv" && this.partner?.direction === "sendrecv";
+    return isAgreed ? this.partner?.sender.track ?? null : null;
+  }
+}
+
 export class FakeConnection extends EventTarget {
   iceGatheringState: RTCIceGatheringState = "new";
   connectionState: RTCPeerConnectionState = "new";
   localDescription: RTCSessionDescriptionInit | null = null;
   remoteDescription: RTCSessionDescriptionInit | null = null;
   readonly channel = new FakeChannel();
+  readonly transceivers: FakeTransceiver[] = [];
   readonly sdp: string;
   readonly turnRelay?: TurnRelay;
   private readonly all: FakeConnection[];
@@ -58,6 +84,21 @@ export class FakeConnection extends EventTarget {
 
   createDataChannel() {
     return this.channel;
+  }
+
+  addTransceiver(kind: string) {
+    const transceiver = new FakeTransceiver(kind, "sendrecv");
+    this.transceivers.push(transceiver);
+    return transceiver;
+  }
+
+  getTransceivers() {
+    return this.transceivers;
+  }
+
+  /** What arrives of this kind of media at the moment. */
+  arriving(kind: "audio" | "video") {
+    return this.transceivers.find(({ receiver }) => receiver.track.kind === kind)?.arriving();
   }
 
   setLocalDescription() {
@@ -81,11 +122,24 @@ export class FakeConnection extends EventTarget {
       return Promise.reject(new Error("unusable description"));
     }
     this.remoteDescription = description;
+    if (description.type === "offer") {
+      this.takeOverTransceivers(peer);
+    }
     const answersThis = peer.remoteDescription?.sdp === this.sdp;
     if (description.type === "answer" && answersThis && !this.options.blocked) {
       this.connectTo(peer);
     }
     return Promise.resolve();
+  }
+
+  /** As in a browser, the answering side only receives unless it says otherwise. */
+  private takeOverTransceivers(peer: FakeConnection) {
+    for (const offered of peer.transceivers) {
+      const transceiver = new FakeTransceiver(offered.receiver.track.kind, "recvonly");
+      transceiver.partner = offered;
+      offered.partner = transceiver;
+      this.transceivers.push(transceiver);
+    }
   }
 
   private connectTo(peer: FakeConnection) {

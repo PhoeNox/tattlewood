@@ -9,6 +9,7 @@ import type { TurnRelay } from "./turnRelay";
 export type CreateConnection = (turnRelay?: TurnRelay) => RTCPeerConnection;
 
 export interface OfferingConnection {
+  readonly connection: RTCPeerConnection;
   readonly offer: string;
   readonly accept: (answer: string) => Promise<void>;
   /** Rejects with ConnectionFailed when the connection fails or is closed before it opens. */
@@ -17,6 +18,7 @@ export interface OfferingConnection {
 }
 
 export interface AnsweringConnection {
+  readonly connection: RTCPeerConnection;
   readonly answer: string;
   /** Rejects with ConnectionFailed when the connection fails or is closed before it opens. */
   readonly opened: Promise<PeerLink>;
@@ -28,6 +30,11 @@ export interface AttemptOptions {
   readonly aborted?: AbortSignal;
   /** The connection closes when the other side sends a longer one. */
   readonly longestText?: number;
+  /**
+   * Agrees on more than the channel for texts, just before the offer or the answer is made. The
+   * answering side finds there what the other one has offered.
+   */
+  readonly negotiate?: (connection: RTCPeerConnection) => void;
 }
 
 interface Closer {
@@ -39,6 +46,7 @@ export const GATHERING_LIMIT_MS = 5_000;
 
 const CHANNEL_LABEL = "tattlewood";
 
+/** Everything takes the same way, so that addresses are gathered only once for each connection. */
 export function createBrowserConnection(turnRelay?: TurnRelay): RTCPeerConnection {
   const iceServers: RTCIceServer[] = [
     { urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] },
@@ -47,34 +55,40 @@ export function createBrowserConnection(turnRelay?: TurnRelay): RTCPeerConnectio
     const { url, username, credential } = turnRelay;
     iceServers.push({ urls: url, username, credential });
   }
-  return new RTCPeerConnection({ iceServers });
+  return new RTCPeerConnection({ iceServers, bundlePolicy: "max-bundle" });
 }
 
 export async function offerPeerConnection(
   createConnection: CreateConnection,
   turnRelay?: TurnRelay,
-  { aborted, longestText }: AttemptOptions = {},
+  { aborted, longestText, negotiate }: AttemptOptions = {},
 ): Promise<OfferingConnection> {
   const connection = createdOrFailed(createConnection, turnRelay);
   const closer = closerFor(connection, aborted);
-  const channel = connection.createDataChannel(CHANNEL_LABEL);
-  const opened = openedOrFailed(openLink(channel, closer, longestText), closer);
-  const offer = await gatherLocalDescription(connection, closer);
-  let accepted = false;
-  const accept = async (answer: string) => {
-    if (!accepted) {
-      accepted = true;
-      await connection.setRemoteDescription({ type: "answer", sdp: answer }).catch(closer.close);
-    }
-  };
-  return { offer, accept, opened, close: closer.close };
+  try {
+    const channel = connection.createDataChannel(CHANNEL_LABEL);
+    const opened = openedOrFailed(openLink(channel, closer, longestText), closer);
+    negotiate?.(connection);
+    const offer = await gatherLocalDescription(connection, closer);
+    let accepted = false;
+    const accept = async (answer: string) => {
+      if (!accepted) {
+        accepted = true;
+        await connection.setRemoteDescription({ type: "answer", sdp: answer }).catch(closer.close);
+      }
+    };
+    return { connection, offer, accept, opened, close: closer.close };
+  } catch (cause) {
+    closer.close();
+    throw new ConnectionFailed("directConnectionFailed", { cause });
+  }
 }
 
 export async function answerPeerConnection(
   offer: string,
   createConnection: CreateConnection,
   turnRelay?: TurnRelay,
-  { aborted, longestText }: AttemptOptions = {},
+  { aborted, longestText, negotiate }: AttemptOptions = {},
 ): Promise<AnsweringConnection> {
   let connection: RTCPeerConnection | undefined;
   try {
@@ -85,8 +99,9 @@ export async function answerPeerConnection(
       .then((channel) => openLink(channel, closer, longestText));
     const opened = openedOrFailed(link, closer);
     await connection.setRemoteDescription({ type: "offer", sdp: offer });
+    negotiate?.(connection);
     const answer = await gatherLocalDescription(connection, closer);
-    return { answer, opened, close: closer.close };
+    return { connection, answer, opened, close: closer.close };
   } catch (cause) {
     connection?.close();
     throw new ConnectionFailed("directConnectionFailed", { cause });

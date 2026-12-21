@@ -54,6 +54,29 @@ describe("connecting", () => {
     await expect(offerPeerConnection(refuse)).rejects.toBeInstanceOf(ConnectionFailed);
   });
 
+  test.each(["agreeing on more", "making the offer"])(
+    "an offer that fails while %s fails to connect and closes the connection",
+    async (step) => {
+      const connections = fakeConnections();
+      const refusal = new DOMException("Not possible now", "InvalidStateError");
+      const create = () => {
+        const connection = connections.create();
+        if (step === "making the offer") {
+          vi.spyOn(connection, "setLocalDescription").mockRejectedValue(refusal);
+        }
+        return connection;
+      };
+      const negotiate = () => {
+        if (step === "agreeing on more") throw refusal;
+      };
+
+      const offering = offerPeerConnection(create, undefined, { negotiate });
+
+      await expect(offering).rejects.toBeInstanceOf(ConnectionFailed);
+      expect(connections.all[0].connectionState).toBe("closed");
+    },
+  );
+
   test("the links carry text in both directions", async () => {
     const { links } = await connectPair();
     const atOffering = receivedBy(links.offering);

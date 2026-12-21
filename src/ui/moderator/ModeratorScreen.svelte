@@ -20,6 +20,7 @@
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
+  import MediaControls from "../table/MediaControls.svelte";
   import NominationCentre from "../table/NominationCentre.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import { phaseName } from "../table/phaseName";
@@ -27,6 +28,7 @@
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
+  import TopBar from "../TopBar.svelte";
   import ArrivalList from "./ArrivalList.svelte";
   import ChooseGameScreen from "./ChooseGameScreen.svelte";
   import GameEnd from "./GameEnd.svelte";
@@ -62,7 +64,7 @@
     room, storage, systemClock, Math.random, media, rememberedTurnRelay,
   ));
   const { game, connectedSeats } = session;
-  const { others } = session.mesh;
+  const { own, others } = session.mesh;
   const entry = new NominationEntry(game, session.act);
 
   let selectedSeatId = $state<SeatId>();
@@ -97,6 +99,9 @@
 </script>
 
 <PhaseGround {phase} />
+<TopBar>
+  <MediaControls own={$own} onturncamera={session.mesh.turnCamera} />
+</TopBar>
 <div hidden={isChoosingGame} {@attach droppingDoubleClicks}>
   <TableLayout>
     {#snippet left()}
@@ -134,7 +139,12 @@
       <LeaveRoom onleave={leave} />
     {/snippet}
     {#snippet table()}
-      <TableCircle seats={$game.seats} others={$others} pointer={nomination?.pointer?.at}>
+      <TableCircle
+        seats={$game.seats}
+        own={$own}
+        others={$others}
+        pointer={nomination?.pointer?.at}
+      >
         {#snippet centre()}
           {#if $game.rulebook && $game.winner !== undefined}
             <WinnerLine teams={$game.rulebook.teams} winner={$game.winner} />

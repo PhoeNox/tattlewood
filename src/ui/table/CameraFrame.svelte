@@ -12,9 +12,20 @@
     label: string;
     /** This person takes part, but has no direct connection with this browser. */
     disconnected: boolean;
+    /** Without one the frame is empty. */
+    picture?: MediaStream;
+    /** As people know themselves from a mirror. */
+    mirrored: boolean;
   }
 
-  const { place, label, disconnected }: Props = $props();
+  const { place, label, disconnected, picture, mirrored }: Props = $props();
+
+  /** Setting the same picture again would load it anew and leave the frame blank meanwhile. */
+  function show(video: HTMLVideoElement) {
+    if (video.srcObject !== picture) {
+      video.srcObject = picture ?? null;
+    }
+  }
 </script>
 
 <div
@@ -25,6 +36,9 @@
   style:top="{place.top}%"
   style:width="{place.width}%"
 >
+  {#if picture}
+    <video class:mirrored autoplay muted playsinline {@attach show}></video>
+  {/if}
   {#if disconnected}
     <svg viewBox="0 0 24 24" role="img">
       <title>{texts.disconnected[currentLanguage.value]}</title>
@@ -43,6 +57,18 @@
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--panel);
+    overflow: hidden;
+  }
+
+  video {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .mirrored {
+    transform: scaleX(-1);
   }
 
   svg {

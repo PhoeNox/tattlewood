@@ -5,7 +5,7 @@
   import { onDestroy, untrack } from "svelte";
   import type { JoinedRoom } from "../../connection/room";
   import type { MediaAdapters } from "../../media/mediaLink";
-  import type { OtherMedia } from "../../media/mesh";
+  import type { OtherMedia, OwnMedia } from "../../media/mesh";
   import { systemClock } from "../../session/clock";
   import {
     openPlayerSession,
@@ -18,6 +18,8 @@
   import { noNotes, type NoteChange, type PrivateNotes } from "../../table/privateNotes";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PlayerScreen from "../player/PlayerScreen.svelte";
+  import MediaControls from "../table/MediaControls.svelte";
+  import TopBar from "../TopBar.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
   import JoinForm from "./JoinForm.svelte";
   import { joinScreenTexts as texts } from "./joinScreenTexts";
@@ -34,6 +36,7 @@
   let playerState = $state<PlayerState>("connecting");
   let view = $state.raw<PlayerView>();
   let notes = $state.raw<PrivateNotes>(noNotes);
+  let own = $state.raw<OwnMedia>({ takesPart: false, camera: "off" });
   let others = $state.raw<readonly OtherMedia[]>([]);
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
     seatDeleted: "seatDeletedHeading",
@@ -41,6 +44,7 @@
   };
   const heading = $derived(headings[playerState] ?? "heading");
   const hasEnded = $derived(playerState === "seatDeleted" || playerState === "roomClosed");
+  const seenTable = $derived(hasEnded ? undefined : view);
 
   $effect(() => {
     if (session === undefined) {
@@ -49,11 +53,13 @@
     const stopState = session.state.subscribe((value) => (playerState = value));
     const stopView = session.view.subscribe((value) => (view = value));
     const stopNotes = session.notes.subscribe((value) => (notes = value));
+    const stopOwn = session.mesh.own.subscribe((value) => (own = value));
     const stopOthers = session.mesh.others.subscribe((value) => (others = value));
     return () => {
       stopState();
       stopView();
       stopNotes();
+      stopOwn();
       stopOthers();
     };
   });
@@ -71,11 +77,17 @@
   onDestroy(() => session?.close());
 </script>
 
-{#if view !== undefined && !hasEnded}
+<TopBar>
+  {#if seenTable !== undefined}
+    <MediaControls {own} onturncamera={(on: boolean) => session?.mesh.turnCamera(on)} />
+  {/if}
+</TopBar>
+{#if seenTable !== undefined}
   <PlayerScreen
-    {view}
+    view={seenTable}
     moderatorAway={playerState !== "seated"}
     {notes}
+    {own}
     {others}
     onnote={(change: NoteChange) => session?.note(change)}
     onact={(action: PlayerAction) => session?.act(action)}

@@ -3,7 +3,7 @@
 
 <script lang="ts" generics="TableSeat extends { readonly id: SeatId; readonly playerName: string }">
   import type { Snippet } from "svelte";
-  import type { OtherMedia } from "../../media/mesh";
+  import type { OtherMedia, OwnMedia } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "./CameraFrame.svelte";
@@ -17,21 +17,28 @@
     seats: readonly TableSeat[];
     seat: Snippet<[TableSeat, SeatSpace]>;
     centre: Snippet;
+    /** The Seat of this browser's Player; the Moderator has none. */
+    ownSeat?: SeatId;
+    own: OwnMedia;
     /** Everyone else who takes part in Cameras and voices. */
     others: readonly OtherMedia[];
     /** The Seat the pointer of a vote in turn points at. */
     pointer?: SeatId;
   }
 
-  const { seats, seat, centre, others, pointer }: Props = $props();
+  const { seats, seat, centre, ownSeat, own, others, pointer }: Props = $props();
 
   const pointerIndex = $derived(seats.findIndex((other) => other.id === pointer));
   const pointerPlace = $derived(pointerIndex < 0 ? undefined : seatPlace(pointerIndex, seats.length).pointer);
 
-  /** The Moderator is the one without a Seat. */
-  function isDisconnected(seat?: SeatId): boolean {
+  /** What the frame of a Seat shows, or that of the Moderator, who is the one without a Seat. */
+  function mediaAt(seat?: SeatId) {
+    if (seat === ownSeat) {
+      return { picture: own.picture, mirrored: true, disconnected: false };
+    }
     const other = others.find(({ presence }) => presence.seat === seat);
-    return other !== undefined && other.connection !== "connected";
+    const disconnected = other !== undefined && other.connection !== "connected";
+    return { picture: other?.picture, mirrored: false, disconnected };
   }
 </script>
 
@@ -40,13 +47,13 @@
   <CameraFrame
     place={moderatorCamera}
     label={texts.moderatorCamera[currentLanguage.value]}
-    disconnected={isDisconnected()}
+    {...mediaAt()}
   />
   {#each seats as tableSeat, index (tableSeat.id)}
     <CameraFrame
       place={seatPlace(index, seats.length).camera}
       label={texts.camera[currentLanguage.value](tableSeat.playerName)}
-      disconnected={isDisconnected(tableSeat.id)}
+      {...mediaAt(tableSeat.id)}
     />
   {/each}
   <ol aria-label={texts.seats[currentLanguage.value]}>

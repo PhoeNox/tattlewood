@@ -14,12 +14,12 @@
   import { currentLanguage } from "./currentLanguage.svelte";
   import DamagedInvitation from "./join/DamagedInvitation.svelte";
   import JoinScreen from "./join/JoinScreen.svelte";
-  import LanguageSwitch from "./LanguageSwitch.svelte";
   import ModeratorScreen from "./moderator/ModeratorScreen.svelte";
   import RoomInOtherTab from "./moderator/RoomInOtherTab.svelte";
   import { rememberedTurnRelay } from "./moderator/turnRelaySetting";
   import StartScreen from "./start/StartScreen.svelte";
   import StorageNotice from "./StorageNotice.svelte";
+  import TopBar from "./TopBar.svelte";
 
   const storage = gameStorage(browserStorage);
   let address = $state(location.href);
@@ -96,16 +96,16 @@
 
 <svelte:window onhashchange={followAddress} />
 
-<header>
-  <LanguageSwitch />
-</header>
 {#if hostedRoom !== undefined}
   <ModeratorScreen room={hostedRoom} {storage} media={browserMedia} onleave={leaveForGood} />
 {:else if claim === "inOtherTab"}
+  <TopBar />
   <RoomInOtherTab />
 {:else if claim === "asking"}
   <!-- The answer comes within moments. -->
+  <TopBar />
 {:else if invitation === undefined}
+  <TopBar />
   <StartScreen onopenroom={openRoom} />
 {:else if invitation.accepted}
   {@const content = invitation.content}
@@ -114,14 +114,7 @@
     <JoinScreen openRoom={() => joinRoom(content)} storage={seatStorage} media={browserMedia} />
   {/key}
 {:else}
+  <TopBar />
   <DamagedInvitation />
 {/if}
 <StorageNotice />
-
-<style>
-  header {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-  }
-</style>

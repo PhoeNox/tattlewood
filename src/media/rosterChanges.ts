@@ -16,8 +16,7 @@ export interface RosterChanges {
 export function rosterChanges(
   self: PresenceId, roster: Roster, linked: readonly Presence[],
 ): RosterChanges {
-  const takesPart = roster.presences.some(({ id }) => id === self);
-  const others = takesPart ? roster.presences.filter(({ id }) => id !== self) : [];
+  const others = takesPart(self, roster) ? roster.presences.filter(({ id }) => id !== self) : [];
   const open = others
     .filter((other) => !linked.some((before) => isSame(before, other)))
     .map((to) => ({ to, role: roleTowards(self, to.id) }));
@@ -25,6 +24,10 @@ export function rosterChanges(
     .filter((before) => !others.some((other) => isSame(before, other)))
     .map(({ id }) => id);
   return { open, close };
+}
+
+export function takesPart(self: PresenceId, roster: Roster): boolean {
+  return roster.presences.some(({ id }) => id === self);
 }
 
 function isSame(one: Presence, other: Presence): boolean {

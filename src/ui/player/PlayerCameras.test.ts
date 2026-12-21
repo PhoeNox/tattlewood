@@ -4,7 +4,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { beforeEach, expect, test } from "vitest";
 import type { LinkState } from "../../media/mediaLink";
-import type { OtherMedia } from "../../media/mesh";
+import type { OtherMedia, OwnMedia } from "../../media/mesh";
 import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { currentLanguage } from "../currentLanguage.svelte";
@@ -43,9 +43,57 @@ test("the frames are named in German as well", () => {
   expect(screen.getByRole("group", { name: "Kamera von Anna" })).toBeInTheDocument();
 });
 
-function other(connection: LinkState, seat?: string): OtherMedia {
-  return { presence: { id: `page of ${seat}`, seat }, connection };
+function other(connection: LinkState, seat?: string, picture?: MediaStream): OtherMedia {
+  return { presence: { id: `page of ${seat}`, seat }, connection, picture };
 }
+
+test("each picture stands in the frame of its person, and only the own one is mirrored", () => {
+  const names = ["Anna", "Ben", "Clara"];
+  const seats = names.map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
+  const game: Game = { ...emptyGame, seats };
+  const [annas, bens, moderators] = ["a", "b", "m"].map((id) => ({ id }) as MediaStream);
+  const others = [other("connected", "s2", bens), other("connected", undefined, moderators)];
+  const own: OwnMedia = { takesPart: true, camera: "on", picture: annas };
+
+  render(PlayerScreen, { view: viewFor(game, "s1"), ...besidesView, own, others });
+
+  const shown = screen.getAllByRole("group", { name: /^Camera of / }).map((frame) => {
+    const video = frame.querySelector("video");
+    return [frame.getAttribute("aria-label"), video?.srcObject, video?.matches(".mirrored")];
+  });
+  expect(shown).toEqual([
+    ["Camera of the Moderator", moderators, false],
+    ["Camera of Anna", annas, true],
+    ["Camera of Ben", bens, false],
+    ["Camera of Clara", undefined, undefined],
+  ]);
+});
+
+test("a picture is not loaded again when something else at the table changes", async () => {
+  const seats = [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }];
+  const view = viewFor({ ...emptyGame, seats }, "s1");
+  const [annas, bens, laterOnes] = ["a", "b", "c"].map((id) => ({ id }) as MediaStream);
+  const own: OwnMedia = { takesPart: true, camera: "on", picture: annas };
+  const others = [other("connected", "s2", bens), other("connecting")];
+  const { rerender } = render(PlayerScreen, { view, ...besidesView, own, others });
+  const [annasVideo, bensVideo] = ["Anna", "Ben"].map((name) =>
+    screen.getByRole("group", { name: `Camera of ${name}` }).querySelector("video")!);
+  const loaded: unknown[] = [];
+  for (const video of [annasVideo, bensVideo]) {
+    const { srcObject } = video;
+    Object.defineProperty(video, "srcObject", {
+      get: () => srcObject, set: (picture) => loaded.push(picture),
+    });
+  }
+
+  const hands = { nominatorName: "Anna", nomineeName: "Ben", state: "voting", hands: ["s2"], votes: 1 } as const;
+  await rerender({ view: { ...view, nomination: hands }, own: { ...own } });
+  await rerender({ others: [other("connected", "s2", bens), other("connected")] });
+  expect(loaded).toEqual([]);
+
+  await rerender({ others: [other("connected", "s2", laterOnes)] });
+  expect(loaded).toEqual([laterOnes]);
+});
 
 test("a symbol marks whoever takes part without a connection, but no absent Player", () => {
   const names = ["Anna", "Ben", "Clara", "Dora"];

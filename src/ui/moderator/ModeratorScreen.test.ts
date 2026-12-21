@@ -192,3 +192,21 @@ test("the Moderator sees at the frame of a Player that the direct connection bro
 
   expect(await frame.findByRole("img", { name: "Not connected" })).toBeInTheDocument();
 });
+
+test("the Moderator turns their Camera on and off, also while choosing a game", async () => {
+  const user = userEvent.setup();
+  const media = inMemoryMedia();
+  renderModerator(inMemoryRoom().host(), emptyGameStorage(), media);
+  const frame = screen.getByRole("group", { name: "Camera of the Moderator" });
+  expect(frame.querySelector("video")).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Turn Camera on" }));
+  await vi.waitFor(() =>
+    expect(frame.querySelector("video")?.srcObject).toBe(media.cameras[0].picture));
+
+  await user.click(screen.getByRole("button", { name: "Choose a game" }));
+  await user.click(screen.getByRole("button", { name: "Turn Camera off" }));
+
+  expect(frame.querySelector("video")).toBeNull();
+  expect(media.cameras[0].isReleased).toBe(true);
+});

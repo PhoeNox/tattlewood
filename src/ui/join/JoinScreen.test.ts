@@ -43,6 +43,7 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(2));
   expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Turn Camera on" })).toBeNull();
 
   get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
 
@@ -52,6 +53,11 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   expect(within(seats[1]).getByText("you")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Choose a game" })).toBeNull();
   await vi.waitFor(() => expect(screen.queryByRole("img", { name: "Not connected" })).toBeNull());
+  await userEvent.click(screen.getByRole("button", { name: "Turn Camera on" }));
+  const frame = screen.getByRole("group", { name: "Camera of Anna" });
+  await vi.waitFor(() => expect(frame.querySelector("video")).toBeInTheDocument());
+  const annasPicture = frame.querySelector("video")?.srcObject;
+  expect(get(moderator.mesh.others).map(({ picture }) => picture)).toEqual([undefined, annasPicture]);
   sharedMedia.breakLinks();
   expect(await screen.findAllByRole("img", { name: "Not connected" })).toHaveLength(2);
 
@@ -59,6 +65,7 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   moderator.act({ type: "deleteSeat", seat: annaSeat });
 
   expect(await screen.findByText(/The Moderator has removed your Seat/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Turn Camera/ })).toBeNull();
   expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
 });
 
