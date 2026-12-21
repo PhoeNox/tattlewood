@@ -192,10 +192,11 @@ function writeStatus(status: MediaStatus): string {
 function readStatus(text: string): MediaStatus | undefined {
   const status = parseJson(text);
   if (!isRecord(status)) return undefined;
-  const { microphoneOn, cameraOn, camerasHidden } = status;
+  const { microphoneOn, cameraOn, speaking, camerasHidden } = status;
   return typeof microphoneOn === "boolean"
     && typeof cameraOn === "boolean"
+    && typeof speaking === "boolean"
     && typeof camerasHidden === "boolean"
-    ? { microphoneOn, cameraOn, camerasHidden }
+    ? { microphoneOn, cameraOn, speaking, camerasHidden }
     : undefined;
 }

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { Readable } from "../session/readable";
+
 /** The devices of this computer; each call asks the browser, which may ask the user. */
 export interface CaptureDevices {
   /** Rejects with DeviceUnavailable, like openCamera. */
@@ -17,6 +19,11 @@ export interface CaptureDevice {
 
 export interface Microphone extends CaptureDevice {
   readonly sound: MediaStream;
+  /**
+   * Whether a voice is heard at this microphone right now; it ends with each pause between words,
+   * and whoever shows it holds it a moment longer.
+   */
+  readonly speaking: Readable<boolean>;
 }
 
 export interface CameraDevice extends CaptureDevice {

@@ -26,6 +26,8 @@ export interface SentMedia {
 export interface MediaStatus {
   readonly microphoneOn: boolean;
   readonly cameraOn: boolean;
+  /** Whether this person speaks into a microphone that is on; it is measured only by them. */
+  readonly speaking: boolean;
   /** Whether this browser sends no picture, because it is night. */
   readonly camerasHidden: boolean;
 }

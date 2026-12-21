@@ -144,14 +144,16 @@ test("each side hears the status of the other one and ignores what it cannot rea
   links[1].onStatus(heard);
   await delivered();
 
-  const status = { microphoneOn: true, cameraOn: true, camerasHidden: false };
-  const later = { microphoneOn: false, cameraOn: false, camerasHidden: true };
+  const status = { microphoneOn: true, cameraOn: true, speaking: true, camerasHidden: false };
+  const later = { microphoneOn: false, cameraOn: false, speaking: false, camerasHidden: true };
   links[0].tell(status);
   const garbled = [
     "garbage", "null", "{}",
-    '{"microphoneOn":true,"cameraOn":"yes","camerasHidden":false}',
+    '{"microphoneOn":true,"cameraOn":"yes","speaking":false,"camerasHidden":false}',
+    '{"microphoneOn":true,"cameraOn":true,"speaking":"no","camerasHidden":false}',
+    '{"microphoneOn":true,"cameraOn":true,"speaking":false}',
     '{"microphoneOn":true,"cameraOn":true}',
-    '{"cameraOn":true,"camerasHidden":false}',
+    '{"cameraOn":true,"speaking":false,"camerasHidden":false}',
   ];
   for (const garbage of garbled) {
     connections.all[0].channel.send(`.${garbage}`);

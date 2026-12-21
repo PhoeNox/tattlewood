@@ -38,7 +38,7 @@
   let view = $state.raw<PlayerView>();
   let notes = $state.raw<PrivateNotes>(noNotes);
   let own = $state.raw<OwnMedia>({
-    takesPart: false, microphone: "off", camera: "off",
+    takesPart: false, microphone: "off", camera: "off", speaking: false,
   });
   let others = $state.raw<readonly OtherMedia[]>([]);
   let camerasHidden = $state(false);

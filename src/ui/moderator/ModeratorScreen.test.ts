@@ -7,6 +7,7 @@ import { get } from "svelte/store";
 import { afterEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { inMemoryMedia } from "../../media/inMemoryMedia.fixtures";
+import { SPEECH_HOLD_MS } from "../../media/speechHold";
 import {
   emptyGameStorage, emptyPlayerStorage, fakeClock, playerOf,
 } from "../../session/sessions.fixtures";
@@ -238,6 +239,36 @@ test("the Moderator hears the Players and turns their microphone on and off, als
 
   await user.click(screen.getByRole("button", { name: "Turn microphone off" }));
   expect(media.microphones[1].isReleased).toBe(true);
+});
+
+test("the Moderator sees the frame of whoever speaks lit, their own one too, and out again after the silence", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  const media = inMemoryMedia();
+  const annasClock = fakeClock();
+  renderModerator(room.host(), emptyGameStorage(), media);
+  const anna = playerOf(room.join(), "Anna", emptyPlayerStorage(), annasClock, media);
+  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
+  await vi.waitFor(() => expect(get(anna.mesh.own).takesPart).toBe(true));
+  anna.mesh.turnMicrophone(true);
+  await user.click(screen.getByRole("button", { name: "Turn microphone on" }));
+  await vi.waitFor(() => expect(media.microphones).toHaveLength(2));
+  const [annasMicrophone, moderatorsMicrophone] = media.microphones;
+  const lit = () => screen.getAllByRole("group", { name: /^Camera of / })
+    .filter((frame) => within(frame).queryByText("Speaking") !== null)
+    .map((frame) => frame.getAttribute("aria-label"));
+  expect(lit()).toEqual([]);
+
+  annasMicrophone.speak(true);
+  moderatorsMicrophone.speak(true);
+
+  await vi.waitFor(() => expect(lit()).toEqual(["Camera of the Moderator", "Camera of Anna"]));
+
+  annasMicrophone.speak(false);
+  moderatorsMicrophone.speak(false);
+  annasClock.advance(SPEECH_HOLD_MS);
+
+  await vi.waitFor(() => expect(lit()).toEqual([]), { timeout: SPEECH_HOLD_MS + 1_000 });
 });
 
 test("each of several quick clicks on a button for a device counts", async () => {

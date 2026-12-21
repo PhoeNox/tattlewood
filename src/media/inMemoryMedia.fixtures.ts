@@ -23,7 +23,7 @@ export interface InMemoryMedia extends MediaAdapters {
   readonly failMicrophones: (reason: DeviceProblem | undefined) => void;
   /** Every one opened so far, by whomever. */
   readonly cameras: readonly (CameraDevice & InMemoryDevice)[];
-  readonly microphones: readonly (Microphone & InMemoryDevice)[];
+  readonly microphones: readonly (Microphone & InMemoryMicrophone)[];
   /** What now arrives over all links, whether or not it is shown. */
   readonly picturesReceived: () => MediaStream[];
   readonly voicesReceived: () => MediaStream[];
@@ -32,6 +32,11 @@ export interface InMemoryMedia extends MediaAdapters {
 export interface InMemoryDevice extends CaptureDevice {
   readonly isReleased: boolean;
   readonly unplug: () => void;
+}
+
+export interface InMemoryMicrophone extends InMemoryDevice {
+  /** Whether a voice is heard at this microphone right now. */
+  readonly speak: (isSpeaking: boolean) => void;
 }
 
 interface End {
@@ -76,7 +81,7 @@ export function inMemoryMedia(): InMemoryMedia {
   const ends: End[] = [];
   const turnRelays: (TurnRelay | undefined)[] = [];
   const cameras: (CameraDevice & InMemoryDevice)[] = [];
-  const microphones: (Microphone & InMemoryDevice)[] = [];
+  const microphones: (Microphone & InMemoryMicrophone)[] = [];
   let isBlocked = false;
   let cameraProblem: DeviceProblem | undefined;
   let microphoneProblem: DeviceProblem | undefined;
@@ -123,7 +128,8 @@ export function inMemoryMedia(): InMemoryMedia {
 
   function openMicrophone() {
     const sound = { id: `voice ${microphones.length + 1}` } as MediaStream;
-    const microphone = inMemoryDevice({ sound });
+    const speaking = writable(false);
+    const microphone = inMemoryDevice({ sound, speaking, speak: speaking.set });
     return openedOrRefused(microphone, microphones, microphoneProblem);
   }
 

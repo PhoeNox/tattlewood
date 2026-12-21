@@ -4,6 +4,7 @@
 import {
   DeviceUnavailable, type CaptureDevice, type CaptureDevices, type DeviceProblem,
 } from "./captureDevices";
+import { measureVoice } from "./voiceMeter";
 
 /** By the name of the error; every other one means that the device does not work. */
 const problems: Record<string, DeviceProblem | undefined> = {
@@ -14,7 +15,17 @@ const problems: Record<string, DeviceProblem | undefined> = {
 export const browserDevices: CaptureDevices = {
   openMicrophone: async () => {
     const sound = await capture({ audio: true });
-    return { sound, ...deviceOf(sound) };
+    const { speaking, stop } = measureVoice(sound);
+    const { ended, release } = deviceOf(sound);
+    return {
+      sound,
+      speaking,
+      ended,
+      release: () => {
+        stop();
+        release();
+      },
+    };
   },
   openCamera: async () => {
     const picture = await capture({ video: true });

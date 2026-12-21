@@ -14,6 +14,8 @@
     disconnected: boolean;
     /** As far as it is known. */
     microphoneOff: boolean;
+    /** The frame lights up, by day and by night, with or without a picture. */
+    speaking: boolean;
     /** Without one the frame is empty. */
     picture?: MediaStream;
     /** As people know themselves from a mirror. */
@@ -22,7 +24,7 @@
     unseen: boolean;
   }
 
-  const { place, label, disconnected, microphoneOff, picture, mirrored, unseen }: Props = $props();
+  const { place, label, disconnected, microphoneOff, speaking, picture, mirrored, unseen }: Props = $props();
 
   /** Setting the same picture again would load it anew and leave the frame blank meanwhile. */
   function show(video: HTMLVideoElement) {
@@ -34,6 +36,7 @@
 
 <div
   class="camera"
+  class:speaking
   role="group"
   aria-label={label}
   style:left="{place.left}%"
@@ -47,6 +50,9 @@
     <p role="status" title={texts.unseenAtNightExplained[currentLanguage.value]}>
       {texts.unseenAtNight[currentLanguage.value]}
     </p>
+  {/if}
+  {#if speaking}
+    <span class="lit">{texts.speaking[currentLanguage.value]}</span>
   {/if}
   {#if disconnected}
     <svg class="disconnected" viewBox="0 0 24 24" role="img">
@@ -74,6 +80,31 @@
     background: var(--panel);
     overflow: hidden;
     container-type: inline-size;
+  }
+
+  /* Told in words to assistive technology only; the ring tells everyone else. */
+  .lit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* A ring over the picture, light and dark in turn, so that it stands out of any picture and ground. */
+  .speaking {
+    border-color: var(--speaking);
+  }
+
+  .speaking::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--speaking);
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--speaking-rim);
+    pointer-events: none;
   }
 
   p {
@@ -116,22 +147,24 @@
     border-radius: 4px;
     background: var(--panel);
     stroke: var(--ink);
+    z-index: 1;
   }
 
+  /* Clear of the ring of a lit frame. */
   .top {
-    top: 2px;
+    top: 5px;
   }
 
   .bottom {
-    bottom: 2px;
+    bottom: 5px;
   }
 
   .left {
-    left: 2px;
+    left: 5px;
   }
 
   .right {
-    right: 2px;
+    right: 5px;
   }
 
   @media (prefers-reduced-motion: no-preference) {

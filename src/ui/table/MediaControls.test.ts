@@ -12,7 +12,7 @@ beforeEach(() => currentLanguage.choose("en"));
 
 function renderControls(own: Partial<OwnMedia>) {
   const turned = { microphone: vi.fn(), camera: vi.fn() };
-  const full: OwnMedia = { takesPart: true, microphone: "off", camera: "off", ...own };
+  const full: OwnMedia = { takesPart: true, microphone: "off", camera: "off", speaking: false, ...own };
   render(MediaControls, {
     own: full, onturnmicrophone: turned.microphone, onturncamera: turned.camera,
   });

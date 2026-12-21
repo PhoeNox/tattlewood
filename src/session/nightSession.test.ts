@@ -192,7 +192,7 @@ async function tellingModerator() {
   await everythingDelivered();
   await admitEveryone(moderator);
   const tell = (camerasHidden: boolean) =>
-    links.forEach((link) => link.tell({ microphoneOn: false, cameraOn: false, camerasHidden }));
+    links.forEach((link) => link.tell({ microphoneOn: false, cameraOn: false, speaking: false, camerasHidden }));
   return { moderator, clara, tell };
 }
 

@@ -6,6 +6,7 @@ import type { Clock } from "../session/clock";
 import { writable, type Readable } from "../session/readable";
 import { STATUS_LIMIT } from "./calmStatus";
 import type { CameraDevice, Microphone } from "./captureDevices";
+import { holdSpeech } from "./speechHold";
 import { openDeviceSwitch, type DeviceState, type SwitchState } from "./deviceSwitch";
 import type { LinkRole, MediaAdapters } from "./mediaLink";
 import type { Presence, PresenceId, Roster } from "./presence";
@@ -18,6 +19,8 @@ export interface OwnMedia {
   readonly takesPart: boolean;
   readonly microphone: DeviceState;
   readonly camera: DeviceState;
+  /** Only while the microphone is on; it stays true a moment between words. */
+  readonly speaking: boolean;
   /** Only while the Camera is on and not hidden. */
   readonly picture?: MediaStream;
 }
@@ -71,6 +74,8 @@ export function openMediaMesh(
   let cameraNow: SwitchState<CameraDevice> = { deviceState: "off" };
   let isPresent = false;
   let isHidden = false;
+  let isSpeaking = false;
+  let stopListening = () => {};
   let isShownHidden = false;
   let lastShared = sharedNow();
   const own = writable(ownNow());
@@ -79,6 +84,7 @@ export function openMediaMesh(
   const neighbours = new Map<PresenceId, Neighbour>();
   const mayAnswer = allowance(clock, ANSWER_LIMIT);
   const mayChangeStatus = allowance(clock, STATUS_LIMIT);
+  const speech = holdSpeech(clock, followSpeech);
   let turnRelay: Roster["turnRelay"];
   let lastAttempt = 0;
 
@@ -97,7 +103,22 @@ export function openMediaMesh(
   }
 
   function followMicrophone(next: SwitchState<Microphone>) {
+    const before = microphoneNow.device;
     microphoneNow = next;
+    if (next.device !== before) listenTo(next.device);
+    update();
+  }
+
+  /** Whoever has no microphone on does not speak. */
+  function listenTo(device?: Microphone) {
+    stopListening();
+    stopListening = () => {};
+    speech.stop();
+    if (device !== undefined) stopListening = device.speaking.subscribe(speech.hear);
+  }
+
+  function followSpeech(next: boolean) {
+    isSpeaking = next;
     update();
   }
 
@@ -126,6 +147,7 @@ export function openMediaMesh(
       status: {
         microphoneOn: sound !== undefined,
         cameraOn: picture !== undefined,
+        speaking: isSpeaking,
         camerasHidden: isHidden,
       },
     };
@@ -136,6 +158,7 @@ export function openMediaMesh(
       takesPart: isPresent,
       microphone: microphoneNow.deviceState,
       camera: cameraNow.deviceState,
+      speaking: isSpeaking,
       picture: isHidden ? undefined : cameraNow.device?.picture,
     };
   }
@@ -187,6 +210,7 @@ export function openMediaMesh(
       connection: media.connection,
       sound: media.sound,
       microphoneOn: media.microphoneOn,
+      speaking: media.speaking,
       picture: isHidden ? undefined : media.picture,
     }));
     others.set(shown);
@@ -220,5 +244,6 @@ function isSameShared(shared: SharedMedia, other: SharedMedia): boolean {
     && shared.sent.picture === other.sent.picture
     && shared.status.microphoneOn === other.status.microphoneOn
     && shared.status.cameraOn === other.status.cameraOn
+    && shared.status.speaking === other.status.speaking
     && shared.status.camerasHidden === other.status.camerasHidden;
 }

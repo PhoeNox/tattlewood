@@ -1,9 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
+import { writable } from "../session/readable";
 import { browserDevices } from "./browserDevices";
 import { DeviceUnavailable } from "./captureDevices";
+import { measureVoice } from "./voiceMeter";
+
+vi.mock("./voiceMeter");
+
+const meter = { speaking: writable(false), stop: vi.fn() };
+beforeEach(() => vi.mocked(measureVoice).mockReturnValue(meter));
 
 function browserAnswering(getUserMedia: () => Promise<unknown>) {
   const asked = vi.fn(getUserMedia);
@@ -41,6 +48,21 @@ test.each([
   track.dispatchEvent(new Event("ended"));
 
   await expect(device.ended).resolves.toBeUndefined();
+});
+
+test("a microphone tells whether a voice is heard in the sound it sends, and stops measuring once released", async () => {
+  const track = Object.assign(new EventTarget(), { stop: vi.fn() });
+  const sound = { getTracks: () => [track] };
+  browserAnswering(() => Promise.resolve(sound));
+
+  const microphone = await openMicrophone();
+
+  expect(measureVoice).toHaveBeenCalledExactlyOnceWith(sound);
+  expect(microphone.speaking).toBe(meter.speaking);
+  expect(meter.stop).not.toHaveBeenCalled();
+
+  microphone.release();
+  expect(meter.stop).toHaveBeenCalledOnce();
 });
 
 test.each([

@@ -38,12 +38,26 @@
     if (seat === ownSeat) {
       const unseen = own.camera === "on" && camerasHidden;
       const microphoneOff = own.takesPart && own.microphone !== "on";
-      return { picture: own.picture, mirrored: true, disconnected: false, microphoneOff, unseen };
+      return {
+        picture: own.picture,
+        mirrored: true,
+        disconnected: false,
+        microphoneOff,
+        speaking: own.speaking,
+        unseen,
+      };
     }
     const other = others.find(({ presence }) => presence.seat === seat);
     const disconnected = other !== undefined && other.connection !== "connected";
     const microphoneOff = other?.microphoneOn === false;
-    return { picture: other?.picture, mirrored: false, disconnected, microphoneOff, unseen: false };
+    return {
+      picture: other?.picture,
+      mirrored: false,
+      disconnected,
+      microphoneOff,
+      speaking: other?.speaking === true,
+      unseen: false,
+    };
   }
 </script>
 

@@ -18,6 +18,8 @@ export interface LinkMedia {
   readonly sound?: MediaStream;
   /** Only while the other side is connected and has told it. */
   readonly microphoneOn?: boolean;
+  /** Only while the other side is connected and has told it. */
+  readonly speaking?: boolean;
   /** Only while the other side is connected and has told whether it hides the Cameras. */
   readonly camerasHidden?: boolean;
 }
@@ -135,7 +137,9 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
       sound: received.sound,
       ...(isSeen && { picture: received.picture }),
       ...(hasStatus && {
-        microphoneOn: status.microphoneOn, camerasHidden: status.camerasHidden,
+        microphoneOn: status.microphoneOn,
+        speaking: status.speaking,
+        camerasHidden: status.camerasHidden,
       }),
     });
   }
