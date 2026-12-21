@@ -6,11 +6,15 @@ import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import type { OtherMedia } from "../media/mesh";
 import type { SeatId } from "../table/game";
 import type { ModeratorSession } from "./moderatorSession";
+import type { PlayerSession } from "./playerSession";
 import {
   emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
 } from "./sessions.fixtures";
+
+export type Person = ModeratorSession | PlayerSession;
 
 /** One clock and one network for everyone, as at a real table. */
 export async function tableOf(...names: string[]) {
@@ -70,6 +74,38 @@ export function neverDismissed(room: JoinedRoom): JoinedRoom {
     return { ...link, onMessage };
   };
   return { ...room, connect };
+}
+
+/** What a person has of another one: how far the connection is, what is shown and heard. */
+function stateOf({ connection, picture, sound, microphoneOn }: OtherMedia) {
+  const microphone = microphoneOn === undefined ? "?" : microphoneOn ? "on" : "off";
+  return `${connection}, picture ${picture?.id ?? "none"}, voice ${sound?.id ?? "none"}, microphone ${microphone}`;
+}
+
+/** Every state each other person was in for this one, one after another, from now on. */
+export function watching(person: Person, moderator: ModeratorSession) {
+  const history: Record<string, string[]> = {};
+  person.mesh.others.subscribe((others) => {
+    for (const other of others) {
+      const name = nameAt(other.presence.seat, moderator);
+      const states = (history[name] ??= []);
+      const state = stateOf(other);
+      if (states.at(-1) !== state) states.push(state);
+    }
+  });
+  return history;
+}
+
+/** The state each other person is in now, by name. */
+export function seenBy(person: Person, moderator: ModeratorSession) {
+  return Object.fromEntries(get(person.mesh.others).map((other) =>
+    [nameAt(other.presence.seat, moderator), stateOf(other)]));
+}
+
+export async function turnOn(person: Person, ...devices: ("camera" | "microphone")[]) {
+  if (devices.includes("camera")) person.mesh.turnCamera(true);
+  if (devices.includes("microphone")) person.mesh.turnMicrophone(true);
+  await everythingDelivered();
 }
 
 /** A Player whose game connection the test can cut and let through again. */

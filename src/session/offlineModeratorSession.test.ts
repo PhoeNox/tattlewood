@@ -3,41 +3,12 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import type { OtherMedia } from "../media/mesh";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
-import { admitEveryone, cuttable, nameAt, tableOf } from "./mediaTable.fixtures";
-import type { ModeratorSession } from "./moderatorSession";
-import type { PlayerSession } from "./playerSession";
+import {
+  admitEveryone, cuttable, seenBy, tableOf, turnOn, watching,
+} from "./mediaTable.fixtures";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import { emptyPlayerStorage, everythingDelivered, playerOf } from "./sessions.fixtures";
-
-type Person = ModeratorSession | PlayerSession;
-
-/** What a person has of another one: how far the connection is, what is shown and heard. */
-function stateOf({ connection, picture, sound, microphoneOn }: OtherMedia) {
-  const microphone = microphoneOn === undefined ? "?" : microphoneOn ? "on" : "off";
-  return `${connection}, picture ${picture?.id ?? "none"}, voice ${sound?.id ?? "none"}, microphone ${microphone}`;
-}
-
-/** Every state each other person was in for this one, one after another, from now on. */
-function watching(person: Person, moderator: ModeratorSession) {
-  const history: Record<string, string[]> = {};
-  person.mesh.others.subscribe((others) => {
-    for (const other of others) {
-      const name = nameAt(other.presence.seat, moderator);
-      const states = (history[name] ??= []);
-      const state = stateOf(other);
-      if (states.at(-1) !== state) states.push(state);
-    }
-  });
-  return history;
-}
-
-/** The state each other person is in now, by name. */
-function seenBy(person: Person, moderator: ModeratorSession) {
-  return Object.fromEntries(get(person.mesh.others).map((other) =>
-    [nameAt(other.presence.seat, moderator), stateOf(other)]));
-}
 
 /** Players with their devices on, whose game connections the test can cut. */
 async function tableWithCuttableLines(...names: string[]) {
@@ -50,12 +21,6 @@ async function tableWithCuttableLines(...names: string[]) {
   await everythingDelivered();
   await admitEveryone(moderator);
   return { ...table, lines, players: lines.map(({ player }) => player) };
-}
-
-async function turnOn(person: Person, ...devices: ("camera" | "microphone")[]) {
-  if (devices.includes("camera")) person.mesh.turnCamera(true);
-  if (devices.includes("microphone")) person.mesh.turnMicrophone(true);
-  await everythingDelivered();
 }
 
 test("Players go on seeing and hearing each other while the Moderator is offline, and what they turn on or off meanwhile takes effect", async () => {
