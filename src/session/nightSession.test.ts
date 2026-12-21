@@ -8,7 +8,7 @@ import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import type { ConnectMedia, MediaLink } from "../media/mediaLink";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
-import { admitEveryone, cuttable, nameAt, tableOf } from "./mediaTable.fixtures";
+import { act, admitEveryone, cuttable, nameAt, showRoles, tableOf } from "./mediaTable.fixtures";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import {
@@ -26,17 +26,6 @@ function camerasSeenBy(person: Person, moderator: ModeratorSession) {
 async function turnCamera(person: Person, on: boolean) {
   person.mesh.turnCamera(on);
   await everythingDelivered();
-}
-
-async function act(moderator: ModeratorSession, ...actions: Parameters<ModeratorSession["act"]>) {
-  moderator.act(...actions);
-  await everythingDelivered();
-}
-
-async function showRoles(moderator: ModeratorSession) {
-  await act(moderator, { type: "chooseGame", ...islandPair() });
-  await act(moderator, { type: "dealRoles", roles: ["net-mender", "lantern-thief"] });
-  await act(moderator, { type: "showRoles" });
 }
 
 async function tableWithCameras() {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { get } from "svelte/store";
+import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
@@ -36,6 +37,17 @@ export async function tableOf(...names: string[]) {
 export async function admitEveryone(moderator: ModeratorSession) {
   get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
   await everythingDelivered();
+}
+
+export async function act(moderator: ModeratorSession, ...actions: Parameters<ModeratorSession["act"]>) {
+  moderator.act(...actions);
+  await everythingDelivered();
+}
+
+export async function showRoles(moderator: ModeratorSession) {
+  await act(moderator, { type: "chooseGame", ...islandPair() });
+  await act(moderator, { type: "dealRoles", roles: ["net-mender", "lantern-thief"] });
+  await act(moderator, { type: "showRoles" });
 }
 
 /** Whoever has no Seat is the Moderator. */
