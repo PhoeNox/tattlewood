@@ -7,6 +7,7 @@ import { writable, type Writable } from "../session/readable";
 import {
   DeviceUnavailable, type CameraDevice, type CaptureDevice, type DeviceProblem, type Microphone,
 } from "./captureDevices";
+import type { PictureSize } from "./pictureSize";
 import type {
   LinkState, MediaAdapters, MediaStatus, SentMedia, SignalPath,
 } from "./mediaLink";
@@ -22,16 +23,23 @@ export interface InMemoryMedia extends MediaAdapters {
   readonly failCameras: (reason: DeviceProblem | undefined) => void;
   readonly failMicrophones: (reason: DeviceProblem | undefined) => void;
   /** Every one opened so far, by whomever. */
-  readonly cameras: readonly (CameraDevice & InMemoryDevice)[];
+  readonly cameras: readonly (CameraDevice & InMemoryCamera)[];
   readonly microphones: readonly (Microphone & InMemoryMicrophone)[];
   /** What now arrives over all links, whether or not it is shown. */
   readonly picturesReceived: () => MediaStream[];
   readonly voicesReceived: () => MediaStream[];
+  /** Of each open link that sends a picture. */
+  readonly pictureSizesSent: () => PictureSize[];
 }
 
 export interface InMemoryDevice extends CaptureDevice {
   readonly isReleased: boolean;
   readonly unplug: () => void;
+}
+
+export interface InMemoryCamera extends InMemoryDevice {
+  /** What it was opened with, or resized to since. */
+  size: PictureSize;
 }
 
 export interface InMemoryMicrophone extends InMemoryDevice {
@@ -44,6 +52,7 @@ interface End {
   readonly received: Writable<SentMedia>;
   hear: (status: MediaStatus) => void;
   partner?: End;
+  sentPictureSize?: PictureSize;
 }
 
 function inMemoryDevice<Media>(media: Media): Media & InMemoryDevice {
@@ -80,7 +89,7 @@ export const silence = { id: "silence" } as MediaStream;
 export function inMemoryMedia(): InMemoryMedia {
   const ends: End[] = [];
   const turnRelays: (TurnRelay | undefined)[] = [];
-  const cameras: (CameraDevice & InMemoryDevice)[] = [];
+  const cameras: (CameraDevice & InMemoryCamera)[] = [];
   const microphones: (Microphone & InMemoryMicrophone)[] = [];
   let isBlocked = false;
   let cameraProblem: DeviceProblem | undefined;
@@ -101,6 +110,8 @@ export function inMemoryMedia(): InMemoryMedia {
     if (partner === undefined) return;
     end.partner = undefined;
     partner.partner = undefined;
+    end.sentPictureSize = undefined;
+    partner.sentPictureSize = undefined;
     end.received.set({});
     partner.received.set({});
     end.state.set("failed");
@@ -120,9 +131,9 @@ export function inMemoryMedia(): InMemoryMedia {
     });
   }
 
-  function openCamera() {
+  function openCamera(size: PictureSize) {
     const picture = { id: `picture ${cameras.length + 1}` } as MediaStream;
-    const camera = inMemoryDevice({ picture });
+    const camera = inMemoryDevice({ picture, size, resize: (next: PictureSize) => (camera.size = next) });
     return openedOrRefused(camera, cameras, cameraProblem);
   }
 
@@ -146,8 +157,10 @@ export function inMemoryMedia(): InMemoryMedia {
       return {
         state: end.state,
         received: end.received,
-        send: ({ sound = silence, picture = blank }) =>
-          end.partner?.received.set({ sound, picture }),
+        send: ({ sound = silence, picture = blank }, size) => {
+          end.sentPictureSize = picture === blank ? undefined : size;
+          end.partner?.received.set({ sound, picture });
+        },
         tell: (status) => end.partner?.hear(status),
         onStatus: (listener) => (end.hear = listener),
         close: () => fail(end),
@@ -170,6 +183,7 @@ export function inMemoryMedia(): InMemoryMedia {
     picturesReceived: () => ends
       .flatMap(({ received }) => get(received).picture ?? [])
       .filter((picture) => picture !== blank),
+    pictureSizesSent: () => ends.flatMap(({ sentPictureSize }) => sentPictureSize ?? []),
     voicesReceived: () => ends
       .flatMap(({ received }) => get(received).sound ?? [])
       .filter((sound) => sound !== silence),

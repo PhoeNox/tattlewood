@@ -55,9 +55,11 @@ export function openPlayerSession(
   const roster = writable<Roster>({ presences: [] });
   let takeSignal: (from: PresenceId, signal: string) => void = () => {};
   const camerasHidden = writable(false);
+  const seatCount = writable(0);
   const table = {
     roster,
     camerasHidden,
+    seatCount,
     sendSignal: (to: PresenceId, signal: string) => say({ type: "signal", to, signal }),
     onSignal: (listener: typeof takeSignal) => (takeSignal = listener),
   };
@@ -114,6 +116,7 @@ export function openPlayerSession(
       }
       view.set(message.view);
       camerasHidden.set(areCamerasHidden(message.view));
+      seatCount.set(message.view.seats.length);
       state.set("seated");
     } else if (message?.type === "roster") {
       roster.set(message.roster);

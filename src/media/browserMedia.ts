@@ -9,6 +9,7 @@ import type { TurnRelay } from "../connection/turnRelay";
 import { isRecord, parseJson } from "../json";
 import { writable } from "../session/readable";
 import { browserDevices } from "./browserDevices";
+import { PICTURE_FRAME_RATE, isSamePictureSize, type PictureSize } from "./pictureSize";
 import type {
   ConnectMedia, LinkState, MediaAdapters, MediaLink, MediaStatus, SentMedia, SignalPath,
 } from "./mediaLink";
@@ -101,12 +102,38 @@ function suppressingSilence(description: string): string {
  */
 function offerMedia(connection: RTCPeerConnection) {
   connection.addTransceiver("audio");
-  connection.addTransceiver("video");
+  const pictures = connection.addTransceiver("video");
+  useVp8(pictures);
 }
 
 function acceptMedia(connection: RTCPeerConnection) {
   connection.getTransceivers().forEach((transceiver) => (transceiver.direction = "sendrecv"));
-  waysThrough(connection);
+  const { pictures } = waysThrough(connection);
+  useVp8(pictures);
+}
+
+/**
+ * Pictures use VP8 because it costs little CPU. A browser that cannot be asked, or refuses, opens
+ * the connection with its own codecs, because the choice is only a preference.
+ */
+function useVp8(pictures: RTCRtpTransceiver) {
+  const canBeAsked = typeof RTCRtpSender.getCapabilities === "function"
+    && typeof pictures.setCodecPreferences === "function";
+  if (!canBeAsked) return;
+  try {
+    preferVp8(pictures);
+  } catch (refusal) {
+    if (!(refusal instanceof DOMException)) throw refusal;
+  }
+}
+
+/** What only repairs lost packets stays on offer. */
+function preferVp8(pictures: RTCRtpTransceiver) {
+  const { codecs } = RTCRtpSender.getCapabilities("video") ?? { codecs: [] };
+  const isRepair = ({ mimeType }: RTCRtpCodec) => /\/(rtx|red|ulpfec|flexfec-03)$/i.test(mimeType);
+  const isVp8 = ({ mimeType }: RTCRtpCodec) => mimeType.toLowerCase() === "video/vp8";
+  const wanted = codecs.filter((codec) => isVp8(codec) || isRepair(codec));
+  if (wanted.some(isVp8)) pictures.setCodecPreferences(wanted);
 }
 
 function waysThrough(connection: RTCPeerConnection): Pick<MediaConnection, "sounds" | "pictures"> {
@@ -132,11 +159,26 @@ async function preferSound({ sender }: RTCRtpTransceiver) {
   await sender.setParameters(parameters).catch(() => {});
 }
 
+/**
+ * Every receiver gets the picture as it is captured, within the bitrate that suits its size; the
+ * browser neither scales it down for any of them nor takes more of the connection.
+ */
+async function limitPicture({ sender }: RTCRtpTransceiver, { maxBitrate }: PictureSize) {
+  const parameters = sender.getParameters();
+  parameters.encodings.forEach((encoding) => {
+    encoding.maxBitrate = maxBitrate;
+    encoding.maxFramerate = PICTURE_FRAME_RATE;
+    encoding.scaleResolutionDownBy = 1;
+  });
+  await sender.setParameters(parameters).catch(() => {});
+}
+
 function linkOver(opened: Promise<MediaConnection>, closing: AbortController): MediaLink {
   const state = writable<LinkState>("connecting");
   const received = writable<SentMedia>({});
   let open: MediaConnection | undefined;
   let hear: (status: MediaStatus) => void = () => {};
+  let limited: PictureSize | undefined;
 
   async function follow() {
     try {
@@ -166,11 +208,15 @@ function linkOver(opened: Promise<MediaConnection>, closing: AbortController): M
   }
 
   /** A connection that cannot take the sound or the picture gives way to a new one. */
-  function send({ sound, picture }: SentMedia) {
+  function send({ sound, picture }: SentMedia, size: PictureSize) {
     const soundTrack = sound?.getAudioTracks()[0] ?? null;
     const pictureTrack = picture?.getVideoTracks()[0] ?? null;
     open?.sounds.sender.replaceTrack(soundTrack).catch(close);
     open?.pictures.sender.replaceTrack(pictureTrack).catch(close);
+    if (open !== undefined && (limited === undefined || !isSamePictureSize(limited, size))) {
+      limited = size;
+      void limitPicture(open.pictures, size);
+    }
   }
 
   void follow();

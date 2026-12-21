@@ -20,8 +20,15 @@ function browserAnswering(getUserMedia: () => Promise<unknown>) {
 
 const { openCamera, openMicrophone } = browserDevices;
 
+const size = { width: 240, height: 180, maxBitrate: 130_000 };
+const smaller = { width: 160, height: 120, maxBitrate: 60_000 };
+
+function videoOf({ width, height }: typeof size) {
+  return { video: { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 15 } } };
+}
+
 test.each([
-  { device: "Camera", open: openCamera, asksFor: { video: true }, as: "picture" },
+  { device: "Camera", open: () => openCamera(size), asksFor: videoOf(size), as: "picture" },
   { device: "microphone", open: openMicrophone, asksFor: { audio: true }, as: "sound" },
 ])("a $device is opened alone, and its device is released", async ({ open, asksFor, as }) => {
   const track = Object.assign(new EventTarget(), { stop: vi.fn() });
@@ -38,7 +45,7 @@ test.each([
 });
 
 test.each([
-  { device: "Camera", open: openCamera },
+  { device: "Camera", open: () => openCamera(size) },
   { device: "microphone", open: openMicrophone },
 ])("a $device tells when it stops by itself", async ({ open }) => {
   const track = new EventTarget();
@@ -48,6 +55,18 @@ test.each([
   track.dispatchEvent(new Event("ended"));
 
   await expect(device.ended).resolves.toBeUndefined();
+});
+
+test("a Camera changes the size of its running picture without asking the browser again", async () => {
+  const track = Object.assign(new EventTarget(), { stop: vi.fn(), applyConstraints: vi.fn(() => Promise.resolve()) });
+  const captured = { getTracks: () => [track], getVideoTracks: () => [track] };
+  const asked = browserAnswering(() => Promise.resolve(captured));
+  const camera = await openCamera(size);
+
+  camera.resize(smaller);
+
+  expect(track.applyConstraints.mock.calls).toEqual([[videoOf(smaller).video]]);
+  expect(asked).toHaveBeenCalledOnce();
 });
 
 test("a microphone tells whether a voice is heard in the sound it sends, and stops measuring once released", async () => {
@@ -72,7 +91,7 @@ test.each([
 ])("$error of the browser means that the device is $reason", async ({ error, reason }) => {
   browserAnswering(() => Promise.reject(new DOMException("no", error)));
 
-  const opening = openCamera();
+  const opening = openCamera(size);
 
   await expect(opening).rejects.toBeInstanceOf(DeviceUnavailable);
   await expect(opening).rejects.toMatchObject({ reason });
@@ -81,5 +100,5 @@ test.each([
 test("a browser that offers no devices, as on a page without encryption, has failed", async () => {
   vi.stubGlobal("navigator", {});
 
-  await expect(openCamera()).rejects.toMatchObject({ reason: "failed" });
+  await expect(openCamera(size)).rejects.toMatchObject({ reason: "failed" });
 });

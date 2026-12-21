@@ -4,6 +4,7 @@
 import {
   DeviceUnavailable, type CaptureDevice, type CaptureDevices, type DeviceProblem,
 } from "./captureDevices";
+import { PICTURE_FRAME_RATE, type PictureSize } from "./pictureSize";
 import { measureVoice } from "./voiceMeter";
 
 /** By the name of the error; every other one means that the device does not work. */
@@ -27,11 +28,29 @@ export const browserDevices: CaptureDevices = {
       },
     };
   },
-  openCamera: async () => {
-    const picture = await capture({ video: true });
-    return { picture, ...deviceOf(picture) };
+  openCamera: async (size) => {
+    const picture = await capture({ video: videoOf(size) });
+    return {
+      picture,
+      ...deviceOf(picture),
+      resize: (next) => {
+        const [track] = picture.getVideoTracks();
+        track.applyConstraints(videoOf(next)).catch(keepSize);
+      },
+    };
   },
 };
+
+function videoOf({ width, height }: PictureSize): MediaTrackConstraints {
+  return {
+    width: { ideal: width },
+    height: { ideal: height },
+    frameRate: { ideal: PICTURE_FRAME_RATE },
+  };
+}
+
+/** A camera that cannot take the new size goes on at the old one. */
+function keepSize() {}
 
 async function capture(constraints: MediaStreamConstraints): Promise<MediaStream> {
   try {

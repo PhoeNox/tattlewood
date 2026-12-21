@@ -4,6 +4,7 @@
 import type { TurnRelay } from "../connection/turnRelay";
 import type { Readable } from "../session/readable";
 import type { CaptureDevices } from "./captureDevices";
+import type { PictureSize } from "./pictureSize";
 
 /** Of two Presences one offers the connection and the other one answers. */
 export type LinkRole = "offering" | "answering";
@@ -40,8 +41,11 @@ export interface MediaLink {
    * whether there is a picture is told by the status of the other side.
    */
   readonly received: Readable<SentMedia>;
-  /** Only while connected, like tell; replaces what was sent before. */
-  readonly send: (media: SentMedia) => void;
+  /**
+   * Only while connected, like tell; replaces what was sent before. A picture is sent to every
+   * receiver as it is, and takes no more of the connection than the size allows.
+   */
+  readonly send: (media: SentMedia, size: PictureSize) => void;
   readonly tell: (status: MediaStatus) => void;
   readonly onStatus: (listener: (status: MediaStatus) => void) => void;
   readonly close: () => void;

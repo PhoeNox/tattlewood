@@ -34,9 +34,11 @@ export interface SeatedGame {
 export interface SeatLinks {
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
-  /** What the Moderator's own page needs to take part in Cameras and voices. */
-  /** What the game does not decide: the Moderator's session adds when Cameras are hidden. */
-  readonly meshTable: Omit<MeshTable, "camerasHidden">;
+  /**
+   * What the Moderator's own page needs to take part in Cameras and voices, except what the game
+   * decides: the Moderator's session adds when Cameras are hidden and how many Seats there are.
+   */
+  readonly meshTable: Omit<MeshTable, "camerasHidden" | "seatCount">;
   readonly turnRelayChanged: () => void;
   /**
    * Gives the Seat to the arrival, dismisses whoever held it and returns the name of its new
@@ -313,7 +315,7 @@ export function openSeatLinks(
     places.forEach((_, link) => link.close());
   }
 
-  const meshTable: Omit<MeshTable, "camerasHidden"> = {
+  const meshTable: Omit<MeshTable, "camerasHidden" | "seatCount"> = {
     roster: presences.roster,
     sendSignal: (to, signal) => sendSignal({ to, from: moderator, signal }),
     onSignal: (listener) => {

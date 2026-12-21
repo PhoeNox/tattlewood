@@ -34,7 +34,19 @@ class FakeStream {
 
 beforeEach(() => {
   vi.stubGlobal("MediaStream", FakeStream);
+  vi.stubGlobal("RTCRtpSender", { getCapabilities: () => ({ codecs }) });
 });
+
+const codecs: RTCRtpCodec[] = [
+  { mimeType: "video/VP9", clockRate: 90_000 },
+  { mimeType: "video/VP8", clockRate: 90_000 },
+  { mimeType: "video/H264", clockRate: 90_000 },
+  { mimeType: "video/rtx", clockRate: 90_000 },
+  { mimeType: "video/ulpfec", clockRate: 90_000 },
+];
+
+const size = { width: 240, height: 180, maxBitrate: 130_000 };
+const smaller = { width: 160, height: 120, maxBitrate: 60_000 };
 
 function captured(kind: "audio" | "video", name: string) {
   const track = { id: name, kind } as MediaStreamTrack;
@@ -86,15 +98,15 @@ test("both sides swap their picture and their sound on the open connection, howe
     transceivers.map(({ receiver }) => [receiver.track])));
 
   links.forEach((link, index) =>
-    link.send({ sound: sounds[index].stream, picture: pictures[index].stream }));
+    link.send({ sound: sounds[index].stream, picture: pictures[index].stream }, size));
   await delivered();
   expect([offering.arriving("audio"), offering.arriving("video")])
     .toEqual([sounds[1].track, pictures[1].track]);
   expect([answering.arriving("audio"), answering.arriving("video")])
     .toEqual([sounds[0].track, pictures[0].track]);
 
-  links[0].send({ sound: sounds[0].stream });
-  links[1].send({ picture: pictures[1].stream });
+  links[0].send({ sound: sounds[0].stream }, size);
+  links[1].send({ picture: pictures[1].stream }, size);
   await delivered();
   expect([offering.arriving("audio"), offering.arriving("video")]).toEqual([null, pictures[1].track]);
   expect([answering.arriving("audio"), answering.arriving("video")]).toEqual([sounds[0].track, null]);
@@ -123,6 +135,56 @@ test("the voice goes before the picture at both sides", async () => {
 
   const voiceFirst = [[{ priority: "high", networkPriority: "high" }], [{}]];
   expect(priorities).toEqual([voiceFirst, voiceFirst]);
+});
+
+test("pictures use VP8 at both sides, whatever else the browser knows", async () => {
+  const connections = fakeConnections();
+  connectPair(connections.create);
+  await delivered();
+
+  const preferred = connections.all.map(({ transceivers }) =>
+    transceivers.map(({ codecPreferences }) => codecPreferences?.map(({ mimeType }) => mimeType)));
+
+  const vp8 = ["video/VP8", "video/rtx", "video/ulpfec"];
+  expect(preferred).toEqual([[undefined, vp8], [undefined, vp8]]);
+});
+
+test.each([
+  { problem: "cannot list its codecs", options: {}, listsCodecs: false },
+  { problem: "has no choice of codecs", options: { codecPreferences: "missing" }, listsCodecs: true },
+  { problem: "refuses the list of codecs", options: { codecPreferences: "refused" }, listsCodecs: true },
+] as const)("a browser that $problem still connects both sides, with its own codecs", async ({ options, listsCodecs }) => {
+  if (!listsCodecs) vi.stubGlobal("RTCRtpSender", {});
+  const connections = fakeConnections(options);
+  const { states } = connectPair(connections.create);
+  await delivered();
+
+  expect(states()).toEqual(["connected", "connected"]);
+  expect(connections.all.map(({ transceivers }) => transceivers[1].codecPreferences))
+    .toEqual([undefined, undefined]);
+});
+
+test("each side sends its picture to the other one at the size it is given, which changes without a new negotiation", async () => {
+  const connections = fakeConnections();
+  const { links } = connectPair(connections.create);
+  await delivered();
+  const [{ stream }, { stream: other }] = [captured("video", "offering"), captured("video", "answering")];
+  const encodingsOfPictures = () => connections.all.map(({ transceivers }) =>
+    structuredClone(transceivers[1].sender.getParameters().encodings));
+
+  links.forEach((link) => link.send({ picture: stream }, size));
+  links.forEach((link) => link.send({ picture: other }, size));
+  await delivered();
+  const atFirst = encodingsOfPictures();
+  links.forEach((link) => link.send({ picture: other }, smaller));
+  await delivered();
+
+  const pace = { maxFramerate: 15, scaleResolutionDownBy: 1 };
+  expect(atFirst).toEqual([[{ ...pace, maxBitrate: 130_000 }], [{ ...pace, maxBitrate: 130_000 }]]);
+  expect(encodingsOfPictures())
+    .toEqual([[{ ...pace, maxBitrate: 60_000 }], [{ ...pace, maxBitrate: 60_000 }]]);
+  expect(connections.all.map(({ transceivers }) => transceivers[1].parametersSet)).toEqual([2, 2]);
+  expect(connections.all).toHaveLength(2);
 });
 
 test("a way for sound in both directions is agreed on from the start", async () => {

@@ -7,6 +7,8 @@ export interface FakeConnectionOptions {
   /** Offer and answer are exchanged, but the direct connection never opens. */
   blocked?: boolean;
   gathersForever?: boolean;
+  /** Codecs can be preferred in no way, or the list of them is refused. */
+  codecPreferences?: "missing" | "refused";
 }
 
 /** As in Chromium. */
@@ -51,6 +53,10 @@ class FakeTransceiver {
   direction: RTCRtpTransceiverDirection;
   private parameters = { encodings: [{}] } as unknown as RTCRtpSendParameters;
   partner?: FakeTransceiver;
+  /** How often the encodings of the sender were set. */
+  parametersSet = 0;
+  /** What was last preferred, in this order; the connection keeps its own order until then. */
+  codecPreferences?: readonly RTCRtpCodec[];
   readonly receiver: { readonly track: { readonly kind: string } };
   readonly sender = {
     track: null as MediaStreamTrack | null,
@@ -61,13 +67,26 @@ class FakeTransceiver {
     getParameters: () => this.parameters,
     setParameters: (parameters: RTCRtpSendParameters) => {
       this.parameters = parameters;
+      this.parametersSet += 1;
       return Promise.resolve();
     },
   };
 
-  constructor(kind: string, direction: RTCRtpTransceiverDirection) {
+  constructor(kind: string, direction: RTCRtpTransceiverDirection, options: FakeConnectionOptions) {
     this.direction = direction;
     this.receiver = { track: { kind } };
+    if (options.codecPreferences === "missing") {
+      Object.assign(this, { setCodecPreferences: undefined });
+    }
+    if (options.codecPreferences === "refused") {
+      this.setCodecPreferences = () => {
+        throw new DOMException("Not offered", "InvalidModificationError");
+      };
+    }
+  }
+
+  setCodecPreferences(codecs: readonly RTCRtpCodec[]) {
+    this.codecPreferences = codecs;
   }
 
   /** What the other side sends at the moment. */
@@ -102,7 +121,7 @@ export class FakeConnection extends EventTarget {
   }
 
   addTransceiver(kind: string) {
-    const transceiver = new FakeTransceiver(kind, "sendrecv");
+    const transceiver = new FakeTransceiver(kind, "sendrecv", this.options);
     this.transceivers.push(transceiver);
     return transceiver;
   }
@@ -150,7 +169,7 @@ export class FakeConnection extends EventTarget {
   /** As in a browser, the answering side only receives unless it says otherwise. */
   private takeOverTransceivers(peer: FakeConnection) {
     for (const offered of peer.transceivers) {
-      const transceiver = new FakeTransceiver(offered.receiver.track.kind, "recvonly");
+      const transceiver = new FakeTransceiver(offered.receiver.track.kind, "recvonly", this.options);
       transceiver.partner = offered;
       offered.partner = transceiver;
       this.transceivers.push(transceiver);

@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Readable } from "../session/readable";
+import type { PictureSize } from "./pictureSize";
 
 /** The devices of this computer; each call asks the browser, which may ask the user. */
 export interface CaptureDevices {
   /** Rejects with DeviceUnavailable, like openCamera. */
   readonly openMicrophone: () => Promise<Microphone>;
-  readonly openCamera: () => Promise<CameraDevice>;
+  /** Captures at the size that is sent, so that the picture is never scaled afterwards. */
+  readonly openCamera: (size: PictureSize) => Promise<CameraDevice>;
 }
 
 export interface CaptureDevice {
@@ -28,6 +30,8 @@ export interface Microphone extends CaptureDevice {
 
 export interface CameraDevice extends CaptureDevice {
   readonly picture: MediaStream;
+  /** Changes the size of the running picture, without asking the browser anything. */
+  readonly resize: (size: PictureSize) => void;
 }
 
 export type DeviceProblem = "refused" | "missing" | "failed";

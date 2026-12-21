@@ -5,6 +5,7 @@ import { isRecord, parseJson } from "../json";
 import type { Clock } from "../session/clock";
 import { writable, type Readable } from "../session/readable";
 import { calmStatus, type CalmStatus } from "./calmStatus";
+import type { PictureSize } from "./pictureSize";
 import type {
   LinkRole, LinkState, MediaLink, MediaStatus, SentMedia, SignalPath,
 } from "./mediaLink";
@@ -27,6 +28,7 @@ export interface LinkMedia {
 /** What this page gives to the other side. */
 export interface SharedMedia {
   readonly sent: SentMedia;
+  readonly size: PictureSize;
   readonly status: MediaStatus;
 }
 
@@ -123,7 +125,7 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
 
   function give({ link, connection }: Attempt) {
     if (connection !== "connected") return;
-    link?.send(shared.sent);
+    link?.send(shared.sent, shared.size);
     link?.tell(shared.status);
   }
 

@@ -9,6 +9,7 @@ import type { CameraDevice, Microphone } from "./captureDevices";
 import { holdSpeech } from "./speechHold";
 import { openDeviceSwitch, type DeviceState, type SwitchState } from "./deviceSwitch";
 import type { LinkRole, MediaAdapters } from "./mediaLink";
+import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSize";
 import type { Presence, PresenceId, Roster } from "./presence";
 import { rosterChanges, takesPart } from "./rosterChanges";
 import { openSteadyLink, type LinkMedia, type SharedMedia, type SteadyLink } from "./steadyLink";
@@ -49,6 +50,8 @@ export interface MeshTable {
   readonly roster: Readable<Roster>;
   /** Whether the game at this table says that Cameras are hidden. */
   readonly camerasHidden: Readable<boolean>;
+  /** Of the game, whoever sits there; the size of the pictures follows it. */
+  readonly seatCount: Readable<number>;
   readonly sendSignal: (to: PresenceId, signal: string) => void;
   readonly onSignal: (listener: (from: PresenceId, signal: string) => void) => void;
 }
@@ -69,12 +72,14 @@ export function openMediaMesh(
   self: PresenceId, table: MeshTable, media: MediaAdapters, clock: Clock,
 ): MediaMesh & { readonly close: () => void } {
   const microphone = openDeviceSwitch(media.devices.openMicrophone);
-  const camera = openDeviceSwitch(media.devices.openCamera);
+  const camera = openDeviceSwitch(openCamera);
   let microphoneNow: SwitchState<Microphone> = { deviceState: "off" };
   let cameraNow: SwitchState<CameraDevice> = { deviceState: "off" };
   let isPresent = false;
   let isHidden = false;
   let isSpeaking = false;
+  let pictureSize = pictureSizeFor(0);
+  let pictureSizeAsked: PictureSize = pictureSize;
   let stopListening = () => {};
   let isShownHidden = false;
   let lastShared = sharedNow();
@@ -122,8 +127,24 @@ export function openMediaMesh(
     update();
   }
 
+  function openCamera() {
+    pictureSizeAsked = pictureSize;
+    return media.devices.openCamera(pictureSize);
+  }
+
+  /** The table may have changed its size while the browser still asked for the device. */
   function followCamera(next: SwitchState<CameraDevice>) {
+    const isNew = next.device !== undefined && next.device !== cameraNow.device;
     cameraNow = next;
+    if (isNew && !isSamePictureSize(pictureSizeAsked, pictureSize)) next.device?.resize(pictureSize);
+    update();
+  }
+
+  function followSeatCount(seatCount: number) {
+    const next = pictureSizeFor(seatCount);
+    if (isSamePictureSize(next, pictureSize)) return;
+    pictureSize = next;
+    cameraNow.device?.resize(next);
     update();
   }
 
@@ -143,6 +164,7 @@ export function openMediaMesh(
     const sound = microphoneNow.device?.sound;
     const picture = cameraNow.device?.picture;
     return {
+      size: pictureSize,
       sent: { sound, picture: isHidden ? undefined : picture },
       status: {
         microphoneOn: sound !== undefined,
@@ -220,6 +242,7 @@ export function openMediaMesh(
   table.camerasHidden.subscribe(followModerator);
   microphone.state.subscribe(followMicrophone);
   camera.state.subscribe(followCamera);
+  table.seatCount.subscribe(followSeatCount);
   const stopFollowing = table.roster.subscribe(follow);
 
   return {
@@ -240,7 +263,8 @@ export function openMediaMesh(
 }
 
 function isSameShared(shared: SharedMedia, other: SharedMedia): boolean {
-  return shared.sent.sound === other.sent.sound
+  return isSamePictureSize(shared.size, other.size)
+    && shared.sent.sound === other.sent.sound
     && shared.sent.picture === other.sent.picture
     && shared.status.microphoneOn === other.status.microphoneOn
     && shared.status.cameraOn === other.status.cameraOn
