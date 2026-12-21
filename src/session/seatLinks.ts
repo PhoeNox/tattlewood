@@ -5,6 +5,7 @@ import type { HostedRoom, PeerLink } from "../connection/room";
 import type { TurnRelay } from "../connection/turnRelay";
 import type { MeshTable } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
+import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import type { SeatId } from "../table/game";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
@@ -58,9 +59,10 @@ export const FAREWELL_LIMIT_MS = 5_000;
 
 /**
  * How many signals a Seat may pass on to the same Presence, so that it cannot fill the send queue
- * of that game link. An honest page sends one for each attempt to connect, every 10 s at most.
+ * of that game link. An honest page sends one for each attempt to connect, once per pause between
+ * attempts at most.
  */
-export const SIGNAL_LIMIT: Limit = { uses: 5, milliseconds: 10_000 };
+export const SIGNAL_LIMIT: Limit = { uses: 5, milliseconds: RETRY_PAUSE_MS };
 
 type SeatedPlace = { kind: "seated"; seat: SeatId; claim?: PresenceClaim };
 

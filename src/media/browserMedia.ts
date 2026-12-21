@@ -33,9 +33,13 @@ export const LONGEST_MESSAGE = 1_000;
 
 /**
  * Chromium refuses the 501st connection of a page and counts closed ones until it has collected
- * them, which can take many minutes. The rest is left to the connections that carry the game.
+ * them, which can take many minutes.
  */
-export const MOST_CONNECTIONS = 300;
+const CHROMIUM_CONNECTIONS = 500;
+
+const LEFT_FOR_THE_GAME = 200;
+
+export const MOST_CONNECTIONS = CHROMIUM_CONNECTIONS - LEFT_FOR_THE_GAME;
 
 export const browserMedia: MediaAdapters = {
   connect: connectOver(createBrowserConnection),

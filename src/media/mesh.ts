@@ -13,7 +13,9 @@ import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSi
 import type { Presence, PresenceId, Roster } from "./presence";
 import { isReplaced, rosterChanges, takesPart } from "./rosterChanges";
 import type { SeatId } from "../table/game";
-import { openSteadyLink, type LinkMedia, type SharedMedia, type SteadyLink } from "./steadyLink";
+import {
+  openSteadyLink, RETRY_PAUSE_MS, type LinkMedia, type SharedMedia, type SteadyLink,
+} from "./steadyLink";
 
 /** What this page has of itself. */
 export interface OwnMedia {
@@ -62,10 +64,10 @@ export interface MeshTable {
 }
 
 /**
- * How often one Presence may have this page answer it. An honest one offers every 10 s at most, and
- * each answer opens a connection, of which a browser has only so many.
+ * How often one Presence may have this page answer it. An honest one offers once per pause between
+ * attempts at most, and each answer opens a connection, of which a browser has only so many.
  */
-export const ANSWER_LIMIT: Limit = { uses: 3, milliseconds: 10_000 };
+export const ANSWER_LIMIT: Limit = { uses: 3, milliseconds: RETRY_PAUSE_MS };
 
 interface Neighbour {
   readonly link: SteadyLink;
