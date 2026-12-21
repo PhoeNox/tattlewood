@@ -3,7 +3,7 @@
 
 import { render, screen, within } from "@testing-library/svelte";
 import { beforeEach, expect, test } from "vitest";
-import type { LinkState } from "../../media/mediaLink";
+import type { LinkState, MediaStatus } from "../../media/mediaLink";
 import type { OtherMedia, OwnMedia } from "../../media/mesh";
 import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
@@ -45,6 +45,10 @@ test("the frames are named in German as well", () => {
 
 function other(connection: LinkState, seat?: string, picture?: MediaStream): OtherMedia {
   return { presence: { id: `page of ${seat}`, seat }, connection, picture };
+}
+
+function told(status: Partial<MediaStatus>): MediaStatus {
+  return { microphoneOn: false, cameraOn: false, speaking: false, camerasHidden: false, ...status };
 }
 
 test("each picture stands in the frame of its person, and only the own one is mirrored", () => {
@@ -117,9 +121,9 @@ test("a symbol marks whose microphone is off, but nobody of whom that is not kno
   const seats = names.map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
   const game: Game = { ...emptyGame, seats };
   const others = [
-    { ...other("connected"), microphoneOn: false },
-    { ...other("connected", "s2"), microphoneOn: true },
-    { ...other("connected", "s3"), microphoneOn: false },
+    { ...other("connected"), status: told({ microphoneOn: false }) },
+    { ...other("connected", "s2"), status: told({ microphoneOn: true }) },
+    { ...other("connected", "s3"), status: told({ microphoneOn: false }) },
     other("connected", "s4"),
   ];
   const view = viewFor(game, "s1");
@@ -171,8 +175,8 @@ test("the frame of whoever speaks is lit, the own one and that of the Moderator 
   const seats = names.map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
   const view = viewFor({ ...emptyGame, seats }, "s1");
   const others = [
-    { ...other("connected"), microphoneOn: true, speaking: true },
-    { ...other("connected", "s2"), microphoneOn: true, speaking: false },
+    { ...other("connected"), status: told({ microphoneOn: true, speaking: true }) },
+    { ...other("connected", "s2"), status: told({ microphoneOn: true, speaking: false }) },
     other("connected", "s3"),
   ];
   const own: OwnMedia = { takesPart: true, replaced: false, speaking: true, microphone: "on", camera: "off" };

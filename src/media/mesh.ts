@@ -171,8 +171,9 @@ export function openMediaMesh(
 
   /** Only the Moderator, who is the one without a Seat, may tell whether it is night. */
   function hearModerator({ presence, media: before }: Neighbour, now: LinkMedia) {
-    const isNews = now.camerasHidden !== undefined && now.camerasHidden !== before.camerasHidden;
-    if (presence.seat === undefined && isNews) isHidden = now.camerasHidden;
+    const told = now.status?.camerasHidden;
+    const isNews = told !== undefined && told !== before.status?.camerasHidden;
+    if (presence.seat === undefined && isNews) isHidden = told;
   }
 
   function sharedNow(): SharedMedia {
@@ -244,11 +245,8 @@ export function openMediaMesh(
 
   function show() {
     const shown = [...neighbours.values()].map(({ presence, media }): OtherMedia => ({
+      ...media,
       presence,
-      connection: media.connection,
-      sound: media.sound,
-      microphoneOn: media.microphoneOn,
-      speaking: media.speaking,
       picture: isHidden ? undefined : media.picture,
     }));
     others.set(shown);

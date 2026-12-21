@@ -15,7 +15,7 @@ type Person = ModeratorSession | PlayerSession;
 /** Whose frame is lit, as this person sees it, the own one included. */
 function litFor(person: Person, moderator: ModeratorSession, ownName: string) {
   const lit = get(person.mesh.others)
-    .filter(({ speaking }) => speaking === true)
+    .filter(({ status }) => status?.speaking === true)
     .map(({ presence }) => nameAt(presence.seat, moderator));
   return (get(person.mesh.own).speaking ? [...lit, ownName] : lit).sort();
 }
@@ -52,7 +52,7 @@ test("a frame stays lit between words and goes out only after a longer silence, 
   const [microphone] = media.microphones;
   const lit: boolean[][] = [];
   moderator.mesh.others.subscribe((others) =>
-    lit.push(others.map(({ speaking }) => speaking === true)));
+    lit.push(others.map(({ status }) => status?.speaking === true)));
 
   microphone.speak(true);
   await everythingDelivered();

@@ -77,7 +77,8 @@ export function neverDismissed(room: JoinedRoom): JoinedRoom {
 }
 
 /** What a person has of another one: how far the connection is, what is shown and heard. */
-function stateOf({ connection, picture, sound, microphoneOn }: OtherMedia) {
+function stateOf({ connection, picture, sound, status }: OtherMedia) {
+  const microphoneOn = status?.microphoneOn;
   const microphone = microphoneOn === undefined ? "?" : microphoneOn ? "on" : "off";
   return `${connection}, picture ${picture?.id ?? "none"}, voice ${sound?.id ?? "none"}, microphone ${microphone}`;
 }

@@ -22,7 +22,7 @@ function voicesHeardBy(person: Person, moderator: ModeratorSession) {
 
 /** Whose microphone is off, as this person sees it. */
 function silentFor(person: Person, moderator: ModeratorSession) {
-  const silent = get(person.mesh.others).filter(({ microphoneOn }) => microphoneOn === false);
+  const silent = get(person.mesh.others).filter(({ status }) => status?.microphoneOn === false);
   return silent.map(({ presence }) => nameAt(presence.seat, moderator)).sort();
 }
 

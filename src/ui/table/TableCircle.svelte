@@ -49,13 +49,13 @@
     }
     const other = others.find(({ presence }) => presence.seat === seat);
     const disconnected = other !== undefined && other.connection !== "connected";
-    const microphoneOff = other?.microphoneOn === false;
+    const microphoneOff = other?.status?.microphoneOn === false;
     return {
       picture: other?.picture,
       mirrored: false,
       disconnected,
       microphoneOff,
-      speaking: other?.speaking === true,
+      speaking: other?.status?.speaking === true,
       unseen: false,
     };
   }
