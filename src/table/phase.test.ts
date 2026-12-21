@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { applyModeratorAction } from "./moderatorAction";
-import { phaseThatCounts, type Phase } from "./phase";
+import { areCamerasHidden, phaseThatCounts, type Phase } from "./phase";
 import { viewFor } from "./playerView";
 
 function chosen(startsWith: "day" | "night"): Game {
@@ -73,4 +73,13 @@ test("a phase counts for the Moderator and the Players only once the Roles are s
   ];
   expect(forModerator).toEqual(expected);
   expect(forPlayer).toEqual(expected);
+});
+
+test.each([
+  { phase: undefined, winner: undefined, hidden: false },
+  { phase: { kind: "day", number: 1 }, winner: undefined, hidden: false },
+  { phase: { kind: "night", number: 1 }, winner: undefined, hidden: true },
+  { phase: { kind: "night", number: 1 }, winner: "islanders", hidden: false },
+] as const)("Cameras hidden: $hidden when the phase that counts is $phase and the winner is $winner", ({ phase, winner, hidden }) => {
+  expect(areCamerasHidden({ phase, winner })).toBe(hidden);
 });

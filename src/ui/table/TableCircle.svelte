@@ -22,11 +22,13 @@
     own: OwnMedia;
     /** Everyone else who takes part in Cameras and voices. */
     others: readonly OtherMedia[];
+    /** By night nobody sees a Camera, which the owner of an own one is told in its frame. */
+    camerasHidden: boolean;
     /** The Seat the pointer of a vote in turn points at. */
     pointer?: SeatId;
   }
 
-  const { seats, seat, centre, ownSeat, own, others, pointer }: Props = $props();
+  const { seats, seat, centre, ownSeat, own, others, camerasHidden, pointer }: Props = $props();
 
   const pointerIndex = $derived(seats.findIndex((other) => other.id === pointer));
   const pointerPlace = $derived(pointerIndex < 0 ? undefined : seatPlace(pointerIndex, seats.length).pointer);
@@ -34,11 +36,12 @@
   /** What the frame of a Seat shows, or that of the Moderator, who is the one without a Seat. */
   function mediaAt(seat?: SeatId) {
     if (seat === ownSeat) {
-      return { picture: own.picture, mirrored: true, disconnected: false };
+      const unseen = own.camera === "on" && camerasHidden;
+      return { picture: own.picture, mirrored: true, disconnected: false, unseen };
     }
     const other = others.find(({ presence }) => presence.seat === seat);
     const disconnected = other !== undefined && other.connection !== "connected";
-    return { picture: other?.picture, mirrored: false, disconnected };
+    return { picture: other?.picture, mirrored: false, disconnected, unseen: false };
   }
 </script>
 

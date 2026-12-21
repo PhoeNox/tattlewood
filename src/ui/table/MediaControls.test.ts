@@ -12,7 +12,8 @@ beforeEach(() => currentLanguage.choose("en"));
 
 function renderControls(own: Partial<OwnMedia>) {
   const onturncamera = vi.fn();
-  render(MediaControls, { own: { takesPart: true, camera: "off", ...own }, onturncamera });
+  const full: OwnMedia = { takesPart: true, camera: "off", ...own };
+  render(MediaControls, { own: full, onturncamera });
   return onturncamera;
 }
 

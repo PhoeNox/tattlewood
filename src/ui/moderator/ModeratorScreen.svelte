@@ -64,7 +64,7 @@
     room, storage, systemClock, Math.random, media, rememberedTurnRelay,
   ));
   const { game, connectedSeats } = session;
-  const { own, others } = session.mesh;
+  const { own, others, camerasHidden } = session.mesh;
   const entry = new NominationEntry(game, session.act);
 
   let selectedSeatId = $state<SeatId>();
@@ -142,6 +142,7 @@
       <TableCircle
         seats={$game.seats}
         own={$own}
+        camerasHidden={$camerasHidden}
         others={$others}
         pointer={nomination?.pointer?.at}
       >

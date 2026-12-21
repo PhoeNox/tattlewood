@@ -103,14 +103,18 @@ test("each side hears the status of the other one and ignores what it cannot rea
   links[1].onStatus(heard);
   await delivered();
 
-  links[0].tell({ cameraOn: true });
-  for (const garbage of ["garbage", "null", "{}", '{"cameraOn":"yes"}']) {
+  links[0].tell({ cameraOn: true, camerasHidden: false });
+  const garbled = ["garbage", "null", "{}", '{"cameraOn":"yes","camerasHidden":false}', '{"cameraOn":true}'];
+  for (const garbage of garbled) {
     connections.all[0].channel.send(`.${garbage}`);
   }
-  links[0].tell({ cameraOn: false });
+  links[0].tell({ cameraOn: false, camerasHidden: true });
   await delivered();
 
-  expect(heard.mock.calls).toEqual([[{ cameraOn: true }], [{ cameraOn: false }]]);
+  expect(heard.mock.calls).toEqual([
+    [{ cameraOn: true, camerasHidden: false }],
+    [{ cameraOn: false, camerasHidden: true }],
+  ]);
   expect(states()).toEqual(["connected", "connected"]);
 });
 

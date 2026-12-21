@@ -108,3 +108,31 @@ test("a symbol marks whoever takes part without a connection, but no absent Play
     .map((frame) => frame.getAttribute("aria-label"));
   expect(marked).toEqual(["Camera of the Moderator", "Camera of Ben"]);
 });
+
+test.each([
+  { camera: "on", camerasHidden: true, isTold: true },
+  { camera: "on", camerasHidden: false, isTold: false },
+  { camera: "off", camerasHidden: true, isTold: false },
+] as const)("with the Camera $camera and the Cameras hidden $camerasHidden, the own frame tells that nobody sees it: $isTold", ({ camera, camerasHidden, isTold }) => {
+  const game: Game = { ...emptyGame, seats: [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }] };
+  const own: OwnMedia = { takesPart: true, camera };
+
+  render(PlayerScreen, { view: viewFor(game, "s1"), ...besidesView, own, camerasHidden });
+
+  const told = (name: string) =>
+    within(screen.getByRole("group", { name })).queryByText("Night: nobody sees you") !== null;
+  expect([told("Camera of Anna"), told("Camera of Ben"), told("Camera of the Moderator")])
+    .toEqual([isTold, false, false]);
+});
+
+test("the hint in the own frame is given in German as well, and explains more when asked", () => {
+  currentLanguage.choose("de");
+  const game: Game = { ...emptyGame, seats: [{ id: "s1", playerName: "Anna" }] };
+  const own: OwnMedia = { takesPart: true, camera: "on" };
+
+  render(PlayerScreen, { view: viewFor(game, "s1"), ...besidesView, own, camerasHidden: true });
+
+  const hint = within(screen.getByRole("group", { name: "Kamera von Anna" }))
+    .getByText("Nacht: Niemand sieht dich");
+  expect(hint).toHaveAttribute("title", expect.stringContaining("bleibt an"));
+});

@@ -7,6 +7,14 @@ export const tableTexts = {
   seats: { de: "Plätze", en: "Seats" },
   camera: { de: (name: string) => `Kamera von ${name}`, en: (name: string) => `Camera of ${name}` },
   moderatorCamera: { de: "Kamera der Spielleitung", en: "Camera of the Moderator" },
+  unseenAtNight: {
+    de: "Nacht: Niemand sieht dich",
+    en: "Night: nobody sees you",
+  },
+  unseenAtNightExplained: {
+    de: "Es ist Nacht: Niemand sieht deine Kamera. Sie bleibt an, und dein Bild kehrt am Morgen von selbst zurück.",
+    en: "It is night: nobody sees your Camera. It stays on, and your picture returns by itself in the morning.",
+  },
   disconnected: { de: "Nicht verbunden", en: "Not connected" },
   believes: {
     de: (role: string) => `glaubt ${role}`,

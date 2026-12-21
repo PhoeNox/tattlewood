@@ -14,6 +14,8 @@ export interface LinkMedia {
   readonly connection: LinkState;
   /** Only while the other side is connected and has its Camera on. */
   readonly picture?: MediaStream;
+  /** Only while the other side is connected and has told whether it hides the Cameras. */
+  readonly camerasHidden?: boolean;
 }
 
 /** What this page gives to the other side. */
@@ -122,8 +124,13 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
   function show(attempt: Attempt) {
     if (attempt !== current) return;
     const { connection, received, status } = attempt;
-    const isSeen = connection === "connected" && status?.cameraOn === true;
-    media.set(isSeen ? { connection, picture: received.picture } : { connection });
+    const hasStatus = connection === "connected" && status !== undefined;
+    const isSeen = hasStatus && status.cameraOn && !status.camerasHidden;
+    media.set({
+      connection,
+      ...(isSeen && { picture: received.picture }),
+      ...(hasStatus && { camerasHidden: status.camerasHidden }),
+    });
   }
 
   function share(next: SharedMedia) {

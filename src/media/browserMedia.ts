@@ -160,7 +160,9 @@ function writeStatus(status: MediaStatus): string {
 
 function readStatus(text: string): MediaStatus | undefined {
   const status = parseJson(text);
-  return isRecord(status) && typeof status.cameraOn === "boolean"
-    ? { cameraOn: status.cameraOn }
+  if (!isRecord(status)) return undefined;
+  const { cameraOn, camerasHidden } = status;
+  return typeof cameraOn === "boolean" && typeof camerasHidden === "boolean"
+    ? { cameraOn, camerasHidden }
     : undefined;
 }

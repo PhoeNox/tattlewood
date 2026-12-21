@@ -16,9 +16,11 @@
     picture?: MediaStream;
     /** As people know themselves from a mirror. */
     mirrored: boolean;
+    /** Only the owner is told, and only while the Camera is on but nobody sees it. */
+    unseen: boolean;
   }
 
-  const { place, label, disconnected, picture, mirrored }: Props = $props();
+  const { place, label, disconnected, picture, mirrored, unseen }: Props = $props();
 
   /** Setting the same picture again would load it anew and leave the frame blank meanwhile. */
   function show(video: HTMLVideoElement) {
@@ -39,6 +41,11 @@
   {#if picture}
     <video class:mirrored autoplay muted playsinline {@attach show}></video>
   {/if}
+  {#if unseen}
+    <p role="status" title={texts.unseenAtNightExplained[currentLanguage.value]}>
+      {texts.unseenAtNight[currentLanguage.value]}
+    </p>
+  {/if}
   {#if disconnected}
     <svg viewBox="0 0 24 24" role="img">
       <title>{texts.disconnected[currentLanguage.value]}</title>
@@ -58,6 +65,17 @@
     border-radius: 6px;
     background: var(--panel);
     overflow: hidden;
+    container-type: inline-size;
+  }
+
+  p {
+    z-index: 1;
+    margin: 0;
+    padding: 4px;
+    font-size: clamp(10px, 14cqi, 14px);
+    line-height: 1.2;
+    text-align: center;
+    color: var(--soft);
   }
 
   video {

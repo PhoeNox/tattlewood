@@ -59,3 +59,20 @@ export function neverDismissed(room: JoinedRoom): JoinedRoom {
   };
   return { ...room, connect };
 }
+
+/** A Player whose game connection the test can cut and let through again. */
+export function cuttable(room: JoinedRoom) {
+  let cut = () => {};
+  let letThrough = () => {};
+  let passable = Promise.resolve();
+  const connect = async () => {
+    await passable;
+    const link = await room.connect();
+    cut = () => {
+      passable = new Promise((resolve) => (letThrough = resolve));
+      link.close();
+    };
+    return link;
+  };
+  return { room: { ...room, connect }, cut: () => cut(), letThrough: () => letThrough() };
+}

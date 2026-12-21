@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Rulebook } from "../content/rulebook";
+import type { Rulebook, TeamId } from "../content/rulebook";
 import type { Game } from "./game";
 
 /** Day and night of the same number belong together, in the order the Rulebook starts with. */
@@ -23,6 +23,13 @@ export interface PhaseState {
 /** None until the Roles are shown. */
 export function phaseThatCounts({ phase, rolesShown }: Game): Phase | undefined {
   return rolesShown ? phase : undefined;
+}
+
+/** Cameras return even by night once a winner is entered, because the group then talks it through. */
+export function areCamerasHidden(
+  { phase, winner }: { readonly phase?: Phase; readonly winner?: TeamId },
+): boolean {
+  return phase?.kind === "night" && winner === undefined;
 }
 
 export function firstPhase(rulebook: Rulebook): Required<PhaseState> {

@@ -44,3 +44,13 @@ test("by day the ground is light", () => {
   expect(screen.getByRole("heading", { name: "Tag 1" })).toBeVisible();
   expect(document.body.dataset.phase).toBe("day");
 });
+
+test("the ground stays dark when a winner is entered at night", () => {
+  const shown = applyModeratorAction(chosenGame(), { type: "showRoles" }, Math.random);
+  const won = applyModeratorAction(shown, { type: "chooseWinner", team: "islanders" }, Math.random);
+
+  render(PlayerScreen, { view: viewFor(won, "s1"), ...besidesView });
+
+  expect(screen.getByText(/^Team .* gewinnt$/)).toBeVisible();
+  expect(document.body.dataset.phase).toBe("night");
+});

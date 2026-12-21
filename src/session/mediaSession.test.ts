@@ -10,7 +10,7 @@ import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import { ANSWER_LIMIT } from "../media/mesh";
 import type { PresenceId } from "../media/presence";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
-import { admitEveryone, nameAt, neverDismissed, tableOf } from "./mediaTable.fixtures";
+import { admitEveryone, cuttable, nameAt, neverDismissed, tableOf } from "./mediaTable.fixtures";
 import { LONGEST_SIGNAL, writeMessage, type ModeratorMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
@@ -93,23 +93,6 @@ test("a Moderator who reloads is connected again, and the Players stay so all th
   expect(new Set(connectionsOfAnna)).toEqual(new Set(["connected"]));
   expect(media.turnRelays.length - attemptsBefore).toBe(4);
 });
-
-/** A Player whose game connection the test can cut and let through again. */
-function cuttable(room: JoinedRoom) {
-  let cut = () => {};
-  let letThrough = () => {};
-  let passable = Promise.resolve();
-  const connect = async () => {
-    await passable;
-    const link = await room.connect();
-    cut = () => {
-      passable = new Promise((resolve) => (letThrough = resolve));
-      link.close();
-    };
-    return link;
-  };
-  return { room: { ...room, connect }, cut: () => cut(), letThrough: () => letThrough() };
-}
 
 test("the Players stay connected with each other while the Moderator has no network", async () => {
   const { room, media, clock, moderator, pass } = await tableOf();

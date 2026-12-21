@@ -7,6 +7,7 @@ import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh } from "../media/mesh";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
+import { areCamerasHidden, phaseThatCounts } from "../table/phase";
 import { currentNomination, movePointer, type Pointer } from "../table/nomination";
 import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
@@ -47,7 +48,8 @@ export function openModeratorSession(
   const presence = crypto.randomUUID();
   const seatedGame = { viewOf, act: actAsPlayer };
   const links = openSeatLinks(room, storage, clock, seatedGame, presence, currentTurnRelay);
-  const mesh = openMediaMesh(presence, links.meshTable, media, clock);
+  const camerasHidden = writable(areCamerasHiddenIn(current));
+  const mesh = openMediaMesh(presence, { ...links.meshTable, camerasHidden }, media, clock);
 
   function hasSeat(seat: SeatId) {
     return current.seats.some((other) => other.id === seat);
@@ -66,6 +68,7 @@ export function openModeratorSession(
     current = next;
     storage.keepGame(next);
     game.set(next);
+    camerasHidden.set(areCamerasHiddenIn(next));
     links.showGame();
     followPointer();
   }
@@ -122,4 +125,8 @@ export function openModeratorSession(
       links.close();
     },
   };
+}
+
+function areCamerasHiddenIn(game: Game): boolean {
+  return areCamerasHidden({ phase: phaseThatCounts(game), winner: game.winner });
 }

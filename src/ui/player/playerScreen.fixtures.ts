@@ -8,5 +8,11 @@ const own: OwnMedia = { takesPart: true, camera: "off" };
 
 /** What the screen of a Player needs besides the view, for tests that are about something else. */
 export const besidesView = {
-  moderatorAway: false, notes: noNotes, own, others: [], onnote: () => {}, onact: () => {},
+  moderatorAway: false,
+  notes: noNotes,
+  own,
+  others: [],
+  camerasHidden: false,
+  onnote: () => {},
+  onact: () => {},
 };

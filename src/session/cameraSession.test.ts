@@ -183,7 +183,8 @@ async function tellingAnything() {
   await turnCamera(anna, true);
   const shown: boolean[] = [];
   moderator.mesh.others.subscribe(([{ picture }]) => shown.push(picture !== undefined));
-  const tell = (cameraOn: boolean) => links.forEach((link) => link.tell({ cameraOn }));
+  const tell = (cameraOn: boolean, camerasHidden = false) =>
+    links.forEach((link) => link.tell({ cameraOn, camerasHidden }));
   return { ...table, shown, tell };
 }
 
@@ -217,6 +218,23 @@ test("a status that changes a few times per second is shown at once each time", 
     expect(shown.at(-1)).toBe(cameraOn);
   }
   expect(shown).toHaveLength(1 + told.length);
+});
+
+test("a Player cannot hide the Cameras of the others by telling that it is night", async () => {
+  const { moderator, tell } = await tellingAnything();
+
+  tell(true, true);
+
+  expect(get(moderator.mesh.camerasHidden)).toBe(false);
+});
+
+test("whoever tells that they hide the Cameras has an empty frame instead of a picture", async () => {
+  const { moderator, tell } = await tellingAnything();
+  expect(Object.keys(camerasSeenBy(moderator, moderator))).toEqual(["Anna"]);
+
+  tell(true, true);
+
+  expect(camerasSeenBy(moderator, moderator)).toEqual({});
 });
 
 test.each(["deleted", "given away"])(

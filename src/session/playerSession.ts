@@ -7,6 +7,7 @@ import {
 import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
+import { areCamerasHidden } from "../table/phase";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import { changeNotes, noNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
@@ -53,8 +54,10 @@ export function openPlayerSession(
   /** The last one stays in place while the Moderator is offline, so that connections go on. */
   const roster = writable<Roster>({ presences: [] });
   let takeSignal: (from: PresenceId, signal: string) => void = () => {};
+  const camerasHidden = writable(false);
   const table = {
     roster,
+    camerasHidden,
     sendSignal: (to: PresenceId, signal: string) => say({ type: "signal", to, signal }),
     onSignal: (listener: typeof takeSignal) => (takeSignal = listener),
   };
@@ -110,6 +113,7 @@ export function openPlayerSession(
         keepNotes({ gameNumber: message.view.gameNumber, notes: noNotes });
       }
       view.set(message.view);
+      camerasHidden.set(areCamerasHidden(message.view));
       state.set("seated");
     } else if (message?.type === "roster") {
       roster.set(message.roster);

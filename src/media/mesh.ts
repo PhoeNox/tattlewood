@@ -26,6 +26,11 @@ export interface OtherMedia extends LinkMedia {
 export interface MediaMesh {
   readonly own: Readable<OwnMedia>;
   readonly others: Readable<readonly OtherMedia[]>;
+  /**
+   * By night nobody sends or shows a picture; the device stays on. The Moderator's direct status
+   * counts too, because the game connection of a Player may be down at nightfall.
+   */
+  readonly camerasHidden: Readable<boolean>;
   /** Asks the browser for the device, or releases it. */
   readonly turnCamera: (on: boolean) => void;
 }
@@ -33,6 +38,8 @@ export interface MediaMesh {
 /** What the mesh needs of the session, in the Moderator's browser as in that of a Player. */
 export interface MeshTable {
   readonly roster: Readable<Roster>;
+  /** Whether the game at this table says that Cameras are hidden. */
+  readonly camerasHidden: Readable<boolean>;
   readonly sendSignal: (to: PresenceId, signal: string) => void;
   readonly onSignal: (listener: (from: PresenceId, signal: string) => void) => void;
 }
@@ -45,7 +52,8 @@ export const ANSWER_LIMIT: Limit = { uses: 3, milliseconds: 10_000 };
 
 interface Neighbour {
   readonly link: SteadyLink;
-  media: OtherMedia;
+  readonly presence: Presence;
+  media: LinkMedia;
 }
 
 export function openMediaMesh(
@@ -54,8 +62,12 @@ export function openMediaMesh(
   const camera = openCameraSwitch(media.devices.openCamera);
   let cameraState: CameraState = { camera: "off" };
   let isPresent = false;
+  let isHidden = false;
+  let isShownHidden = false;
+  let lastShared: SharedMedia = { sent: {}, status: { cameraOn: false, camerasHidden: false } };
   const own = writable<OwnMedia>({ takesPart: isPresent, ...cameraState });
   const others = writable<readonly OtherMedia[]>([]);
+  const camerasHidden = writable(isShownHidden);
   const neighbours = new Map<PresenceId, Neighbour>();
   const mayAnswer = allowance(clock, ANSWER_LIMIT);
   const mayChangeStatus = allowance(clock, STATUS_LIMIT);
@@ -64,30 +76,57 @@ export function openMediaMesh(
 
   function follow(roster: Roster) {
     turnRelay = roster.turnRelay;
-    const linked = [...neighbours.values()].map((neighbour) => neighbour.media.presence);
+    const linked = [...neighbours.values()].map((neighbour) => neighbour.presence);
     const { open, close } = rosterChanges(self, roster, linked);
     close.forEach(leave);
     open.forEach(({ to, role }) => meet(to, role));
-    show();
     isPresent = takesPart(self, roster);
     if (!isPresent) camera.turn(false);
-    showOwn();
+    update();
   }
 
   function followCamera(next: CameraState) {
     cameraState = next;
-    const shared = sharedNow();
-    neighbours.forEach(({ link }) => link.share(shared));
-    showOwn();
+    update();
+  }
+
+  /** Whatever the Moderator told last stays in force, however it came and whatever breaks later. */
+  function followModerator(next: boolean) {
+    isHidden = next;
+    update();
+  }
+
+  /** Only the Moderator, who is the one without a Seat, may tell whether it is night. */
+  function hearModerator({ presence, media: before }: Neighbour, now: LinkMedia) {
+    const isNews = now.camerasHidden !== undefined && now.camerasHidden !== before.camerasHidden;
+    if (presence.seat === undefined && isNews) isHidden = now.camerasHidden;
   }
 
   function sharedNow(): SharedMedia {
     const { picture } = cameraState;
-    return { sent: { picture }, status: { cameraOn: picture !== undefined } };
+    return {
+      sent: { picture: isHidden ? undefined : picture },
+      status: { cameraOn: picture !== undefined, camerasHidden: isHidden },
+    };
   }
 
-  function showOwn() {
-    own.set({ takesPart: isPresent, ...cameraState });
+  /** Draws everything anew, since each of the inputs can change what must be hidden. */
+  function update() {
+    if (isHidden !== isShownHidden) {
+      isShownHidden = isHidden;
+      camerasHidden.set(isHidden);
+    }
+    const shared = sharedNow();
+    if (!isSameShared(shared, lastShared)) {
+      lastShared = shared;
+      neighbours.forEach(({ link }) => link.share(shared));
+    }
+    show();
+    own.set({
+      takesPart: isPresent,
+      ...cameraState,
+      picture: isHidden ? undefined : cameraState.picture,
+    });
   }
 
   function meet(presence: Presence, role: LinkRole) {
@@ -101,11 +140,12 @@ export function openMediaMesh(
       nextAttempt: () => (lastAttempt += 1),
       clock,
     });
-    const neighbour: Neighbour = { link, media: { presence, connection: "connecting" } };
+    const neighbour: Neighbour = { link, presence, media: { connection: "connecting" } };
     neighbours.set(presence.id, neighbour);
     link.media.subscribe((linkMedia) => {
-      neighbour.media = { presence, ...linkMedia };
-      show();
+      hearModerator(neighbour, linkMedia);
+      neighbour.media = linkMedia;
+      update();
     });
   }
 
@@ -115,17 +155,23 @@ export function openMediaMesh(
   }
 
   function show() {
-    const shown = [...neighbours.values()].map((neighbour) => neighbour.media);
+    const shown = [...neighbours.values()].map(({ presence, media }): OtherMedia => ({
+      presence,
+      connection: media.connection,
+      picture: isHidden ? undefined : media.picture,
+    }));
     others.set(shown);
   }
 
   table.onSignal((from, signal) => neighbours.get(from)?.link.receive(signal));
+  table.camerasHidden.subscribe(followModerator);
   camera.state.subscribe(followCamera);
   const stopFollowing = table.roster.subscribe(follow);
 
   return {
     own,
     others,
+    camerasHidden,
     turnCamera: (on) => {
       if (isPresent) camera.turn(on);
     },
@@ -134,4 +180,10 @@ export function openMediaMesh(
       follow({ presences: [] });
     },
   };
+}
+
+function isSameShared(shared: SharedMedia, other: SharedMedia): boolean {
+  return shared.sent.picture === other.sent.picture
+    && shared.status.cameraOn === other.status.cameraOn
+    && shared.status.camerasHidden === other.status.camerasHidden;
 }

@@ -1,0 +1,220 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { get } from "svelte/store";
+import { expect, test } from "vitest";
+import { islandPair } from "../content/testing/islandContent";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
+import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import type { ConnectMedia, MediaLink } from "../media/mediaLink";
+import { RETRY_PAUSE_MS } from "../media/steadyLink";
+import { admitEveryone, cuttable, nameAt, tableOf } from "./mediaTable.fixtures";
+import type { ModeratorSession } from "./moderatorSession";
+import type { PlayerSession } from "./playerSession";
+import {
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
+} from "./sessions.fixtures";
+
+type Person = ModeratorSession | PlayerSession;
+
+/** Whose Camera this person sees, by name. */
+function camerasSeenBy(person: Person, moderator: ModeratorSession) {
+  const seen = get(person.mesh.others).filter(({ picture }) => picture !== undefined);
+  return seen.map(({ presence }) => nameAt(presence.seat, moderator)).sort();
+}
+
+async function turnCamera(person: Person, on: boolean) {
+  person.mesh.turnCamera(on);
+  await everythingDelivered();
+}
+
+async function act(moderator: ModeratorSession, ...actions: Parameters<ModeratorSession["act"]>) {
+  moderator.act(...actions);
+  await everythingDelivered();
+}
+
+async function showRoles(moderator: ModeratorSession) {
+  await act(moderator, { type: "chooseGame", ...islandPair() });
+  await act(moderator, { type: "dealRoles", roles: ["net-mender", "lantern-thief"] });
+  await act(moderator, { type: "showRoles" });
+}
+
+async function tableWithCameras() {
+  const table = await tableOf("Anna", "Ben");
+  const { moderator, players } = table;
+  for (const person of [moderator, ...players]) await turnCamera(person, true);
+  return table;
+}
+
+test("no Camera is sent or seen at night, the Moderator's included, and they return in the morning", async () => {
+  const { moderator, players: [anna, ben], media } = await tableWithCameras();
+  expect(camerasSeenBy(moderator, moderator)).toEqual(["Anna", "Ben"]);
+
+  await showRoles(moderator);
+
+  expect(get(moderator.game).phase).toEqual({ kind: "night", number: 1 });
+  [moderator, anna, ben].forEach((person) => {
+    expect(camerasSeenBy(person, moderator)).toEqual([]);
+  });
+  expect(media.picturesReceived()).toEqual([]);
+
+  await act(moderator, { type: "nextPhase" });
+
+  expect(camerasSeenBy(moderator, moderator)).toEqual(["Anna", "Ben"]);
+  expect(camerasSeenBy(anna, moderator)).toEqual(["Ben", "Moderator"]);
+  expect(camerasSeenBy(ben, moderator)).toEqual(["Anna", "Moderator"]);
+});
+
+test("a night counts only once the Roles are shown, also when showing them begins the first night", async () => {
+  const { moderator, players: [anna] } = await tableWithCameras();
+
+  await act(moderator, { type: "chooseGame", ...islandPair() });
+  expect(get(moderator.game).phase).toEqual({ kind: "night", number: 1 });
+  expect(camerasSeenBy(anna, moderator)).toEqual(["Ben", "Moderator"]);
+
+  await act(moderator, { type: "dealRoles", roles: ["net-mender", "lantern-thief"] });
+  expect(camerasSeenBy(anna, moderator)).toEqual(["Ben", "Moderator"]);
+  expect(get(anna.mesh.camerasHidden)).toBe(false);
+});
+
+test("the Cameras return at night once a winner is entered, and go again when it is taken back", async () => {
+  const { moderator, players: [anna], media } = await tableWithCameras();
+  await showRoles(moderator);
+
+  await act(moderator, { type: "chooseWinner", team: "islanders" });
+  expect(camerasSeenBy(anna, moderator)).toEqual(["Ben", "Moderator"]);
+  expect(camerasSeenBy(moderator, moderator)).toEqual(["Anna", "Ben"]);
+
+  await act(moderator, { type: "chooseWinner", team: undefined });
+  expect(camerasSeenBy(anna, moderator)).toEqual([]);
+  expect(media.picturesReceived()).toEqual([]);
+});
+
+test("the camera device stays on at night, and the owner is told that nobody sees it", async () => {
+  const { moderator, players: [anna], media } = await tableWithCameras();
+
+  await showRoles(moderator);
+
+  expect(get(anna.mesh.own)).toMatchObject({ takesPart: true, camera: "on" });
+  expect(get(anna.mesh.camerasHidden)).toBe(true);
+  expect(get(moderator.mesh.camerasHidden)).toBe(true);
+  expect(media.cameras.map(({ isReleased }) => isReleased)).toEqual([false, false, false]);
+});
+
+test("a Camera turned on at night sends nothing until the morning, one turned off stays off", async () => {
+  const { moderator, players: [anna, ben], media } = await tableWithCameras();
+  await showRoles(moderator);
+
+  await turnCamera(anna, false);
+  await turnCamera(ben, false);
+  await turnCamera(ben, true);
+  expect(camerasSeenBy(moderator, moderator)).toEqual([]);
+  expect(media.picturesReceived()).toEqual([]);
+
+  await act(moderator, { type: "nextPhase" });
+
+  expect(camerasSeenBy(moderator, moderator)).toEqual(["Ben"]);
+  expect(camerasSeenBy(ben, moderator)).toEqual(["Moderator"]);
+  expect(get(anna.mesh.own).camera).toBe("off");
+});
+
+/** Clara has her Camera on and a game connection that the test can cut. */
+async function tableWithClara() {
+  const table = await tableWithCameras();
+  const { moderator, room, media, clock } = table;
+  const line = cuttable(room.join());
+  const clara = playerOf(line.room, "Clara", emptyPlayerStorage(), clock, media);
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  await turnCamera(clara, true);
+  expect(camerasSeenBy(moderator, moderator)).toContain("Clara");
+  return { ...table, clara, cut: line.cut };
+}
+
+test("a Player whose game connection is down at nightfall stops sending once the Moderator's direct connection says so", async () => {
+  const { moderator, media, clara, cut } = await tableWithClara();
+
+  cut();
+  await showRoles(moderator);
+
+  expect(get(clara.mesh.camerasHidden)).toBe(true);
+  expect(camerasSeenBy(clara, moderator)).toEqual([]);
+  expect(media.picturesReceived()).toEqual([]);
+});
+
+test.each(["the direct connection to the Moderator breaks", "the Moderator reloads"])(
+  "a Player who knows of the night only from the Moderator's direct status keeps hiding when %s",
+  async (trouble) => {
+    const { moderator, media, clara, cut, host, pass } = await tableWithClara();
+    cut();
+    await showRoles(moderator);
+
+    if (trouble === "the Moderator reloads") {
+      moderator.close();
+      host();
+    } else {
+      media.breakLinks();
+    }
+    await pass(0);
+    expect(get(clara.mesh.camerasHidden)).toBe(true);
+    await pass(RETRY_PAUSE_MS);
+
+    expect(get(clara.mesh.camerasHidden)).toBe(true);
+    expect(media.picturesReceived()).toEqual([]);
+  },
+);
+
+test("a Player whose game connection is down since the night gets the Camera back from the Moderator's direct status in the morning", async () => {
+  const { moderator, clara, cut } = await tableWithClara();
+  await showRoles(moderator);
+  cut();
+  expect(get(clara.mesh.camerasHidden)).toBe(true);
+
+  await act(moderator, { type: "nextPhase" });
+
+  expect(get(clara.mesh.camerasHidden)).toBe(false);
+  expect(camerasSeenBy(moderator, moderator)).toContain("Clara");
+});
+
+test("a Player whose game connection is down since the night gets the Camera back once a winner is entered", async () => {
+  const { moderator, clara, cut } = await tableWithClara();
+  await showRoles(moderator);
+  cut();
+
+  await act(moderator, { type: "chooseWinner", team: "islanders" });
+
+  expect(get(clara.mesh.camerasHidden)).toBe(false);
+  expect(camerasSeenBy(moderator, moderator)).toContain("Clara");
+});
+
+/** A Moderator whose browser says anything about the night to everyone it is connected with. */
+async function tellingModerator() {
+  const room = inMemoryRoom();
+  const media = inMemoryMedia();
+  const clock = fakeClock();
+  const links: MediaLink[] = [];
+  const connect: ConnectMedia = (...options) => {
+    const link = media.connect(...options);
+    links.push(link);
+    return link;
+  };
+  const moderator = moderatorOf(room.host(), emptyGameStorage(), clock, { ...media, connect });
+  const clara = playerOf(room.join(), "Clara", emptyPlayerStorage(), clock, media);
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  const tell = (camerasHidden: boolean) =>
+    links.forEach((link) => link.tell({ cameraOn: false, camerasHidden }));
+  return { moderator, clara, tell };
+}
+
+test("what the Moderator told last counts, also when a view repeats what an earlier one said", async () => {
+  const { moderator, clara, tell } = await tellingModerator();
+  await showRoles(moderator);
+  expect(get(clara.mesh.camerasHidden)).toBe(true);
+
+  tell(false);
+  expect(get(clara.mesh.camerasHidden)).toBe(false);
+
+  await act(moderator, { type: "changeLife", seat: get(moderator.game).seats[0].id, life: "dead" });
+  expect(get(clara.mesh.camerasHidden)).toBe(true);
+});

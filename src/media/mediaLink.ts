@@ -24,6 +24,8 @@ export interface SentMedia {
 /** What a browser says about itself, directly to each other one. */
 export interface MediaStatus {
   readonly cameraOn: boolean;
+  /** Whether this browser sends no picture, because it is night. */
+  readonly camerasHidden: boolean;
 }
 
 /** One attempt to connect two Presences directly; it is never used again once it has failed. */

@@ -38,6 +38,7 @@
   let notes = $state.raw<PrivateNotes>(noNotes);
   let own = $state.raw<OwnMedia>({ takesPart: false, camera: "off" });
   let others = $state.raw<readonly OtherMedia[]>([]);
+  let camerasHidden = $state(false);
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
     seatDeleted: "seatDeletedHeading",
     roomClosed: "roomClosedHeading",
@@ -55,12 +56,14 @@
     const stopNotes = session.notes.subscribe((value) => (notes = value));
     const stopOwn = session.mesh.own.subscribe((value) => (own = value));
     const stopOthers = session.mesh.others.subscribe((value) => (others = value));
+    const stopHidden = session.mesh.camerasHidden.subscribe((value) => (camerasHidden = value));
     return () => {
       stopState();
       stopView();
       stopNotes();
       stopOwn();
       stopOthers();
+      stopHidden();
     };
   });
 
@@ -89,6 +92,7 @@
     {notes}
     {own}
     {others}
+    {camerasHidden}
     onnote={(change: NoteChange) => session?.note(change)}
     onact={(action: PlayerAction) => session?.act(action)}
   />

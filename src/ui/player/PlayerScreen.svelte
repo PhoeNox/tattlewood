@@ -34,11 +34,13 @@
     notes: PrivateNotes;
     own: OwnMedia;
     others: readonly OtherMedia[];
+    /** By night nobody sees a Camera. */
+    camerasHidden: boolean;
     onnote: (change: NoteChange) => void;
     onact: (action: PlayerAction) => void;
   }
 
-  const { view, moderatorAway, notes, own, others, onnote, onact }: Props = $props();
+  const { view, moderatorAway, notes, own, others, camerasHidden, onnote, onact }: Props = $props();
 
   let selectedSeatId = $state<SeatId>();
 
@@ -77,6 +79,7 @@
         ownSeat={view.ownSeat}
         {own}
         {others}
+        {camerasHidden}
         pointer={view.nomination?.pointer?.at}
       >
         {#snippet centre()}
