@@ -124,7 +124,10 @@
     background: var(--disc);
   }
 
-  /* A long name may reach beyond the disc, as far as the layout has kept room; a word longer still breaks. */
+  /*
+   * A long name may reach beyond the disc, as far as the layout has kept room; a word longer still
+   * breaks.
+   */
   .role {
     flex: none;
     padding-block: 1px;
@@ -192,7 +195,10 @@
     box-shadow: 0 0 0 4px var(--lantern);
   }
 
-  /* On the side of the disc towards the middle of the table, off the flow, so that a Seat keeps its size. */
+  /*
+   * On the side of the disc towards the middle of the table, off the flow, so that a Seat keeps its
+   * size.
+   */
   .caption {
     position: absolute;
     display: flex;

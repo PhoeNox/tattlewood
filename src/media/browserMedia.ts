@@ -91,8 +91,8 @@ const answer: OpenConnection = async (createConnection, signals, aborted, turnRe
 };
 
 /**
- * Asks the other side to send almost nothing while it is silent (DTX). Browsers have no other way to
- * ask for it than the parameters of Opus in the description that the other side gets.
+ * Asks the other side to send almost nothing while it is silent (DTX). Browsers have no other way
+ * to ask for it than the parameters of Opus in the description that the other side gets.
  */
 function suppressingSilence(description: string): string {
   const opus = /^a=rtpmap:(\d+) opus\//im.exec(description)?.[1];

@@ -50,9 +50,8 @@ export function openModeratorSession(
   const links = openSeatLinks(room, storage, clock, seatedGame, presence, currentTurnRelay);
   const camerasHidden = writable(areCamerasHiddenIn(current));
   const seatCount = writable(current.seats.length);
-  const mesh = openMediaMesh(
-    presence, { ...links.meshTable, camerasHidden, seatCount, ownSeat: writable(undefined) }, media, clock,
-  );
+  const meshTable = { ...links.meshTable, camerasHidden, seatCount, ownSeat: writable(undefined) };
+  const mesh = openMediaMesh(presence, meshTable, media, clock);
 
   function hasSeat(seat: SeatId) {
     return current.seats.some((other) => other.id === seat);

@@ -31,7 +31,9 @@
   const { seats, seat, centre, ownSeat, own, others, camerasHidden, pointer }: Props = $props();
 
   const pointerIndex = $derived(seats.findIndex((other) => other.id === pointer));
-  const pointerPlace = $derived(pointerIndex < 0 ? undefined : seatPlace(pointerIndex, seats.length).pointer);
+  const pointerPlace = $derived(
+    pointerIndex < 0 ? undefined : seatPlace(pointerIndex, seats.length).pointer,
+  );
 
   /** What the frame of a Seat shows, or that of the Moderator, who is the one without a Seat. */
   function mediaAt(seat?: SeatId) {

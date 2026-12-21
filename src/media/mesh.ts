@@ -151,7 +151,8 @@ export function openMediaMesh(
   function followCamera(next: SwitchState<CameraDevice>) {
     const isNew = next.device !== undefined && next.device !== cameraNow.device;
     cameraNow = next;
-    if (isNew && !isSamePictureSize(pictureSizeAsked, pictureSize)) next.device?.resize(pictureSize);
+    const isOutdated = !isSamePictureSize(pictureSizeAsked, pictureSize);
+    if (isNew && isOutdated) next.device?.resize(pictureSize);
     update();
   }
 

@@ -169,7 +169,8 @@ export class FakeConnection extends EventTarget {
   /** As in a browser, the answering side only receives unless it says otherwise. */
   private takeOverTransceivers(peer: FakeConnection) {
     for (const offered of peer.transceivers) {
-      const transceiver = new FakeTransceiver(offered.receiver.track.kind, "recvonly", this.options);
+      const { kind } = offered.receiver.track;
+      const transceiver = new FakeTransceiver(kind, "recvonly", this.options);
       transceiver.partner = offered;
       offered.partner = transceiver;
       this.transceivers.push(transceiver);

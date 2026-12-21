@@ -43,7 +43,9 @@ export async function admitEveryone(moderator: ModeratorSession) {
   await everythingDelivered();
 }
 
-export async function act(moderator: ModeratorSession, ...actions: Parameters<ModeratorSession["act"]>) {
+export async function act(
+  moderator: ModeratorSession, ...actions: Parameters<ModeratorSession["act"]>
+) {
   moderator.act(...actions);
   await everythingDelivered();
 }
@@ -80,7 +82,8 @@ export function neverDismissed(room: JoinedRoom): JoinedRoom {
 function stateOf({ connection, picture, sound, status }: OtherMedia) {
   const microphoneOn = status?.microphoneOn;
   const microphone = microphoneOn === undefined ? "?" : microphoneOn ? "on" : "off";
-  return `${connection}, picture ${picture?.id ?? "none"}, voice ${sound?.id ?? "none"}, microphone ${microphone}`;
+  const shown = `picture ${picture?.id ?? "none"}, voice ${sound?.id ?? "none"}`;
+  return `${connection}, ${shown}, microphone ${microphone}`;
 }
 
 /** Every state each other person was in for this one, one after another, from now on. */

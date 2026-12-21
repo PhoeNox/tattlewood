@@ -25,7 +25,9 @@ export function phaseThatCounts({ phase, rolesShown }: Game): Phase | undefined 
   return rolesShown ? phase : undefined;
 }
 
-/** Cameras return even by night once a winner is entered, because the group then talks it through. */
+/**
+ * Cameras return even by night once a winner is entered, because the group then talks it through.
+ */
 export function areCamerasHidden(
   { phase, winner }: { readonly phase?: Phase; readonly winner?: TeamId },
 ): boolean {

@@ -133,7 +133,10 @@ export function inMemoryMedia(): InMemoryMedia {
 
   function openCamera(size: PictureSize) {
     const picture = { id: `picture ${cameras.length + 1}` } as MediaStream;
-    const camera = inMemoryDevice({ picture, size, resize: (next: PictureSize) => (camera.size = next) });
+    const resize = (next: PictureSize) => {
+      camera.size = next;
+    };
+    const camera = inMemoryDevice({ picture, size, resize });
     return openedOrRefused(camera, cameras, cameraProblem);
   }
 

@@ -24,7 +24,9 @@
     unseen: boolean;
   }
 
-  const { place, label, disconnected, microphoneOff, speaking, picture, mirrored, unseen }: Props = $props();
+  const {
+    place, label, disconnected, microphoneOff, speaking, picture, mirrored, unseen,
+  }: Props = $props();
 
   /** Setting the same picture again would load it anew and leave the frame blank meanwhile. */
   function show(video: HTMLVideoElement) {
@@ -63,7 +65,10 @@
   {#if microphoneOff}
     <svg class="microphone-off {place.symbolCorner}" viewBox="0 0 24 24" role="img">
       <title>{texts.microphoneOff[currentLanguage.value]}</title>
-      <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M4 4l16 16" />
+      <path
+        d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z
+          M6 11a6 6 0 0 0 12 0M12 17v4M4 4l16 16"
+      />
     </svg>
   {/if}
 </div>
@@ -92,7 +97,10 @@
     white-space: nowrap;
   }
 
-  /* A ring over the picture, light and dark in turn, so that it stands out of any picture and ground. */
+  /*
+   * A ring over the picture, light and dark in turn, so that it stands out of any picture and
+   * ground.
+   */
   .speaking {
     border-color: var(--speaking);
   }

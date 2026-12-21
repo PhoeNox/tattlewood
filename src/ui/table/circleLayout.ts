@@ -23,7 +23,10 @@ const tableMargin = 0.5;
 /** Between a frame and the disc of its Seat. */
 const cameraGap = 0.5;
 
-/** Between the Moderator's frame and the next one, wider than between two Players so that it stands apart. */
+/**
+ * Between the Moderator's frame and the next one, wider than between two Players so that it stands
+ * apart.
+ */
 const moderatorGap = 8;
 
 /** Frames have the proportions 4:3. */
@@ -35,14 +38,19 @@ const cameraHeight = cameraWidth * cameraHeightPerWidth;
 
 const discSize = 7.5;
 
-/** The name of a Role on the disc is at most this wide, so it may reach a little beyond the disc. */
+/**
+ * The name of a Role on the disc is at most this wide, so it may reach a little beyond the disc.
+ */
 const labelWidth = 10;
 /** They follow the width of the table, so that "Dorfbewohner?" stays on one line down to 600 px. */
 const labelFontSize = 1.5;
 const labelPadding = 0.25;
 const labelReach = Math.max(discSize, labelWidth) / 2;
 
-/** Along the top and bottom edge a caption is at most this wide, and at least wide enough for a name. */
+/**
+ * Along the top and bottom edge a caption is at most this wide, and at least wide enough for a
+ * name.
+ */
 const widestRowCaption = 17;
 const rowCaptionMinimum = 12.5;
 
@@ -132,7 +140,10 @@ export interface SeatPlace {
   readonly space: SeatSpace;
 }
 
-/** The Moderator's frame, in the top left corner of the table so that it is told apart from the Players'. */
+/**
+ * The Moderator's frame, in the top left corner of the table so that it is told apart from the
+ * Players'.
+ */
 export const moderatorCamera: CameraPlace = {
   left: tableMargin, top: tableMargin, width: cameraWidth, symbolCorner: "bottom left",
 };
@@ -173,8 +184,8 @@ const frameBottomMiddle = 100 - frameTopMiddle;
 const afterModerator = tableMargin + cameraWidth + moderatorGap + cameraWidth / 2;
 
 /** Below the captions along the top edge, and above those along the bottom edge. */
-const columnTop = tableMargin + cameraHeight + cameraGap + discSize + captionGap + realisticCaptionHeight
-  + 0.5 + realisticCaptionHeight / 2;
+const columnTop = tableMargin + cameraHeight + cameraGap + discSize + captionGap
+  + realisticCaptionHeight + 0.5 + realisticCaptionHeight / 2;
 
 const ranges = {
   top: { from: afterModerator, to: 100 - rowCaptionRoom },
@@ -203,19 +214,25 @@ function seatsPerEdge(seatCount: number): Record<Edge, number> {
   }
   const total = edges.reduce((sum, edge) => sum + capacity(edge), 0);
   const shares = edges.map((edge) => ({ edge, share: (seatCount * capacity(edge)) / total }));
-  const counts = Object.fromEntries(shares.map(({ edge, share }) => [edge, Math.floor(share)])) as Record<Edge, number>;
+  const floors = shares.map(({ edge, share }) => [edge, Math.floor(share)] as const);
+  const counts = Object.fromEntries(floors) as Record<Edge, number>;
   const missing = seatCount - Object.values(counts).reduce((sum, count) => sum + count, 0);
   const byRemainder = shares.toSorted((a, b) => (b.share % 1) - (a.share % 1));
   byRemainder.slice(0, missing).forEach(({ edge }) => counts[edge]++);
   return counts;
 }
 
-/** Evenly spaced, as far apart as the range allows, and in the middle of the table if the range allows that. */
+/**
+ * Evenly spaced, as far apart as the range allows, and in the middle of the table if the range
+ * allows that.
+ */
 function along(edge: Edge, count: number): { positions: number[]; spacing: number } {
   const { from, to } = ranges[edge];
-  const spacing = count > 1 ? Math.min(spacings[edge].most, (to - from) / (count - 1)) : spacings[edge].most;
+  const { most } = spacings[edge];
+  const spacing = count > 1 ? Math.min(most, (to - from) / (count - 1)) : most;
   const first = Math.max(from, circleCentre.left - (spacing * (count - 1)) / 2);
-  return { positions: Array.from({ length: count }, (_, index) => first + index * spacing), spacing };
+  const positions = Array.from({ length: count }, (_, index) => first + index * spacing);
+  return { positions, spacing };
 }
 
 function slotsClockwise(seatCount: number): Slot[] {
@@ -224,7 +241,8 @@ function slotsClockwise(seatCount: number): Slot[] {
   const right = along("right", counts.right);
   const bottom = along("bottom", counts.bottom);
   const left = along("left", counts.left);
-  const topSlots = top.positions.map((x) => ({ edge: "top" as const, x, y: frameTopMiddle, spacing: top.spacing }));
+  const topSlots = top.positions
+    .map((x) => ({ edge: "top" as const, x, y: frameTopMiddle, spacing: top.spacing }));
   const rightSlots = right.positions
     .map((y) => ({ edge: "right" as const, x: frameRightMiddle, y, spacing: right.spacing }));
   const bottomSlots = bottom.positions.toReversed()
@@ -243,12 +261,14 @@ function placeAt({ edge, x, y, spacing }: Slot): SeatPlace {
     width: cameraWidth,
     symbolCorner: symbolCorners[edge],
   };
+  const discFromFrameX = cameraWidth / 2 + cameraGap + labelReach;
+  const discFromFrameY = cameraHeight / 2 + cameraGap + discSize / 2;
   const left = edge === "top" || edge === "bottom"
     ? x
-    : edge === "right" ? x - cameraWidth / 2 - cameraGap - labelReach : x + cameraWidth / 2 + cameraGap + labelReach;
+    : edge === "right" ? x - discFromFrameX : x + discFromFrameX;
   const top = edge === "left" || edge === "right"
     ? y
-    : edge === "top" ? y + cameraHeight / 2 + cameraGap + discSize / 2 : y - cameraHeight / 2 - cameraGap - discSize / 2;
+    : edge === "top" ? y + discFromFrameY : y - discFromFrameY;
   const outwardSide = left >= circleCentre.left ? "right" : "left";
   return {
     left,
@@ -270,7 +290,8 @@ function placeAt({ edge, x, y, spacing }: Slot): SeatPlace {
 }
 
 function captionOf(edge: Edge, x: number, spacing: number): CaptionPlace {
-  const side = { top: "below", bottom: "above", right: "left", left: "right" }[edge] as CaptionPlace["side"];
+  const sides = { top: "below", bottom: "above", right: "left", left: "right" } as const;
+  const side = sides[edge];
   if (edge === "right" || edge === "left") {
     return { side, gap: labelReach - discSize / 2 + captionGap, width: sideCaptionWidth };
   }
@@ -282,10 +303,17 @@ function cornersNextToDisc(
   camera: CameraPlace, disc: { left: number; top: number }, outwardSide: "left" | "right",
 ): Pick<SeatSpace, "handAt" | "voteAt"> {
   const height = camera.width * cameraHeightPerWidth;
-  const centre = { x: camera.left + camera.width / 2 - disc.left, y: camera.top + height / 2 - disc.top };
-  const sideOfEdge = (from: number) => (Math.abs(from) < 1e-9 ? (outwardSide === "right" ? 1 : -1) : Math.sign(from));
+  const centre = {
+    x: camera.left + camera.width / 2 - disc.left,
+    y: camera.top + height / 2 - disc.top,
+  };
+  const outward = outwardSide === "right" ? 1 : -1;
+  const sideOfEdge = (from: number) => (Math.abs(from) < 1e-9 ? outward : Math.sign(from));
   const towardDisc = { x: -sideOfEdge(centre.x), y: -sideOfEdge(centre.y) };
-  const nearest = { x: centre.x + (towardDisc.x * camera.width) / 2, y: centre.y + (towardDisc.y * height) / 2 };
+  const nearest = {
+    x: centre.x + (towardDisc.x * camera.width) / 2,
+    y: centre.y + (towardDisc.y * height) / 2,
+  };
   const nearestEdgeIsHorizontal = Math.abs(centre.y) / height >= Math.abs(centre.x) / camera.width;
   const neighbour = nearestEdgeIsHorizontal
     ? { x: nearest.x - towardDisc.x * camera.width, y: nearest.y }
@@ -300,7 +328,8 @@ function cornersNextToDisc(
 function pointerAt(edge: Edge, disc: { left: number; top: number }, spacing: number): PointerPlace {
   if (edge === "top" || edge === "bottom") {
     const length = Math.min(longestPointer, spacing - 2 * labelReach - 2 * pointerGap);
-    return pointerTowards(disc, disc.left >= circleCentre.left ? 0 : 180, labelReach + pointerGap, length);
+    const angle = disc.left >= circleCentre.left ? 0 : 180;
+    return pointerTowards(disc, angle, labelReach + pointerGap, length);
   }
   const downwards = disc.top >= circleCentre.top ? sidePointerAngle : -sidePointerAngle;
   const angle = edge === "right" ? downwards : 180 - downwards;

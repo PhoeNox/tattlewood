@@ -33,7 +33,8 @@ export function takesPart(self: PresenceId, roster: Roster): boolean {
 
 /** Another page of the own Seat takes part, so that this one does so after it is closed. */
 export function isReplaced(self: PresenceId, seat: SeatId | undefined, roster: Roster): boolean {
-  const isOther = ({ id, seat: other }: Presence) => id !== self && seat !== undefined && other === seat;
+  const isOther = ({ id, seat: other }: Presence) =>
+    id !== self && seat !== undefined && other === seat;
   return !takesPart(self, roster) && roster.presences.some(isOther);
 }
 

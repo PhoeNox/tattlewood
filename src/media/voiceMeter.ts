@@ -6,8 +6,8 @@ import { VOICE_METER_NAME, voiceMeterWorklet } from "./voiceMeterWorklet";
 
 /**
  * From this level on, a sound counts as a voice: about -34 dB of full scale. The browser has
- * already evened out the level and taken out noise, so speech lies clearly above it and a quiet room
- * clearly below.
+ * already evened out the level and taken out noise, so speech lies clearly above it and a quiet
+ * room clearly below.
  */
 export const VOICE_LEVEL = 0.02;
 
@@ -75,5 +75,6 @@ async function listen(
   meter.port.onmessage = ({ data }) => hear(data as number);
   const unheard = context.createGain();
   unheard.gain.value = 0;
-  context.createMediaStreamSource(sound).connect(meter).connect(unheard).connect(context.destination);
+  const voice = context.createMediaStreamSource(sound);
+  voice.connect(meter).connect(unheard).connect(context.destination);
 }

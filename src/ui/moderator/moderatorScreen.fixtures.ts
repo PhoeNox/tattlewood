@@ -6,6 +6,8 @@ import type { HostedRoom } from "../../connection/room";
 import { emptyGameStorage, sharedMedia } from "../../session/sessions.fixtures";
 import ModeratorScreen from "./ModeratorScreen.svelte";
 
-export function renderModerator(room: HostedRoom, storage = emptyGameStorage(), media = sharedMedia) {
+export function renderModerator(
+  room: HostedRoom, storage = emptyGameStorage(), media = sharedMedia,
+) {
   return render(ModeratorScreen, { room, storage, media, onleave: () => {} });
 }
