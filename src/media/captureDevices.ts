@@ -7,12 +7,15 @@ export interface CaptureDevices {
   readonly openCamera: () => Promise<CameraDevice>;
 }
 
-export interface CameraDevice {
-  readonly picture: MediaStream;
+export interface CaptureDevice {
   /** Resolves when the device stops by itself, for example because it was unplugged. */
   readonly ended: Promise<void>;
   /** The light of the device goes out. */
   readonly release: () => void;
+}
+
+export interface CameraDevice extends CaptureDevice {
+  readonly picture: MediaStream;
 }
 
 export type DeviceProblem = "refused" | "missing" | "failed";
