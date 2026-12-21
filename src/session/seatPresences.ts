@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { TurnRelay } from "../connection/turnRelay";
-import type { Presence, PresenceClaim, PresenceId, Roster } from "../media/presence";
+import {
+  isSamePresence, type Presence, type PresenceClaim, type PresenceId, type Roster,
+} from "../media/presence";
 import type { SeatId } from "../table/game";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
@@ -71,12 +73,12 @@ export function openSeatPresences(
   function settle(remaining: readonly SeatPresence[]) {
     if (!isOpen) return;
     const accepted = pages.filter(belongsToItsSeat);
-    const before = rosterEntries(named());
+    const before = named();
     presences = latestOfEachSeat([...remaining, ...accepted]);
     timeDesertion();
     timeAbsences(accepted);
     keep();
-    if (rosterEntries(named()) !== before) {
+    if (!areSamePresences(named(), before)) {
       tellRoster();
     }
   }
@@ -167,7 +169,10 @@ export function openSeatPresences(
   return {
     roster,
     includes: (id) => id === moderator || presences.some((presence) => presence.id === id),
-    includesAt: (id, seat) => presences.some((other) => other.id === id && other.seat === seat),
+    includesAt: (id, seat) => {
+      const presence = { id, seat };
+      return presences.some((other) => isSamePresence(other, presence));
+    },
     follow,
     end,
     turnRelayChanged: tellRoster,
@@ -175,8 +180,9 @@ export function openSeatPresences(
   };
 }
 
-function rosterEntries(presences: readonly SeatPresence[]): string {
-  return JSON.stringify(presences.map(({ id, seat }) => [id, seat]));
+function areSamePresences(presences: readonly Presence[], others: readonly Presence[]): boolean {
+  return presences.length === others.length
+    && presences.every((presence, index) => isSamePresence(presence, others[index]));
 }
 
 /** The last one listed counts if two were opened at the same time. */

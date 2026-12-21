@@ -8,7 +8,7 @@ import { STATUS_LIMIT } from "./calmStatus";
 import type { CameraDevice, Microphone } from "./captureDevices";
 import { holdSpeech } from "./speechHold";
 import { openDeviceSwitch, type DeviceState, type SwitchState } from "./deviceSwitch";
-import type { LinkRole, MediaAdapters } from "./mediaLink";
+import { isSameStatus, type LinkRole, type MediaAdapters } from "./mediaLink";
 import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSize";
 import type { Presence, PresenceId, Roster } from "./presence";
 import { isReplaced, rosterChanges, takesPart } from "./rosterChanges";
@@ -281,8 +281,5 @@ function isSameShared(shared: SharedMedia, other: SharedMedia): boolean {
   return isSamePictureSize(shared.size, other.size)
     && shared.sent.sound === other.sent.sound
     && shared.sent.picture === other.sent.picture
-    && shared.status.microphoneOn === other.status.microphoneOn
-    && shared.status.cameraOn === other.status.cameraOn
-    && shared.status.speaking === other.status.speaking
-    && shared.status.camerasHidden === other.status.camerasHidden;
+    && isSameStatus(shared.status, other.status);
 }

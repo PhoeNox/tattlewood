@@ -3,7 +3,7 @@
 
 import type { LinkRole } from "./mediaLink";
 import type { SeatId } from "../table/game";
-import type { Presence, PresenceId, Roster } from "./presence";
+import { isSamePresence, type Presence, type PresenceId, type Roster } from "./presence";
 
 export interface RosterChanges {
   readonly open: readonly { readonly to: Presence; readonly role: LinkRole }[];
@@ -19,10 +19,10 @@ export function rosterChanges(
 ): RosterChanges {
   const others = takesPart(self, roster) ? roster.presences.filter(({ id }) => id !== self) : [];
   const open = others
-    .filter((other) => !linked.some((before) => isSame(before, other)))
+    .filter((other) => !linked.some((before) => isSamePresence(before, other)))
     .map((to) => ({ to, role: roleTowards(self, to.id) }));
   const close = linked
-    .filter((before) => !others.some((other) => isSame(before, other)))
+    .filter((before) => !others.some((other) => isSamePresence(before, other)))
     .map(({ id }) => id);
   return { open, close };
 }
@@ -35,10 +35,6 @@ export function takesPart(self: PresenceId, roster: Roster): boolean {
 export function isReplaced(self: PresenceId, seat: SeatId | undefined, roster: Roster): boolean {
   const isOther = ({ id, seat: other }: Presence) => id !== self && seat !== undefined && other === seat;
   return !takesPart(self, roster) && roster.presences.some(isOther);
-}
-
-function isSame(one: Presence, other: Presence): boolean {
-  return one.id === other.id && one.seat === other.seat;
 }
 
 /** Both sides come to the same result, so that they never offer at once. */

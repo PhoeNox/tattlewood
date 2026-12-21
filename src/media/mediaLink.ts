@@ -33,6 +33,12 @@ export interface MediaStatus {
   readonly camerasHidden: boolean;
 }
 
+/** Compares every field there is, so that none added later can be left out. */
+export function isSameStatus(status: MediaStatus, other: MediaStatus | undefined): boolean {
+  const fields = Object.keys(status) as (keyof MediaStatus)[];
+  return other !== undefined && fields.every((field) => status[field] === other[field]);
+}
+
 /** One attempt to connect two Presences directly; it is never used again once it has failed. */
 export interface MediaLink {
   readonly state: Readable<LinkState>;

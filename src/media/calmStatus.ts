@@ -3,7 +3,7 @@
 
 import type { Limit } from "../session/allowance";
 import type { Clock } from "../session/clock";
-import type { MediaStatus } from "./mediaLink";
+import { isSameStatus, type MediaStatus } from "./mediaLink";
 
 /**
  * How often one Presence may change its status, since this page draws the table anew each time.
@@ -27,7 +27,7 @@ export function calmStatus(
   function hear(status: MediaStatus) {
     if (held !== undefined) {
       held = status;
-    } else if (!isSame(status, last)) {
+    } else if (!isSameStatus(status, last)) {
       change(status);
     }
   }
@@ -49,8 +49,4 @@ export function calmStatus(
   }
 
   return { hear, stop: () => cancelPause() };
-}
-
-function isSame(one: MediaStatus, other: MediaStatus | undefined): boolean {
-  return JSON.stringify(one) === JSON.stringify(other);
 }

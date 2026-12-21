@@ -20,6 +20,10 @@ export interface Presence {
   readonly seat?: SeatId;
 }
 
+export function isSamePresence(presence: Presence, other: Presence): boolean {
+  return presence.id === other.id && presence.seat === other.seat;
+}
+
 /** Everyone who takes part, as the Moderator's browser tells the Players with a Seat. */
 export interface Roster {
   readonly presences: readonly Presence[];
