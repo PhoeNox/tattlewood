@@ -10,6 +10,7 @@ import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import { ANSWER_LIMIT } from "../media/mesh";
 import type { PresenceId } from "../media/presence";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
+import { admitEveryone, nameAt, neverDismissed, tableOf } from "./mediaTable.fixtures";
 import { LONGEST_SIGNAL, writeMessage, type ModeratorMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
@@ -20,41 +21,11 @@ import {
   playerOf,
 } from "./sessions.fixtures";
 
-/** One clock and one network for everyone, as at a real table. */
-async function tableOf(...names: string[]) {
-  const room = inMemoryRoom();
-  const media = inMemoryMedia();
-  const clock = fakeClock();
-  const gameStorage = emptyGameStorage();
-  const host = () => moderatorOf(room.host(), gameStorage, clock, media);
-  const join = (name: string, storage = emptyPlayerStorage()) =>
-    playerOf(room.join(), name, storage, clock, media);
-  const pass = async (milliseconds: number) => {
-    await everythingDelivered();
-    clock.advance(milliseconds);
-    await everythingDelivered();
-  };
-  const moderator = host();
-  const storages = names.map(() => emptyPlayerStorage());
-  const players = names.map((name, index) => join(name, storages[index]));
-  await everythingDelivered();
-  await admitEveryone(moderator);
-  return { room, media, clock, gameStorage, host, join, pass, moderator, storages, players };
-}
-
-async function admitEveryone(moderator: ModeratorSession) {
-  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
-  await everythingDelivered();
-}
-
 /** Whom this person takes part with, by name, and how far their connection is. */
 function othersOf(session: ModeratorSession | PlayerSession, moderator: ModeratorSession) {
-  const { seats } = get(moderator.game);
-  const nameOf = (id?: string) =>
-    id === undefined ? "Moderator" : seats.find((seat) => seat.id === id)?.playerName ?? id;
   const others = get(session.mesh.others);
   return Object.fromEntries(
-    others.map(({ presence, connection }) => [nameOf(presence.seat), connection]),
+    others.map(({ presence, connection }) => [nameAt(presence.seat, moderator), connection]),
   );
 }
 
@@ -201,20 +172,6 @@ test("a kept Room that is opened again with nobody there soon has only empty fra
   expect(othersOf(returned, returned)).toEqual({});
   expect(gameStorage.presences().current).toHaveLength(2);
 });
-
-/** The browser of a Player that was changed to go on after its Seat is gone. */
-function neverDismissed(room: JoinedRoom): JoinedRoom {
-  const connect = async () => {
-    const link = await room.connect();
-    let isDismissed = false;
-    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
-      isDismissed ||= text.includes("seatDeleted");
-      if (!isDismissed) listener(text);
-    });
-    return { ...link, onMessage };
-  };
-  return { ...room, connect };
-}
 
 test.each(["deleted", "given away"])(
   "once their Seat is %s, a Player loses every connection, whatever their browser does",

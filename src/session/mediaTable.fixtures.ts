@@ -1,0 +1,61 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { get } from "svelte/store";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
+import type { JoinedRoom, PeerLink } from "../connection/room";
+import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import type { SeatId } from "../table/game";
+import type { ModeratorSession } from "./moderatorSession";
+import {
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
+} from "./sessions.fixtures";
+
+/** One clock and one network for everyone, as at a real table. */
+export async function tableOf(...names: string[]) {
+  const room = inMemoryRoom();
+  const media = inMemoryMedia();
+  const clock = fakeClock();
+  const gameStorage = emptyGameStorage();
+  const host = () => moderatorOf(room.host(), gameStorage, clock, media);
+  const join = (name: string, storage = emptyPlayerStorage()) =>
+    playerOf(room.join(), name, storage, clock, media);
+  const pass = async (milliseconds: number) => {
+    await everythingDelivered();
+    clock.advance(milliseconds);
+    await everythingDelivered();
+  };
+  const moderator = host();
+  const storages = names.map(() => emptyPlayerStorage());
+  const players = names.map((name, index) => join(name, storages[index]));
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  return { room, media, clock, gameStorage, host, join, pass, moderator, storages, players };
+}
+
+export async function admitEveryone(moderator: ModeratorSession) {
+  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
+  await everythingDelivered();
+}
+
+/** Whoever has no Seat is the Moderator. */
+export function nameAt(seat: SeatId | undefined, moderator: ModeratorSession): string {
+  const { seats } = get(moderator.game);
+  return seat === undefined
+    ? "Moderator"
+    : seats.find((other) => other.id === seat)?.playerName ?? seat;
+}
+
+/** The browser of a Player that was changed to go on after its Seat is gone. */
+export function neverDismissed(room: JoinedRoom): JoinedRoom {
+  const connect = async () => {
+    const link = await room.connect();
+    let isDismissed = false;
+    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
+      isDismissed ||= text.includes("seatDeleted");
+      if (!isDismissed) listener(text);
+    });
+    return { ...link, onMessage };
+  };
+  return { ...room, connect };
+}
