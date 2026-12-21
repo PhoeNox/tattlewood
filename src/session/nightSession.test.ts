@@ -5,6 +5,7 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
+import type { JoinedRoom, PeerLink } from "../connection/room";
 import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import type { ConnectMedia, MediaLink } from "../media/mediaLink";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
@@ -105,6 +106,52 @@ test("a Camera turned on at night sends nothing until the morning, one turned of
   expect(camerasSeenBy(moderator, moderator)).toEqual(["Ben"]);
   expect(camerasSeenBy(ben, moderator)).toEqual(["Moderator"]);
   expect(get(anna.mesh.own).camera).toBe("off");
+});
+
+/** A Player whose views wait until the test lets them through, while all else arrives. */
+function viewsHeldBack(room: JoinedRoom) {
+  let isHeld = true;
+  const held: (() => void)[] = [];
+  const connect = async () => {
+    const link = await room.connect();
+    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
+      if (isHeld && text.includes('"type":"view"')) {
+        held.push(() => listener(text));
+      } else {
+        listener(text);
+      }
+    });
+    return { ...link, onMessage };
+  };
+  const letThrough = () => {
+    isHeld = false;
+    held.splice(0).forEach((deliver) => deliver());
+  };
+  return { room: { ...room, connect }, letThrough };
+}
+
+test("a Player admitted at night neither sends nor receives a picture before the first view, and asks for no device", async () => {
+  const { moderator, room, media, clock, pass } = await tableWithCameras();
+  await showRoles(moderator);
+  const line = viewsHeldBack(room.join());
+  const clara = playerOf(line.room, "Clara", emptyPlayerStorage(), clock, media);
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  await pass(0);
+
+  expect(get(clara.view)).toBeUndefined();
+  expect(get(clara.mesh.own)).toMatchObject({ takesPart: true, camera: "off", microphone: "off" });
+  expect(get(clara.mesh.others).map(({ connection }) => connection))
+    .toEqual(["connected", "connected", "connected"]);
+  expect(camerasSeenBy(clara, moderator)).toEqual([]);
+  expect(media.picturesReceived()).toEqual([]);
+  expect([media.cameras.length, media.microphones.length]).toEqual([3, 0]);
+
+  line.letThrough();
+  await everythingDelivered();
+
+  expect(get(clara.mesh.camerasHidden)).toBe(true);
+  expect(media.picturesReceived()).toEqual([]);
 });
 
 /** Clara has her Camera on and a game connection that the test can cut. */
