@@ -51,7 +51,7 @@ export function openModeratorSession(
   const camerasHidden = writable(areCamerasHiddenIn(current));
   const seatCount = writable(current.seats.length);
   const mesh = openMediaMesh(
-    presence, { ...links.meshTable, camerasHidden, seatCount }, media, clock,
+    presence, { ...links.meshTable, camerasHidden, seatCount, ownSeat: writable(undefined) }, media, clock,
   );
 
   function hasSeat(seat: SeatId) {

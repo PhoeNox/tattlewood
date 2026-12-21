@@ -7,6 +7,8 @@ import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { ConnectionFailed } from "../../connection/room";
+import { systemClock } from "../../session/clock";
+import { openPlayerSession } from "../../session/playerSession";
 import {
   emptyGameStorage,
   emptyPlayerStorage,
@@ -69,6 +71,28 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   expect(await screen.findByText(/The Moderator has removed your Seat/)).toBeVisible();
   expect(screen.queryByRole("button", { name: /^Turn / })).toBeNull();
   expect(screen.queryByRole("list", { name: "Seats" })).toBeNull();
+});
+
+test("a tab that a later one of the same Seat has replaced is silent, with disabled buttons and a note", async () => {
+  const room = inMemoryRoom();
+  const moderator = moderatorOf(room.host());
+  moderator.mesh.turnMicrophone(true);
+  const storage = emptyPlayerStorage();
+  render(JoinScreen, { openRoom: room.join, storage, media: sharedMedia });
+  await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
+  await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
+  moderator.admit(get(moderator.arrivals)[0].id);
+  await vi.waitFor(() => expect(document.querySelector("audio")).toBeInTheDocument());
+
+  const laterTab = openPlayerSession(room.join(), storage, "Anna", systemClock, sharedMedia);
+
+  expect(await screen.findByRole("status")).toHaveTextContent(/Another tab of this Seat takes part/);
+  expect(screen.getByRole("button", { name: "Turn microphone on" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Turn Camera on" })).toBeDisabled();
+  expect(document.querySelector("audio")).toBeNull();
+  expect(get(laterTab.mesh.own).takesPart).toBe(true);
+  laterTab.close();
+  moderator.close();
 });
 
 test("a seated Player hears the others without a click, or is offered to turn on the blocked sound", async () => {

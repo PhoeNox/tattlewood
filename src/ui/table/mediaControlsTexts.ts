@@ -5,6 +5,10 @@ import type { Texts } from "../texts";
 
 export const mediaControlsTexts = {
   dismiss: { de: "Hinweis schließen", en: "Close this message" },
+  replaced: {
+    de: "Ein anderer Tab dieses Platzes nimmt teil. Spiele dort weiter. Sobald du ihn schließt, nimmst du hier wieder teil, mit Mikrofon und Kamera aus.",
+    en: "Another tab of this Seat takes part. Carry on there. Once it is closed, you take part here again, with microphone and Camera off.",
+  },
 } satisfies Texts;
 
 export const deviceTexts = {

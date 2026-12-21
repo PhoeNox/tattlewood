@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { LinkRole } from "./mediaLink";
+import type { SeatId } from "../table/game";
 import type { Presence, PresenceId, Roster } from "./presence";
 
 export interface RosterChanges {
@@ -28,6 +29,12 @@ export function rosterChanges(
 
 export function takesPart(self: PresenceId, roster: Roster): boolean {
   return roster.presences.some(({ id }) => id === self);
+}
+
+/** Another page of the own Seat takes part, so that this one does so after it is closed. */
+export function isReplaced(self: PresenceId, seat: SeatId | undefined, roster: Roster): boolean {
+  const isOther = ({ id, seat: other }: Presence) => id !== self && seat !== undefined && other === seat;
+  return !takesPart(self, roster) && roster.presences.some(isOther);
 }
 
 function isSame(one: Presence, other: Presence): boolean {

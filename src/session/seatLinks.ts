@@ -38,7 +38,7 @@ export interface SeatLinks {
    * What the Moderator's own page needs to take part in Cameras and voices, except what the game
    * decides: the Moderator's session adds when Cameras are hidden and how many Seats there are.
    */
-  readonly meshTable: Omit<MeshTable, "camerasHidden" | "seatCount">;
+  readonly meshTable: Omit<MeshTable, "camerasHidden" | "seatCount" | "ownSeat">;
   readonly turnRelayChanged: () => void;
   /**
    * Gives the Seat to the arrival, dismisses whoever held it and returns the name of its new
@@ -315,7 +315,7 @@ export function openSeatLinks(
     places.forEach((_, link) => link.close());
   }
 
-  const meshTable: Omit<MeshTable, "camerasHidden" | "seatCount"> = {
+  const meshTable: SeatLinks["meshTable"] = {
     roster: presences.roster,
     sendSignal: (to, signal) => sendSignal({ to, from: moderator, signal }),
     onSignal: (listener) => {

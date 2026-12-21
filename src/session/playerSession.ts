@@ -7,6 +7,7 @@ import {
 import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
+import type { SeatId } from "../table/game";
 import { areCamerasHidden } from "../table/phase";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
@@ -56,10 +57,12 @@ export function openPlayerSession(
   let takeSignal: (from: PresenceId, signal: string) => void = () => {};
   const camerasHidden = writable(false);
   const seatCount = writable(0);
+  const ownSeat = writable<SeatId | undefined>(undefined);
   const table = {
     roster,
     camerasHidden,
     seatCount,
+    ownSeat,
     sendSignal: (to: PresenceId, signal: string) => say({ type: "signal", to, signal }),
     onSignal: (listener: typeof takeSignal) => (takeSignal = listener),
   };
@@ -117,6 +120,7 @@ export function openPlayerSession(
       view.set(message.view);
       camerasHidden.set(areCamerasHidden(message.view));
       seatCount.set(message.view.seats.length);
+      ownSeat.set(message.view.ownSeat);
       state.set("seated");
     } else if (message?.type === "roster") {
       roster.set(message.roster);

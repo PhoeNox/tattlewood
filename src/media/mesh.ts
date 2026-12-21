@@ -11,13 +11,16 @@ import { openDeviceSwitch, type DeviceState, type SwitchState } from "./deviceSw
 import type { LinkRole, MediaAdapters } from "./mediaLink";
 import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSize";
 import type { Presence, PresenceId, Roster } from "./presence";
-import { rosterChanges, takesPart } from "./rosterChanges";
+import { isReplaced, rosterChanges, takesPart } from "./rosterChanges";
+import type { SeatId } from "../table/game";
 import { openSteadyLink, type LinkMedia, type SharedMedia, type SteadyLink } from "./steadyLink";
 
 /** What this page has of itself. */
 export interface OwnMedia {
   /** Whoever does not can turn nothing on. */
   readonly takesPart: boolean;
+  /** A later page of this Seat takes part instead: the Roster names another one at this Seat. */
+  readonly replaced: boolean;
   readonly microphone: DeviceState;
   readonly camera: DeviceState;
   /** Only while the microphone is on; it stays true a moment between words. */
@@ -52,6 +55,8 @@ export interface MeshTable {
   readonly camerasHidden: Readable<boolean>;
   /** Of the game, whoever sits there; the size of the pictures follows it. */
   readonly seatCount: Readable<number>;
+  /** The Seat this page sits at; the Moderator has none. */
+  readonly ownSeat: Readable<SeatId | undefined>;
   readonly sendSignal: (to: PresenceId, signal: string) => void;
   readonly onSignal: (listener: (from: PresenceId, signal: string) => void) => void;
 }
@@ -76,6 +81,8 @@ export function openMediaMesh(
   let microphoneNow: SwitchState<Microphone> = { deviceState: "off" };
   let cameraNow: SwitchState<CameraDevice> = { deviceState: "off" };
   let isPresent = false;
+  let ownSeat: SeatId | undefined;
+  let lastRoster: Roster = { presences: [] };
   let isHidden = false;
   let isSpeaking = false;
   let pictureSize = pictureSizeFor(0);
@@ -95,6 +102,7 @@ export function openMediaMesh(
 
   function follow(roster: Roster) {
     turnRelay = roster.turnRelay;
+    lastRoster = roster;
     const linked = [...neighbours.values()].map((neighbour) => neighbour.presence);
     const { open, close } = rosterChanges(self, roster, linked);
     close.forEach(leave);
@@ -104,6 +112,11 @@ export function openMediaMesh(
       microphone.turn(false);
       camera.turn(false);
     }
+    update();
+  }
+
+  function followSeat(seat: SeatId | undefined) {
+    ownSeat = seat;
     update();
   }
 
@@ -178,6 +191,7 @@ export function openMediaMesh(
   function ownNow(): OwnMedia {
     return {
       takesPart: isPresent,
+      replaced: isReplaced(self, ownSeat, lastRoster),
       microphone: microphoneNow.deviceState,
       camera: cameraNow.deviceState,
       speaking: isSpeaking,
@@ -243,6 +257,7 @@ export function openMediaMesh(
   microphone.state.subscribe(followMicrophone);
   camera.state.subscribe(followCamera);
   table.seatCount.subscribe(followSeatCount);
+  table.ownSeat.subscribe(followSeat);
   const stopFollowing = table.roster.subscribe(follow);
 
   return {

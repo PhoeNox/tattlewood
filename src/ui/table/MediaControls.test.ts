@@ -12,7 +12,7 @@ beforeEach(() => currentLanguage.choose("en"));
 
 function renderControls(own: Partial<OwnMedia>) {
   const turned = { microphone: vi.fn(), camera: vi.fn() };
-  const full: OwnMedia = { takesPart: true, microphone: "off", camera: "off", speaking: false, ...own };
+  const full: OwnMedia = { takesPart: true, replaced: false, microphone: "off", camera: "off", speaking: false, ...own };
   render(MediaControls, {
     own: full, onturnmicrophone: turned.microphone, onturncamera: turned.camera,
   });
@@ -43,6 +43,26 @@ test("whoever does not take part can turn nothing on", () => {
 
   expect(screen.getByRole("button", { name: "Turn microphone on" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Turn Camera on" })).toBeDisabled();
+});
+
+test("a tab that another one has replaced says so, in both languages, with its buttons disabled", async () => {
+  renderControls({ takesPart: false, replaced: true });
+
+  const note = screen.getByRole("status");
+  expect(note).toHaveTextContent(/Another tab of this Seat takes part.*closed.*microphone and Camera off/);
+  expect(screen.getByRole("button", { name: "Turn microphone on" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Turn Camera on" })).toBeDisabled();
+  currentLanguage.choose("de");
+  await vi.waitFor(() => expect(note).toHaveTextContent(/Ein anderer Tab dieses Platzes nimmt teil/));
+});
+
+test.each([
+  { takesPart: false, replaced: false },
+  { takesPart: true, replaced: false },
+])("a tab with takesPart $takesPart that nobody replaced has no such note", (own) => {
+  renderControls(own);
+
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 test.each([

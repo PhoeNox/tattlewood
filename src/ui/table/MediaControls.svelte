@@ -67,6 +67,9 @@
   {/each}
   <div class="notices">
     {@render children?.()}
+    {#if own.replaced}
+      <p class="problem" role="status">{texts.replaced[currentLanguage.value]}</p>
+    {/if}
     {#each devices as { device, problem, onturn } (device)}
       {#if problem !== undefined}
         <div class="problem" role="alert">
@@ -121,6 +124,7 @@
   }
 
   .problem {
+    margin: 0;
     display: grid;
     justify-items: start;
     gap: 10px;
