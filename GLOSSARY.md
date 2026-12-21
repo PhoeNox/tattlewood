@@ -22,6 +22,7 @@ _Avoid_: Lobby, Session, Server
 
 **Seat**:
 A place in the circle of a Room that keeps its Role, its Markers and whether it is alive, even when its Player leaves or the Moderator gives it to someone else.
+The circle is the order in which the Seats follow each other clockwise; on the screen they stand along the four edges of the table.
 A new game, which also begins when the Moderator chooses a Rulebook and a Role Set, keeps only the Seat and the name of its Player.
 _Avoid_: Slot, Position, Chair
 
