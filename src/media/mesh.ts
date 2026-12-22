@@ -8,6 +8,7 @@ import { STATUS_LIMIT } from "./calmStatus";
 import type { CameraDevice, Microphone } from "./captureDevices";
 import { holdSpeech } from "./speechHold";
 import { openDeviceSwitch, type DeviceState, type SwitchState } from "./deviceSwitch";
+import type { GameFacts } from "./gameFacts";
 import { isSameStatus, type LinkRole, type MediaAdapters } from "./mediaLink";
 import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSize";
 import type { Presence, PresenceId, Roster } from "./presence";
@@ -52,15 +53,20 @@ export interface MediaMesh {
   readonly turnCamera: (on: boolean) => void;
 }
 
-/** What the mesh needs of the session, in the Moderator's browser as in that of a Player. */
-export interface MeshTable {
+/** The mesh as the session holds it. */
+export interface OpenMediaMesh extends MediaMesh {
+  /**
+   * Tells what now holds in the game. Every call is news, also when nothing in it has changed:
+   * whether Cameras are hidden then counts again, whatever the Moderator's direct status has said
+   * since the call before. Until the first call no Cameras are hidden and there are no Seats.
+   */
+  readonly followGame: (facts: GameFacts) => void;
+  readonly close: () => void;
+}
+
+/** Tells the mesh whom to connect with, and carries the signals until it has. */
+export interface MeshTransport {
   readonly roster: Readable<Roster>;
-  /** Whether the game at this table says that Cameras are hidden. */
-  readonly camerasHidden: Readable<boolean>;
-  /** Of the game, whoever sits there; the size of the pictures follows it. */
-  readonly seatCount: Readable<number>;
-  /** The Seat this page sits at; the Moderator has none. */
-  readonly ownSeat: Readable<SeatId | undefined>;
   readonly sendSignal: (to: PresenceId, signal: string) => void;
   readonly onSignal: (listener: (from: PresenceId, signal: string) => void) => void;
 }
@@ -78,8 +84,8 @@ interface Neighbour {
 }
 
 export function openMediaMesh(
-  self: PresenceId, table: MeshTable, media: MediaAdapters, clock: Clock,
-): MediaMesh & { readonly close: () => void } {
+  self: PresenceId, transport: MeshTransport, media: MediaAdapters, clock: Clock,
+): OpenMediaMesh {
   const microphone = openDeviceSwitch(media.devices.openMicrophone);
   const camera = openDeviceSwitch(openCamera);
   let microphoneNow: SwitchState<Microphone> = { deviceState: "off" };
@@ -119,11 +125,6 @@ export function openMediaMesh(
     update();
   }
 
-  function followSeat(seat: SeatId | undefined) {
-    ownSeat = seat;
-    update();
-  }
-
   function followMicrophone(next: SwitchState<Microphone>) {
     const before = microphoneNow.device;
     microphoneNow = next;
@@ -158,18 +159,19 @@ export function openMediaMesh(
     update();
   }
 
-  function followSeatCount(seatCount: number) {
-    const next = pictureSizeFor(seatCount);
-    if (isSamePictureSize(next, pictureSize)) return;
-    pictureSize = next;
-    cameraNow.device?.resize(next);
+  /** Whatever the Moderator told last stays in force, however it came and whatever breaks later. */
+  function followGame(facts: GameFacts) {
+    isHidden = facts.camerasHidden;
+    ownSeat = facts.ownSeat;
+    const nextSize = pictureSizeFor(facts.seatCount);
+    resizePictures(nextSize);
     update();
   }
 
-  /** Whatever the Moderator told last stays in force, however it came and whatever breaks later. */
-  function followModerator(next: boolean) {
-    isHidden = next;
-    update();
+  function resizePictures(next: PictureSize) {
+    if (isSamePictureSize(next, pictureSize)) return;
+    pictureSize = next;
+    cameraNow.device?.resize(next);
   }
 
   /** Only the Moderator, who is the one without a Seat, may tell whether it is night. */
@@ -226,7 +228,7 @@ export function openMediaMesh(
     const link = openSteadyLink({
       role,
       shared: sharedNow(),
-      send: (signal) => table.sendSignal(presence.id, signal),
+      send: (signal) => transport.sendSignal(presence.id, signal),
       connect: (signals) => media.connect(role, signals, turnRelay),
       mayAnswer: () => mayAnswer(presence.id),
       mayChangeStatus: () => mayChangeStatus(presence.id),
@@ -256,13 +258,10 @@ export function openMediaMesh(
     others.set(shown);
   }
 
-  table.onSignal((from, signal) => neighbours.get(from)?.link.receive(signal));
-  table.camerasHidden.subscribe(followModerator);
+  transport.onSignal((from, signal) => neighbours.get(from)?.link.receive(signal));
   microphone.state.subscribe(followMicrophone);
   camera.state.subscribe(followCamera);
-  table.seatCount.subscribe(followSeatCount);
-  table.ownSeat.subscribe(followSeat);
-  const stopFollowing = table.roster.subscribe(follow);
+  const stopFollowing = transport.roster.subscribe(follow);
 
   return {
     own,
@@ -274,6 +273,7 @@ export function openMediaMesh(
     turnCamera: (on) => {
       if (isPresent) camera.turn(on);
     },
+    followGame,
     close: () => {
       stopFollowing();
       follow({ presences: [] });

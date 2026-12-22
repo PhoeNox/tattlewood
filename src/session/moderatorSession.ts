@@ -3,11 +3,11 @@
 
 import type { HostedRoom } from "../connection/room";
 import type { TurnRelay } from "../connection/turnRelay";
+import { gameFacts } from "../media/gameFacts";
 import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh } from "../media/mesh";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
-import { areCamerasHidden, phaseThatCounts } from "../table/phase";
 import { currentNomination, movePointer, type Pointer } from "../table/nomination";
 import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
@@ -48,10 +48,7 @@ export function openModeratorSession(
   const presence = crypto.randomUUID();
   const seatedGame = { viewOf, act: actAsPlayer };
   const links = openSeatLinks(room, storage, clock, seatedGame, presence, currentTurnRelay);
-  const camerasHidden = writable(areCamerasHiddenIn(current));
-  const seatCount = writable(current.seats.length);
-  const meshTable = { ...links.meshTable, camerasHidden, seatCount, ownSeat: writable(undefined) };
-  const mesh = openMediaMesh(presence, meshTable, media, clock);
+  const mesh = openMediaMesh(presence, links.meshTransport, media, clock);
 
   function hasSeat(seat: SeatId) {
     return current.seats.some((other) => other.id === seat);
@@ -70,10 +67,14 @@ export function openModeratorSession(
     current = next;
     storage.keepGame(next);
     game.set(next);
-    camerasHidden.set(areCamerasHiddenIn(next));
-    seatCount.set(next.seats.length);
+    tellMesh();
     links.showGame();
     followPointer();
+  }
+
+  function tellMesh() {
+    const facts = gameFacts(current);
+    mesh.followGame(facts);
   }
 
   /** Each Seat the pointer reaches gets the full pace, also after a reload. */
@@ -102,6 +103,7 @@ export function openModeratorSession(
     change(next);
   }
 
+  tellMesh();
   followPointer();
 
   return {
@@ -128,8 +130,4 @@ export function openModeratorSession(
       links.close();
     },
   };
-}
-
-function areCamerasHiddenIn(game: Game): boolean {
-  return areCamerasHidden({ phase: phaseThatCounts(game), winner: game.winner });
 }

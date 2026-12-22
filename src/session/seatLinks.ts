@@ -3,7 +3,7 @@
 
 import type { HostedRoom, PeerLink } from "../connection/room";
 import type { TurnRelay } from "../connection/turnRelay";
-import type { MeshTable } from "../media/mesh";
+import type { MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import type { SeatId } from "../table/game";
@@ -35,11 +35,8 @@ export interface SeatedGame {
 export interface SeatLinks {
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
-  /**
-   * What the Moderator's own page needs to take part in Cameras and voices, except what the game
-   * decides: the Moderator's session adds when Cameras are hidden and how many Seats there are.
-   */
-  readonly meshTable: Omit<MeshTable, "camerasHidden" | "seatCount" | "ownSeat">;
+  /** For the Moderator's own page. */
+  readonly meshTransport: MeshTransport;
   readonly turnRelayChanged: () => void;
   /**
    * Gives the Seat to the arrival, dismisses whoever held it and returns the name of its new
@@ -317,7 +314,7 @@ export function openSeatLinks(
     places.forEach((_, link) => link.close());
   }
 
-  const meshTable: SeatLinks["meshTable"] = {
+  const meshTransport: MeshTransport = {
     roster: presences.roster,
     sendSignal: (to, signal) => sendSignal({ to, from: moderator, signal }),
     onSignal: (listener) => {
@@ -334,7 +331,7 @@ export function openSeatLinks(
   return {
     arrivals,
     connectedSeats,
-    meshTable,
+    meshTransport,
     turnRelayChanged: presences.turnRelayChanged,
     admit,
     showGame,

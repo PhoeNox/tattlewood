@@ -21,7 +21,9 @@ export interface PhaseState {
 }
 
 /** None until the Roles are shown. */
-export function phaseThatCounts({ phase, rolesShown }: Game): Phase | undefined {
+export function phaseThatCounts(
+  { phase, rolesShown }: Pick<Game, "phase" | "rolesShown">,
+): Phase | undefined {
   return rolesShown ? phase : undefined;
 }
 
