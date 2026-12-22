@@ -4,6 +4,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { fakeMesh } from "../../media/fakeMesh.fixtures";
 import type { OwnMedia } from "../../media/mesh";
 import { currentLanguage } from "../currentLanguage.svelte";
 import MediaControls from "./MediaControls.svelte";
@@ -11,12 +12,9 @@ import MediaControls from "./MediaControls.svelte";
 beforeEach(() => currentLanguage.choose("en"));
 
 function renderControls(own: Partial<OwnMedia>) {
-  const turned = { microphone: vi.fn(), camera: vi.fn() };
-  const full: OwnMedia = { takesPart: true, replaced: false, microphone: "off", camera: "off", speaking: false, ...own };
-  render(MediaControls, {
-    own: full, onturnmicrophone: turned.microphone, onturncamera: turned.camera,
-  });
-  return turned;
+  const mesh = fakeMesh(own);
+  render(MediaControls, { mesh });
+  return { microphone: mesh.turnMicrophone, camera: mesh.turnCamera };
 }
 
 const devices = [

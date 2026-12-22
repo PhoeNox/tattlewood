@@ -27,7 +27,6 @@
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
-  import TableSound from "../table/TableSound.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
   import TopBar from "../TopBar.svelte";
   import ArrivalList from "./ArrivalList.svelte";
@@ -64,8 +63,7 @@
   const session = untrack(() => openModeratorSession(
     room, storage, systemClock, Math.random, media, rememberedTurnRelay,
   ));
-  const { game, connectedSeats } = session;
-  const { own, others, camerasHidden } = session.mesh;
+  const { game, connectedSeats, mesh } = session;
   const entry = new NominationEntry(game, session.act);
 
   let selectedSeatId = $state<SeatId>();
@@ -101,13 +99,7 @@
 
 <PhaseGround {phase} />
 <TopBar>
-  <MediaControls
-    own={$own}
-    onturnmicrophone={session.mesh.turnMicrophone}
-    onturncamera={session.mesh.turnCamera}
-  >
-    <TableSound others={$others} />
-  </MediaControls>
+  <MediaControls {mesh} />
 </TopBar>
 <div hidden={isChoosingGame} {@attach droppingDoubleClicks}>
   <TableLayout>
@@ -148,9 +140,7 @@
     {#snippet table()}
       <TableCircle
         seats={$game.seats}
-        own={$own}
-        camerasHidden={$camerasHidden}
-        others={$others}
+        {mesh}
         pointer={nomination?.pointer?.at}
       >
         {#snippet centre()}

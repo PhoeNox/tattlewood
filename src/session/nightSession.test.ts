@@ -85,7 +85,7 @@ test("the camera device stays on at night, and the owner is told that nobody see
 
   await showRoles(moderator);
 
-  expect(get(anna.mesh.own)).toMatchObject({ takesPart: true, camera: "on" });
+  expect(get(anna.mesh.own)).toMatchObject({ takesPart: true, camera: "on", unseen: true });
   expect(get(anna.mesh.camerasHidden)).toBe(true);
   expect(get(moderator.mesh.camerasHidden)).toBe(true);
   expect(media.cameras.map(({ isReleased }) => isReleased)).toEqual([false, false, false]);
@@ -98,11 +98,13 @@ test("a Camera turned on at night sends nothing until the morning, one turned of
   await turnCamera(anna, false);
   await turnCamera(ben, false);
   await turnCamera(ben, true);
+  expect([anna, ben].map((player) => get(player.mesh.own).unseen)).toEqual([false, true]);
   expect(camerasSeenBy(moderator, moderator)).toEqual([]);
   expect(media.picturesReceived()).toEqual([]);
 
   await act(moderator, { type: "nextPhase" });
 
+  expect(get(ben.mesh.own).unseen).toBe(false);
   expect(camerasSeenBy(moderator, moderator)).toEqual(["Ben"]);
   expect(camerasSeenBy(ben, moderator)).toEqual(["Moderator"]);
   expect(get(anna.mesh.own).camera).toBe("off");

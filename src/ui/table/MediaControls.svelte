@@ -2,20 +2,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Snippet } from "svelte";
-  import type { OwnMedia } from "../../media/mesh";
+  import type { MediaMesh } from "../../media/mesh";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { deviceTexts, mediaControlsTexts as texts } from "./mediaControlsTexts";
+  import TableSound from "./TableSound.svelte";
 
-  interface Props {
-    own: OwnMedia;
-    onturnmicrophone: (on: boolean) => void;
-    onturncamera: (on: boolean) => void;
-    /** Stands below the buttons, before the messages. */
-    children?: Snippet;
-  }
-
-  const { own, onturnmicrophone, onturncamera, children }: Props = $props();
+  const { mesh }: { mesh: MediaMesh } = $props();
+  const { own, others } = $derived(mesh);
 
   type Device = keyof typeof deviceTexts;
 
@@ -25,12 +18,12 @@
   };
   const buttons: Partial<Record<Device, HTMLButtonElement>> = $state({});
   const devices = $derived([
-    controlOf("microphone", onturnmicrophone),
-    controlOf("camera", onturncamera),
+    controlOf("microphone", mesh.turnMicrophone),
+    controlOf("camera", mesh.turnCamera),
   ]);
 
   function controlOf(device: Device, onturn: (on: boolean) => void) {
-    const state = own[device];
+    const state = $own[device];
     const isOn = state === "on" || state === "starting";
     const problem = isOn || state === "off" ? undefined : state;
     return { device, state, isOn, problem, onturn };
@@ -54,7 +47,7 @@
       class:starting={state === "starting"}
       aria-label={action}
       title={action}
-      disabled={!own.takesPart}
+      disabled={!$own.takesPart}
       onclick={() => onturn(!isOn)}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -66,8 +59,8 @@
     </button>
   {/each}
   <div class="notices">
-    {@render children?.()}
-    {#if own.replaced}
+    <TableSound others={$others} />
+    {#if $own.replaced}
       <p class="problem" role="status">{texts.replaced[currentLanguage.value]}</p>
     {/if}
     {#each devices as { device, problem, onturn } (device)}

@@ -29,6 +29,8 @@ export interface OwnMedia {
   readonly speaking: boolean;
   /** Only while the Camera is on and not hidden. */
   readonly picture?: MediaStream;
+  /** The Camera is on, but nobody sees it because Cameras are hidden. */
+  readonly unseen: boolean;
 }
 
 /** What this page has of another Presence. */
@@ -200,6 +202,7 @@ export function openMediaMesh(
       camera: cameraNow.deviceState,
       speaking: isSpeaking,
       picture: isHidden ? undefined : cameraNow.device?.picture,
+      unseen: isHidden && cameraNow.deviceState === "on",
     };
   }
 

@@ -73,6 +73,7 @@ test("a tab that a later one replaced releases its devices and plays nothing, an
 
   expect(get(olderTab.mesh.own)).toEqual({
     takesPart: false, replaced: true, microphone: "off", camera: "off", speaking: false,
+    unseen: false,
   });
   expect(get(olderTab.mesh.others)).toEqual([]);
   expect(media.cameras.map(({ isReleased }) => isReleased)).toEqual([true]);
@@ -87,6 +88,7 @@ test("a tab that a later one replaced releases its devices and plays nothing, an
 
   expect(get(olderTab.mesh.own)).toEqual({
     takesPart: true, replaced: false, microphone: "off", camera: "off", speaking: false,
+    unseen: false,
   });
   expect(seenBy(olderTab, moderator).Moderator).toMatch(/^connected/);
   await turnOn(olderTab, "camera");
