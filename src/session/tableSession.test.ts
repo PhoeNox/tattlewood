@@ -7,8 +7,11 @@ import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { ConnectionFailed, type PeerLink } from "../connection/room";
 import { islandPair } from "../content/testing/islandContent";
 import type { Game } from "../table/game";
+import { tonightsOrder } from "../table/nightOrder";
+import { currentNomination } from "../table/nomination";
 import type { PlayerView } from "../table/playerView";
 import { noNotes } from "../table/privateNotes";
+import { phaseThatCounts } from "../table/stage";
 import type { ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS } from "./playerSession";
 import {
@@ -349,6 +352,35 @@ test("a game kept by an earlier version gains the fields it lacks", () => {
   moderator.act({ type: "newGame" });
 
   expect(get(moderator.game)).toMatchObject({ gameNumber: 2, everythingRevealed: false });
+});
+
+test("a stored game opens on the day it had reached and goes on from there", () => {
+  const storage = emptyGameStorage();
+  const seats = [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }];
+  const secondDay = {
+    gameNumber: 1,
+    ...islandPair(),
+    seats,
+    rolesShown: true,
+    everythingRevealed: false,
+    phase: { kind: "day", number: 2 },
+    nightProgress: [],
+    nominations: [{
+      day: 2, nominator: "s1", nominee: "s2", state: "entered", votes: [],
+      names: { s1: "Anna", s2: "Ben" },
+    }],
+    history: [],
+  } as const;
+  storage.keepGame(secondDay);
+
+  const moderator = moderatorOf(inMemoryRoom().host(), storage);
+  const opened = get(moderator.game);
+  moderator.act({ type: "nextPhase" });
+  const next = get(moderator.game);
+
+  expect(currentNomination(opened)).toMatchObject({ state: "entered" });
+  expect(phaseThatCounts(next)).toEqual({ kind: "night", number: 3 });
+  expect(tonightsOrder(next)).not.toEqual([]);
 });
 
 test("no True Role, true Team or Role of another Seat reaches a Player", async () => {

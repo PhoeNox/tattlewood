@@ -74,9 +74,15 @@ _Avoid_: Faction, Alignment, Party
 
 ### Running game
 
+**Stage**:
+How far a Room has come with its game: none is chosen, one is being prepared, or one runs.
+A game runs from the moment its Roles are shown.
+_Avoid_: Status, Step
+
 **Phase**:
 One day or one night of a game; the two alternate, the Moderator switches between them, and the Rulebook says which comes first.
-_Avoid_: Round, Turn, Stage
+It counts only while the game runs.
+_Avoid_: Round, Turn
 
 **Nomination**:
 The proposal of one Player, called by voice during the day and entered by the Moderator, to execute a Player; a Vote on it follows.

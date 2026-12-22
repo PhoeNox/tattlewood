@@ -5,6 +5,7 @@
   import type { Game, Seat } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
   import type { MoveSeat } from "../../table/seats";
+  import { stageOf } from "../../table/stage";
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import SeatIdentity from "./SeatIdentity.svelte";
@@ -23,6 +24,8 @@
   }
 
   const { seat, game, connected, onact }: Props = $props();
+
+  const stage = $derived(stageOf(game));
 
   const moveCounterclockwise = ignoringRepeats(() => move("counterclockwise"));
   const moveClockwise = ignoringRepeats(() => move("clockwise"));
@@ -50,12 +53,12 @@
     <SeatLastVote {seat} {game} {onact} />
     <SeatMarkers {seat} {game} {onact} />
     <SeatVotes {seat} {game} {onact} />
-    {#if game.rulebook && game.roleSet}
+    {#if stage.kind !== "noGame"}
       <SeatIdentity
         {seat}
-        rulebook={game.rulebook}
-        roleSet={game.roleSet}
-        rolesShown={game.rolesShown}
+        rulebook={stage.rulebook}
+        roleSet={stage.roleSet}
+        rolesShown={stage.kind === "running"}
         {onact}
       />
     {/if}

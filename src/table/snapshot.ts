@@ -7,7 +7,8 @@ import { recorded } from "./history";
 import { differingBeliefs } from "./identity";
 import { lifeOf, type Life } from "./life";
 import { markersOf, type Marker } from "./markers";
-import { phaseThatCounts, type Phase } from "./phase";
+import type { Phase } from "./phase";
+import { phaseThatCounts } from "./stage";
 
 /**
  * A Seat as the Moderator saw it. Roles and Teams are kept by name, so that the copy reads the same

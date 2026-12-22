@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { Game } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
-  import { nextPhase } from "../../table/nextPhase";
+  import { comingPhase } from "../../table/stage";
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { phaseName } from "../table/phaseName";
@@ -12,7 +12,7 @@
 
   const { game, onact }: { game: Game; onact: (action: ModeratorAction) => void } = $props();
 
-  const coming = $derived(nextPhase(game).phase);
+  const coming = $derived(comingPhase(game));
   const switchPhase = ignoringRepeats(() => onact({ type: "nextPhase" }));
 </script>
 

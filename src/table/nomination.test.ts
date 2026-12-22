@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import { emptyGame, type Game, type SeatId } from "./game";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
+import { currentNomination, todaysNominations } from "./nomination";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
 import { giveSeat } from "./seats";
@@ -67,6 +68,36 @@ test("Players raise and lower their hands until the Moderator closes the vote", 
     hands: ["s3", "s5"],
     votes: 2,
   });
+});
+
+test("a nomination entered before the Roles are shown counts only once the first day does", () => {
+  const { rulebook, roleSet } = islandPair();
+  const dayFirst = { ...votingAllAtOnce(rulebook), startsWith: "day" as const };
+  const hidden = actions(
+    { ...emptyGame, seats: dayOne().seats },
+    { type: "chooseGame", rulebook: dayFirst, roleSet },
+    { type: "nominate", nominator: "s1", nominee: "s2" },
+  );
+  const shown = actions(hidden, { type: "showRoles" });
+
+  expect(currentNomination(hidden)).toBeUndefined();
+  expect(todaysNominations(hidden)).toEqual([]);
+  expect(viewFor(hidden, "s3").nomination).toBeUndefined();
+  expect(currentNomination(shown)).toMatchObject({ state: "entered" });
+  expect(todaysNominations(shown)).toHaveLength(1);
+});
+
+test("a nomination entered after dealing again belongs to the day the Roles are shown on", () => {
+  const dayTwo = actions(dayOne(), { type: "nextPhase" }, { type: "nextPhase" });
+
+  const shown = actions(
+    dayTwo,
+    { type: "dealRoles", roles: [] },
+    { type: "nominate", nominator: "s1", nominee: "s2" },
+    { type: "showRoles" },
+  );
+
+  expect(currentNomination(shown)).toMatchObject({ state: "entered" });
 });
 
 test("the votes needed count a Pending Death as alive and follow the Rulebook", () => {

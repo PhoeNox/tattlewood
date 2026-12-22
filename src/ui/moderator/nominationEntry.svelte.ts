@@ -4,7 +4,7 @@
 import type { Readable } from "../../session/readable";
 import type { Game, SeatId } from "../../table/game";
 import type { ModeratorAction } from "../../table/moderatorAction";
-import { phaseThatCounts } from "../../table/phase";
+import { phaseThatCounts } from "../../table/stage";
 
 /** The Seats picked so far while the Moderator enters a nomination. */
 export type Picking = { readonly nominator?: SeatId };

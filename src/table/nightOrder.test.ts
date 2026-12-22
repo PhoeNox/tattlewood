@@ -8,7 +8,7 @@ import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
 import { tonightsOrder } from "./nightOrder";
 
 /** Clara holds the Lantern Thief but believes she reads the tides. */
-function firstNight(): Game {
+function dealtGame(): Game {
   const seats = [
     { id: "s1", playerName: "Anna", trueRole: "tide-reader", team: "islanders" },
     { id: "s2", playerName: "Ben", trueRole: "false-pilot", team: "wreckers" },
@@ -24,7 +24,11 @@ function firstNight(): Game {
   ];
   const chosen = applyModeratorAction(
       emptyGame, { type: "chooseGame", ...islandPair() }, Math.random);
-  return act({ ...chosen, seats }, { type: "showRoles" });
+  return { ...chosen, seats };
+}
+
+function firstNight(): Game {
+  return act(dealtGame(), { type: "showRoles" });
 }
 
 function act(game: Game, ...actions: ModeratorAction[]): Game {
@@ -74,4 +78,10 @@ test("by day there is no Night Order", () => {
   const day = act(firstNight(), { type: "nextPhase" });
 
   expect(tonightsOrder(day)).toEqual([]);
+});
+
+test("before the Roles are shown there is no Night Order, not even with Believed Roles prepared", () => {
+  const seats = dealtGame().seats.map((seat) => ({ ...seat, believedRole: seat.trueRole }));
+
+  expect(tonightsOrder({ ...dealtGame(), seats })).toEqual([]);
 });

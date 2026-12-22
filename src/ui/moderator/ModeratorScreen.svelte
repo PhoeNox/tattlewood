@@ -16,7 +16,7 @@
   import { lifeOf } from "../../table/life";
   import { canVote } from "../../table/nomination";
   import { publicNomination } from "../../table/nominationView";
-  import { phaseThatCounts } from "../../table/phase";
+  import { stageOf } from "../../table/stage";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
@@ -70,7 +70,8 @@
   let isChoosingGame = $state(false);
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
-  const phase = $derived(phaseThatCounts($game));
+  const stage = $derived(stageOf($game));
+  const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
   const picking = $derived(entry.picking);
   const nomination = $derived(publicNomination($game));
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
@@ -114,24 +115,24 @@
       {:else if phase?.kind === "day"}
         <NominationPanel game={$game} {entry} onact={session.act} />
       {/if}
-      {#if $game.rolesShown}
+      {#if stage.kind === "running"}
         <HistoryPanel game={$game} />
       {/if}
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />
-      {#if $game.rulebook && $game.roleSet && !$game.rolesShown}
-        {#key $game.roleSet}
+      {#if stage.kind === "preparing"}
+        {#key stage.roleSet}
           <RoleSetup
-            rulebook={$game.rulebook}
-            roleSet={$game.roleSet}
+            rulebook={stage.rulebook}
+            roleSet={stage.roleSet}
             seatCount={$game.seats.length}
             {dealtRoles}
             onact={session.act}
           />
         {/key}
       {/if}
-      {#if $game.rulebook && $game.rolesShown}
-        <GameEnd game={$game} rulebook={$game.rulebook} onact={session.act} />
+      {#if stage.kind === "running"}
+        <GameEnd game={$game} rulebook={stage.rulebook} onact={session.act} />
       {/if}
       <VotePaceSettings />
       <TurnRelaySettings onchange={session.turnRelayChanged} />
@@ -144,8 +145,8 @@
         pointer={nomination?.pointer?.at}
       >
         {#snippet centre()}
-          {#if $game.rulebook && $game.winner !== undefined}
-            <WinnerLine teams={$game.rulebook.teams} winner={$game.winner} />
+          {#if stage.kind !== "noGame" && $game.winner !== undefined}
+            <WinnerLine teams={stage.rulebook.teams} winner={$game.winner} />
           {:else if picking !== undefined}
             <h2><PickingQuestion {picking} seats={$game.seats} /></h2>
           {:else if nomination !== undefined}
@@ -157,10 +158,10 @@
           {:else}
             <h2>{texts.seatCount[currentLanguage.value]($game.seats.length)}</h2>
           {/if}
-          {#if $game.roleSet && nomination === undefined && picking === undefined}
-            <p>{textIn($game.roleSet.name, currentLanguage.value)}</p>
+          {#if stage.kind !== "noGame" && nomination === undefined && picking === undefined}
+            <p>{textIn(stage.roleSet.name, currentLanguage.value)}</p>
           {/if}
-          {#if !$game.rolesShown}
+          {#if stage.kind !== "running"}
             <button type="button" class="main" onclick={() => (isChoosingGame = true)}>
               {texts.chooseGame[currentLanguage.value]}
             </button>
@@ -203,7 +204,7 @@
 </div>
 <div hidden={!isChoosingGame} {@attach droppingDoubleClicks}>
   <ChooseGameScreen
-    clearsGame={$game.rulebook !== undefined}
+    clearsGame={stage.kind !== "noGame"}
     onchoose={chooseGame}
     onback={() => (isChoosingGame = false)}
   />

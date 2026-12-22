@@ -6,9 +6,10 @@ import type { Game, Seat, SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
 import { canVote, ownHand, type OwnHand } from "./nomination";
 import { publicNomination, type PublicNomination } from "./nominationView";
-import { phaseThatCounts, type Phase } from "./phase";
+import type { Phase } from "./phase";
 import { roleViewFor, type RoleView } from "./roleView";
 import type { Snapshot } from "./snapshot";
+import { phaseThatCounts } from "./stage";
 
 export interface PublicSeat {
   readonly id: SeatId;

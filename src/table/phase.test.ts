@@ -5,8 +5,9 @@ import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { applyModeratorAction } from "./moderatorAction";
-import { areCamerasHidden, phaseThatCounts, type Phase } from "./phase";
+import { areCamerasHidden, type Phase } from "./phase";
 import { viewFor } from "./playerView";
+import { phaseThatCounts } from "./stage";
 
 function chosen(startsWith: "day" | "night"): Game {
   const { rulebook, roleSet } = islandPair();

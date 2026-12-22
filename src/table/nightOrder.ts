@@ -4,6 +4,7 @@
 import type { NightEntry } from "../content/roleSet";
 import type { Game, Seat, SeatId } from "./game";
 import type { NightEntryIndex } from "./phase";
+import { stageOf } from "./stage";
 
 export type TickNightEntry = { type: "tickNightEntry"; entry: NightEntryIndex; ticked: boolean };
 
@@ -23,9 +24,10 @@ export function tickNightEntry(game: Game, { entry, ticked }: TickNightEntry): G
 }
 
 export function tonightsOrder(game: Game): NightStep[] {
-  if (game.phase?.kind !== "night" || game.roleSet === undefined) return [];
-  const { firstNight, laterNights } = game.roleSet;
-  const entries = game.phase.number === 1 ? firstNight : laterNights;
+  const stage = stageOf(game);
+  if (stage.kind !== "running" || stage.phase?.kind !== "night") return [];
+  const { firstNight, laterNights } = stage.roleSet;
+  const entries = stage.phase.number === 1 ? firstNight : laterNights;
   return entries.map((entry, index) => ({
     entry,
     seats: game.seats.filter((seat) => isWokenFor(entry, seat)).map((seat) => seat.id),

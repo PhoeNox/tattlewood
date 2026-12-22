@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, SeatId } from "../table/game";
-import { areCamerasHidden, phaseThatCounts } from "../table/phase";
+import { areCamerasHidden } from "../table/phase";
+import { phaseThatCounts } from "../table/stage";
 
 /** All that the mesh knows of the game. */
 export interface GameFacts {

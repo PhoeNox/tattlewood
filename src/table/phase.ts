@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Rulebook, TeamId } from "../content/rulebook";
-import type { Game } from "./game";
 
 /** Day and night of the same number belong together, in the order the Rulebook starts with. */
 export interface Phase {
@@ -14,17 +13,10 @@ export interface Phase {
 export type NightEntryIndex = number;
 
 export interface PhaseState {
-  /** Set once a game is chosen, but `phaseThatCounts` tells whether it counts yet. */
+  /** Set once a game is chosen, before it counts, so it is read only through `stage.ts`. */
   readonly phase?: Phase;
   /** The ticked entries of the current night. */
   readonly nightProgress: readonly NightEntryIndex[];
-}
-
-/** None until the Roles are shown. */
-export function phaseThatCounts(
-  { phase, rolesShown }: Pick<Game, "phase" | "rolesShown">,
-): Phase | undefined {
-  return rolesShown ? phase : undefined;
 }
 
 /**

@@ -6,10 +6,13 @@ import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
+import { islandPair } from "../../content/testing/islandContent";
 import islandRoleSet from "../../content/testing/islandRoleSet.yaml?raw";
 import islandRulebook from "../../content/testing/islandRulebook.yaml?raw";
 import type { PlayerSession } from "../../session/playerSession";
-import { playerOf } from "../../session/sessions.fixtures";
+import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
+import { emptyGame } from "../../table/game";
+import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
@@ -66,6 +69,24 @@ test("the Moderator enters and changes the winner, then shows all Roles", async 
 
   await vi.waitFor(() => expect(viewsOf(players)[0]?.revealedRoles).toHaveLength(3));
   expect(gameEnd().queryByRole("button", { name: "Show all Roles" })).toBeNull();
+});
+
+test("the Moderator keeps seeing the winner after dealing the Roles again", () => {
+  const actions: ModeratorAction[] = [
+    { type: "chooseGame", ...islandPair() },
+    { type: "showRoles" },
+    { type: "chooseWinner", team: "islanders" },
+    { type: "dealRoles", roles: [] },
+  ];
+  const dealtAgain = actions.reduce(
+    (game, action) => applyModeratorAction(game, action, Math.random), emptyGame,
+  );
+  const storage = emptyGameStorage();
+  storage.keepGame(dealtAgain);
+
+  renderModerator(inMemoryRoom().host(), storage);
+
+  expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
 });
 
 test("a new game clears everything but the Seats once the Moderator confirms it", async () => {

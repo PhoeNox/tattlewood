@@ -3,6 +3,7 @@
 
 import { changeSeat, playerNameAt, type Game, type Seat, type SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
+import { dayNumber, phaseThatCounts } from "./stage";
 
 /** Players raise and lower their hands only while it is "voting". */
 export type NominationState = "entered" | "voting" | "closed";
@@ -126,10 +127,10 @@ export function currentNomination(game: Game): Nomination | undefined {
 
 /** Oldest first, the open one included. */
 export function todaysNominations(game: Game): Nomination[] {
-  if (game.phase?.kind !== "day") return [];
-  const day = game.phase.number;
+  const phase = phaseThatCounts(game);
+  if (phase?.kind !== "day") return [];
   return game.nominations
-    .filter((nomination) => nomination.day === day)
+    .filter((nomination) => nomination.day === phase.number)
     .map((nomination) => readNomination(game, nomination));
 }
 
@@ -155,7 +156,7 @@ export function votesOf(game: Game, seat: SeatId): SeatVote[] {
 
 /** Replaces a closed nomination in the centre, and an open one as well. */
 export function nominate(game: Game, { nominator, nominee }: Nominate): Game {
-  const day = game.phase?.number ?? 1;
+  const day = dayNumber(game);
   const names = namesOf(game);
   const nomination: StoredNomination = {
     day, nominator, nominee, state: "entered", votes: [], names,
@@ -311,7 +312,8 @@ function livingForPlayers(game: Game): number {
 
 function storedCurrent(game: Game): StoredNomination | undefined {
   const latest = game.nominations.at(-1);
-  const isToday = game.phase?.kind === "day" && latest?.day === game.phase.number;
+  const phase = phaseThatCounts(game);
+  const isToday = phase?.kind === "day" && latest?.day === phase.number;
   return isToday ? latest : undefined;
 }
 
