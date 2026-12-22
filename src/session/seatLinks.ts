@@ -4,15 +4,14 @@
 import type { HostedRoom, PeerLink } from "../connection/room";
 import type { TurnRelay } from "../connection/turnRelay";
 import type { MeshTransport } from "../media/mesh";
-import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
-import { RETRY_PAUSE_MS } from "../media/steadyLink";
+import type { PresenceClaim, PresenceId } from "../media/presence";
 import type { SeatId } from "../table/game";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
-import { allowance, type Limit } from "./allowance";
 import type { Clock } from "./clock";
 import type { GameStorage, SeatProof } from "./gameStorage";
 import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messages";
+import { openPresenceSignals, type SeatedPage } from "./presenceSignals";
 import { writable, type Readable } from "./readable";
 import { openSeatPresences } from "./seatPresences";
 
@@ -54,27 +53,11 @@ export interface SeatLinks {
 /** How long a Player gets to take the news of a closed Room before the link is cut. */
 export const FAREWELL_LIMIT_MS = 5_000;
 
-/**
- * How many signals a Seat may pass on to the same Presence, so that it cannot fill the send queue
- * of that game link. An honest page sends one for each attempt to connect, once per pause between
- * attempts at most.
- */
-export const SIGNAL_LIMIT: Limit = { uses: 5, milliseconds: RETRY_PAUSE_MS };
-
-type SeatedPlace = { kind: "seated"; seat: SeatId; claim?: PresenceClaim };
-
 /** What a link is to the Moderator; a dismissed one gets nothing more. */
 type Place =
   | { kind: "arriving"; arrival: ArrivalId; claim?: PresenceClaim }
-  | SeatedPlace
+  | ({ kind: "seated" } & SeatedPage)
   | { kind: "dismissed" };
-
-/** What one Presence tells another one to connect with it directly. */
-interface DirectSignal {
-  readonly to: PresenceId;
-  readonly from: PresenceId;
-  readonly signal: string;
-}
 
 export function openSeatLinks(
   room: HostedRoom,
@@ -90,12 +73,7 @@ export function openSeatLinks(
   const connectedSeats = writable(noSeats);
   const places = new Map<PeerLink, Place>();
   const presences = openSeatPresences(moderator, storage, clock, currentTurnRelay);
-  const toldRosters = new WeakMap<PeerLink, Roster>();
-  let roster: Roster;
-  const mayPassOn = allowance(clock, SIGNAL_LIMIT);
-  /** For a page that will probably return, only the latest from each sender. */
-  const heldSignals = new Map<string, DirectSignal>();
-  let takeSignal: (from: PresenceId, signal: string) => void = () => {};
+  const signals = openPresenceSignals(moderator, presences, clock, seatedPages);
   let waiting: readonly Arrival[] = [];
   let lastId = 0;
   /** A link may still open after the farewell, from a knock answered just before. */
@@ -125,7 +103,7 @@ export function openSeatLinks(
       return;
     }
     if (message?.type === "signal" && place?.kind === "seated") {
-      passOnSignal(place, message.to, message.signal);
+      signals.passOn(place, message.to, message.signal);
       return;
     }
     if (place?.kind !== "arriving" || message?.type !== "hello") {
@@ -147,75 +125,26 @@ export function openSeatLinks(
       dismiss(link);
       return;
     }
-    places.set(link, { kind: "seated", seat, claim });
+    seatPage(link, seat, claim);
     showGameTo(link, seat);
     followPlaces();
   }
 
+  function seatPage(link: PeerLink, seat: SeatId, claim: PresenceClaim | undefined) {
+    const sendToLink = (message: ModeratorMessage) => send(link, message);
+    places.set(link, { kind: "seated", seat, claim, send: sendToLink });
+  }
+
   function seatedPages() {
-    return [...places.values()].flatMap((place) =>
-      place.kind === "seated" && place.claim !== undefined
-        ? [{ ...place.claim, seat: place.seat }]
-        : [],
-    );
+    return [...places.values()].filter((place) => place.kind === "seated");
   }
 
   function followPlaces() {
-    const pages = seatedPages();
-    presences.follow(pages);
-    tellRoster();
-    sendHeldSignals();
+    const claims = seatedPages().flatMap(({ seat, claim }) =>
+      claim === undefined ? [] : [{ ...claim, seat }]);
+    presences.follow(claims);
+    signals.followPages();
     showConnectedSeats();
-  }
-
-  /** Also for a link that has just got its Seat while the Roster stayed as it was. */
-  function tellRoster() {
-    for (const [link, place] of places) {
-      if (place.kind === "seated" && toldRosters.get(link) !== roster) {
-        toldRosters.set(link, roster);
-        send(link, { type: "roster", roster });
-      }
-    }
-  }
-
-  /** The sender is named here, so that no Player can pose as someone else. */
-  function passOnSignal(place: SeatedPlace, to: PresenceId, signal: string) {
-    const from = presenceAt(place);
-    if (from === undefined || !presences.includes(to)) return;
-    const seatAndReceiver = JSON.stringify([place.seat, to]);
-    if (!mayPassOn(seatAndReceiver)) return;
-    if (to === moderator) {
-      takeSignal(from, signal);
-    } else {
-      sendSignal({ to, from, signal });
-    }
-  }
-
-  function sendSignal(directSignal: DirectSignal) {
-    const { to, from, signal } = directSignal;
-    const link = [...places.keys()].findLast((other) => presenceAt(places.get(other)) === to);
-    if (link !== undefined) {
-      send(link, { type: "signal", from, signal });
-    } else if (presences.includes(to)) {
-      const pair = JSON.stringify([from, to]);
-      heldSignals.set(pair, directSignal);
-    }
-  }
-
-  function sendHeldSignals() {
-    const signals = [...heldSignals.values()];
-    heldSignals.clear();
-    signals.filter(({ from }) => presences.includes(from)).forEach(sendSignal);
-  }
-
-  /**
-   * Undefined for a page that does not take part: one replaced by a later one, or one whose claim
-   * is refused because it belongs to another Seat.
-   */
-  function presenceAt(place: Place | undefined): PresenceId | undefined {
-    if (place?.kind !== "seated" || place.claim === undefined) return undefined;
-    const { seat, claim: { id } } = place;
-    return presences.includesAt(id, seat) ? id : undefined;
   }
 
   function forget(link: PeerLink) {
@@ -228,9 +157,7 @@ export function openSeatLinks(
   }
 
   function showConnectedSeats() {
-    const seats = [...places.values()].flatMap((place) =>
-      place.kind === "seated" ? [place.seat] : [],
-    );
+    const seats = seatedPages().map(({ seat }) => seat);
     const distinctSeats = new Set(seats);
     connectedSeats.set(distinctSeats);
   }
@@ -276,7 +203,7 @@ export function openSeatLinks(
     const proof = crypto.randomUUID();
     seatProofs = { ...seatProofs, [seat]: proof };
     storage.keepSeatProofs(seatProofs);
-    places.set(link, { kind: "seated", seat, claim: place.claim });
+    seatPage(link, seat, place.claim);
     setWaiting(waiting.filter((other) => other !== arrival));
     send(link, { type: "seatProof", proof });
     followPlaces();
@@ -314,24 +241,12 @@ export function openSeatLinks(
     places.forEach((_, link) => link.close());
   }
 
-  const meshTransport: MeshTransport = {
-    roster: presences.roster,
-    sendSignal: (to, signal) => sendSignal({ to, from: moderator, signal }),
-    onSignal: (listener) => {
-      takeSignal = listener;
-    },
-  };
-
-  presences.roster.subscribe((next) => {
-    roster = next;
-    tellRoster();
-  });
   room.onArrival(welcome);
 
   return {
     arrivals,
     connectedSeats,
-    meshTransport,
+    meshTransport: signals.meshTransport,
     turnRelayChanged: presences.turnRelayChanged,
     admit,
     showGame,
