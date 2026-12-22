@@ -46,7 +46,10 @@ export interface SeatLinks {
   readonly showGame: () => void;
   /** Closes the Room for good and tells every connected Player, also one who connects later. */
   readonly sayFarewell: () => void;
-  /** Closes the Room without a word, so that the Players try to return. */
+  /**
+   * Closes the Room without a word, so that the Players try to return. Cuts no link that still
+   * has a farewell to deliver.
+   */
   readonly close: () => void;
 }
 

@@ -73,9 +73,9 @@ function inMemoryLinks(): [PeerLink, PeerLink] {
   const toPlayer = inbox();
   const linkOver = (incoming: Inbox, outgoing: Inbox): PeerLink => ({
     send: (text) => {
-      if (open) {
-        queueMicrotask(() => outgoing.deliver(text));
-      }
+      queueMicrotask(() => {
+        if (open) outgoing.deliver(text);
+      });
     },
     onMessage: incoming.listen,
     closed,

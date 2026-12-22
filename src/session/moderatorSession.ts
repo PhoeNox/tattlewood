@@ -31,6 +31,10 @@ export interface ModeratorSession {
   readonly act: (action: ModeratorAction) => void;
   /** Closes the Room for good: every connected Player is told, and the browser forgets it. */
   readonly leave: () => void;
+  /**
+   * Closes the Room without a word, so that the Players try to return. After leaving it changes
+   * nothing: the news of the closed Room still reaches every connected Player.
+   */
   readonly close: () => void;
 }
 

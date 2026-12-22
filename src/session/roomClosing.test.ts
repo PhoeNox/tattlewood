@@ -57,6 +57,19 @@ test("a Player whose link opens just after the Moderator left is told the Room i
   expect(get(anna.state)).toBe("roomClosed");
 });
 
+test("a Player still hears that the Room is closed when the session is closed after leaving", async () => {
+  const room = inMemoryRoom();
+  const moderator = moderatorOf(room.host());
+  const anna = playerOf(room.join(), "Anna");
+  await everythingDelivered();
+
+  moderator.leave();
+  moderator.close();
+  await everythingDelivered();
+
+  expect(get(anna.state)).toBe("roomClosed");
+});
+
 test("the Moderator cuts the link of a Player who does not take the news of the closed Room", async () => {
   const room = inMemoryRoom();
   const clock = fakeClock();
