@@ -124,3 +124,26 @@ test("a nomination can be cancelled while it is entered", async () => {
   expect(screen.queryByText("Anna nominates Ben")).toBeNull();
   expect(nominations().getAllByText("nobody yet")).toHaveLength(2);
 });
+
+test("the winner stays in the centre while a nomination is current or being entered", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  const nominate: ModeratorAction = { type: "nominate", nominator: "s1", nominee: "s2" };
+  const nominated = applyModeratorAction(dayOne(), nominate, Math.random);
+  storage.keepGame(nominated);
+  const host = inMemoryRoom().host();
+  renderModerator(host, storage);
+  expect(screen.getByRole("heading", { name: "0 of 2" })).toBeVisible();
+
+  await user.selectOptions(screen.getByLabelText("Winning Team"), "Islanders");
+
+  expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "0 of 2" })).toBeNull();
+
+  await user.click(nominations().getByRole("button", { name: "Start the vote" }));
+  await user.click(nominations().getByRole("button", { name: "Close the vote" }));
+  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+
+  expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Who nominates?" })).toBeNull();
+});

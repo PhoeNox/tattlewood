@@ -121,3 +121,15 @@ test("in a vote in turn a Player sees where the pointer is and that their vote s
   expect(screen.queryByRole("button", { name: "Lower hand" })).toBeNull();
   expect(screen.getByText("Your vote stands: hand raised.")).toBeVisible();
 });
+
+test("a winner entered during a vote takes its place in the centre of the table", () => {
+  const chooseWinner: ModeratorAction = { type: "chooseWinner", team: "islanders" };
+  const won = applyModeratorAction(votingGame(), chooseWinner, Math.random);
+  const view = viewFor(won, "s1");
+
+  render(PlayerScreen, { view, ...besidesView });
+
+  expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "0 of 1" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Raise hand" })).toBeNull();
+});
