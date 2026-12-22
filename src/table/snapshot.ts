@@ -7,7 +7,7 @@ import { recorded } from "./history";
 import { differingBeliefs } from "./identity";
 import { lifeOf, type Life } from "./life";
 import { markersOf, type Marker } from "./markers";
-import type { Phase } from "./phase";
+import { phaseThatCounts, type Phase } from "./phase";
 
 /**
  * A Seat as the Moderator saw it. Roles and Teams are kept by name, so that the copy reads the same
@@ -44,7 +44,7 @@ export function sendSnapshot(game: Game, { seat, madeAt }: SendSnapshot): Game {
   if (playerName === undefined) return game;
   const toSnapshotSeat = snapshotSeat(game);
   const seats = game.seats.map(toSnapshotSeat);
-  const snapshot: Snapshot = { madeAt, phase: game.phase, seats };
+  const snapshot: Snapshot = { madeAt, phase: phaseThatCounts(game), seats };
   const sent = changeSeat(game, seat, (other) => ({ ...other, snapshot }));
   return recorded(sent, { type: "snapshotSent", playerName, snapshot });
 }
