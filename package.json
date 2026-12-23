@@ -14,8 +14,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "svelte-check --fail-on-warnings",
-    "lint": "eslint --max-warnings 0 . && stylelint --max-warnings 0 \"src/**/*.{css,svelte}\"",
-    "check": "npm run typecheck && npm run lint && npm test",
+    "lint": "npm run lint:eslint && npm run lint:stylelint",
+    "lint:eslint": "eslint --max-warnings 0 .",
+    "lint:stylelint": "stylelint --max-warnings 0 \"src/**/*.{css,svelte}\"",
+    "check": "node scripts/check.js",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {

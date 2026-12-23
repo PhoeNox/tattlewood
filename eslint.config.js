@@ -11,6 +11,10 @@ export default defineConfig(
   globalIgnores(["dist/", ".claude/", ".scratch/"]),
   js.configs.recommended,
   {
+    files: ["scripts/**/*.js"],
+    languageOptions: { globals: globals.node },
+  },
+  {
     files: ["**/*.ts", "**/*.svelte"],
     extends: [ts.configs.recommendedTypeChecked],
     languageOptions: {

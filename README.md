@@ -11,7 +11,7 @@ Needs Node.js 24.15 or later.
 ```sh
 npm install       # also sets up the git hook that runs all checks before a commit
 npm run dev       # local dev server
-npm run check     # all checks: types, ESLint and stylelint, tests
+npm run check     # all checks, side by side: types, ESLint and stylelint, tests
 npm run build     # static build into dist/
 npm run preview   # serve the build locally
 ```
