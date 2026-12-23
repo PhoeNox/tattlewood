@@ -5,15 +5,16 @@ import { isRecord, parseJson } from "../json";
 import type { Clock } from "../session/clock";
 import { writable, type Readable } from "../session/readable";
 import { calmStatus, type CalmStatus } from "./calmStatus";
-import type { PictureSize } from "./pictureSize";
-import type {
-  LinkRole, LinkState, MediaLink, MediaStatus, SentMedia, SignalPath,
+import { isSamePictureSize, type PictureSize } from "./pictureSize";
+import {
+  isSameStatus,
+  type LinkRole, type LinkState, type MediaLink, type MediaStatus, type SentMedia, type SignalPath,
 } from "./mediaLink";
 
 /** What this page has of the other side. */
 export interface LinkMedia {
   readonly connection: LinkState;
-  /** Only while the other side is connected and has its Camera on. */
+  /** Only while the other side is connected and sends one. */
   readonly picture?: MediaStream;
   /** Only while the other side is connected; it is silent while their microphone is off. */
   readonly sound?: MediaStream;
@@ -31,7 +32,10 @@ export interface SharedMedia {
 /** Stays connected with one other Presence by a new attempt after each failed one. */
 export interface SteadyLink {
   readonly media: Readable<LinkMedia>;
-  /** Holds for every later attempt as well. */
+  /**
+   * Holds for every later attempt as well. The other side is told nothing unless its status has
+   * changed, because even the same one again would tell that something happened here.
+   */
   readonly share: (media: SharedMedia) => void;
   readonly receive: (text: string) => void;
   readonly close: () => void;
@@ -119,8 +123,7 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
     }
   }
 
-  function give({ link, connection }: Attempt) {
-    if (connection !== "connected") return;
+  function give({ link }: Attempt) {
     link?.send(shared.sent, shared.size);
     link?.tell(shared.status);
   }
@@ -129,7 +132,7 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
     if (attempt !== current) return;
     const { connection, received, status } = attempt;
     const hasStatus = connection === "connected" && status !== undefined;
-    const isSeen = hasStatus && status.cameraOn && !status.camerasHidden;
+    const isSeen = hasStatus && status.sendsPicture;
     media.set({
       connection,
       sound: received.sound,
@@ -139,8 +142,12 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
   }
 
   function share(next: SharedMedia) {
+    const before = shared;
     shared = next;
-    if (current !== undefined) give(current);
+    if (current?.connection !== "connected") return;
+    const { link } = current;
+    if (!isSameSent(next, before)) link?.send(next.sent, next.size);
+    if (!isSameStatus(next.status, before.status)) link?.tell(next.status);
   }
 
   function fail() {
@@ -180,6 +187,12 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
   }
 
   return { media, share, receive, close: end };
+}
+
+function isSameSent({ sent, size }: SharedMedia, other: SharedMedia): boolean {
+  return sent.sound === other.sent.sound
+    && sent.picture === other.sent.picture
+    && isSamePictureSize(size, other.size);
 }
 
 function writeAttemptSignal(signal: AttemptSignal): string {

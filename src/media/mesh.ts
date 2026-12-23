@@ -9,11 +9,12 @@ import type { CameraDevice, Microphone } from "./captureDevices";
 import { holdSpeech } from "./speechHold";
 import { openDeviceSwitch, type DeviceState, type SwitchState } from "./deviceSwitch";
 import type { GameFacts } from "./gameFacts";
-import { isSameStatus, type LinkRole, type MediaAdapters } from "./mediaLink";
+import type { LinkRole, MediaAdapters } from "./mediaLink";
 import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSize";
 import type { Presence, PresenceId, Roster } from "./presence";
 import { isReplaced, rosterChanges, takesPart } from "./rosterChanges";
 import type { SeatId } from "../table/game";
+import { sharedWith } from "./sharing";
 import {
   openSteadyLink, RETRY_PAUSE_MS, type LinkMedia, type SharedMedia, type SteadyLink,
 } from "./steadyLink";
@@ -99,7 +100,6 @@ export function openMediaMesh(
   let pictureSizeAsked: PictureSize = pictureSize;
   let stopListening = () => {};
   let isShownHidden = false;
-  let lastShared = sharedNow();
   const own = writable(ownNow());
   const others = writable<readonly OtherMedia[]>([]);
   const camerasHidden = writable(isShownHidden);
@@ -174,26 +174,22 @@ export function openMediaMesh(
     cameraNow.device?.resize(next);
   }
 
-  /** Only the Moderator, who is the one without a Seat, may tell whether it is night. */
+  /** Only the Moderator may tell whether it is night. */
   function hearModerator({ presence, media: before }: Neighbour, now: LinkMedia) {
     const told = now.status?.camerasHidden;
     const isNews = told !== undefined && told !== before.status?.camerasHidden;
-    if (presence.seat === undefined && isNews) isHidden = told;
+    if (isModerator(presence) && isNews) isHidden = told;
   }
 
-  function sharedNow(): SharedMedia {
-    const sound = microphoneNow.device?.sound;
-    const picture = cameraNow.device?.picture;
-    return {
+  function sharedNow(presence: Presence): SharedMedia {
+    const own = {
+      sound: microphoneNow.device?.sound,
+      picture: cameraNow.device?.picture,
+      speaking: isSpeaking,
       size: pictureSize,
-      sent: { sound, picture: isHidden ? undefined : picture },
-      status: {
-        microphoneOn: sound !== undefined,
-        cameraOn: picture !== undefined,
-        speaking: isSpeaking,
-        camerasHidden: isHidden,
-      },
     };
+    const receiver = { isModerator: isModerator(presence), camerasHidden: isHidden };
+    return sharedWith(own, receiver);
   }
 
   function ownNow(): OwnMedia {
@@ -214,11 +210,10 @@ export function openMediaMesh(
       isShownHidden = isHidden;
       camerasHidden.set(isHidden);
     }
-    const shared = sharedNow();
-    if (!isSameShared(shared, lastShared)) {
-      lastShared = shared;
-      neighbours.forEach(({ link }) => link.share(shared));
-    }
+    neighbours.forEach(({ link, presence }) => {
+      const shared = sharedNow(presence);
+      link.share(shared);
+    });
     show();
     const nextOwn = ownNow();
     own.set(nextOwn);
@@ -227,7 +222,7 @@ export function openMediaMesh(
   function meet(presence: Presence, role: LinkRole) {
     const link = openSteadyLink({
       role,
-      shared: sharedNow(),
+      shared: sharedNow(presence),
       send: (signal) => transport.sendSignal(presence.id, signal),
       connect: (signals) => media.connect(role, signals, turnRelay),
       mayAnswer: () => mayAnswer(presence.id),
@@ -281,9 +276,7 @@ export function openMediaMesh(
   };
 }
 
-function isSameShared(shared: SharedMedia, other: SharedMedia): boolean {
-  return isSamePictureSize(shared.size, other.size)
-    && shared.sent.sound === other.sent.sound
-    && shared.sent.picture === other.sent.picture
-    && isSameStatus(shared.status, other.status);
+/** The Moderator is the one without a Seat. */
+function isModerator({ seat }: Presence): boolean {
+  return seat === undefined;
 }

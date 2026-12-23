@@ -47,7 +47,7 @@ function other(connection: LinkState, seat?: string, picture?: MediaStream): Oth
 }
 
 function told(status: Partial<MediaStatus>): MediaStatus {
-  return { microphoneOn: false, cameraOn: false, speaking: false, camerasHidden: false, ...status };
+  return { microphoneOn: false, sendsPicture: false, speaking: false, camerasHidden: false, ...status };
 }
 
 test("each picture stands in the frame of its person, and only the own one is mirrored", () => {
@@ -111,6 +111,12 @@ test("a symbol marks whoever takes part without a connection, but no absent Play
   expect(marked()).toEqual([]);
 });
 
+function framesWithMicrophoneOff() {
+  return screen.getAllByRole("group", { name: /^Camera of / })
+    .filter((frame) => within(frame).queryByRole("img", { name: "Microphone off" }) !== null)
+    .map((frame) => frame.getAttribute("aria-label"));
+}
+
 test("a symbol marks whose microphone is off, but nobody of whom that is not known", async () => {
   const others = [
     { ...other("connected"), status: told({ microphoneOn: false }) },
@@ -118,21 +124,38 @@ test("a symbol marks whose microphone is off, but nobody of whom that is not kno
     { ...other("connected", "s3"), status: told({ microphoneOn: false }) },
     other("connected", "s4"),
   ];
-  const marked = () => screen.getAllByRole("group", { name: /^Camera of / })
-    .filter((frame) => within(frame).queryByRole("img", { name: "Microphone off" }) !== null)
-    .map((frame) => frame.getAttribute("aria-label"));
 
   const mesh = fakeMesh({}, others);
   renderCircle(["Anna", "Ben", "Clara", "Dora", "Emil"], mesh);
-  expect(marked()).toEqual(["Camera of the Moderator", "Camera of Anna", "Camera of Clara"]);
+  expect(framesWithMicrophoneOff()).toEqual(["Camera of the Moderator", "Camera of Anna", "Camera of Clara"]);
 
   mesh.changeOwn({ microphone: "on" });
   await tick();
-  expect(marked()).toEqual(["Camera of the Moderator", "Camera of Clara"]);
+  expect(framesWithMicrophoneOff()).toEqual(["Camera of the Moderator", "Camera of Clara"]);
 
   mesh.changeOwn({ takesPart: false, microphone: "off" });
   await tick();
-  expect(marked()).toEqual(["Camera of the Moderator", "Camera of Clara"]);
+  expect(framesWithMicrophoneOff()).toEqual(["Camera of the Moderator", "Camera of Clara"]);
+});
+
+test.each([
+  { who: "a Player", ownSeat: "s1", byNight: [] },
+  { who: "the Moderator", ownSeat: undefined, byNight: ["Camera of the Moderator", "Camera of Ben"] },
+])("by night $who sees the symbol only where they may, and in the morning it is back", async ({ ownSeat, byNight }) => {
+  const others = [{ ...other("connected", "s2"), status: told({ microphoneOn: false }) }];
+  const mesh = fakeMesh({}, others);
+  const seats = [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }];
+  render(TableCircle, { seats, seat, centre, ownSeat, mesh });
+  const byDay = framesWithMicrophoneOff();
+  expect(byDay).toContain("Camera of Ben");
+
+  mesh.camerasHidden.set(true);
+  await tick();
+  expect(framesWithMicrophoneOff()).toEqual(byNight);
+
+  mesh.camerasHidden.set(false);
+  await tick();
+  expect(framesWithMicrophoneOff()).toEqual(byDay);
 });
 
 test("only the own frame tells that nobody sees the Camera, as long as that is so", async () => {

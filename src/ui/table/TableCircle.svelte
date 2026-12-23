@@ -28,12 +28,15 @@
 
   const { seats, seat, centre, ownSeat, mesh, pointer, timetable }: Props = $props();
 
-  const { own, others } = $derived(mesh);
+  const { own, others, camerasHidden } = $derived(mesh);
+
+  /** By night a microphone would tell Players whom the Moderator speaks with in private. */
+  const showsMicrophones = $derived(ownSeat === undefined || !$camerasHidden);
 
   /** What the frame of a Seat shows, or that of the Moderator, who is the one without a Seat. */
   function mediaAt(seat?: SeatId) {
     if (seat === ownSeat) {
-      const microphoneOff = $own.takesPart && $own.microphone !== "on";
+      const microphoneOff = showsMicrophones && $own.takesPart && $own.microphone !== "on";
       return {
         picture: $own.picture,
         mirrored: true,
@@ -45,7 +48,7 @@
     }
     const other = $others.find(({ presence }) => presence.seat === seat);
     const disconnected = other !== undefined && other.connection !== "connected";
-    const microphoneOff = other?.status?.microphoneOn === false;
+    const microphoneOff = showsMicrophones && other?.status?.microphoneOn === false;
     return {
       picture: other?.picture,
       mirrored: false,

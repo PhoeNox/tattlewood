@@ -25,17 +25,19 @@ export interface SentMedia {
 
 /** What a browser says about itself, directly to each other one. */
 export interface MediaStatus {
-  readonly microphoneOn: boolean;
-  readonly cameraOn: boolean;
+  /** Only if the receiver may know it. */
+  readonly microphoneOn?: boolean;
+  /** To this receiver; a Camera that is on may be kept from them. */
+  readonly sendsPicture: boolean;
   /** Whether this person speaks into a microphone that is on; it is measured only by them. */
   readonly speaking: boolean;
-  /** Whether this browser sends no picture, because it is night. */
+  /** Whether nobody sends or shows a picture at the table, because it is night. */
   readonly camerasHidden: boolean;
 }
 
-/** Compares every field there is, so that none added later can be left out. */
+/** Compares every field that either has, so that none added later can be left out. */
 export function isSameStatus(status: MediaStatus, other: MediaStatus | undefined): boolean {
-  const fields = Object.keys(status) as (keyof MediaStatus)[];
+  const fields = Object.keys({ ...status, ...other }) as (keyof MediaStatus)[];
   return other !== undefined && fields.every((field) => status[field] === other[field]);
 }
 

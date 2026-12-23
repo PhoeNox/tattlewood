@@ -6,10 +6,10 @@ import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
-import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import { inMemoryMedia, type InMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import {
-  act, admitEveryone, cuttable, nameAt, showRoles, tableOf, withLinksOf,
+  act, admitEveryone, cuttable, nameAt, showRoles, tableOf, turnOn, withLinksOf,
 } from "./mediaTable.fixtures";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
@@ -203,27 +203,57 @@ test.each(["the direct connection to the Moderator breaks", "the Moderator reloa
   },
 );
 
-test("a Player whose game connection is down since the night gets the Camera back from the Moderator's direct status in the morning", async () => {
-  const { moderator, clara, cut } = await tableWithClara();
+/** What this person was told last by the other one, before the page filters it. */
+function lastTold(media: InMemoryMedia, at: string, from: string) {
+  return media.arriving(at, from)?.told.at(-1);
+}
+
+test.each([
+  { when: "in the morning", action: { type: "nextPhase" } },
+  { when: "once a winner is entered", action: { type: "chooseWinner", team: "islanders" } },
+] as const)(
+  "a Player whose game connection is down since the night gets Cameras and microphones back $when",
+  async ({ action }) => {
+    const { moderator, media, clara, cut } = await tableWithClara();
+    await showRoles(moderator);
+    cut();
+    expect(get(clara.mesh.camerasHidden)).toBe(true);
+
+    await act(moderator, action);
+
+    const byDay = { microphoneOn: false, sendsPicture: true, speaking: false, camerasHidden: false };
+    expect(get(clara.mesh.camerasHidden)).toBe(false);
+    expect(camerasSeenBy(moderator, moderator)).toContain("Clara");
+    expect(lastTold(media, "Anna", "Clara")).toEqual(byDay);
+    expect(lastTold(media, "Clara", "Anna")).toEqual(byDay);
+    expect(lastTold(media, "Clara", "Moderator")).toEqual(byDay);
+  },
+);
+
+test("by night no page tells a Player whose microphone or Camera is on, not even that it was turned on, while the Moderator is told of the microphone", async () => {
+  const { moderator, players: [anna], media } = await tableOf("Anna", "Ben");
   await showRoles(moderator);
-  cut();
-  expect(get(clara.mesh.camerasHidden)).toBe(true);
+  const toldToBen = () => ["Anna", "Moderator"].map((from) => media.arriving("Ben", from)?.told);
+  const toldBefore = structuredClone(toldToBen());
+  expect(lastTold(media, "Moderator", "Anna")).toMatchObject({ microphoneOn: false });
+
+  await turnOn(anna, "camera", "microphone");
+  await turnOn(moderator, "camera", "microphone");
+
+  expect(toldToBen()).toEqual(toldBefore);
+  const byNight = { sendsPicture: false, speaking: false, camerasHidden: true };
+  expect(lastTold(media, "Ben", "Anna")).toEqual(byNight);
+  expect(lastTold(media, "Ben", "Moderator")).toEqual(byNight);
+  expect(lastTold(media, "Moderator", "Anna")).toEqual({ ...byNight, microphoneOn: true });
+  expect(media.arriving("Ben", "Anna")).toMatchObject({
+    sound: media.microphones[0].sound, picture: undefined,
+  });
 
   await act(moderator, { type: "nextPhase" });
 
-  expect(get(clara.mesh.camerasHidden)).toBe(false);
-  expect(camerasSeenBy(moderator, moderator)).toContain("Clara");
-});
-
-test("a Player whose game connection is down since the night gets the Camera back once a winner is entered", async () => {
-  const { moderator, clara, cut } = await tableWithClara();
-  await showRoles(moderator);
-  cut();
-
-  await act(moderator, { type: "chooseWinner", team: "islanders" });
-
-  expect(get(clara.mesh.camerasHidden)).toBe(false);
-  expect(camerasSeenBy(moderator, moderator)).toContain("Clara");
+  const byDay = { microphoneOn: true, sendsPicture: true, speaking: false, camerasHidden: false };
+  expect(lastTold(media, "Ben", "Anna")).toEqual(byDay);
+  expect(lastTold(media, "Ben", "Moderator")).toEqual(byDay);
 });
 
 /** A Moderator whose browser says anything about the night to everyone it is connected with. */
@@ -237,7 +267,7 @@ async function tellingModerator() {
   await everythingDelivered();
   await admitEveryone(moderator);
   const tell = (camerasHidden: boolean) =>
-    links.forEach((link) => link.tell({ microphoneOn: false, cameraOn: false, speaking: false, camerasHidden }));
+    links.forEach((link) => link.tell({ sendsPicture: false, speaking: false, camerasHidden }));
   return { moderator, clara, tell };
 }
 
