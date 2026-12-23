@@ -13,8 +13,8 @@ import type { Clock } from "./clock";
 import { QUESTION_LIMIT } from "./commonTime";
 import type { GameStorage, SeatProof } from "./gameStorage";
 import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messages";
-import { openPresenceSignals, type SeatedPage } from "./presenceSignals";
 import { writable, type Readable } from "./readable";
+import { openRoomPresences, type SeatedPage } from "./roomPresences";
 import { openSeatActions } from "./seatActions";
 
 export type ArrivalId = number;
@@ -89,7 +89,7 @@ export function openSeatLinks(
   const toldRoleSets = new WeakMap<PeerLink, string>();
   const noRoleSet = writeMessage({ type: "roleSet" });
   const mayAskTime = allowance<PeerLink>(clock, QUESTION_LIMIT);
-  const presences = openPresenceSignals(moderator, storage, clock, currentTurnRelay);
+  const presences = openRoomPresences(moderator, storage, clock, currentTurnRelay);
   const actions = openSeatActions(clock, game.act, answer);
   let waiting: readonly Arrival[] = [];
   let lastId = 0;

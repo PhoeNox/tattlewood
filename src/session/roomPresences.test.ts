@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import type { PresenceId } from "../media/presence";
 import type { SeatId } from "../table/game";
 import type { ModeratorMessage } from "./messages";
-import { openPresenceSignals, SIGNAL_LIMIT, type SeatedPage } from "./presenceSignals";
+import { openRoomPresences, SIGNAL_LIMIT, type SeatedPage } from "./roomPresences";
 import { emptyGameStorage, fakeClock } from "./sessions.fixtures";
 
 const seatOfAnna = { id: "anna", seat: "first" };
@@ -17,13 +17,13 @@ function openTable() {
   const clock = fakeClock();
   const storage = emptyGameStorage();
   let pages: readonly SeatedPage[] = [];
-  const signals = openPresenceSignals("moderator", storage, clock, () => undefined);
+  const presences = openRoomPresences("moderator", storage, clock, () => undefined);
   const heardByModerator: { from: PresenceId; signal: string }[] = [];
-  signals.meshTransport.onSignal((from, signal) => heardByModerator.push({ from, signal }));
+  presences.meshTransport.onSignal((from, signal) => heardByModerator.push({ from, signal }));
 
   function setPages(next: readonly SeatedPage[]) {
     pages = next;
-    signals.follow(pages);
+    presences.follow(pages);
   }
 
   function connect({ id, seat }: { id: PresenceId; seat: SeatId }) {
@@ -37,12 +37,12 @@ function openTable() {
     return {
       received,
       heard: () => received.filter((message) => message.type === "signal"),
-      signal: (to: PresenceId, signal: string) => signals.passOn(page, to, signal),
+      signal: (to: PresenceId, signal: string) => presences.passOn(page, to, signal),
       disconnect: () => setPages(pages.filter((other) => other !== page)),
     };
   }
 
-  return { clock, connect, heardByModerator, sendAsModerator: signals.meshTransport.sendSignal };
+  return { clock, connect, heardByModerator, sendAsModerator: presences.meshTransport.sendSignal };
 }
 
 test("a page that returns gets the Roster and then the latest signal of each sender", () => {

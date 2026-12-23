@@ -23,7 +23,7 @@ export interface SeatedPage {
  * Knows from the pages of the Seats who takes part, tells them, and passes on the signals with
  * which the Presences connect directly.
  */
-export interface PresenceSignals {
+export interface RoomPresences {
   /** For the Moderator's own page. */
   readonly meshTransport: MeshTransport;
   /**
@@ -53,12 +53,12 @@ interface DirectSignal {
   readonly signal: string;
 }
 
-export function openPresenceSignals(
+export function openRoomPresences(
   moderator: PresenceId,
   storage: Pick<GameStorage, "presences" | "keepPresences">,
   clock: Clock,
   currentTurnRelay: () => TurnRelay | undefined,
-): PresenceSignals {
+): RoomPresences {
   const presences = openSeatPresences(moderator, storage, clock, currentTurnRelay);
   let pages: readonly SeatedPage[] = [];
   const toldRosters = new WeakMap<SeatedPage, Roster>();

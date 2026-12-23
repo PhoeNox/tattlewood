@@ -14,7 +14,7 @@ import { admitEveryone, cuttable, nameAt, neverDismissed, tableOf } from "./medi
 import { LONGEST_SIGNAL, writeMessage, type ModeratorMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
-import { SIGNAL_LIMIT } from "./presenceSignals";
+import { SIGNAL_LIMIT } from "./roomPresences";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
   emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf,
