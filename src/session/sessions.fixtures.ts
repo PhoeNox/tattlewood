@@ -39,6 +39,7 @@ export function fakeClock(): FakeClock {
   let waiting: { at: number; callback: () => void }[] = [];
   return {
     now: () => now,
+    steadyNow: () => now,
     after: (milliseconds, callback) => {
       const entry = { at: now + milliseconds, callback };
       waiting.push(entry);
@@ -60,6 +61,27 @@ export function fakeClock(): FakeClock {
   };
 }
 
+/** The clock of another page, which runs alongside but shows another time. */
+export function clockOffBy(clock: Clock, milliseconds: () => number): Clock {
+  return {
+    ...clock,
+    now: () => clock.now() + milliseconds(),
+    steadyNow: () => clock.steadyNow() + milliseconds(),
+  };
+}
+
+/** The clock of a page whose system clock is corrected by so much. */
+export function clockCorrectedBy(clock: Clock, milliseconds: () => number): Clock {
+  return { ...clock, now: () => clock.now() + milliseconds() };
+}
+
+/** The clock of a page in a hidden tab, whose timers the browser holds back. */
+export function clockWithLateTimers(clock: Clock, lateness: number): Clock {
+  return {
+    ...clock, after: (delay, callback) => clock.after(delay + lateness, callback),
+  };
+}
+
 /** The in-memory Room delivers in microtasks, all of which run before the next timer. */
 export function everythingDelivered(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -71,7 +93,7 @@ export const sharedMedia = inMemoryMedia();
 export function moderatorOf(
   room: HostedRoom,
   storage = emptyGameStorage(),
-  clock = fakeClock(),
+  clock: Clock = fakeClock(),
   media = sharedMedia,
   currentTurnRelay: () => TurnRelay | undefined = () => undefined,
 ) {
@@ -82,7 +104,7 @@ export function playerOf(
   room: JoinedRoom,
   playerName: string,
   storage = emptyPlayerStorage(),
-  clock = fakeClock(),
+  clock: Clock = fakeClock(),
   media = sharedMedia,
 ) {
   return openPlayerSession(room, storage, playerName, clock, media);

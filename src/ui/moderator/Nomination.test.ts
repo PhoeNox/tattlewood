@@ -9,6 +9,7 @@ import { islandPair, votingAllAtOnce } from "../../content/testing/islandContent
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
+import { applyPlayerAction } from "../../table/playerAction";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
@@ -76,6 +77,22 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   expect(nominations().getByRole("listitem")).toHaveTextContent("Anna nominates Ben: 2 votes");
   expect(nominations().getByText("Anna 1")).toBeVisible();
   expect(nominations().getByText("Ben 1")).toBeVisible();
+});
+
+test("the Moderator sees a hand raised before the vote, and no count", () => {
+  const storage = emptyGameStorage();
+  const nominate: ModeratorAction = { type: "nominate", nominator: "s1", nominee: "s2" };
+  const nominated = applyModeratorAction(dayOne(), nominate, Math.random);
+  const raised = applyPlayerAction(nominated, "s3", { type: "raiseHand", raised: true }, 0);
+  storage.keepGame(raised);
+
+  const host = inMemoryRoom().host();
+  renderModerator(host, storage);
+
+  expect(seatButton("Clara")).toHaveTextContent("hand raised");
+  expect(seatButton("Dora")).not.toHaveTextContent("hand raised");
+  expect(screen.queryByText(/1 of 2/)).toBeNull();
+  expect(nominations().getByRole("listitem").textContent?.trim()).toBe("Anna nominates Ben");
 });
 
 test("another Seat is picked as nominator when the first one is deleted meanwhile", async () => {

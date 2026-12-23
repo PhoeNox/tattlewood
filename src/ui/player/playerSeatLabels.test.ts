@@ -37,8 +37,8 @@ const notesOnEverySeat: PrivateNotes = {
 };
 
 test("a Player sees revealed Roles before their own Seat, and that before a Guess", () => {
-  const view = viewFor(game, "s1");
-  const revealedView = viewFor({ ...game, everythingRevealed: true }, "s1");
+  const view = viewFor(game, "s1", 0);
+  const revealedView = viewFor({ ...game, everythingRevealed: true }, "s1", 0);
   const own = playerSeatLabels(view, notesOnEverySeat, "s1", "en");
   const other = playerSeatLabels(view, notesOnEverySeat, "s2", "en");
   const ownRevealed = playerSeatLabels(revealedView, notesOnEverySeat, "s1", "en");
@@ -55,7 +55,7 @@ test("a Player sees revealed Roles before their own Seat, and that before a Gues
 });
 
 test("a Seat the Player noted nothing for shows neither Role nor notes", () => {
-  const view = viewFor(game, "s1");
+  const view = viewFor(game, "s1", 0);
 
   const labels = playerSeatLabels(view, noNotes, "s2", "en");
 

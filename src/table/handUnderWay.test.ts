@@ -6,7 +6,7 @@ import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { isHandRefused, withHandUnderWay } from "./handUnderWay";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
-import { movePointer, type RaiseHand } from "./nomination";
+import type { RaiseHand } from "./nomination";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
 
@@ -31,19 +31,18 @@ function nominatedGame(): Game {
 
 test("a click under way shows what the Moderator's answer will show, except the count", () => {
   const lowered = nominatedGame();
-  const raised = applyPlayerAction(lowered, "s1", raising);
+  const raised = applyPlayerAction(lowered, "s1", raising, 0);
 
-  const loweredView = viewFor(lowered, "s1");
-  const raisedView = viewFor(raised, "s1");
+  const loweredView = viewFor(lowered, "s1", 0);
+  const raisedView = viewFor(raised, "s1", 0);
 
   expect(withHandUnderWay(loweredView, raising)).toEqual(raisedView);
   expect(withHandUnderWay(raisedView, lowering)).toEqual(loweredView);
 });
 
 test("a click under way when the Pointer locks the Seat still shows, locked", () => {
-  const voting = after(nominatedGame(), { type: "startVote", pace: 1000 });
-  const locked = movePointer(voting);
-  const view = viewFor(locked, "s1");
+  const voting = after(nominatedGame(), { type: "startVote", pace: 1000, start: 0 });
+  const view = viewFor(voting, "s1", 4000);
 
   const shown = withHandUnderWay(view, raising);
 
@@ -53,13 +52,13 @@ test("a click under way when the Pointer locks the Seat still shows, locked", ()
 
 test("whoever lost the vote after raising the hand can lower it, but not raise it again", () => {
   const nominated = nominatedGame();
-  const raised = applyPlayerAction(nominated, "s1", raising);
+  const raised = applyPlayerAction(nominated, "s1", raising, 0);
   const spent = after(
     raised,
     { type: "changeLife", seat: "s1", life: "dead" },
     { type: "changeLastVote", seat: "s1", spent: true },
   );
-  const view = viewFor(spent, "s1");
+  const view = viewFor(spent, "s1", 0);
   expect(view.ownHand).toBe("canLower");
 
   const lowered = withHandUnderWay(view, lowering);
@@ -70,11 +69,11 @@ test("whoever lost the vote after raising the hand can lower it, but not raise i
 
 test("a click changes nothing in a closed vote, where it is refused, and nothing without a Nomination", () => {
   const closed = after(
-    nominatedGame(), { type: "startVote", pace: 1000 }, { type: "closeVote" },
+    nominatedGame(), { type: "startVote", pace: 1000, start: 0 }, { type: "closeVote" },
   );
   const cancelled = after(nominatedGame(), { type: "cancelNomination" });
-  const closedView = viewFor(closed, "s1");
-  const cancelledView = viewFor(cancelled, "s1");
+  const closedView = viewFor(closed, "s1", 0);
+  const cancelledView = viewFor(cancelled, "s1", 0);
 
   expect(withHandUnderWay(closedView, raising)).toEqual(closedView);
   expect(isHandRefused(closedView, raising)).toBe(true);

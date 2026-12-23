@@ -63,7 +63,7 @@
   const session = untrack(() => openModeratorSession(
     room, storage, systemClock, Math.random, media, rememberedTurnRelay,
   ));
-  const { game, connectedSeats, mesh } = session;
+  const { game, tableTime, connectedSeats, mesh } = session;
   const entry = new NominationEntry(game, session.act);
 
   let selectedSeatId = $state<SeatId>();
@@ -73,7 +73,7 @@
   const stage = $derived(stageOf($game));
   const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
   const picking = $derived(entry.picking);
-  const nomination = $derived(publicNomination($game));
+  const nomination = $derived(publicNomination($game, $tableTime));
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
   /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
@@ -113,7 +113,7 @@
       {#if phase?.kind === "night"}
         <NightOrderPanel game={$game} onact={session.act} />
       {:else if phase?.kind === "day"}
-        <NominationPanel game={$game} {entry} onact={session.act} />
+        <NominationPanel game={$game} now={$tableTime} {entry} onact={session.act} />
       {/if}
       {#if stage.kind === "running"}
         <HistoryPanel game={$game} />

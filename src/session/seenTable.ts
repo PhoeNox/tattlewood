@@ -4,11 +4,17 @@
 import { isHandRefused, withHandUnderWay } from "../table/handUnderWay";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
+import { nextStep } from "../table/timetable";
+import { viewAt } from "../table/viewAt";
 import type { Clock } from "./clock";
+import type { CommonTime } from "./commonTime";
 import type { ActionNumber } from "./messages";
 import { writable, type Readable } from "./readable";
 
-/** The table as the Player sees it: the Moderator's last view, changed by a click under way. */
+/**
+ * The table as the Player sees it: the Moderator's last view, carried on by the timetable of a vote
+ * in turn and changed by a click under way.
+ */
 export interface SeenTable {
   readonly view: Readable<PlayerView | undefined>;
   /**
@@ -25,11 +31,13 @@ export interface SeenTable {
   readonly act: (action: PlayerAction) => ActionNumber | undefined;
   /** Drops the click under way, whose answer will never come. Lasts until the next view. */
   readonly moderatorLeft: () => void;
+  /** Has to be told, because the Pointer may stand elsewhere by a better measured time. */
+  readonly commonTimeChanged: () => void;
 }
 
 export const LATE_NOTE_MS = 5_000;
 
-export function openSeenTable(clock: Clock): SeenTable {
+export function openSeenTable(clock: Clock, commonTime: Pick<CommonTime, "now">): SeenTable {
   const view = writable<PlayerView | undefined>(undefined);
   const clickCameTooLate = writable(false);
   let told: PlayerView | undefined;
@@ -38,9 +46,22 @@ export function openSeenTable(clock: Clock): SeenTable {
   /** Only the last one, because it alone says how the hand shall be. */
   let underWay: { number: ActionNumber; action: PlayerAction } | undefined;
   let stopNoteTimer = () => {};
+  let cancelStep = () => {};
 
   function refresh() {
-    view.set(told && underWay ? withHandUnderWay(told, underWay.action) : told);
+    const now = commonTime.now();
+    const current = told && viewAt(told, now);
+    view.set(current && underWay ? withHandUnderWay(current, underWay.action) : current);
+    followTimetable(now);
+  }
+
+  function followTimetable(since: number) {
+    cancelStep();
+    const timetable = told?.nomination?.timetable;
+    const next = timetable && nextStep(timetable, since);
+    if (next !== undefined) {
+      cancelStep = clock.after(next - commonTime.now(), refresh);
+    }
   }
 
   function clearNote() {
@@ -80,5 +101,5 @@ export function openSeenTable(clock: Clock): SeenTable {
     refresh();
   }
 
-  return { view, clickCameTooLate, show, act, moderatorLeft };
+  return { view, clickCameTooLate, show, act, moderatorLeft, commonTimeChanged: refresh };
 }

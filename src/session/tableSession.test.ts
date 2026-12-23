@@ -379,7 +379,7 @@ test("a stored game opens on the day it had reached and goes on from there", () 
   moderator.act({ type: "nextPhase" });
   const next = get(moderator.game);
 
-  expect(currentNomination(opened)).toMatchObject({ state: "entered" });
+  expect(currentNomination(opened, 0)).toMatchObject({ state: "entered" });
   expect(phaseThatCounts(next)).toEqual({ kind: "night", number: 3 });
   expect(tonightsOrder(next)).not.toEqual([]);
 });

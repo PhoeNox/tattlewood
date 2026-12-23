@@ -35,7 +35,7 @@ test("a Player notes a Guess and a note for another Seat, both shown at that Sea
     void rerender({ notes });
   };
   const { rerender } = render(PlayerScreen, {
-    view: viewFor(game, "s1"), ...besidesView, notes, onnote,
+    view: viewFor(game, "s1", 0), ...besidesView, notes, onnote,
   });
   expect(screen.getByText("Click a Seat to note a Guess or a note.")).toBeVisible();
 
@@ -49,7 +49,7 @@ test("a Player notes a Guess and a note for another Seat, both shown at that Sea
   expect(within(seatOf("Ben")).getByText("note")).toBeVisible();
 
   const reordered = { ...game, seats: [seats[1], seats[2], seats[0]] };
-  await rerender({ view: viewFor(reordered, "s1") });
+  await rerender({ view: viewFor(reordered, "s1", 0) });
 
   expect(within(seatOf("Ben")).getByText("Lantern Thief?")).toBeVisible();
   expect(within(seatOf("Clara")).queryByText(/\?|note/)).toBeNull();

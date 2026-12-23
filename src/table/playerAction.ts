@@ -7,6 +7,9 @@ import { raiseHand, type RaiseHand } from "./nomination";
 /** All a Player can do at the table; everything else is the Moderator's. */
 export type PlayerAction = RaiseHand;
 
-export function applyPlayerAction(game: Game, seat: SeatId, action: PlayerAction): Game {
-  return raiseHand(game, seat, action);
+/** Whether it came in time depends on when it arrives, which is now. */
+export function applyPlayerAction(
+  game: Game, seat: SeatId, action: PlayerAction, now: number,
+): Game {
+  return raiseHand(game, seat, action, now);
 }

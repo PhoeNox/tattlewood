@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, SeatId } from "./game";
-import { currentNomination, type NominationState, type Pointer } from "./nomination";
+import { currentNomination, type NominationState } from "./nomination";
+import { pointerAt, type Pointer, type Timetable } from "./timetable";
 
 /** The current nomination as everyone at the table sees it. */
 export interface PublicNomination {
@@ -15,18 +16,15 @@ export interface PublicNomination {
   /** Missing when the Rulebook asks for no minimum. */
   readonly needed?: number;
   /** Only while a vote in turn runs. */
-  readonly pointer?: PublicPointer;
+  readonly timetable?: Timetable;
+  /** Where the timetable has it by now. */
+  readonly pointer?: Pointer;
 }
 
-export interface PublicPointer {
-  /** Missing until it reaches the first Seat. */
-  readonly at?: SeatId;
-}
-
-export function publicNomination(game: Game): PublicNomination | undefined {
-  const nomination = currentNomination(game);
+export function publicNomination(game: Game, now: number): PublicNomination | undefined {
+  const nomination = currentNomination(game, now);
   if (nomination === undefined) return undefined;
-  const { nominator, nominee, state, hands, votes, needed, pointer } = nomination;
+  const { nominator, nominee, state, hands, votes, needed, timetable } = nomination;
   return {
     nominatorName: nominator.playerName,
     nomineeName: nominee.playerName,
@@ -34,10 +32,7 @@ export function publicNomination(game: Game): PublicNomination | undefined {
     hands: hands.map(({ seat }) => seat),
     votes,
     needed,
-    pointer: pointer && publicPointer(pointer),
+    timetable,
+    pointer: timetable && pointerAt(timetable, game.seats, now),
   };
-}
-
-function publicPointer({ reached }: Pointer): PublicPointer {
-  return { at: reached.at(-1) };
 }

@@ -2,14 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 export interface Clock {
-  /** Milliseconds since 1970. */
+  /** Milliseconds since 1970. Jumps when the system clock is corrected. */
   readonly now: () => number;
+  /**
+   * Milliseconds that never jump. They start near those since 1970, but only times of the same page
+   * can be compared. Outside Windows they stand still while the computer sleeps.
+   */
+  readonly steadyNow: () => number;
   /** Calls back once after the given milliseconds; the returned function cancels it. */
   readonly after: (milliseconds: number, callback: () => void) => () => void;
 }
 
 export const systemClock: Clock = {
   now: () => Date.now(),
+  steadyNow: () => performance.timeOrigin + performance.now(),
   after: (milliseconds, callback) => {
     const timer = setTimeout(callback, milliseconds);
     return () => clearTimeout(timer);

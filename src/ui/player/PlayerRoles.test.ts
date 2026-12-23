@@ -33,7 +33,7 @@ function seatOf(playerName: string): HTMLElement {
 }
 
 test("a Player sees their Believed Role with its Ability and their Believed Team", () => {
-  const view = viewFor(islandGame(true), "s1");
+  const view = viewFor(islandGame(true), "s1", 0);
 
   render(PlayerScreen, { view, ...besidesView });
 
@@ -47,7 +47,7 @@ test("a Player sees their Believed Role with its Ability and their Believed Team
 });
 
 test("a Player whose Seat got no Role is told so once the Roles are shown", () => {
-  const view = viewFor({ ...islandGame(true), seats: [{ id: "s1", playerName: "Anna" }] }, "s1");
+  const view = viewFor({ ...islandGame(true), seats: [{ id: "s1", playerName: "Anna" }] }, "s1", 0);
 
   render(PlayerScreen, { view, ...besidesView });
 
@@ -60,13 +60,13 @@ test("at the end a Player sees the winner and, once shown, every Role and Team",
   const ended: Game = { ...islandGame(true), winner: "wreckers" };
 
   const { rerender } = render(
-    PlayerScreen, { view: viewFor(ended, "s2"), ...besidesView },
+    PlayerScreen, { view: viewFor(ended, "s2", 0), ...besidesView },
   );
 
   expect(screen.getByText("Team Wreckers wins")).toBeVisible();
   expect(within(seatOf("Anna")).queryByText(/Muddled Cooper|Tide Reader|Islanders/)).toBeNull();
 
-  await rerender({ view: viewFor({ ...ended, everythingRevealed: true }, "s2") });
+  await rerender({ view: viewFor({ ...ended, everythingRevealed: true }, "s2", 0) });
 
   const anna = within(seatOf("Anna"));
   expect(anna.getByText("Muddled Cooper")).toBeVisible();
@@ -79,7 +79,7 @@ test("at the end a Player sees the winner and, once shown, every Role and Team",
 });
 
 test("a Player looks up every Role of the Role Set by Role Type", () => {
-  const view = viewFor(islandGame(false), "s1");
+  const view = viewFor(islandGame(false), "s1", 0);
 
   render(PlayerScreen, { view, ...besidesView });
 

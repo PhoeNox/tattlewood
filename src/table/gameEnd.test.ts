@@ -36,11 +36,11 @@ function act(game: Game, ...actions: ModeratorAction[]): Game {
 
 test("the Roles of the others stay hidden until the Moderator shows all of them", () => {
   const ended = act(shownGame(), { type: "chooseWinner", team: "islanders" });
-  expect(viewFor(ended, "s2").revealedRoles).toBeUndefined();
+  expect(viewFor(ended, "s2", 0).revealedRoles).toBeUndefined();
 
   const revealed = act(ended, { type: "revealEverything" });
 
-  expect(viewFor(revealed, "s2").revealedRoles).toEqual([
+  expect(viewFor(revealed, "s2", 0).revealedRoles).toEqual([
     { seat: "s1", trueRole: "muddled-cooper", believedRole: "tide-reader", team: "islanders" },
     { seat: "s2", trueRole: "false-pilot", team: "wreckers" },
     { seat: "s3" },
@@ -55,7 +55,7 @@ test.each<ModeratorAction>([
 
   const changed = act(revealed, action);
 
-  expect(viewFor(changed, "s2").revealedRoles).toBeUndefined();
+  expect(viewFor(changed, "s2", 0).revealedRoles).toBeUndefined();
 });
 
 test("a new game keeps only the Seats and names and needs a game chosen again", () => {

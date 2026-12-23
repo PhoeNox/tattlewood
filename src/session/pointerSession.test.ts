@@ -4,92 +4,352 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
-import { islandPair } from "../content/testing/islandContent";
+import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
+import type { SeatId } from "../table/game";
+import type { ModeratorAction } from "../table/moderatorAction";
+import { closedNominations } from "../table/nomination";
+import type { PlayerSession } from "./playerSession";
 import {
-  emptyGameStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
+  clockCorrectedBy, clockOffBy, clockWithLateTimers, emptyGameStorage, emptyPlayerStorage,
+  everythingDelivered, fakeClock, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
-async function tableOfThree() {
-  const room = inMemoryRoom();
-  const storage = emptyGameStorage();
-  const clock = fakeClock();
-  const moderator = moderatorOf(room.host(), storage, clock);
-  const players = ["Anna", "Ben", "Clara"].map((name) => playerOf(room.join(), name));
-  await everythingDelivered();
-  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
-  const seats = get(moderator.game).seats.map((seat) => seat.id);
-  moderator.act({ type: "chooseGame", ...islandPair() });
-  moderator.act({ type: "showRoles" });
-  moderator.act({ type: "nextPhase" });
-  moderator.act({ type: "nominate", nominator: seats[0], nominee: seats[1] });
-  moderator.act({ type: "startVote", pace: 3000 });
-  await everythingDelivered();
-  return { room, storage, clock, moderator, players, seats };
+const { rulebook, roleSet } = islandPair();
+
+/** Longer than any page needs to measure how far its clock is off. */
+const SETTLE_MS = 5_000;
+
+interface Setup {
+  /** How long Clara's messages take one way. */
+  readonly clarasDelay?: number;
+  /** How far Anna's clock is ahead; it may drift. */
+  readonly annaAhead?: () => number;
+  readonly moderatorsTimersLateBy?: number;
+  /** How far all system clocks were corrected since the pages were opened. */
+  readonly corrected?: () => number;
+  readonly votesAllAtOnce?: boolean;
 }
 
-test("the pointer moves at its pace, everyone sees it at the same Seat, and it locks votes", async () => {
-  const { clock, moderator, players, seats } = await tableOfThree();
-  const [anna, , clara] = seats;
-  const pointers = () => players.map((player) => get(player.view)?.nomination?.pointer?.at);
+/**
+ * Ben is nominated, so the Pointer reaches Clara 4 seconds after the start of the vote, then Anna
+ * after 5 and Ben after 6.
+ */
+async function tableOfThree({
+  clarasDelay = 0,
+  annaAhead = () => 0,
+  moderatorsTimersLateBy = 0,
+  corrected = () => 0,
+  votesAllAtOnce = false,
+}: Setup = {}) {
+  const room = inMemoryRoom();
+  const storage = emptyGameStorage();
+  const annasStorage = emptyPlayerStorage();
+  const clock = fakeClock();
+  const correctedClock = clockCorrectedBy(clock, corrected);
+  const annasClock = clockOffBy(correctedClock, annaAhead);
+  const moderatorsClock = clockWithLateTimers(correctedClock, moderatorsTimersLateBy);
+  const moderator = moderatorOf(room.host(), storage, moderatorsClock);
+  const pass = async (milliseconds: number) => {
+    await everythingDelivered();
+    clock.advance(milliseconds);
+    await everythingDelivered();
+  };
+  /** How long Anna's next messages take, in either direction; none overtakes another. */
+  const annasNextDelays: number[] = [];
+  let annasLastArrival = 0;
+  const join = (delay = 0) => room.joinSlowly((deliver) => clock.after(delay, deliver));
+  const annasRoom = room.joinSlowly((deliver) => {
+    const delay = annasNextDelays.shift() ?? 0;
+    annasLastArrival = Math.max(annasLastArrival, clock.now() + delay);
+    clock.after(annasLastArrival - clock.now(), deliver);
+  });
+  const bensRoom = join();
+  const clarasRoom = join(clarasDelay);
+  const anna = playerOf(annasRoom, "Anna", annasStorage, annasClock);
+  const ben = playerOf(bensRoom, "Ben", undefined, correctedClock);
+  const clara = playerOf(clarasRoom, "Clara", undefined, correctedClock);
+  await pass(SETTLE_MS);
+  get(moderator.arrivals).forEach(({ id }) => moderator.admit(id));
+  const [annaSeat, benSeat, claraSeat] = get(moderator.game).seats.map(({ id }) => id);
+  const names: Record<SeatId, string> = {
+    [annaSeat]: "Anna", [benSeat]: "Ben", [claraSeat]: "Clara",
+  };
+  const chosen = votesAllAtOnce ? votingAllAtOnce(rulebook) : rulebook;
+  moderator.act({ type: "chooseGame", rulebook: chosen, roleSet });
+  moderator.act({ type: "showRoles" });
+  moderator.act({ type: "nextPhase" });
+  moderator.act({ type: "nominate", nominator: annaSeat, nominee: benSeat });
+  await pass(SETTLE_MS);
+  moderator.act({ type: "startVote", pace: 1000 });
 
-  clock.advance(2999);
-  await everythingDelivered();
+  const pointerSeenBy = (player: PlayerSession) => {
+    const at = get(player.view)?.nomination?.pointer?.at;
+    return at && names[at];
+  };
+  const pointers = () => [anna, ben, clara].map(pointerSeenBy);
+  return {
+    room, join, storage, clock, moderator, anna, annasStorage, annasClock, ben, clara, pass,
+    pointers, pointerSeenBy, annaSeat, claraSeat, annasNextDelays,
+  };
+}
+
+function raise(player: PlayerSession, raised: boolean) {
+  player.act({ type: "raiseHand", raised });
+}
+
+test("everyone sees the Pointer at the same Seat however wrong their clock is, and it locks their button at once", async () => {
+  const { clock, anna, ben, clara, pass, pointers } = await tableOfThree({
+    clarasDelay: 100, annaAhead: () => 7_000,
+  });
+  await pass(3_990);
   expect(pointers()).toEqual([undefined, undefined, undefined]);
+  expect(get(clara.view)?.ownHand).toBe("canRaise");
 
-  clock.advance(1);
-  await everythingDelivered();
-  expect(pointers()).toEqual([clara, clara, clara]);
+  clock.advance(10);
+  expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
+  expect(get(clara.view)?.ownHand).toBe("standsLowered");
 
-  players[2].act({ type: "raiseHand", raised: true });
-  players[0].act({ type: "raiseHand", raised: true });
-  await everythingDelivered();
-  clock.advance(3000);
-  await everythingDelivered();
-  expect(pointers()).toEqual([anna, anna, anna]);
-  expect(get(players[0].view)?.nomination?.hands).toEqual([anna]);
-
-  clock.advance(6000);
-  await everythingDelivered();
-  expect(get(players[1].view)?.nomination).toMatchObject({ state: "closed", votes: 1 });
-  expect(get(moderator.game).nominations?.[0].state).toBe("closed");
+  await pass(990);
+  expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
+  clock.advance(10);
+  expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
+  expect([anna, ben].map((player) => get(player.view)?.ownHand))
+    .toEqual(["standsLowered", "canRaise"]);
 });
 
-test("ending the pointer early stops it, and the vote does not count", async () => {
-  const { clock, moderator, players } = await tableOfThree();
-  clock.advance(3000);
-  players[2].act({ type: "raiseHand", raised: true });
-  await everythingDelivered();
+test("a clock that drifts after connecting is measured again when a Nomination is entered", async () => {
+  let ahead = 7_000;
+  const { moderator, clock, pass, pointers, annaSeat, annasNextDelays } = await tableOfThree({
+    annaAhead: () => ahead,
+  });
+  moderator.act({ type: "cancelNomination" });
+  await pass(10);
+  ahead = 9_000;
+
+  moderator.act({ type: "nominate", nominator: annaSeat, nominee: annaSeat });
+  await pass(10);
+  const newView = 0;
+  const answerAfterTheFirstLock = [0, 4_500];
+  annasNextDelays.push(newView, ...answerAfterTheFirstLock);
+  moderator.act({ type: "startVote", pace: 1000 });
+
+  await pass(3_990);
+  expect(pointers()).toEqual([undefined, undefined, undefined]);
+  clock.advance(10);
+  expect(pointers()).toEqual(["Ben", "Ben", "Ben"]);
+});
+
+test("a clock that stood still between Nomination and vote is measured again during the countdown", async () => {
+  let ahead = 0;
+  const { moderator, clock, pass, pointers } = await tableOfThree({
+    annaAhead: () => ahead,
+  });
+  moderator.act({ type: "abortVote" });
+  await pass(SETTLE_MS);
+  ahead = -20_000;
+
+  moderator.act({ type: "startVote", pace: 1000 });
+
+  await pass(3_990);
+  expect(pointers()).toEqual([undefined, undefined, undefined]);
+  clock.advance(10);
+  expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
+});
+
+test("a correction of the system clocks moves neither the Pointer nor the locks", async () => {
+  let correction = 0;
+  const { ben, clara, pass, pointers } = await tableOfThree({
+    clarasDelay: 100, corrected: () => correction,
+  });
+  const whileClarasQuestionIsUnderWay = 150;
+  await pass(whileClarasQuestionIsUnderWay);
+  correction = -5_000;
+  await pass(1_850);
+  correction = 60_000;
+  await pass(1_990);
+  expect(pointers()).toEqual([undefined, undefined, undefined]);
+  raise(clara, true);
+  await pass(10);
+
+  expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
+  await pass(2_250);
+  expect(get(ben.view)?.nomination).toMatchObject({ state: "closed", votes: 1 });
+});
+
+test("of several answers about the time, the one that returned fastest counts", async () => {
+  const { moderator, clock, anna, pass, pointerSeenBy, annasNextDelays } = await tableOfThree();
+  moderator.act({ type: "abortVote" });
+  await pass(SETTLE_MS);
+  const newView = 0;
+  const slowAnswer = [0, 600];
+  const fastAnswer = [0, 0];
+  annasNextDelays.push(
+    newView, ...slowAnswer, ...fastAnswer, ...slowAnswer, ...slowAnswer, ...slowAnswer,
+  );
+
+  moderator.act({ type: "startVote", pace: 1000 });
+
+  await pass(3_999);
+  expect(annasNextDelays).toEqual([]);
+  expect(pointerSeenBy(anna)).toBeUndefined();
+  clock.advance(1);
+  expect(pointerSeenBy(anna)).toBe("Clara");
+});
+
+test.each([
+  { arrival: "in time", clarasDelay: 200, moderatorsTimersLateBy: 0, votes: 1 },
+  { arrival: "too late", clarasDelay: 300, moderatorsTimersLateBy: 0, votes: 0 },
+  { arrival: "in time", clarasDelay: 200, moderatorsTimersLateBy: 900, votes: 1 },
+  { arrival: "too late", clarasDelay: 300, moderatorsTimersLateBy: 900, votes: 0 },
+])("a click just before the lock that takes $clarasDelay ms is $arrival, also with timers $moderatorsTimersLateBy ms late, and the Pointer does not wait", async ({
+  clarasDelay, moderatorsTimersLateBy, votes,
+}) => {
+  const { clock, ben, clara, pass, pointers } = await tableOfThree({
+    clarasDelay, moderatorsTimersLateBy,
+  });
+  await pass(3_990);
+
+  raise(clara, true);
+  await pass(1_000);
+  expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
+  clock.advance(10);
+
+  expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
+  await pass(1_250 + moderatorsTimersLateBy);
+  expect(get(ben.view)?.nomination).toMatchObject({ state: "closed", votes });
+});
+
+test("the vote closes 250 ms after the last lock", async () => {
+  const { ben, pass } = await tableOfThree();
+
+  await pass(6_240);
+  expect(get(ben.view)?.nomination?.state).toBe("voting");
+  await pass(10);
+
+  expect(get(ben.view)?.nomination?.state).toBe("closed");
+});
+
+test("ending the Pointer early stops it, and the vote does not count", async () => {
+  const { moderator, anna, clara, pass, pointers } = await tableOfThree();
+  raise(clara, true);
+  await pass(4_000);
 
   moderator.act({ type: "abortVote" });
-  clock.advance(30000);
-  await everythingDelivered();
+  await pass(10_000);
 
-  expect(get(players[0].view)?.nomination).toMatchObject({ state: "entered", hands: [] });
-  expect(get(moderator.game).nominations?.[0].state).toBe("entered");
+  expect(pointers()).toEqual([undefined, undefined, undefined]);
+  expect(get(anna.view)?.nomination).toMatchObject({ state: "entered", hands: [] });
 });
 
-test("a pointer running when the Moderator leaves the Room keeps no game", async () => {
-  const { storage, clock, moderator } = await tableOfThree();
+test("a Pointer running when the Moderator leaves the Room keeps no game", async () => {
+  const { storage, moderator, pass } = await tableOfThree();
 
   moderator.leave();
-  clock.advance(30000);
+  await pass(10_000);
 
   expect(storage.game()).toBeUndefined();
 });
 
-test("after a reload of the Moderator the pointer continues from the same Seat", async () => {
-  const { room, storage, clock, moderator, seats } = await tableOfThree();
-  const [anna, , clara] = seats;
-  clock.advance(3000);
+test("opening the Moderator's page again aborts a running vote in turn, and the Nomination stands", async () => {
+  const { room, storage, clock, moderator, anna, clara, pass, pointers } = await tableOfThree();
+  raise(clara, true);
+  await pass(4_000);
+
   moderator.close();
-  clock.advance(30000);
+  moderatorOf(room.host(), storage, clock);
+  await pass(10_000);
 
-  const reloadedClock = fakeClock();
-  const reloaded = moderatorOf(room.host(), storage, reloadedClock);
-  await everythingDelivered();
-  expect(get(reloaded.game).nominations?.[0].pointer?.reached).toEqual([clara]);
+  expect(pointers()).toEqual([undefined, undefined, undefined]);
+  expect(get(anna.view)).toMatchObject({
+    ownHand: "canRaise", nomination: { state: "entered", nomineeName: "Ben", hands: [] },
+  });
+});
 
-  reloadedClock.advance(3000);
-  await everythingDelivered();
-  expect(get(reloaded.game).nominations?.[0].pointer?.reached).toEqual([clara, anna]);
+test("opening the Moderator's page again leaves a vote taken all at once open", async () => {
+  const { room, storage, clock, moderator, anna, clara, claraSeat, pass } = await tableOfThree({
+    votesAllAtOnce: true,
+  });
+  raise(clara, true);
+  await pass(10);
+
+  moderator.close();
+  moderatorOf(room.host(), storage, clock);
+  await pass(10_000);
+
+  expect(get(anna.view)).toMatchObject({
+    ownHand: "canRaise", nomination: { state: "voting", hands: [claraSeat], votes: 1 },
+  });
+});
+
+test("the vote goes on without a Player who loses the connection, and one who returns in time can still vote", async () => {
+  const table = await tableOfThree({ annaAhead: () => 7_000 });
+  const { join, anna, annasStorage, annasClock, ben, clara, pass, pointerSeenBy } = table;
+  raise(clara, true);
+  raise(anna, true);
+  await pass(3_000);
+  clara.close();
+  anna.close();
+  await pass(1_500);
+
+  const returned = playerOf(join(), "Anna", annasStorage, annasClock);
+  const seen = new Set<string | undefined>();
+  returned.view.subscribe((view) => {
+    if (view !== undefined) seen.add(pointerSeenBy(returned));
+  });
+  await pass(10);
+  expect([...seen]).toEqual(["Clara"]);
+  expect(get(returned.view)?.ownHand).toBe("canLower");
+
+  raise(returned, false);
+  await pass(1_750);
+  expect(get(ben.view)?.nomination).toMatchObject({
+    state: "closed", hands: [table.claraSeat], votes: 1,
+  });
+});
+
+test("the Pointer goes to the right Seat as soon as the time is measured better", async () => {
+  const { room, clock, anna, annasStorage, pass, pointerSeenBy } = await tableOfThree();
+  anna.close();
+  await pass(4_500);
+  const firstQuestionAndHello = [0, 0];
+  const slowUntil = clock.now() + 600;
+  const slowAnswerRoom = room.joinSlowly((deliver) => {
+    const delay = firstQuestionAndHello.shift() ?? Math.max(0, slowUntil - clock.now());
+    clock.after(delay, deliver);
+  });
+
+  const returned = playerOf(slowAnswerRoom, "Anna", annasStorage, clock);
+  await pass(599);
+  expect(get(returned.view)).toBeUndefined();
+  await pass(1);
+
+  expect(pointerSeenBy(returned)).toBe("Anna");
+});
+
+test.each<{ change: string; action: (seat: SeatId) => ModeratorAction }>([
+  { change: "cancels the Nomination", action: () => ({ type: "cancelNomination" }) },
+  { change: "enters a death", action: (seat) => ({ type: "changeLife", seat, life: "dead" }) },
+])("a vote whose time is over counts as it stood by then, also when the Moderator $change before a late timer", async ({ action }) => {
+  const { moderator, clara, claraSeat, pass } = await tableOfThree({ moderatorsTimersLateBy: 900 });
+  raise(clara, true);
+  await pass(6_250);
+  const change = action(claraSeat);
+
+  moderator.act(change);
+
+  const closed = closedNominations(get(moderator.game));
+  expect(closed).toMatchObject([{ votes: 1, needed: 2, hands: [{ playerName: "Clara" }] }]);
+});
+
+test("a Player who returns after the end of the vote sees it closed, although the timer is late", async () => {
+  const { join, anna, annasStorage, annasClock, pass } = await tableOfThree({
+    moderatorsTimersLateBy: 900,
+  });
+  anna.close();
+  await pass(6_250);
+
+  const returned = playerOf(join(), "Anna", annasStorage, annasClock);
+  await pass(10);
+
+  expect(get(returned.view)?.nomination?.state).toBe("closed");
 });

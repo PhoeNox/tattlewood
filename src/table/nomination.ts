@@ -4,22 +4,13 @@
 import { changeSeat, playerNameAt, type Game, type Seat, type SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
 import { dayNumber, phaseThatCounts } from "./stage";
+import { endTime, LATE_HAND_MS, lockTime, type Timetable } from "./timetable";
 
 /** Hands count only from the start of the vote, which is "voting". */
 export type NominationState = "entered" | "voting" | "closed";
 
 /** Index into the nominations of the whole game, oldest first. */
 export type NominationIndex = number;
-
-/** Goes around the circle in a vote in turn; the Moderator's session moves it at its pace. */
-export interface Pointer {
-  /** Milliseconds from one Seat to the next. */
-  readonly pace: number;
-  /** Fixed at the start, so that a Seat admitted or deleted meanwhile does not send it astray. */
-  readonly order: readonly SeatId[];
-  /** In the order reached; their votes are locked for the Players. */
-  readonly reached: readonly SeatId[];
-}
 
 /** A Seat without a Vote has not raised its hand and would count once. */
 interface Vote {
@@ -40,8 +31,8 @@ interface StoredNomination {
   readonly votes: readonly Vote[];
   /** Who sat on each Seat, as of entering the nomination and then of closing its vote. */
   readonly names: Readonly<Record<SeatId, string>>;
-  /** Only in a vote in turn. */
-  readonly pointer?: Pointer;
+  /** Only while a vote in turn runs. */
+  readonly timetable?: Timetable;
   /** Set when the vote closes, so that a later death does not change its votes needed. */
   readonly livingAtClose?: number;
   /** Set when the vote closes: the dead Seats whose raised hand in it spends their last vote. */
@@ -82,8 +73,8 @@ export interface Nomination {
    * the Rulebook asks for no minimum.
    */
   readonly needed?: number;
-  /** Only while a vote in turn runs; the same object until it moves. */
-  readonly pointer?: Pointer;
+  /** Only while a vote in turn runs. */
+  readonly timetable?: Timetable;
 }
 
 /** What one Seat did in one nomination. */
@@ -105,8 +96,8 @@ export type OwnHand =
 
 export type Nominate = { type: "nominate"; nominator: SeatId; nominee: SeatId };
 export type CancelNomination = { type: "cancelNomination" };
-/** The pace is the Moderator's setting; only a vote in turn uses it. */
-export type StartVote = { type: "startVote"; pace: number };
+/** Only a vote in turn uses the pace, which is the Moderator's setting, and the start. */
+export type StartVote = { type: "startVote"; pace: number; start: number };
 /** Ends the pointer early; the vote does not count, but the nomination stands. */
 export type AbortVote = { type: "abortVote" };
 export type CloseVote = { type: "closeVote" };
@@ -122,23 +113,23 @@ export type ChangeLastVote = { type: "changeLastVote"; seat: SeatId; spent: bool
 export type RaiseHand = { type: "raiseHand"; raised: boolean };
 
 /** The latest nomination of the current day, whatever its state. */
-export function currentNomination(game: Game): Nomination | undefined {
+export function currentNomination(game: Game, now: number): Nomination | undefined {
   const current = storedCurrent(game);
-  return current && readNomination(game, current);
+  return current && readNomination(game, current, now);
 }
 
 /** Oldest first, the open one included. */
-export function todaysNominations(game: Game): Nomination[] {
+export function todaysNominations(game: Game, now: number): Nomination[] {
   const phase = phaseThatCounts(game);
   if (phase?.kind !== "day") return [];
   return game.nominations
     .filter((nomination) => nomination.day === phase.number)
-    .map((nomination) => readNomination(game, nomination));
+    .map((nomination) => readNomination(game, nomination, now));
 }
 
 /** Of the whole game, oldest first. */
 export function closedNominations(game: Game): Nomination[] {
-  return storedClosed(game).map((nomination) => readNomination(game, nomination));
+  return storedClosed(game).map((nomination) => readNomination(game, nomination, Infinity));
 }
 
 /** In every nomination of the game, oldest first. */
@@ -171,31 +162,35 @@ export function cancelNomination(game: Game): Game {
   return { ...game, nominations: storedClosed(game) };
 }
 
-export function startVote(game: Game, { pace }: StartVote): Game {
+export function startVote(game: Game, { pace, start }: StartVote): Game {
   const current = storedCurrent(game);
   const isInTurn = current !== undefined && game.rulebook?.voting.order === "inTurn";
-  const pointer: Pointer | undefined = isInTurn
-    ? { pace, order: turnOrder(game, current.nominee), reached: [] }
+  const timetable: Timetable | undefined = isInTurn
+    ? { start, pace, order: turnOrder(game, current.nominee) }
     : undefined;
   const votes = current && votesAtStart(game, current);
-  return changeCurrent(game, "entered", { state: "voting", votes, pointer });
+  return changeCurrent(game, "entered", { state: "voting", votes, timetable });
 }
 
-/** Reaches the next Seat still at the table, and closes the vote one step after the last one. */
-export function movePointer(game: Game): Game {
-  const current = storedCurrent(game);
-  const pointer = current?.pointer;
-  if (current?.state !== "voting" || pointer === undefined) return game;
-  const next = pointer.order.find(
-    (seat) => !pointer.reached.includes(seat) && game.seats.some((other) => other.id === seat),
-  );
-  if (next === undefined) return closeVote(game);
-  const reached = [...pointer.reached, next];
-  return changeCurrent(game, "voting", { pointer: { ...pointer, reached } });
+/** Only while a vote in turn runs. */
+export function runningTimetable(game: Game): Timetable | undefined {
+  return storedCurrent(game)?.timetable;
+}
+
+/** Closes a vote in turn once its time is over. */
+export function closeVoteInTime(game: Game, now: number): Game {
+  const timetable = runningTimetable(game);
+  const isOver = timetable !== undefined && endTime(timetable) <= now;
+  return isOver ? closeVote(game) : game;
 }
 
 export function abortVote(game: Game): Game {
-  return changeCurrent(game, "voting", { state: "entered", votes: [], pointer: undefined });
+  return changeCurrent(game, "voting", { state: "entered", votes: [], timetable: undefined });
+}
+
+/** For a page opened while one runs, because Seats have passed with nobody connected. */
+export function abortVoteInTurn(game: Game): Game {
+  return runningTimetable(game) === undefined ? game : abortVote(game);
 }
 
 /**
@@ -206,7 +201,9 @@ export function closeVote(game: Game): Game {
   const livingAtClose = livingForPlayers(game);
   const lastVotesOf = game.seats.filter((seat) => !isAliveForPlayers(seat)).map(({ id }) => id);
   const names = { ...storedCurrent(game)?.names, ...namesOf(game) };
-  return changeCurrent(game, "voting", { state: "closed", livingAtClose, lastVotesOf, names });
+  return changeCurrent(game, "voting", {
+    state: "closed", livingAtClose, lastVotesOf, names, timetable: undefined,
+  });
 }
 
 export function changeVote(game: Game, { nomination, seat, raised, weight }: ChangeVote): Game {
@@ -219,8 +216,9 @@ export function changeVote(game: Game, { nomination, seat, raised, weight }: Cha
 }
 
 /**
- * Undefined without an open nomination. Lowering needs no vote, because a hand raised before the
- * vote was taken away would be stuck otherwise.
+ * Leaves out the Pointer, whose locks depend on the time. Undefined without an open nomination.
+ * Lowering needs no vote, because a hand raised before the vote was taken away would be stuck
+ * otherwise.
  */
 export function ownHand(game: Game, seatId: SeatId): OwnHand | undefined {
   const seat = game.seats.find((other) => other.id === seatId);
@@ -228,20 +226,22 @@ export function ownHand(game: Game, seatId: SeatId): OwnHand | undefined {
   if (seat === undefined || nomination === undefined) return undefined;
   if (nomination.state === "closed") return undefined;
   const { raised } = voteOf(nomination, seatId);
-  const { pointer } = nomination;
+  if (raised) return "canLower";
   /** Admitted during the vote in turn, so only the Moderator can give it a vote. */
-  const isLeftOut = pointer !== undefined && !pointer.order.includes(seatId);
-  if (!raised && (isLeftOut || !canVote(game, seat))) return "cannotVote";
-  const isLocked = isLeftOut || (pointer?.reached.includes(seatId) ?? false);
-  if (isLocked) return raised ? "standsRaised" : "standsLowered";
-  return raised ? "canLower" : "canRaise";
+  const isLeftOut = nomination.timetable?.order.includes(seatId) === false;
+  return isLeftOut || !canVote(game, seat) ? "cannotVote" : "canRaise";
 }
 
-/** By the Player; the same game when their hand cannot do that now. */
-export function raiseHand(game: Game, seat: SeatId, { raised }: RaiseHand): Game {
+/** By the Player, arriving now; the same game when it is too late or the hand cannot do that. */
+export function raiseHand(
+  game: Game, seat: SeatId, { raised }: RaiseHand, now: number,
+): Game {
   const nomination = storedCurrent(game);
   const needed: OwnHand = raised ? "canRaise" : "canLower";
   if (nomination === undefined || ownHand(game, seat) !== needed) return game;
+  const { timetable } = nomination;
+  const isTooLate = timetable !== undefined && now > lockTime(timetable, seat) + LATE_HAND_MS;
+  if (isTooLate) return game;
   const changed = withVote(nomination, seat, { raised });
   return changeCurrent(game, nomination.state, changed);
 }
@@ -272,6 +272,14 @@ export function renewLastVote(game: Game, seat: SeatId): Game {
   return withoutClaims(game, seat, () => true);
 }
 
+/** For a Seat given to someone else: a hand shown before the vote was the opinion of its Player. */
+export function withoutOpinionOf(game: Game, seat: SeatId): Game {
+  const current = storedCurrent(game);
+  if (current === undefined || voteOf(current, seat).byModerator) return game;
+  const lowered = withVote(current, seat, { raised: false });
+  return changeCurrent(game, "entered", lowered);
+}
+
 /** For a Seat being deleted: its hand leaves an open vote, and its last name is kept. */
 export function withoutOpenVoteOf(game: Game, { id, playerName }: Seat): Game {
   const nominations = game.nominations.map((nomination) => {
@@ -283,11 +291,11 @@ export function withoutOpenVoteOf(game: Game, { id, playerName }: Seat): Game {
   return { ...game, nominations };
 }
 
-function readNomination(game: Game, nomination: StoredNomination): Nomination {
+function readNomination(game: Game, nomination: StoredNomination, now: number): Nomination {
   const named = (seat: SeatId): NamedSeat => ({
     seat, playerName: nameIn(game, nomination, seat),
   });
-  const { state, pointer } = nomination;
+  const { state, timetable } = nomination;
   const hands = nomination.votes
     .filter((vote) => vote.raised)
     .map(({ seat, weight }) => ({ ...named(seat), weight }));
@@ -297,18 +305,19 @@ function readNomination(game: Game, nomination: StoredNomination): Nomination {
     state,
     hands,
     votes: hands
-        .filter((hand) => isCounted(nomination, hand.seat))
+        .filter((hand) => isCounted(nomination, hand.seat, now))
         .reduce((sum, hand) => sum + hand.weight, 0),
     needed: votesNeeded(game, nomination),
-    pointer: state === "voting" ? pointer : undefined,
+    timetable,
   };
 }
 
 /** In a vote in turn, the hand of a Seat counts only once the Pointer has reached it. */
-function isCounted({ state, pointer }: StoredNomination, seat: SeatId): boolean {
+function isCounted(
+  { state, timetable }: StoredNomination, seat: SeatId, now: number,
+): boolean {
   if (state === "entered") return false;
-  if (state === "closed" || pointer === undefined) return true;
-  return pointer.reached.includes(seat) || !pointer.order.includes(seat);
+  return timetable === undefined || lockTime(timetable, seat) <= now;
 }
 
 function votesNeeded(game: Game, { livingAtClose }: StoredNomination): number | undefined {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { changeSeat, type Game, type Seat, type SeatId } from "./game";
-import { withoutOpenVoteOf } from "./nomination";
+import { withoutOpenVoteOf, withoutOpinionOf } from "./nomination";
 import { seatAfter } from "./seatLifetimes";
 
 export type MoveSeat = {
@@ -18,7 +18,10 @@ export function seatPlayer(game: Game, seat: Seat): Game {
 }
 
 export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
-  return changeSeat(game, seat, (other) => ({ ...seatAfter("newPlayer", other), playerName }));
+  const handedOver = changeSeat(
+    game, seat, (other) => ({ ...seatAfter("newPlayer", other), playerName }),
+  );
+  return withoutOpinionOf(handedOver, seat);
 }
 
 /** Swaps the Seat with its neighbour, across the start of the circle as well. */

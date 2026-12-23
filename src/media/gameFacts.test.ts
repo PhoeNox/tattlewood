@@ -27,7 +27,7 @@ test.each([
   { when: "by night with a winner", actions: [choose, show, win], camerasHidden: false },
 ])("$when the mesh is told the same of the game by the Moderator and a Player, but for the own Seat", ({ actions, camerasHidden }) => {
   const game = gameAfter(...actions);
-  const view = viewFor(game, "s2");
+  const view = viewFor(game, "s2", 0);
 
   expect(gameFacts(game)).toEqual({ camerasHidden, seatCount: 2, ownSeat: undefined });
   expect(gameFacts(view)).toEqual({ camerasHidden, seatCount: 2, ownSeat: "s2" });

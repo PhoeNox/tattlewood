@@ -26,7 +26,7 @@ function show(game: Game) {
 }
 
 function identityFor(game: Game, seat: string) {
-  const { believedRole, believedTeam } = viewFor(game, seat);
+  const { believedRole, believedTeam } = viewFor(game, seat, 0);
   return { believedRole, believedTeam };
 }
 
@@ -52,11 +52,11 @@ test("showing fills an empty Believed Role from the true one and an empty Team t
 test("a Seat that got no Role learns as well that the Roles are shown", () => {
   const game = change(dealtGame(), "s3", "trueRole", undefined);
   const roleless = change(game, "s3", "team", undefined);
-  expect(viewFor(roleless, "s3").rolesShown).toBe(false);
+  expect(viewFor(roleless, "s3", 0).rolesShown).toBe(false);
 
   const shown = show(roleless);
 
-  expect(viewFor(shown, "s3")).toMatchObject({ rolesShown: true });
+  expect(viewFor(shown, "s3", 0)).toMatchObject({ rolesShown: true });
   expect(identityFor(shown, "s3")).toEqual({});
 });
 
@@ -101,7 +101,7 @@ test("changing a Role never changes a Team, nor the reverse", () => {
 });
 
 test("a Player sees every Role of the Role Set without hints, Markers or Night Order", () => {
-  const { roleSet } = viewFor(dealtGame(), "s1");
+  const { roleSet } = viewFor(dealtGame(), "s1", 0);
 
   expect(roleSet?.name).toEqual({ de: "Nebel über der Insel", en: "Fog over the Island" });
   expect(roleSet?.roles).toHaveLength(8);
@@ -126,5 +126,5 @@ test("a Player sees every Role of the Role Set without hints, Markers or Night O
 test("before a game is chosen a Player sees no Role Set", () => {
   const game: Game = { ...emptyGame, seats: dealtGame().seats };
 
-  expect(viewFor(game, "s1").roleSet).toBeUndefined();
+  expect(viewFor(game, "s1", 0).roleSet).toBeUndefined();
 });

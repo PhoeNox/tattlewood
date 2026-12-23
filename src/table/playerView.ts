@@ -10,6 +10,7 @@ import type { Phase } from "./phase";
 import { roleViewFor, type RoleView } from "./roleView";
 import type { Snapshot } from "./snapshot";
 import { phaseThatCounts } from "./stage";
+import { viewAt } from "./viewAt";
 
 export interface PublicSeat {
   readonly id: SeatId;
@@ -36,18 +37,19 @@ export interface PlayerView extends RoleView, EndView {
 }
 
 /** Names each field a Player may see, so that a new secret field stays with the Moderator. */
-export function viewFor(game: Game, seat: SeatId): PlayerView {
-  return {
+export function viewFor(game: Game, seat: SeatId, now: number): PlayerView {
+  const view: PlayerView = {
     gameNumber: game.gameNumber,
     ownSeat: seat,
     seats: game.seats.map((other) => publicSeat(game, other)),
     phase: phaseThatCounts(game),
     snapshot: game.seats.find((other) => other.id === seat)?.snapshot,
-    nomination: publicNomination(game),
+    nomination: publicNomination(game, now),
     ownHand: ownHand(game, seat),
     ...roleViewFor(game, seat),
     ...endViewFor(game),
   };
+  return viewAt(view, now);
 }
 
 function publicSeat(game: Game, seat: Seat): PublicSeat {

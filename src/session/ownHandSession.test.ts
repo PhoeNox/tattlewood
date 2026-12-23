@@ -113,7 +113,7 @@ test("every quick change of mind counts, and no view sent before it arrived sets
 test("a click that came too late sets the hand back, and only its Player is told for a while", async () => {
   const { moderator, anna, ben, annaSeat, pass } = await tableWithSlowAnna();
   moderator.act({ type: "startVote", pace: 1000 });
-  await pass(990);
+  await pass(3990);
 
   raise(anna, true);
   await pass(DELAY_MS + 200);
@@ -163,7 +163,7 @@ test.each<{ change: string; actions: (seat: SeatId) => ModeratorAction[] }>([
 ])("the note about a late click goes as soon as $change", async ({ actions }) => {
   const { moderator, anna, benSeat, pass } = await tableWithSlowAnna();
   moderator.act({ type: "startVote", pace: 1000 });
-  await pass(1000);
+  await pass(4000);
   raise(anna, true);
   await pass(2 * DELAY_MS);
   expect(get(anna.clickCameTooLate)).toBe(true);

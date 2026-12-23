@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { TableAction } from "../../session/moderatorSession";
   import type { Game } from "../../table/game";
-  import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentNomination, todaysNominations } from "../../table/nomination";
   import { nominationsToday, standing, type NominationCount } from "../../table/voteStanding";
   import { ignoringRepeats } from "../clickGuards";
@@ -16,21 +16,23 @@
 
   interface Props {
     game: Game;
+    now: number;
     entry: NominationEntry;
-    onact: (action: ModeratorAction) => void;
+    onact: (action: TableAction) => void;
   }
 
-  const { game, entry, onact }: Props = $props();
+  const { game, now, entry, onact }: Props = $props();
   const headingId = $props.id();
 
   const language = $derived(currentLanguage.value);
   const picking = $derived(entry.picking);
-  const current = $derived(currentNomination(game));
+  const current = $derived(currentNomination(game, now));
+  const today = $derived(todaysNominations(game, now));
   const isOpen = $derived(current !== undefined && current.state !== "closed");
-  const leading = $derived(standing(game));
-  const counts = $derived(nominationsToday(game));
+  const leading = $derived(standing(today));
+  const counts = $derived(nominationsToday(today));
   const limits = $derived(game.rulebook?.voting.nominationsPerDay);
-  const isPointerRunning = $derived(current?.pointer !== undefined);
+  const isPointerRunning = $derived(current?.timetable !== undefined);
   let isAborted = $state(false);
 
   const startVote = ignoringRepeats(() => {
@@ -106,7 +108,7 @@
     </p>
   {/if}
   <ol>
-    {#each todaysNominations(game) as nomination, index (index)}
+    {#each today as nomination, index (index)}
       <li>
         {nominationTexts.nominates[language](
           nomination.nominator.playerName,

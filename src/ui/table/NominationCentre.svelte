@@ -19,7 +19,6 @@
 
   const language = $derived(currentLanguage.value);
   const pointerAt = $derived(nomination.pointer?.at);
-  /** Nobody for the moment after the Seat pointed at is deleted. */
   const pointedName = $derived(pointerAt && playerNameAt(seats, pointerAt));
 </script>
 
@@ -44,7 +43,7 @@
   <p role="status" aria-label={texts.pointer[language]}>
     {#if pointedName !== undefined}
       <strong>{texts.pointerAt[language](pointedName)}</strong>
-    {:else if nomination.pointer !== undefined && pointerAt === undefined}
+    {:else if nomination.pointer !== undefined}
       {texts.pointerStarts[language](nomination.nomineeName)}
     {/if}
   </p>

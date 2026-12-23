@@ -52,9 +52,9 @@ test("switching the phase shows each Player the phase and nothing else", () => {
 
   const switched = applyModeratorAction(ticked, { type: "nextPhase" }, Math.random);
 
-  expect(viewFor(ticked, "s1").phase).toEqual({ kind: "night", number: 1 });
-  expect(viewFor(switched, "s1")).toEqual({
-    ...viewFor(ticked, "s1"),
+  expect(viewFor(ticked, "s1", 0).phase).toEqual({ kind: "night", number: 1 });
+  expect(viewFor(switched, "s1", 0)).toEqual({
+    ...viewFor(ticked, "s1", 0),
     phase: { kind: "day", number: 1 },
   });
 });
@@ -67,7 +67,7 @@ test("a phase counts for the Moderator and the Players only once the Roles are s
   const games = [hidden, night, day, newGame];
 
   const forModerator = games.map(phaseThatCounts);
-  const forPlayer = games.map((game) => viewFor(game, "s1").phase);
+  const forPlayer = games.map((game) => viewFor(game, "s1", 0).phase);
 
   const expected = [
     undefined, { kind: "night", number: 1 }, { kind: "day", number: 1 }, undefined,

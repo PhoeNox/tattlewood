@@ -21,7 +21,7 @@ test("a Player sees who is dead, but no Pending Death", () => {
     ],
   };
 
-  const view = viewFor(game, "s1");
+  const view = viewFor(game, "s1", 0);
   render(PlayerScreen, { view, ...besidesView });
 
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");

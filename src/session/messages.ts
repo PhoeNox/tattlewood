@@ -14,11 +14,19 @@ export type ActionNumber = number;
 export type PlayerMessage =
   | { type: "hello"; playerName: string; seatProof?: SeatProof; presence: PresenceClaim }
   | { type: "act"; number: ActionNumber; action: PlayerAction }
+  /** Asks for the Moderator's time; the own one comes back with the answer. */
+  | { type: "askTime"; askedAt: number }
   /** For another Presence, to connect with it directly. */
   | { type: "signal"; to: PresenceId; signal: string };
 
 /** The view without the Role Set, whose long texts seldom change. */
 type ChangingView = Omit<PlayerView, "roleSet">;
+
+/** Each time by the steady clock of the one who wrote it. */
+export interface TimeAnswer {
+  readonly askedAt: number;
+  readonly moderatorTime: number;
+}
 
 export type ModeratorMessage =
   | { type: "seatProof"; proof: SeatProof }
@@ -26,6 +34,7 @@ export type ModeratorMessage =
   | { type: "view"; view: ChangingView; lastAction: ActionNumber }
   /** Goes ahead of the view that needs it; it names none while no game is chosen. */
   | { type: "roleSet"; roleSet?: PlayerView["roleSet"] }
+  | ({ type: "time" } & TimeAnswer)
   | { type: "roster"; roster: Roster }
   | { type: "signal"; from: PresenceId; signal: string }
   | { type: "seatDeleted" }
@@ -48,6 +57,7 @@ export function readPlayerMessage(text: string): PlayerMessage | undefined {
   switch (message.type) {
     case "hello": return readHello(message);
     case "act": return readAct(message);
+    case "askTime": return readAskTime(message);
     case "signal": return readSignal(message);
     default: return undefined;
   }
@@ -89,6 +99,10 @@ function readAct({ number, action }: Record<string, unknown>): PlayerMessage | u
     return undefined;
   }
   return { type: "act", number, action: { type: "raiseHand", raised: action.raised } };
+}
+
+function readAskTime({ askedAt }: Record<string, unknown>): PlayerMessage | undefined {
+  return typeof askedAt === "number" ? { type: "askTime", askedAt } : undefined;
 }
 
 function readSignal({ to, signal }: Record<string, unknown>): PlayerMessage | undefined {

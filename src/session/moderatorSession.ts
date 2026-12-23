@@ -8,19 +8,27 @@ import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh } from "../media/mesh";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
-import { currentNomination, movePointer, type Pointer } from "../table/nomination";
+import {
+  abortVoteInTurn, closeVoteInTime, runningTimetable, type StartVote,
+} from "../table/nomination";
 import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
+import { nextStep } from "../table/timetable";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
 
+/** The session itself sets the time at which a vote starts. */
+export type TableAction = Exclude<ModeratorAction, StartVote> | Omit<StartVote, "start">;
+
 export interface ModeratorSession {
   readonly invitation: string;
   readonly game: Readable<Game>;
+  /** When the game last changed or the Pointer last reached a Seat, by the steady clock. */
+  readonly tableTime: Readable<number>;
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
   readonly mesh: MediaMesh;
@@ -28,7 +36,7 @@ export interface ModeratorSession {
   readonly turnRelayChanged: () => void;
   /** Gives the arrival a new Seat, or the whole Seat of someone else. */
   readonly admit: (arrival: ArrivalId, seat?: SeatId) => void;
-  readonly act: (action: ModeratorAction) => void;
+  readonly act: (action: TableAction) => void;
   /** Closes the Room for good: every connected Player is told, and the browser forgets it. */
   readonly leave: () => void;
   /**
@@ -46,9 +54,10 @@ export function openModeratorSession(
   media: MediaAdapters,
   currentTurnRelay: () => TurnRelay | undefined,
 ): ModeratorSession {
-  let current: Game = { ...emptyGame, ...storage.game() };
+  let current: Game = abortVoteInTurn({ ...emptyGame, ...storage.game() });
   const game = writable<Game>(current);
-  let pointerStep: { pointer: Pointer; cancel: () => void } | undefined;
+  const tableTime = writable(clock.steadyNow());
+  let cancelStep = () => {};
   const presence = crypto.randomUUID();
   const seatedGame = { viewOf, act: actAsPlayer };
   const links = openSeatLinks(room, storage, clock, seatedGame, presence, currentTurnRelay);
@@ -59,21 +68,26 @@ export function openModeratorSession(
   }
 
   function viewOf(seat: SeatId) {
-    return hasSeat(seat) ? viewFor(current, seat) : undefined;
+    const now = clock.steadyNow();
+    const due = closeVoteInTime(current, now);
+    return hasSeat(seat) ? viewFor(due, seat, now) : undefined;
   }
 
   function actAsPlayer(seat: SeatId, action: PlayerAction) {
-    const next = applyPlayerAction(current, seat, action);
-    change(next);
+    change((game, now) => applyPlayerAction(game, seat, action, now));
   }
 
-  function change(next: Game) {
-    current = next;
-    storage.keepGame(next);
-    game.set(next);
+  /** A vote whose time is over closes first, because the timer that closes it may be late. */
+  function change(apply: (game: Game, now: number) => Game) {
+    const now = clock.steadyNow();
+    const due = closeVoteInTime(current, now);
+    current = apply(due, now);
+    storage.keepGame(current);
+    tableTime.set(now);
+    game.set(current);
     tellMesh();
     links.showGame();
-    followPointer();
+    followTimetable(now);
   }
 
   function tellMesh() {
@@ -81,15 +95,14 @@ export function openModeratorSession(
     mesh.followGame(facts);
   }
 
-  /** Each Seat the pointer reaches gets the full pace, also after a reload. */
-  function followPointer() {
-    const pointer = currentNomination(current)?.pointer;
-    if (pointerStep?.pointer === pointer) return;
-    pointerStep?.cancel();
-    pointerStep = pointer && {
-      pointer,
-      cancel: clock.after(pointer.pace, () => change(movePointer(current))),
-    };
+  /** Only shows each step; what counts depends on the time and not on when this happens. */
+  function followTimetable(since: number) {
+    cancelStep();
+    const timetable = runningTimetable(current);
+    const next = timetable && nextStep(timetable, since);
+    if (next !== undefined) {
+      cancelStep = clock.after(next - clock.steadyNow(), () => change((game) => game));
+    }
   }
 
   function admit(arrival: ArrivalId, seat?: SeatId) {
@@ -101,35 +114,34 @@ export function openModeratorSession(
     if (playerName === undefined) {
       return;
     }
-    const next = seat === undefined
-      ? seatPlayer(current, emptySeat(seatId, playerName))
-      : giveSeat(current, seat, playerName);
-    change(next);
+    change((game) => seat === undefined
+      ? seatPlayer(game, emptySeat(seatId, playerName))
+      : giveSeat(game, seat, playerName));
   }
 
   tellMesh();
-  followPointer();
 
   return {
     invitation: room.invitation,
     game,
+    tableTime,
     arrivals: links.arrivals,
     connectedSeats: links.connectedSeats,
     mesh,
     turnRelayChanged: links.turnRelayChanged,
     admit,
-    act: (action) => {
-      const next = applyModeratorAction(current, action, random);
-      change(next);
-    },
+    act: (action) => change((game, now) => {
+      const timed = action.type === "startVote" ? { ...action, start: now } : action;
+      return applyModeratorAction(game, timed, random);
+    }),
     leave: () => {
-      pointerStep?.cancel();
+      cancelStep();
       mesh.close();
       storage.forgetRoom();
       links.sayFarewell();
     },
     close: () => {
-      pointerStep?.cancel();
+      cancelStep();
       mesh.close();
       links.close();
     },

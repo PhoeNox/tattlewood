@@ -7,7 +7,7 @@ import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import type { Life } from "./life";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
-import { movePointer } from "./nomination";
+import { closeVoteInTime } from "./nomination";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
 import { giveSeat } from "./seats";
@@ -46,12 +46,12 @@ function opened(game: Game): Game {
   return actions(
     game,
     { type: "nominate", nominator: "s1", nominee: "s2" },
-    { type: "startVote", pace: 1000 },
+    { type: "startVote", pace: 1000, start: 0 },
   );
 }
 
-function clarasHand(game: Game, raised: boolean): Game {
-  return applyPlayerAction(game, clara, { type: "raiseHand", raised });
+function clarasHand(game: Game, raised: boolean, now = 0): Game {
+  return applyPlayerAction(game, clara, { type: "raiseHand", raised }, now);
 }
 
 /** A whole vote in which Clara tries to raise her hand. */
@@ -70,11 +70,11 @@ function corrected(game: Game, nomination: number, raised: boolean): Game {
 }
 
 function claraCanVote(game: Game): boolean | undefined {
-  return viewFor(game, "s1").seats.find((seat) => seat.id === clara)?.canVote;
+  return viewFor(game, "s1", 0).seats.find((seat) => seat.id === clara)?.canVote;
 }
 
 function claraRaised(game: Game): boolean | undefined {
-  return viewFor(game, "s1").nomination?.hands.includes(clara);
+  return viewFor(game, "s1", 0).nomination?.hands.includes(clara);
 }
 
 describe("what the Rulebook allows the dead", () => {
@@ -116,7 +116,7 @@ describe("spending the last vote", () => {
   test("a hand raised before the vote spends nothing until the vote closes", () => {
     const nominate = { type: "nominate", nominator: "s1", nominee: "s2" } as const;
     const shown = clarasHand(actions(dayOne("onePerGame"), nominate), true);
-    const started = actions(shown, { type: "startVote", pace: 1000 });
+    const started = actions(shown, { type: "startVote", pace: 1000, start: 0 });
 
     expect([claraRaised(shown), claraRaised(started)]).toEqual([true, true]);
     expect([claraCanVote(shown), claraCanVote(started)]).toEqual([true, true]);
@@ -125,8 +125,8 @@ describe("spending the last vote", () => {
 
   test("in a vote in turn the pointer locks it, and aborting does not spend it", () => {
     const raised = clarasHand(opened(dayOne("onePerGame", "inTurn")), true);
-    const reached = clarasHand(movePointer(raised), false);
-    const closed = [1, 2, 3, 4].reduce((game) => movePointer(game), reached);
+    const reached = clarasHand(raised, false, 5000);
+    const closed = closeVoteInTime(reached, 7250);
 
     expect(claraRaised(reached)).toBe(true);
     expect(claraCanVote(actions(reached, { type: "abortVote" }))).toBe(true);
@@ -148,9 +148,9 @@ describe("spending the last vote", () => {
 
 describe("a vote lost between raising the hand and the start", () => {
   const nominate = { type: "nominate", nominator: "s1", nominee: "s2" } as const;
-  const start = { type: "startVote", pace: 1000 } as const;
+  const start = { type: "startVote", pace: 1000, start: 0 } as const;
   const change = { type: "changeVote", nomination: 0, seat: clara } as const;
-  const clarasVote = (game: Game) => [claraRaised(game), viewFor(game, "s1").nomination?.votes];
+  const clarasVote = (game: Game) => [claraRaised(game), viewFor(game, "s1", 0).nomination?.votes];
 
   test.each<[string, Game, ModeratorAction]>([
     ["dead with no vote for the dead", actions(dayOne("none"), revive), kill],
@@ -281,7 +281,7 @@ describe("the Moderator's word on a last vote", () => {
       const before = actions(alive, { type: "changeLife", seat: clara, life });
       const after = actions(before, takeAway);
 
-      expect(viewFor(after, "s1")).toEqual(viewFor(before, "s1"));
+      expect(viewFor(after, "s1", 0)).toEqual(viewFor(before, "s1", 0));
       expect(claraCanVote(actions(after, kill))).toBe(false);
     }
   });

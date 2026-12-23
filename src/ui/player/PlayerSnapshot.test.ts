@@ -34,7 +34,7 @@ function screenWith(snapshotOfAnna: Snapshot | undefined) {
     { id: "s1", playerName: "Anna", snapshot: snapshotOfAnna },
     { id: "s2", playerName: "Ben" },
   ];
-  const view = viewFor({ ...emptyGame, seats }, "s1");
+  const view = viewFor({ ...emptyGame, seats }, "s1", 0);
   return render(PlayerScreen, { view, ...besidesView });
 }
 

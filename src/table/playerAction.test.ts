@@ -5,11 +5,11 @@ import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
-import { movePointer, type OwnHand } from "./nomination";
+import type { OwnHand } from "./nomination";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
 
-/** The pointer reaches her first. */
+/** The Pointer reaches her first, after 4 seconds. */
 const clara = "s3";
 const kill = { type: "changeLife", seat: clara, life: "dead" } as const;
 const takeLastVote = { type: "changeLastVote", seat: clara, spent: true } as const;
@@ -18,12 +18,12 @@ function actions(game: Game, ...steps: ModeratorAction[]): Game {
   return steps.reduce((current, step) => applyModeratorAction(current, step, Math.random), game);
 }
 
-function clarasHand(game: Game, raised: boolean): Game {
-  return applyPlayerAction(game, clara, { type: "raiseHand", raised });
+function clarasHand(game: Game, raised: boolean, now = 0): Game {
+  return applyPlayerAction(game, clara, { type: "raiseHand", raised }, now);
 }
 
 function isRaised(game: Game): boolean {
-  return viewFor(game, clara).nomination?.hands.includes(clara) ?? false;
+  return viewFor(game, clara, 0).nomination?.hands.includes(clara) ?? false;
 }
 
 const { rulebook, roleSet } = islandPair();
@@ -39,31 +39,33 @@ const dayOne = actions(
   { type: "nextPhase" },
 );
 const entered = actions(dayOne, { type: "nominate", nominator: "s1", nominee: "s2" });
-const alive = actions(entered, { type: "startVote", pace: 1000 });
+const alive = actions(entered, { type: "startVote", pace: 1000, start: 0 });
 const dead = actions(alive, kill);
 const deadWithoutVote = actions(dead, takeLastVote);
 const raised = clarasHand(alive, true);
 const raisedWithoutVote = actions(clarasHand(dead, true), takeLastVote);
 
-test.each<[string, Game, OwnHand | undefined]>([
+test.each<[string, Game, OwnHand | undefined, number?]>([
   ["alive", alive, "canRaise"],
   ["dead with a last vote", dead, "canRaise"],
   ["dead without a last vote", deadWithoutVote, "cannotVote"],
   ["hand raised", raised, "canLower"],
   ["hand raised, then the last vote taken away", raisedWithoutVote, "canLower"],
-  ["reached by the pointer", movePointer(alive), "standsLowered"],
-  ["reached by the pointer, hand raised", movePointer(raised), "standsRaised"],
-  ["reached, last vote taken from the raised hand", movePointer(raisedWithoutVote), "standsRaised"],
-  ["reached by the pointer, dead without a last vote", movePointer(deadWithoutVote), "cannotVote"],
+  ["reached by the pointer", alive, "standsLowered", 5000],
+  ["reached by the pointer, hand raised", raised, "standsRaised", 5000],
+  ["reached, last vote taken from the raised hand", raisedWithoutVote, "standsRaised", 5000],
+  ["reached by the pointer, dead without a last vote", deadWithoutVote, "cannotVote", 5000],
   ["no nomination", dayOne, undefined],
   ["vote not started", entered, "canRaise"],
   ["vote not started, hand raised", clarasHand(entered, true), "canLower"],
   ["vote not started, dead without a last vote", actions(entered, kill, takeLastVote), "cannotVote"],
   ["vote closed", actions(raised, { type: "closeVote" }), undefined],
-])("%s: the view tells the Player what their hand can do, and only that is accepted", (_, game, ownHand) => {
+])("%s: the view tells the Player what their hand can do, and only that is accepted", (
+  _, game, ownHand, now = 0,
+) => {
   const before = isRaised(game);
 
-  expect(viewFor(game, clara).ownHand).toBe(ownHand);
-  expect(isRaised(clarasHand(game, true))).toBe(before || ownHand === "canRaise");
-  expect(isRaised(clarasHand(game, false))).toBe(before && ownHand !== "canLower");
+  expect(viewFor(game, clara, now).ownHand).toBe(ownHand);
+  expect(isRaised(clarasHand(game, true, now))).toBe(before || ownHand === "canRaise");
+  expect(isRaised(clarasHand(game, false, now))).toBe(before && ownHand !== "canLower");
 });

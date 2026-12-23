@@ -50,7 +50,7 @@ test("a raised hand, a step of the Pointer or a death sends no Player the texts 
   const action = { type: "raiseHand", raised: true };
   link.send(JSON.stringify({ type: "act", number: 1, action }));
   await everythingDelivered();
-  clock.advance(1000);
+  clock.advance(4000);
   moderator.act({ type: "changeLife", seat: anna, life: "dead" });
   await everythingDelivered();
 

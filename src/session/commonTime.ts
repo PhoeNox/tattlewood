@@ -1,0 +1,48 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import type { Clock } from "./clock";
+import type { TimeAnswer } from "./messages";
+
+/** The Moderator's steady time as a Player's page knows it, however wrong its own clock is. */
+export interface CommonTime {
+  /** Taken from the own clock until the Moderator has answered for the first time. */
+  readonly now: () => number;
+  /** Starts anew with a few questions, each sent once the one before is answered. */
+  readonly measure: () => void;
+  readonly take: (answer: TimeAnswer) => void;
+}
+
+const QUESTIONS = 5;
+
+export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): CommonTime {
+  /** How far the Moderator's clock is ahead of the own one. */
+  let ahead = 0;
+  let fastest = Infinity;
+  let asked = 0;
+
+  function askNext() {
+    asked += 1;
+    const askedAt = clock.steadyNow();
+    ask(askedAt);
+  }
+
+  function measure() {
+    fastest = Infinity;
+    asked = 0;
+    askNext();
+  }
+
+  /** The faster it returned, the less it matters that one way may take longer than the other. */
+  function take({ askedAt, moderatorTime }: TimeAnswer) {
+    const receivedAt = clock.steadyNow();
+    const roundTrip = receivedAt - askedAt;
+    if (roundTrip < fastest) {
+      fastest = roundTrip;
+      ahead = moderatorTime - (askedAt + receivedAt) / 2;
+    }
+    if (asked < QUESTIONS) askNext();
+  }
+
+  return { now: () => clock.steadyNow() + ahead, measure, take };
+}

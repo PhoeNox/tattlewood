@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { screen, within } from "@testing-library/svelte";
+import { act, fireEvent, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
@@ -11,11 +11,15 @@ import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { renderModerator } from "./moderatorScreen.fixtures";
-import { rememberedVotePace } from "./votePaceSetting";
+import { rememberedVotePace, rememberVotePace } from "./votePaceSetting";
 
 beforeEach(() => {
   localStorage.clear();
   currentLanguage.choose("en");
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 function nominated(): Game {
@@ -52,7 +56,7 @@ test("the Moderator sets the pace, starts the pointer and ends it early", async 
   expect(rememberedVotePace()).toBe(5000);
 
   await user.click(nominations().getByRole("button", { name: "Start the vote" }));
-  expect(storage.game()?.nominations?.[0].pointer).toMatchObject({ pace: 5000, reached: [] });
+  expect(storage.game()?.nominations[0].timetable).toMatchObject({ pace: 5000 });
   expect(screen.getByRole("status", { name: "Pointer" })).toHaveTextContent(
     "The pointer starts at the Seat after Ben.",
   );
@@ -63,4 +67,23 @@ test("the Moderator sets the pace, starts the pointer and ends it early", async 
   expect(storage.game()?.nominations?.[0]).toMatchObject({ state: "entered", votes: [] });
   expect(nominations().getByRole("button", { name: "Start the vote" })).toBeVisible();
   expect(nominations().getByText(/did not count/)).toBeVisible();
+});
+
+test("the Moderator sees the Pointer reach the Seats, and only the hands reached are counted", async () => {
+  vi.useFakeTimers();
+  const storage = emptyGameStorage();
+  storage.keepGame(nominated());
+  rememberVotePace(2000);
+  renderModerator(inMemoryRoom().host(), storage);
+  await fireEvent.click(nominations().getByRole("button", { name: "Start the vote" }));
+  const seats = within(screen.getByRole("list", { name: "Seats" }));
+  await fireEvent.click(seats.getByRole("button", { name: /^Clara/ }));
+  await fireEvent.click(screen.getByRole("checkbox", { name: "Hand raised" }));
+  expect(screen.getByRole("heading", { name: "0 of 2" })).toBeVisible();
+
+  await act(() => vi.advanceTimersByTime(5000));
+
+  expect(screen.getByRole("status", { name: "Pointer" })).toHaveTextContent("Pointer at Clara");
+  expect(screen.getByRole("heading", { name: "1 of 2" })).toBeVisible();
+  expect(nominations().getByRole("listitem")).toHaveTextContent("Anna nominates Ben: 1 vote");
 });

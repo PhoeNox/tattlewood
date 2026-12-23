@@ -7,7 +7,6 @@ import { beforeEach, expect, test } from "vitest";
 import { islandPair, votingAllAtOnce } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
-import { movePointer } from "../../table/nomination";
 import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
 import { viewFor } from "../../table/playerView";
 import { currentLanguage } from "../currentLanguage.svelte";
@@ -37,7 +36,7 @@ function nominatedGame(): Game {
 }
 
 function votingGame(): Game {
-  const start: ModeratorAction = { type: "startVote", pace: 1000 };
+  const start: ModeratorAction = { type: "startVote", pace: 1000, start: 0 };
   return applyModeratorAction(nominatedGame(), start, Math.random);
 }
 
@@ -47,15 +46,15 @@ test("a Player raises their hand and sees the hands, the count and the votes nee
   const acted: PlayerAction[] = [];
   const onact = (action: PlayerAction) => {
     acted.push(action);
-    game = applyPlayerAction(game, "s1", action);
+    game = applyPlayerAction(game, "s1", action, 0);
   };
   const props = { ...besidesView, onact };
-  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s1"), ...props });
+  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s1", 0), ...props });
   expect(screen.getByRole("heading", { name: "0 of 1" })).toBeVisible();
   expect(screen.getByText("Anna nominates Ben")).toBeVisible();
 
   await user.click(screen.getByRole("button", { name: "Raise hand" }));
-  await rerender({ view: viewFor(game, "s1"), ...props });
+  await rerender({ view: viewFor(game, "s1", 0), ...props });
 
   expect(acted).toEqual([{ type: "raiseHand", raised: true }]);
   expect(screen.getByRole("heading", { name: "1 of 1" })).toBeVisible();
@@ -68,12 +67,12 @@ test("a Player raises their hand and sees the hands, the count and the votes nee
 test("before the vote a Player raises their hand and sees the votes needed, but no count", async () => {
   const user = userEvent.setup();
   let game = nominatedGame();
-  const onact = (action: PlayerAction) => (game = applyPlayerAction(game, "s1", action));
+  const onact = (action: PlayerAction) => (game = applyPlayerAction(game, "s1", action, 0));
   const props = { ...besidesView, onact };
-  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s1"), ...props });
+  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s1", 0), ...props });
 
   await user.click(screen.getByRole("button", { name: "Raise hand" }));
-  await rerender({ view: viewFor(game, "s1"), ...props });
+  await rerender({ view: viewFor(game, "s1", 0), ...props });
 
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
   expect(seats[0]).toHaveTextContent("hand raised");
@@ -89,17 +88,17 @@ test("a dead Player raises a hand only with a last vote left, which everyone see
     { type: "changeLastVote", seat: "s3", spent: true },
     Math.random,
   );
-  const raised = applyPlayerAction(game, "s3", { type: "raiseHand", raised: true });
+  const raised = applyPlayerAction(game, "s3", { type: "raiseHand", raised: true }, 0);
   const takenWhileRaised = { ...raised, seats: spent.seats };
-  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s3"), ...besidesView });
+  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s3", 0), ...besidesView });
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
   expect(seats.map((seat) => seat.textContent?.includes("has a vote"))).toEqual([false, false, true]);
   expect(screen.getByRole("button", { name: "Raise hand" })).toBeVisible();
 
-  await rerender({ view: viewFor(takenWhileRaised, "s3"), ...besidesView });
+  await rerender({ view: viewFor(takenWhileRaised, "s3", 0), ...besidesView });
   expect(screen.getByRole("button", { name: "Lower hand" })).toBeVisible();
 
-  await rerender({ view: viewFor(spent, "s3"), ...besidesView });
+  await rerender({ view: viewFor(spent, "s3", 0), ...besidesView });
 
   expect(seats[2]).not.toHaveTextContent("has a vote");
   expect(screen.queryByRole("button", { name: "Raise hand" })).toBeNull();
@@ -112,10 +111,11 @@ test("two quick clicks raise the hand and lower it again", async () => {
   const acted: PlayerAction[] = [];
   const onact = (action: PlayerAction) => {
     acted.push(action);
-    game = applyPlayerAction(game, "s1", action);
-    void rerender({ view: viewFor(game, "s1") });
+    game = applyPlayerAction(game, "s1", action, 0);
+    void rerender({ view: viewFor(game, "s1", 0) });
   };
-  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s1"), ...besidesView, onact });
+  const view = viewFor(game, "s1", 0);
+  const { rerender } = render(PlayerScreen, { view, ...besidesView, onact });
 
   await user.dblClick(screen.getByRole("button", { name: "Raise hand" }));
 
@@ -129,7 +129,7 @@ test("two quick clicks raise the hand and lower it again", async () => {
 test("a double click elsewhere on the screen of a Player counts only once", async () => {
   const user = userEvent.setup();
   let clicks = 0;
-  render(PlayerScreen, { view: viewFor(votingGame(), "s1"), ...besidesView });
+  render(PlayerScreen, { view: viewFor(votingGame(), "s1", 0), ...besidesView });
   const circle = within(screen.getByRole("list", { name: "Seats" }));
   const [seat] = circle.getAllByRole("button");
   seat.addEventListener("click", () => (clicks += 1));
@@ -144,7 +144,7 @@ test.each([
   ["en", "Your click came too late."],
 ] as const)("a Player whose click came too late reads so in the language %s", async (language, text) => {
   currentLanguage.choose(language);
-  const view = viewFor(votingGame(), "s1");
+  const view = viewFor(votingGame(), "s1", 0);
   const { rerender } = render(PlayerScreen, { view, ...besidesView });
   expect(screen.queryByText(text)).toBeNull();
 
@@ -163,15 +163,15 @@ test("in a vote in turn a Player sees where the pointer is and that their vote s
     { type: "showRoles" },
     { type: "nextPhase" },
     { type: "nominate", nominator: "s2", nominee: "s3" },
-    { type: "startVote", pace: 1000 },
+    { type: "startVote", pace: 1000, start: 0 },
   ];
   const voting = actions.reduce(
     (game, action) => applyModeratorAction(game, action, Math.random),
     { ...emptyGame, seats } as Game,
   );
-  const raised = applyPlayerAction(voting, "s1", { type: "raiseHand", raised: true });
+  const raised = applyPlayerAction(voting, "s1", { type: "raiseHand", raised: true }, 0);
 
-  render(PlayerScreen, { view: viewFor(movePointer(raised), "s1"), ...besidesView });
+  render(PlayerScreen, { view: viewFor(raised, "s1", 4000), ...besidesView });
 
   expect(screen.getByRole("status", { name: "Pointer" })).toHaveTextContent("Pointer at Anna");
   expect(screen.queryByRole("button", { name: "Lower hand" })).toBeNull();
@@ -181,7 +181,7 @@ test("in a vote in turn a Player sees where the pointer is and that their vote s
 test("a winner entered during a vote takes its place in the centre of the table", () => {
   const chooseWinner: ModeratorAction = { type: "chooseWinner", team: "islanders" };
   const won = applyModeratorAction(votingGame(), chooseWinner, Math.random);
-  const view = viewFor(won, "s1");
+  const view = viewFor(won, "s1", 0);
 
   render(PlayerScreen, { view, ...besidesView });
 

@@ -8,10 +8,12 @@ import { gameFacts } from "../media/gameFacts";
 import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh, type MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
+import type { PublicNomination } from "../table/nominationView";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import { changeNotes, noNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
 import type { Clock } from "./clock";
+import { openCommonTime } from "./commonTime";
 import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
 import type { KeptNotes, PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
@@ -48,7 +50,9 @@ export function openPlayerSession(
   media: MediaAdapters,
 ): PlayerSession {
   const state = writable<PlayerState>("connecting");
-  const table = openSeenTable(clock);
+  const commonTime = openCommonTime(clock, (askedAt) => say({ type: "askTime", askedAt }));
+  const table = openSeenTable(clock, commonTime);
+  let lastMoment: MeasuringMoment | undefined;
   /** Shown with the next view, so that the page never has a Role without its text. */
   let roleSet: PlayerView["roleSet"];
   let kept: KeptNotes = storage.notes() ?? { notes: noNotes };
@@ -105,6 +109,8 @@ export function openPlayerSession(
     // a new link is told nothing while there is no Role Set, so none may be left from before
     roleSet = undefined;
     link.onMessage(receive);
+    // ahead of the hello, so that the first answer is there before a view of a running vote
+    commonTime.measure();
     say({ type: "hello", playerName, seatProof, presence });
     await link.closed;
     table.moderatorLeft();
@@ -124,6 +130,10 @@ export function openPlayerSession(
       const facts = gameFacts(message.view);
       mesh.followGame(facts);
       state.set("seated");
+      measureTimeAnew(message.view.nomination);
+    } else if (message?.type === "time") {
+      commonTime.take(message);
+      table.commonTimeChanged();
     } else if (message?.type === "roleSet") {
       roleSet = message.roleSet;
     } else if (message?.type === "roster") {
@@ -142,6 +152,12 @@ export function openPlayerSession(
       state.set("roomClosed");
       close();
     }
+  }
+
+  function measureTimeAnew(nomination: PublicNomination | undefined) {
+    const moment = measuringMoment(nomination);
+    if (moment !== undefined && moment !== lastMoment) commonTime.measure();
+    lastMoment = moment;
   }
 
   /**
@@ -193,6 +209,17 @@ export function openPlayerSession(
     note,
     close,
   };
+}
+
+/**
+ * Clocks drift during a long evening, and the one of a sleeping phone may stand still until just
+ * before the vote. The countdown leaves time to measure.
+ */
+type MeasuringMoment = "nominationEntered" | "voteInTurnStarted";
+
+function measuringMoment(nomination: PublicNomination | undefined): MeasuringMoment | undefined {
+  if (nomination?.timetable !== undefined) return "voteInTurnStarted";
+  return nomination?.state === "entered" ? "nominationEntered" : undefined;
 }
 
 /** Some attempts fail at once, such as in a browser without WebRTC. */

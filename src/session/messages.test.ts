@@ -24,6 +24,7 @@ test.each([
   JSON.stringify({ type: "act", number: 1, action: { type: "deleteSeat", seat: "s1" } }),
   JSON.stringify({ type: "act", number: 1, action: { type: "raiseHand", raised: "yes" } }),
   JSON.stringify({ type: "act", number: "1", action: { type: "raiseHand", raised: true } }),
+  JSON.stringify({ type: "askTime", askedAt: "now" }),
   JSON.stringify({ type: "signal", signal: "offer" }),
   JSON.stringify({ type: "signal", to: "page", signal: 7 }),
 ])("the message %j of a Player is not accepted", (text) => {

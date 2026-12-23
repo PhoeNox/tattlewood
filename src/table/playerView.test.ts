@@ -14,7 +14,7 @@ test("a Player sees every Seat in order and which one is theirs", () => {
     ],
   };
 
-  expect(viewFor(game, "s2")).toEqual({
+  expect(viewFor(game, "s2", 0)).toEqual({
     gameNumber: 1,
     ownSeat: "s2",
     rolesShown: false,
@@ -30,7 +30,7 @@ test("a field of a Seat reaches a Player only when the view names it", () => {
   const seat: Seat = seatWithSecret;
   const game: Game = { ...emptyGame, seats: [seat] };
 
-  const view = viewFor(game, "s1");
+  const view = viewFor(game, "s1", 0);
 
   expect(JSON.stringify(view)).not.toContain("only for the Moderator");
 });

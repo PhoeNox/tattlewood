@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Game, SeatId } from "./game";
-import { todaysNominations, type Nomination } from "./nomination";
+import type { SeatId } from "./game";
+import type { Nomination } from "./nomination";
 
 /**
  * Who leads among today's closed votes that got enough, or among all of them when none did; more
@@ -28,9 +28,9 @@ export interface NominationCount {
   readonly count: number;
 }
 
-/** Undefined until a vote of today is closed. */
-export function standing(game: Game): VoteStanding | undefined {
-  const closed = todaysNominations(game).filter(({ state }) => state === "closed");
+/** Undefined until one of the votes is closed. */
+export function standing(today: readonly Nomination[]): VoteStanding | undefined {
+  const closed = today.filter(({ state }) => state === "closed");
   if (closed.length === 0) return undefined;
   const sufficient = closed.filter(hasEnoughVotes);
   const suffices = sufficient.length > 0;
@@ -47,11 +47,10 @@ function hasEnoughVotes({ votes, needed = 0 }: Nomination): boolean {
   return votes > 0 && votes >= needed;
 }
 
-export function nominationsToday(game: Game): NominationsToday {
-  const nominations = todaysNominations(game);
+export function nominationsToday(today: readonly Nomination[]): NominationsToday {
   return {
-    asNominator: countOf(nominations, "nominator"),
-    asNominee: countOf(nominations, "nominee"),
+    asNominator: countOf(today, "nominator"),
+    asNominee: countOf(today, "nominee"),
   };
 }
 

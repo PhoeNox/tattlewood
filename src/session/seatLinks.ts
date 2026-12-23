@@ -114,6 +114,10 @@ export function openSeatLinks(
   function receive(link: PeerLink, text: string) {
     const place = places.get(link);
     const message = readPlayerMessage(text);
+    if (message?.type === "askTime" && place !== undefined && place.kind !== "dismissed") {
+      send(link, { type: "time", askedAt: message.askedAt, moderatorTime: clock.steadyNow() });
+      return;
+    }
     if (message?.type === "act" && place?.kind === "seated") {
       lastActions.set(link, message.number);
       game.act(place.seat, message.action);
