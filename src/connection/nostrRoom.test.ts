@@ -31,7 +31,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** What is under way ends first, such as a Moderator joining the relays, or it would miss a repeat. */
+/** What is under way ends first, such as a Player joining the relays, or it would miss a repeat. */
 async function pass(milliseconds: number): Promise<void> {
   await idle();
   await vi.advanceTimersByTimeAsync(milliseconds);
@@ -46,10 +46,14 @@ function fakeWorld(options?: { blocked: boolean }) {
     relayUrls: [ONE, TWO],
     createConnection: connections.create,
   };
-  const host = (identity: RoomIdentity, turnRelay = () => undefined as TurnRelay | undefined) => {
+  /** Waits for the Moderator to join the relays: a knock before that is lost until its repeat. */
+  const host = async (
+    identity: RoomIdentity, turnRelay = () => undefined as TurnRelay | undefined,
+  ) => {
     const room = hostRoom(identity, PAGE, turnRelay, network);
     const links: PeerLink[] = [];
     room.onArrival((link) => links.push(link));
+    await idle();
     return { room, links };
   };
   const join = ({ invitation: link }: { invitation: string }) => {
@@ -73,7 +77,7 @@ function outcomeOf(connecting: Promise<PeerLink>) {
 
 test("several Players connect at the same time with one Invitation, each over their own link", async () => {
   const { host, join } = fakeWorld();
-  const { room, links } = host(createRoomIdentity());
+  const { room, links } = await host(createRoomIdentity());
 
   const players = [join(room), join(room), join(room)];
   const playerLinks = await Promise.all(players.map((player) => player.connect()));
@@ -91,7 +95,7 @@ test("several Players connect at the same time with one Invitation, each over th
 test("the relays see neither the secret nor any session description", async () => {
   const { relays, host, join } = fakeWorld();
   const identity = createRoomIdentity();
-  const { room } = host(identity);
+  const { room } = await host(identity);
   await join(room).connect();
 
   const seen = JSON.stringify(relays.published);
@@ -103,7 +107,7 @@ test("the relays see neither the secret nor any session description", async () =
 test("others with the Invitation cannot read the addresses in offer and answer", async () => {
   const { relays, connections, host, join } = fakeWorld();
   const identity = createRoomIdentity();
-  const { room } = host(identity);
+  const { room } = await host(identity);
   await join(room).connect();
 
   const eavesdropper = await openRelayRoom(identity.roomSecret);
@@ -118,7 +122,7 @@ test("the TURN relay of the Moderator reaches the Player sealed, and the one set
   const { relays, connections, host, join } = fakeWorld();
   const identity = createRoomIdentity();
   const setting: { turnRelay?: TurnRelay } = {};
-  const { room } = host(identity, () => setting.turnRelay);
+  const { room } = await host(identity, () => setting.turnRelay);
   await join(room).connect();
   const turnRelay = { url: "turn:turn.example:3478", username: "table", credential: "hidden-word" };
   setting.turnRelay = turnRelay;
@@ -137,7 +141,7 @@ test("the TURN relay of the Moderator reaches the Player sealed, and the one set
 test("a Player ignores the offer of someone who knows the secret but is not the Moderator", async () => {
   const { relays, host, join } = fakeWorld();
   const identity = createRoomIdentity();
-  const impostor = host({ ...identity, signingKey: createSigningKey() });
+  const impostor = await host({ ...identity, signingKey: createSigningKey() });
   const invitation = writeInvitation(identity, PAGE);
   const outcome = outcomeOf(join({ invitation }).connect());
   await idle();
@@ -145,7 +149,7 @@ test("a Player ignores the offer of someone who knows the secret but is not the 
   expect(senders.size).toBe(2);
   expect(outcome).toEqual({});
 
-  const moderator = host(identity);
+  const moderator = await host(identity);
   await pass(REPEAT_MS);
 
   expect(outcome.link).toBeDefined();
@@ -156,13 +160,13 @@ test("a Player ignores the offer of someone who knows the secret but is not the 
 test("a Player keeps knocking until the Moderator is there", async () => {
   const { host, join } = fakeWorld();
   const identity = createRoomIdentity();
-  const { room } = host(identity);
+  const { room } = await host(identity);
   room.close();
   const outcome = outcomeOf(join(room).connect());
   await idle();
   expect(outcome).toEqual({});
 
-  const { links } = host(identity);
+  const { links } = await host(identity);
   await pass(REPEAT_MS);
 
   expect(outcome.link).toBeDefined();
@@ -172,7 +176,7 @@ test("a Player keeps knocking until the Moderator is there", async () => {
 test.each(["offer", "answer"])("an %s that got lost is sent again", async (lost) => {
   const { relays, host, join } = fakeWorld();
   const identity = createRoomIdentity();
-  const { room, links } = host(identity);
+  const { room, links } = await host(identity);
   const isOffer = (event: NostrEvent) => event.pubkey === publicKeyOf(identity.signingKey);
   relays.loses = (event) => {
     const offerSent = relays.published.some((publication) => isOffer(publication.event));
@@ -192,7 +196,7 @@ test.each(["offer", "answer"])("an %s that got lost is sent again", async (lost)
 test("an attempt ends when the Moderator does not answer, and the next one can succeed", async () => {
   const { relays, host, join } = fakeWorld();
   const identity = createRoomIdentity();
-  const { room } = host(identity);
+  const { room } = await host(identity);
   room.close();
   const player = join(room);
   const first = outcomeOf(player.connect());
@@ -202,7 +206,7 @@ test("an attempt ends when the Moderator does not answer, and the next one can s
   expect(first.error).toEqual(new ConnectionFailed("moderatorSilent"));
   expect(relays.connections()).toEqual([]);
 
-  host(identity);
+  await host(identity);
   const second = outcomeOf(player.connect());
   await idle();
   expect(second.link).toBeDefined();
@@ -210,7 +214,7 @@ test("an attempt ends when the Moderator does not answer, and the next one can s
 
 test("an attempt ends when the direct connection stays blocked", async () => {
   const { connections, host, join } = fakeWorld({ blocked: true });
-  const { room, links } = host(createRoomIdentity());
+  const { room, links } = await host(createRoomIdentity());
   const outcome = outcomeOf(join(room).connect());
   await idle();
 
@@ -223,7 +227,7 @@ test("an attempt ends when the direct connection stays blocked", async () => {
 
 test("an attempt ends with the relays as the cause when none can be reached or all refuse", async () => {
   const { relays, host, join } = fakeWorld();
-  const { room } = host(createRoomIdentity());
+  const { room } = await host(createRoomIdentity());
   relays.goDown(ONE);
   relays.refuse(TWO);
   const outcome = outcomeOf(join(room).connect());
@@ -238,7 +242,7 @@ test("the Moderator learns while no relay can be reached", async () => {
   const { relays, host } = fakeWorld();
   relays.goDown(ONE);
   relays.goDown(TWO);
-  const { room } = host(createRoomIdentity());
+  const { room } = await host(createRoomIdentity());
   const problems: (readonly RoomProblem[])[] = [];
   room.onProblems((current) => problems.push(current));
 
@@ -295,7 +299,7 @@ test("the Moderator learns at once when the browser cannot open direct connectio
 
 test("closing ends the attempt of a Player at once", async () => {
   const { relays, host, join } = fakeWorld({ blocked: true });
-  const { room } = host(createRoomIdentity());
+  const { room } = await host(createRoomIdentity());
   const player = join(room);
   const outcome = outcomeOf(player.connect());
   await idle();
@@ -308,9 +312,24 @@ test("closing ends the attempt of a Player at once", async () => {
   expect(relays.connections()).toEqual([]);
 });
 
+test("a Room closed while the Moderator still joins the relays leaves them", async () => {
+  const { relays, connections } = fakeWorld();
+  const network = {
+    openSocket: relays.openSocket,
+    relayUrls: [ONE],
+    createConnection: connections.create,
+  };
+  const room = hostRoom(createRoomIdentity(), PAGE, () => undefined, network);
+
+  room.close();
+  await idle();
+
+  expect(relays.connections()).toEqual([]);
+});
+
 test("a closed Room answers nobody but keeps the links that are open", async () => {
   const { host, join } = fakeWorld();
-  const { room, links } = host(createRoomIdentity());
+  const { room, links } = await host(createRoomIdentity());
   const link = await join(room).connect();
   await idle();
 
