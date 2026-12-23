@@ -8,7 +8,6 @@
   import { theModerator, type PersonId } from "../../table/person";
   import type { Timetable } from "../../table/timetable";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { talkTexts } from "../talk/talkTexts";
   import CameraFrame from "./CameraFrame.svelte";
   import {
     centreInset, moderatorCamera, seatPlace, type CameraPlace, type SeatSpace,
@@ -49,7 +48,7 @@
   /** Names the Moderator's button, and tells as a Seat does that they are away. */
   const moderatorLabel = $derived.by(() => {
     const name = texts.moderator[currentLanguage.value];
-    return away.has(theModerator) ? `${name} ${talkTexts.away[currentLanguage.value]}` : name;
+    return away.has(theModerator) ? `${name} ${texts.away[currentLanguage.value]}` : name;
   });
 
   /** What the frame of a Seat shows, or that of the Moderator, who is the one without a Seat. */

@@ -50,5 +50,4 @@ export const talkTexts = {
     de: (playerName: string) => `${playerName} hat deine Gesprächsanfrage abgelehnt`,
     en: (playerName: string) => `${playerName} declined your Talk Request`,
   },
-  away: { de: "Im Privatgespräch", en: "In a Private Talk" },
 } satisfies Texts;

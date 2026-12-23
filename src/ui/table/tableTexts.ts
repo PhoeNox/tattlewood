@@ -19,6 +19,7 @@ export const tableTexts = {
   disconnected: { de: "Nicht verbunden", en: "Not connected" },
   connecting: { de: "Verbindung wird aufgebaut", en: "Connecting" },
   speaking: { de: "Spricht", en: "Speaking" },
+  away: { de: "Im Privatgespräch", en: "In a Private Talk" },
   microphoneOff: { de: "Mikrofon aus", en: "Microphone off" },
   believes: {
     de: (role: string) => `glaubt ${role}`,

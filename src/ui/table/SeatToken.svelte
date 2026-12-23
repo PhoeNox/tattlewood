@@ -4,11 +4,11 @@
 <script lang="ts">
   import type { Life } from "../../table/life";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { talkTexts } from "../talk/talkTexts";
   import type { SeatSpace } from "./circleLayout";
   import { lifeTexts } from "./lifeTexts";
   import { nominationTexts } from "./nominationTexts";
   import type { SeatLabels } from "./seatLabels";
+  import { tableTexts } from "./tableTexts";
 
   interface Props {
     /** What the circle leaves to this Seat; it stands in an element as wide as its disc. */
@@ -80,7 +80,7 @@
       <span class="hidden">{lifeTexts.hasVote[currentLanguage.value]}</span>
     {/if}
     {#if away}
-      <span class="hidden">{talkTexts.away[currentLanguage.value]}</span>
+      <span class="hidden">{tableTexts.away[currentLanguage.value]}</span>
     {/if}
     {#if labels.notes.length > 0}
       <span class="notes">
