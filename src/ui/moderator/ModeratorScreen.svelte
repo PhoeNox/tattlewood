@@ -189,10 +189,11 @@
           {/snippet}
           {#snippet seat(tableSeat: Seat, space: SeatSpace)}
             {@const connected = $connectedSeats.has(tableSeat.id)}
+            {@const language = currentLanguage.value}
             <SeatToken
               {space}
               playerName={tableSeat.playerName}
-              labels={moderatorSeatLabels($game.roleSet, tableSeat, connected, currentLanguage.value)}
+              labels={moderatorSeatLabels($game.roleSet, tableSeat, connected, language)}
               life={lifeOf(tableSeat)}
               canVote={canVote($game, tableSeat)}
               hand={nomination?.hands.includes(tableSeat.id)}
