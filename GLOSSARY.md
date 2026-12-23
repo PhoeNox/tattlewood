@@ -39,6 +39,13 @@ The Moderator or a seated Player taking part in Cameras and voices with one open
 A Seat has at most one, that of the page opened last; reloading the page begins a new one.
 _Avoid_: Participant, Peer, Connection
 
+**Private Talk**:
+A conversation of some Players, of the Moderator with Players, or of one person still waiting in it, that nobody else in the Room hears or sees.
+Whoever is in it is away from the table and hears only the Private Talk; nobody is in more than one.
+By day everyone sees who talks with whom; by night only the Moderator can hold one, and nobody outside learns of it.
+It ends with the Phase, and by night also when the Moderator leaves it.
+_Avoid_: Chat, Whisper, Breakout, Call
+
 ### Game content
 
 **Rulebook**:

@@ -4,6 +4,10 @@ Every Player and the Moderator send their Camera and voice directly to everyone 
 This is affordable because the pictures around the circle are small: each browser sends them no larger than they are shown.
 By estimate, not by measurement, 20 Seats and the Moderator need at most about 2.5 Mbit/s in each direction per person.
 
+A Private Talk uses the same direct connections: whoever is in it sends their Camera and voice only to the others in it.
+Nobody outside can listen in, not even with a changed browser, because nothing is sent to them.
+Its pictures are larger the fewer people are in it, up to 640 × 480 for at most four, which by estimate takes about 2.4 Mbit/s of upload per person, no more than a full table.
+
 ## Considered Options
 
 - **Media server that forwards the streams**: each browser would send only once, but someone has to run and pay for the server.
