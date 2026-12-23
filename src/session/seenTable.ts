@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { isHandRefused, withHandUnderWay } from "../table/handUnderWay";
+import { ownHand } from "../table/ownHand";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
-import { viewAt } from "../table/viewAt";
+import { viewAt, type SeenView } from "../table/viewAt";
 import { atNextStep } from "./atNextStep";
 import type { Clock } from "./clock";
 import type { CommonTime } from "./commonTime";
@@ -16,14 +17,17 @@ import { writable, type Readable } from "./readable";
  * in turn and changed by a click under way.
  */
 export interface SeenTable {
-  readonly view: Readable<PlayerView | undefined>;
+  readonly view: Readable<SeenView | undefined>;
   /**
    * For a while after the Moderator did not accept the hand, at most until the next click or until
    * the hand can be raised or lowered again.
    */
   readonly clickCameTooLate: Readable<boolean>;
-  /** Takes over a view of the Moderator, which contains the actions up to that number. */
-  readonly show: (view: PlayerView, lastAction: ActionNumber) => void;
+  /**
+   * Takes over a view of the Moderator, which contains the actions up to that number and was sent
+   * at that time of the Moderator.
+   */
+  readonly show: (view: PlayerView, lastAction: ActionNumber, moderatorTime: number) => void;
   /**
    * Shows the action at once and returns the number to send it with, or does nothing and returns
    * undefined while the Moderator is away.
@@ -38,7 +42,7 @@ export interface SeenTable {
 export const LATE_NOTE_MS = 5_000;
 
 export function openSeenTable(clock: Clock, commonTime: Pick<CommonTime, "now">): SeenTable {
-  const view = writable<PlayerView | undefined>(undefined);
+  const view = writable<SeenView | undefined>(undefined);
   const clickCameTooLate = writable(false);
   let told: PlayerView | undefined;
   let isModeratorHere = false;
@@ -50,8 +54,9 @@ export function openSeenTable(clock: Clock, commonTime: Pick<CommonTime, "now">)
 
   function refresh() {
     const now = commonTime.now();
-    const current = told && viewAt(told, now);
-    view.set(current && underWay ? withHandUnderWay(current, underWay.action) : current);
+    const clicked = told && underWay ? withHandUnderWay(told, underWay.action) : told;
+    const seen = clicked && viewAt(clicked, now);
+    view.set(seen);
     followTimetable(now);
   }
 
@@ -73,10 +78,11 @@ export function openSeenTable(clock: Clock, commonTime: Pick<CommonTime, "now">)
     stopNoteTimer = clock.after(LATE_NOTE_MS, clearNote);
   }
 
-  function show(next: PlayerView, lastAction: ActionNumber) {
+  function show(next: PlayerView, lastAction: ActionNumber, moderatorTime: number) {
     told = next;
     isModeratorHere = true;
-    if (next.ownHand === "canRaise" || next.ownHand === "canLower") clearNote();
+    const hand = ownHand(next, moderatorTime);
+    if (hand === "canRaise" || hand === "canLower") clearNote();
     if (underWay !== undefined && underWay.number <= lastAction) {
       if (isHandRefused(next, underWay.action)) noteLateClick();
       underWay = undefined;

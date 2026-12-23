@@ -6,8 +6,9 @@
   import type { MediaMesh } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
   import type { PlayerAction } from "../../table/playerAction";
-  import type { PlayerView, PublicSeat } from "../../table/playerView";
+  import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
+  import type { SeenView } from "../../table/viewAt";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
@@ -29,7 +30,7 @@
   import SeatNotes from "./SeatNotes.svelte";
 
   interface Props {
-    view: PlayerView;
+    view: SeenView;
     moderatorAway: boolean;
     clickCameTooLate: boolean;
     moderatorAhead: number;

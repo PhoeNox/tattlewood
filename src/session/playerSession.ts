@@ -12,6 +12,7 @@ import type { PublicNomination } from "../table/nominationView";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import { changeNotes, noNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
+import type { SeenView } from "../table/viewAt";
 import type { Clock } from "./clock";
 import { openCommonTime } from "./commonTime";
 import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
@@ -29,7 +30,7 @@ export type PlayerState =
 export interface PlayerSession {
   readonly state: Readable<PlayerState>;
   /** Shows the own hand as clicked, before the Moderator has answered. */
-  readonly view: Readable<PlayerView | undefined>;
+  readonly view: Readable<SeenView | undefined>;
   /** For a while after the Moderator did not accept a hand, which has gone back. */
   readonly clickCameTooLate: Readable<boolean>;
   /** How far the Moderator's steady clock is ahead of the own one, in milliseconds. */
@@ -128,7 +129,7 @@ export function openPlayerSession(
         keepNotes({ gameNumber: message.view.gameNumber, notes: noNotes });
       }
       const view = { ...message.view, ...(roleSet && { roleSet }) };
-      table.show(view, message.lastAction);
+      table.show(view, message.lastAction, message.moderatorTime);
       const facts = gameFacts(message.view);
       mesh.followGame(facts);
       state.set("seated");

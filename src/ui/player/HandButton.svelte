@@ -2,7 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { OwnHand, VoteAttempt } from "../../table/nomination";
+  import type { VoteAttempt } from "../../table/nomination";
+  import type { OwnHand } from "../../table/ownHand";
   import type { PlayerAction } from "../../table/playerAction";
   import { droppingKeyRepeats, repeatable } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";

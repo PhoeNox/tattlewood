@@ -5,9 +5,10 @@ import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
-import type { OwnHand } from "./nomination";
+import type { OwnHand } from "./ownHand";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
+import { seenFrom } from "./viewAt.fixtures";
 
 /** The Pointer reaches her first, after 4 seconds. */
 const clara = "s3";
@@ -66,7 +67,7 @@ test.each<[string, Game, OwnHand | undefined, number?]>([
 ) => {
   const before = isRaised(game);
 
-  expect(viewFor(game, clara, now).ownHand).toBe(ownHand);
+  expect(seenFrom(game, clara, now).ownHand).toBe(ownHand);
   expect(isRaised(clarasHand(game, true, now))).toBe(before || ownHand === "canRaise");
   expect(isRaised(clarasHand(game, false, now))).toBe(before && ownHand !== "canLower");
 });

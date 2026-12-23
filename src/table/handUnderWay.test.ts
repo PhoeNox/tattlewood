@@ -9,6 +9,7 @@ import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
 import type { RaiseHand } from "./nomination";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
+import { viewAt } from "./viewAt";
 
 /** In the first Nomination. */
 const raising: RaiseHand = { type: "raiseHand", raised: true, attempt: 1 };
@@ -47,7 +48,8 @@ test("a click under way when the Pointer locks the Seat still shows, locked", ()
 
   const shown = withHandUnderWay(view, raising);
 
-  expect(shown).toMatchObject({ ownHand: "standsRaised", nomination: { hands: ["s1"], votes: 0 } });
+  const seen = viewAt(shown, 4000);
+  expect(seen).toMatchObject({ ownHand: "standsRaised", nomination: { hands: ["s1"], votes: 0 } });
   expect(withHandUnderWay(shown, lowering)).toEqual(view);
 });
 
@@ -60,11 +62,12 @@ test("whoever lost the vote after raising the hand can lower it, but not raise i
     { type: "changeLastVote", seat: "s1", spent: true },
   );
   const view = viewFor(spent, "s1", 0);
-  expect(view.ownHand).toBe("canLower");
+  expect(viewAt(view, 0).ownHand).toBe("canLower");
 
   const lowered = withHandUnderWay(view, lowering);
 
-  expect(lowered).toMatchObject({ ownHand: "cannotVote", nomination: { hands: [] } });
+  const seen = viewAt(lowered, 0);
+  expect(seen).toMatchObject({ ownHand: "cannotVote", nomination: { hands: [] } });
   expect(withHandUnderWay(lowered, raising)).toEqual(lowered);
 });
 

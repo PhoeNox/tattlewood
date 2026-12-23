@@ -9,6 +9,7 @@ import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
 import { abortVoteInTurn, closeVoteInTime } from "./nomination";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
+import { seenFrom } from "./viewAt.fixtures";
 
 function dayOne(rulebook = islandPair().rulebook): Game {
   const seats = ["Anna", "Ben", "Clara", "Dora"].map((playerName, index) => ({
@@ -64,7 +65,7 @@ test("3, 2 and 1 last a second each, and a page whose clock is slightly behind b
 });
 
 test("the nominated Seat is not locked while the Pointer rests on it before the first Seat", () => {
-  expect(viewFor(voting(), "s2", 14_999)).toMatchObject({
+  expect(seenFrom(voting(), "s2", 14_999)).toMatchObject({
     ownHand: "canRaise", nomination: { pointer: { at: "s2" } },
   });
 });
@@ -84,7 +85,7 @@ test("the vote closes and counts 250 ms after the nominated Seat is locked", () 
 
 test("the button locks with the Seat, but a hand still counts when it arrives up to 250 ms later", () => {
   const raised = hands(voting(), true, 14_000, "s3");
-  const ownHands = [16_999, 17_000].map((now) => viewFor(raised, "s4", now).ownHand);
+  const ownHands = [16_999, 17_000].map((now) => seenFrom(raised, "s4", now).ownHand);
   expect(ownHands).toEqual(["canRaise", "standsLowered"]);
 
   const late = hands(raised, true, 17_250, "s4");
@@ -103,7 +104,7 @@ test("ending the Pointer early aborts the vote, and the Nomination stands", () =
 
   const aborted = actions(raised, { type: "abortVote" });
 
-  expect(viewFor(aborted, "s3", 17_000)).toMatchObject({
+  expect(seenFrom(aborted, "s3", 17_000)).toMatchObject({
     ownHand: "canRaise", nomination: { state: "entered", hands: [], votes: 0 },
   });
   expect(closeVoteInTime(aborted, 30_000)).toBe(aborted);
@@ -134,9 +135,9 @@ test("a Seat admitted during the vote cannot vote in it, but the Moderator can g
   const given = actions(tried, { type: "changeVote", nomination: 0, seat: "s5", raised: true });
   const lowered = hands(given, false, 14_000, "s5");
 
-  expect(viewFor(admitted, "s5", 14_000).ownHand).toBe("cannotVote");
+  expect(seenFrom(admitted, "s5", 14_000).ownHand).toBe("cannotVote");
   expect(viewFor(tried, "s1", 14_000).nomination?.hands).toEqual([]);
-  expect(viewFor(lowered, "s5", 14_000).ownHand).toBe("standsRaised");
+  expect(seenFrom(lowered, "s5", 14_000).ownHand).toBe("standsRaised");
   expect(viewFor(lowered, "s1", 14_000).nomination).toMatchObject({ hands: ["s5"], votes: 1 });
 });
 

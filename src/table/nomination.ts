@@ -4,7 +4,7 @@
 import { changeSeat, playerNameAt, type Game, type Seat, type SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
 import { dayNumber, phaseThatCounts } from "./stage";
-import { endTime, LATE_HAND_MS, lockTime, type Timetable } from "./timetable";
+import { endTime, lockTime, type Timetable } from "./timetable";
 
 /** Hands count only from the start of the vote, which is "voting". */
 export type NominationState = "entered" | "voting" | "closed";
@@ -94,13 +94,6 @@ export interface SeatVote {
   readonly raised: boolean;
   readonly weight: number;
 }
-
-/** What a Player can do with their hand in the open nomination, or why they can do nothing. */
-export type OwnHand =
-  | "canRaise" | "canLower"
-  /** Locked by the Pointer. */
-  | "standsRaised" | "standsLowered"
-  | "cannotVote";
 
 export type Nominate = { type: "nominate"; nominator: SeatId; nominee: SeatId };
 export type CancelNomination = { type: "cancelNomination" };
@@ -226,34 +219,10 @@ export function changeVote(game: Game, { nomination, seat, raised, weight }: Cha
   return { ...game, nominations };
 }
 
-/**
- * Leaves out the Pointer, whose locks depend on the time. Undefined without an open nomination.
- * Lowering needs no vote, because a hand raised before the vote was taken away would be stuck
- * otherwise.
- */
-export function ownHand(game: Game, seatId: SeatId): OwnHand | undefined {
-  const seat = game.seats.find((other) => other.id === seatId);
+/** By the Player, whose hand has to be able to do that. */
+export function raiseHand(game: Game, seat: SeatId, { raised }: RaiseHand): Game {
   const nomination = storedCurrent(game);
-  if (seat === undefined || nomination === undefined) return undefined;
-  if (nomination.state === "closed") return undefined;
-  const { raised } = voteOf(nomination, seatId);
-  if (raised) return "canLower";
-  /** Admitted during the vote in turn, so only the Moderator can give it a vote. */
-  const isLeftOut = nomination.timetable?.order.includes(seatId) === false;
-  return isLeftOut || !canVote(game, seat) ? "cannotVote" : "canRaise";
-}
-
-/** By the Player, arriving now; the same game when it is too late or the hand cannot do that. */
-export function raiseHand(
-  game: Game, seat: SeatId, { raised, attempt }: RaiseHand, now: number,
-): Game {
-  const nomination = storedCurrent(game);
-  const needed: OwnHand = raised ? "canRaise" : "canLower";
-  if (nomination === undefined || attempt !== game.voteAttempt) return game;
-  if (ownHand(game, seat) !== needed) return game;
-  const { timetable } = nomination;
-  const isTooLate = timetable !== undefined && now > lockTime(timetable, seat) + LATE_HAND_MS;
-  if (isTooLate) return game;
+  if (nomination === undefined) return game;
   const changed = withVote(nomination, seat, { raised });
   return changeCurrent(game, nomination.state, changed);
 }
