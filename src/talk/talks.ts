@@ -101,6 +101,15 @@ export function separatedFrom({ separated }: Talk, person: PersonId): PersonId[]
     .map(([one, other]) => one === person ? other : one);
 }
 
+/** Notes that the direct connection between the two is missing, if they are in the same talk. */
+export function withSeparation(talks: Talks, person: PersonId, other: PersonId): Talks {
+  const talk = talkOf(talks, person);
+  if (talk === undefined || person === other || !talk.people.includes(other)) return talks;
+  if (separatedFrom(talk, person).includes(other)) return talks;
+  const next: Talk = { ...talk, separated: [...talk.separated, [person, other]] };
+  return { ...talks, talks: talks.talks.map((each) => each === talk ? next : each) };
+}
+
 /** The others in the talk of this person stay in it. */
 export function withoutMember(talks: Talks, person: PersonId): Talks {
   const remaining = talks.talks

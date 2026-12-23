@@ -5,7 +5,7 @@ import type { HostedRoom } from "../connection/room";
 import type { TurnRelay } from "../connection/turnRelay";
 import { gameFacts } from "../media/gameFacts";
 import type { MediaAdapters } from "../media/mediaLink";
-import { openMediaMesh, type MediaMesh } from "../media/mesh";
+import { openMediaMesh, type MediaMesh, type OtherMedia } from "../media/mesh";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
 import {
@@ -16,6 +16,7 @@ import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
+import { withoutConnection } from "../talk/directConnection";
 import type { TalkAction } from "../talk/talkAction";
 import { theModerator } from "../talk/talks";
 import type { TalksView } from "../talk/talksView";
@@ -25,7 +26,7 @@ import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
 import { openRoomTalks } from "./roomTalks";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
-import { meshTalkOf, reportSeparations, type TalkControls } from "./talkControls";
+import { meshTalkOf, type TalkControls } from "./talkControls";
 
 /** The session itself sets the time at which a vote starts. */
 export type TableAction = Exclude<ModeratorAction, StartVote> | Omit<StartVote, "start">;
@@ -158,12 +159,17 @@ export function openModeratorSession(
     mesh.followTalk(ownTalk);
   }
 
+  function followConnections(others: readonly OtherMedia[]) {
+    const missing = withoutConnection(others);
+    talks.followMissingConnections(missing);
+  }
+
   function talk(action: TalkAction) {
     talks.act(theModerator, action);
   }
 
   talks.own.subscribe(followOwnTalk);
-  reportSeparations({ talks: talks.own, talk }, mesh);
+  mesh.others.subscribe(followConnections);
   talks.followGame(current);
   tellMesh();
 

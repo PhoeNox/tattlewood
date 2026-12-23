@@ -7,7 +7,7 @@ import { endsTalks } from "../talk/endsTalks";
 import { settled } from "../talk/settled";
 import { applyTalkAction, type TalkAction } from "../talk/talkAction";
 import {
-  nextLapse, noTalks, theModerator, withoutLapsed, withoutPerson,
+  nextLapse, noTalks, theModerator, withoutLapsed, withoutPerson, withSeparation,
   type PersonId, type TableCameras, type Talks,
 } from "../talk/talks";
 import { nothingOfTalks, talksViewFor, type TalksView } from "../talk/talksView";
@@ -28,6 +28,12 @@ export interface RoomTalks {
    * out of their talk. A page that takes part again is told everything anew.
    */
   readonly followPages: (pages: readonly SeatedPage[]) => void;
+  /**
+   * Takes everyone to whom the Moderator's page has no direct connection now. They count as
+   * separated before anyone is told of a talk, so that one of only the two never reaches a page:
+   * by night its beginning and end would be noticed outside.
+   */
+  readonly followMissingConnections: (people: readonly PersonId[]) => void;
   /** Ends all talks without telling anyone, for the end of the Moderator's session. */
   readonly close: () => void;
 }
@@ -36,6 +42,7 @@ export function openRoomTalks(clock: Clock): RoomTalks {
   let talks = noTalks;
   let game = emptyGame;
   let pages: readonly SeatedPage[] = [];
+  let unreached: readonly PersonId[] = [];
   /** The last message on each page; a page that got none knows nothing. */
   const told = new WeakMap<SeatedPage, string>();
   const nothingTold = writeMessage({ type: "talks", view: nothingOfTalks });
@@ -75,9 +82,14 @@ export function openRoomTalks(clock: Clock): RoomTalks {
 
   function change(next: Talks) {
     const cameras = camerasNow();
-    talks = settled(next, cameras);
+    const separated = separatedFromModerator(next);
+    talks = settled(separated, cameras);
     awaitLapse();
     tellEveryone();
+  }
+
+  function separatedFromModerator(next: Talks) {
+    return unreached.reduce((all, person) => withSeparation(all, theModerator, person), next);
   }
 
   /** A timer that fires early lapses nothing and is set anew. */
@@ -117,10 +129,16 @@ export function openRoomTalks(clock: Clock): RoomTalks {
     change(remaining);
   }
 
+  function followMissingConnections(people: readonly PersonId[]) {
+    unreached = people;
+    const next = separatedFromModerator(talks);
+    if (next !== talks) change(next);
+  }
+
   function close() {
     cancelLapse();
     talks = noTalks;
   }
 
-  return { own, act, followGame, followPages, close };
+  return { own, act, followGame, followPages, followMissingConnections, close };
 }

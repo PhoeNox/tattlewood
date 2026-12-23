@@ -143,6 +143,21 @@ test("between only two without a connection no talk comes about", async () => {
   expect(get(anna.talks).ownTalk).toBeUndefined();
 });
 
+test("without a connection to the Moderator a talk with them reaches no page, not even for a moment", async () => {
+  const table = await tableWithEverythingOn();
+  const { anna, moderator } = table;
+  await breakBetween(table, "Moderator", "Anna");
+  await ask(moderator, anna);
+  const talksShown: unknown[] = [];
+  [moderator, anna].forEach(({ talks }) =>
+    talks.subscribe(({ ownTalk }) => talksShown.push(ownTalk)));
+
+  await answer(anna, moderator, true);
+
+  expect(get(moderator.talks).asked).toEqual([]);
+  expect(talksShown.filter((ownTalk) => ownTalk !== undefined)).toEqual([]);
+});
+
 test("a break is not forgiven while the next attempt runs", async () => {
   const table = await tableWithTalkOfThree();
   const { anna, ben, clara, moderator, media, pass } = table;

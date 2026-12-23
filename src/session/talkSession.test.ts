@@ -910,9 +910,17 @@ async function nightAsSentToClara(withTalks: boolean) {
     sayAWord();
   });
   media.breakLinksBetween("Moderator", "Anna");
-  await everythingDelivered();
+  await pass(1_000);
+  await goOnSpeaking(media.microphones[0], pass, 500);
   await inTalks(async () => {
     expect(peopleTalking(moderator)).toEqual([]);
+    // without a connection between the two no talk comes about
+    await beginTalk(moderator, anna);
+  });
+  await goOnSpeaking(media.microphones[0], pass, 500);
+  media.microphones[0].speak(false);
+  await pass(1_000);
+  await inTalks(async () => {
     await beginTalk(moderator, ben);
     await beginTalk(moderator, anna);
     expect(get(anna.talks).ownTalk?.separatedFrom).toEqual([theModerator]);

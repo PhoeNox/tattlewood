@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  areInSameTalk, mayStartTalks, separatedFrom, talkOf, theModerator, withoutLapsed, withoutMember,
-  withoutRequestsFrom,
+  areInSameTalk, mayStartTalks, talkOf, theModerator, withoutLapsed, withoutMember,
+  withoutRequestsFrom, withSeparation,
   type PersonId, type TableCameras, type Talk, type TalkId, type TalkRequest, type Talks,
 } from "./talks";
 
@@ -106,13 +106,9 @@ function leave(talks: Talks, person: PersonId): Talks {
   return withoutRequestsFrom(left, person);
 }
 
-/** A report may be late and be about a talk that is over, or about someone who has left. */
+/** A report may be late and be about a talk that is over. */
 function separate(talks: Talks, by: PersonId, from: PersonId, id: TalkId): Talks {
-  const talk = talkOf(talks, by);
-  if (talk?.id !== id || !talk.people.includes(from) || by === from) return talks;
-  if (separatedFrom(talk, by).includes(from)) return talks;
-  const next: Talk = { ...talk, separated: [...talk.separated, [by, from]] };
-  return { ...talks, talks: talks.talks.map((other) => other === talk ? next : other) };
+  return talkOf(talks, by)?.id === id ? withSeparation(talks, by, from) : talks;
 }
 
 function withoutRequestsWithinTalks(talks: Talks): Talks {
