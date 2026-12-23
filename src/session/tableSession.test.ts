@@ -195,6 +195,7 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
     },
     {
       type: "view",
+      lastAction: 0,
       view: {
         gameNumber: 1,
         ownSeat: seat.id,

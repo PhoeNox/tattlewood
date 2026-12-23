@@ -20,9 +20,10 @@ test.each([
     type: "hello", playerName: "Anna", presence: { ...presence, id: "x".repeat(101) },
   }),
   JSON.stringify({ type: "hello", playerName: "Anna", presence: { id: "page" } }),
-  JSON.stringify({ type: "act" }),
-  JSON.stringify({ type: "act", action: { type: "deleteSeat", seat: "s1" } }),
-  JSON.stringify({ type: "act", action: { type: "raiseHand", raised: "yes" } }),
+  JSON.stringify({ type: "act", number: 1 }),
+  JSON.stringify({ type: "act", number: 1, action: { type: "deleteSeat", seat: "s1" } }),
+  JSON.stringify({ type: "act", number: 1, action: { type: "raiseHand", raised: "yes" } }),
+  JSON.stringify({ type: "act", number: "1", action: { type: "raiseHand", raised: true } }),
   JSON.stringify({ type: "signal", signal: "offer" }),
   JSON.stringify({ type: "signal", to: "page", signal: 7 }),
 ])("the message %j of a Player is not accepted", (text) => {
@@ -38,7 +39,7 @@ test("the name in a hello is taken without the spaces around it", () => {
 
 test("an action passes with nothing but its own fields", () => {
   const action = { type: "raiseHand", raised: true };
-  const text = JSON.stringify({ type: "act", action: { ...action, seat: "s2" } });
+  const text = JSON.stringify({ type: "act", number: 1, action: { ...action, seat: "s2" } });
 
-  expect(readPlayerMessage(text)).toEqual({ type: "act", action });
+  expect(readPlayerMessage(text)).toEqual({ type: "act", number: 1, action });
 });

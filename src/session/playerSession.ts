@@ -15,6 +15,7 @@ import type { Clock } from "./clock";
 import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
 import type { KeptNotes, PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
+import { openSeenTable } from "./seenTable";
 
 /**
  * After a ConnectionFailure the attempts to connect go on; after "seatDeleted" and "roomClosed"
@@ -25,10 +26,13 @@ export type PlayerState =
 
 export interface PlayerSession {
   readonly state: Readable<PlayerState>;
+  /** Shows the own hand as clicked, before the Moderator has answered. */
   readonly view: Readable<PlayerView | undefined>;
+  /** For a while after the Moderator did not accept a hand, which has gone back. */
+  readonly clickCameTooLate: Readable<boolean>;
   readonly notes: Readable<PrivateNotes>;
   readonly mesh: MediaMesh;
-  /** Lost while no link is open, because a hand raised later could no longer be right. */
+  /** Lost while the Moderator is away, because a hand raised later could no longer be right. */
   readonly act: (action: PlayerAction) => void;
   readonly note: (change: NoteChange) => void;
   readonly close: () => void;
@@ -44,7 +48,7 @@ export function openPlayerSession(
   media: MediaAdapters,
 ): PlayerSession {
   const state = writable<PlayerState>("connecting");
-  const view = writable<PlayerView | undefined>(undefined);
+  const table = openSeenTable(clock);
   /** Shown with the next view, so that the page never has a Role without its text. */
   let roleSet: PlayerView["roleSet"];
   let kept: KeptNotes = storage.notes() ?? { notes: noNotes };
@@ -103,6 +107,7 @@ export function openPlayerSession(
     link.onMessage(receive);
     say({ type: "hello", playerName, seatProof, presence });
     await link.closed;
+    table.moderatorLeft();
   }
 
   function receive(text: string) {
@@ -114,7 +119,8 @@ export function openPlayerSession(
       if (message.view.gameNumber !== kept.gameNumber) {
         keepNotes({ gameNumber: message.view.gameNumber, notes: noNotes });
       }
-      view.set({ ...message.view, ...(roleSet && { roleSet }) });
+      const view = { ...message.view, ...(roleSet && { roleSet }) };
+      table.show(view, message.lastAction);
       const facts = gameFacts(message.view);
       mesh.followGame(facts);
       state.set("seated");
@@ -164,7 +170,10 @@ export function openPlayerSession(
   }
 
   function act(action: PlayerAction) {
-    say({ type: "act", action });
+    const number = table.act(action);
+    if (number !== undefined) {
+      say({ type: "act", number, action });
+    }
   }
 
   function say(message: PlayerMessage) {
@@ -174,7 +183,16 @@ export function openPlayerSession(
 
   void stayConnected();
 
-  return { state, view, notes, mesh, act, note, close };
+  return {
+    state,
+    view: table.view,
+    clickCameTooLate: table.clickCameTooLate,
+    notes,
+    mesh,
+    act,
+    note,
+    close,
+  };
 }
 
 /** Some attempts fail at once, such as in a browser without WebRTC. */

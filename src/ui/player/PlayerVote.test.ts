@@ -106,16 +106,51 @@ test("a dead Player raises a hand only with a last vote left, which everyone see
   expect(screen.getByText("You do not vote.")).toBeVisible();
 });
 
-test("a double click raises the hand only once", async () => {
+test("two quick clicks raise the hand and lower it again", async () => {
   const user = userEvent.setup();
+  let game = votingGame();
   const acted: PlayerAction[] = [];
-  const onact = (action: PlayerAction) => acted.push(action);
-  const props = { ...besidesView, onact };
-  render(PlayerScreen, { view: viewFor(votingGame(), "s1"), ...props });
+  const onact = (action: PlayerAction) => {
+    acted.push(action);
+    game = applyPlayerAction(game, "s1", action);
+    void rerender({ view: viewFor(game, "s1") });
+  };
+  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s1"), ...besidesView, onact });
 
   await user.dblClick(screen.getByRole("button", { name: "Raise hand" }));
 
-  expect(acted).toEqual([{ type: "raiseHand", raised: true }]);
+  expect(acted).toEqual([
+    { type: "raiseHand", raised: true },
+    { type: "raiseHand", raised: false },
+  ]);
+  expect(screen.getByRole("button", { name: "Raise hand" })).toBeVisible();
+});
+
+test("a double click elsewhere on the screen of a Player counts only once", async () => {
+  const user = userEvent.setup();
+  let clicks = 0;
+  render(PlayerScreen, { view: viewFor(votingGame(), "s1"), ...besidesView });
+  const circle = within(screen.getByRole("list", { name: "Seats" }));
+  const [seat] = circle.getAllByRole("button");
+  seat.addEventListener("click", () => (clicks += 1));
+
+  await user.dblClick(seat);
+
+  expect(clicks).toBe(1);
+});
+
+test.each([
+  ["de", "Dein Klick kam zu spät."],
+  ["en", "Your click came too late."],
+] as const)("a Player whose click came too late reads so in the language %s", async (language, text) => {
+  currentLanguage.choose(language);
+  const view = viewFor(votingGame(), "s1");
+  const { rerender } = render(PlayerScreen, { view, ...besidesView });
+  expect(screen.queryByText(text)).toBeNull();
+
+  await rerender({ clickCameTooLate: true });
+
+  expect(screen.getByText(text)).toBeVisible();
 });
 
 test("in a vote in turn a Player sees where the pointer is and that their vote stands", () => {

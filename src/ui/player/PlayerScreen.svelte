@@ -31,13 +31,16 @@
   interface Props {
     view: PlayerView;
     moderatorAway: boolean;
+    clickCameTooLate: boolean;
     notes: PrivateNotes;
     mesh: MediaMesh;
     onnote: (change: NoteChange) => void;
     onact: (action: PlayerAction) => void;
   }
 
-  const { view, moderatorAway, notes, mesh, onnote, onact }: Props = $props();
+  const {
+    view, moderatorAway, clickCameTooLate, notes, mesh, onnote, onact,
+  }: Props = $props();
 
   let selectedSeatId = $state<SeatId>();
 
@@ -85,6 +88,9 @@
               {#if view.ownHand}
                 <HandButton hand={view.ownHand} {onact} />
               {/if}
+              <p role="status">
+                {#if clickCameTooLate}{texts.clickCameTooLate[currentLanguage.value]}{/if}
+              </p>
             </NominationCentre>
           {:else if view.phase}
             <h2>{phaseName(view.phase, currentLanguage.value)}</h2>

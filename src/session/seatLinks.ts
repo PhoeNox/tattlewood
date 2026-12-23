@@ -10,7 +10,9 @@ import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { Clock } from "./clock";
 import type { GameStorage, SeatProof } from "./gameStorage";
-import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messages";
+import {
+  readPlayerMessage, writeMessage, type ActionNumber, type ModeratorMessage,
+} from "./messages";
 import { openPresenceSignals, type SeatedPage } from "./presenceSignals";
 import { writable, type Readable } from "./readable";
 import { openSeatPresences } from "./seatPresences";
@@ -27,6 +29,10 @@ export interface Arrival {
 export interface SeatedGame {
   /** Undefined for a Seat that is gone. */
   readonly viewOf: (seat: SeatId) => PlayerView | undefined;
+  /**
+   * Has to show the game again also when the action changed nothing, because the Player waits for
+   * the answer.
+   */
   readonly act: (seat: SeatId, action: PlayerAction) => void;
 }
 
@@ -80,6 +86,7 @@ export function openSeatLinks(
   const places = new Map<PeerLink, Place>();
   /** The last message about the Role Set on each link. */
   const toldRoleSets = new WeakMap<PeerLink, string>();
+  const lastActions = new WeakMap<PeerLink, ActionNumber>();
   const noRoleSet = writeMessage({ type: "roleSet" });
   const presences = openSeatPresences(moderator, storage, clock, currentTurnRelay);
   const signals = openPresenceSignals(moderator, presences, clock, seatedPages);
@@ -108,6 +115,7 @@ export function openSeatLinks(
     const place = places.get(link);
     const message = readPlayerMessage(text);
     if (message?.type === "act" && place?.kind === "seated") {
+      lastActions.set(link, message.number);
       game.act(place.seat, message.action);
       return;
     }
@@ -189,7 +197,8 @@ export function openSeatLinks(
     }
     const { roleSet, ...view } = playerView;
     tellRoleSet(link, roleSet);
-    send(link, { type: "view", view });
+    const lastAction = lastActions.get(link) ?? 0;
+    send(link, { type: "view", view, lastAction });
   }
 
   function tellRoleSet(link: PeerLink, roleSet: PlayerView["roleSet"]) {

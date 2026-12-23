@@ -7,10 +7,13 @@ import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { SeatProof } from "./gameStorage";
 
+/** Counts the actions of one page of a Player; 0 stands for none yet. */
+export type ActionNumber = number;
+
 /** With a Seat proof the Player returns to that Seat, and the name does not matter. */
 export type PlayerMessage =
   | { type: "hello"; playerName: string; seatProof?: SeatProof; presence: PresenceClaim }
-  | { type: "act"; action: PlayerAction }
+  | { type: "act"; number: ActionNumber; action: PlayerAction }
   /** For another Presence, to connect with it directly. */
   | { type: "signal"; to: PresenceId; signal: string };
 
@@ -19,7 +22,8 @@ type ChangingView = Omit<PlayerView, "roleSet">;
 
 export type ModeratorMessage =
   | { type: "seatProof"; proof: SeatProof }
-  | { type: "view"; view: ChangingView }
+  /** Contains the actions received on this link up to the given one, also those that were refused. */
+  | { type: "view"; view: ChangingView; lastAction: ActionNumber }
   /** Goes ahead of the view that needs it; it names none while no game is chosen. */
   | { type: "roleSet"; roleSet?: PlayerView["roleSet"] }
   | { type: "roster"; roster: Roster }
@@ -43,7 +47,7 @@ export function readPlayerMessage(text: string): PlayerMessage | undefined {
   }
   switch (message.type) {
     case "hello": return readHello(message);
-    case "act": return readAction(message.action);
+    case "act": return readAct(message);
     case "signal": return readSignal(message);
     default: return undefined;
   }
@@ -75,11 +79,16 @@ function readPresenceClaim(claim: unknown): PresenceClaim | undefined {
   return { id: claim.id, openedAt: claim.openedAt };
 }
 
-function readAction(action: unknown): PlayerMessage | undefined {
-  if (!isRecord(action) || action.type !== "raiseHand" || typeof action.raised !== "boolean") {
+function readAct({ number, action }: Record<string, unknown>): PlayerMessage | undefined {
+  if (
+    typeof number !== "number"
+    || !isRecord(action)
+    || action.type !== "raiseHand"
+    || typeof action.raised !== "boolean"
+  ) {
     return undefined;
   }
-  return { type: "act", action: { type: "raiseHand", raised: action.raised } };
+  return { type: "act", number, action: { type: "raiseHand", raised: action.raised } };
 }
 
 function readSignal({ to, signal }: Record<string, unknown>): PlayerMessage | undefined {

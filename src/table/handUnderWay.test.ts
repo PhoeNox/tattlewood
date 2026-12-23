@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { expect, test } from "vitest";
+import { islandPair } from "../content/testing/islandContent";
+import { emptyGame, type Game } from "./game";
+import { isHandRefused, withHandUnderWay } from "./handUnderWay";
+import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
+import { movePointer, type RaiseHand } from "./nomination";
+import { applyPlayerAction } from "./playerAction";
+import { viewFor } from "./playerView";
+
+const raising: RaiseHand = { type: "raiseHand", raised: true };
+const lowering: RaiseHand = { type: "raiseHand", raised: false };
+
+function after(game: Game, ...actions: ModeratorAction[]): Game {
+  return actions.reduce((next, action) => applyModeratorAction(next, action, Math.random), game);
+}
+
+/** Ben is nominated, so that a Pointer reaches Anna first. */
+function nominatedGame(): Game {
+  const seats = [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }];
+  return after(
+    { ...emptyGame, seats },
+    { type: "chooseGame", ...islandPair() },
+    { type: "showRoles" },
+    { type: "nextPhase" },
+    { type: "nominate", nominator: "s1", nominee: "s2" },
+  );
+}
+
+test("a click under way shows what the Moderator's answer will show, except the count", () => {
+  const lowered = nominatedGame();
+  const raised = applyPlayerAction(lowered, "s1", raising);
+
+  const loweredView = viewFor(lowered, "s1");
+  const raisedView = viewFor(raised, "s1");
+
+  expect(withHandUnderWay(loweredView, raising)).toEqual(raisedView);
+  expect(withHandUnderWay(raisedView, lowering)).toEqual(loweredView);
+});
+
+test("a click under way when the Pointer locks the Seat still shows, locked", () => {
+  const voting = after(nominatedGame(), { type: "startVote", pace: 1000 });
+  const locked = movePointer(voting);
+  const view = viewFor(locked, "s1");
+
+  const shown = withHandUnderWay(view, raising);
+
+  expect(shown).toMatchObject({ ownHand: "standsRaised", nomination: { hands: ["s1"], votes: 0 } });
+  expect(withHandUnderWay(shown, lowering)).toEqual(view);
+});
+
+test("whoever lost the vote after raising the hand can lower it, but not raise it again", () => {
+  const nominated = nominatedGame();
+  const raised = applyPlayerAction(nominated, "s1", raising);
+  const spent = after(
+    raised,
+    { type: "changeLife", seat: "s1", life: "dead" },
+    { type: "changeLastVote", seat: "s1", spent: true },
+  );
+  const view = viewFor(spent, "s1");
+  expect(view.ownHand).toBe("canLower");
+
+  const lowered = withHandUnderWay(view, lowering);
+
+  expect(lowered).toMatchObject({ ownHand: "cannotVote", nomination: { hands: [] } });
+  expect(withHandUnderWay(lowered, raising)).toEqual(lowered);
+});
+
+test("a click changes nothing in a closed vote, where it is refused, and nothing without a Nomination", () => {
+  const closed = after(
+    nominatedGame(), { type: "startVote", pace: 1000 }, { type: "closeVote" },
+  );
+  const cancelled = after(nominatedGame(), { type: "cancelNomination" });
+  const closedView = viewFor(closed, "s1");
+  const cancelledView = viewFor(cancelled, "s1");
+
+  expect(withHandUnderWay(closedView, raising)).toEqual(closedView);
+  expect(isHandRefused(closedView, raising)).toBe(true);
+  expect(isHandRefused(closedView, lowering)).toBe(false);
+  expect(withHandUnderWay(cancelledView, raising)).toEqual(cancelledView);
+  expect(isHandRefused(cancelledView, raising)).toBe(false);
+});
