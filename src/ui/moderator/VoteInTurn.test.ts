@@ -5,12 +5,9 @@ import { act, fireEvent, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
-import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
-import { emptyGame, type Game } from "../../table/game";
-import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { renderModerator } from "./moderatorScreen.fixtures";
+import { nominated, renderModerator } from "./moderatorScreen.fixtures";
 import { rememberedVotePace, rememberVotePace } from "./votePaceSetting";
 
 beforeEach(() => {
@@ -21,23 +18,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-function nominated(): Game {
-  const seats = ["Anna", "Ben", "Clara"].map((playerName, index) => ({
-    id: `s${index + 1}`,
-    playerName,
-  }));
-  const actions: ModeratorAction[] = [
-    { type: "chooseGame", ...islandPair() },
-    { type: "showRoles" },
-    { type: "nextPhase" },
-    { type: "nominate", nominator: "s1", nominee: "s2" },
-  ];
-  return actions.reduce(
-    (game, action) => applyModeratorAction(game, action, Math.random),
-    { ...emptyGame, seats } as Game,
-  );
-}
 
 function nominations() {
   return within(screen.getByRole("region", { name: "Nominations" }));

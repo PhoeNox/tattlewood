@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { render } from "@testing-library/svelte";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import {
   beginFirstDay, clockOffBy, everythingDelivered, fakeClock, moderatorOf, playerOf, seatEveryone,
 } from "../../session/sessions.fixtures";
+import { stubAnimate } from "../animate.fixtures";
 import JoinedScreen from "./JoinedScreen.svelte";
 
 /**
@@ -20,9 +21,7 @@ vi.hoisted(() => {
 test.each([7_000, 0])(
   "with a clock %i ms ahead of the Moderator's, a Player's Pointer sets out after the countdown",
   async (ahead) => {
-    const animation = { startTime: null, cancel: () => {} } as unknown as Animation;
-    Element.prototype.animate = () => animation;
-    onTestFinished(() => void Reflect.deleteProperty(Element.prototype, "animate"));
+    const { animation } = stubAnimate();
     const room = inMemoryRoom();
     const clock = fakeClock();
     const annasClock = clockOffBy(clock, () => ahead);

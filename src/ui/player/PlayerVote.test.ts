@@ -3,12 +3,13 @@
 
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { islandPair, votingAllAtOnce } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
 import { seenFrom } from "../../table/viewAt.fixtures";
+import { stubAnimate } from "../animate.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { seatPlace } from "../table/circleLayout";
 import { nominationTexts } from "../table/nominationTexts";
@@ -206,9 +207,7 @@ test("in a vote in turn a Player sees where the pointer is and that their vote s
 });
 
 test("with reduced motion the Pointer jumps to the Seat it has reached, without an animation", async () => {
-  const animate = vi.fn<Element["animate"]>();
-  Element.prototype.animate = animate;
-  onTestFinished(() => void Reflect.deleteProperty(Element.prototype, "animate"));
+  const { animate } = stubAnimate();
   const game = votingInTurn();
   const { container, rerender } = render(PlayerScreen, {
     view: seenFrom(game, "s1", 3999), ...besidesView,
