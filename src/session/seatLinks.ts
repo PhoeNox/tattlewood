@@ -16,7 +16,6 @@ import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messag
 import { openPresenceSignals, type SeatedPage } from "./presenceSignals";
 import { writable, type Readable } from "./readable";
 import { openSeatActions } from "./seatActions";
-import { openSeatPresences } from "./seatPresences";
 
 export type ArrivalId = number;
 
@@ -90,8 +89,7 @@ export function openSeatLinks(
   const toldRoleSets = new WeakMap<PeerLink, string>();
   const noRoleSet = writeMessage({ type: "roleSet" });
   const mayAskTime = allowance<PeerLink>(clock, QUESTION_LIMIT);
-  const presences = openSeatPresences(moderator, storage, clock, currentTurnRelay);
-  const signals = openPresenceSignals(moderator, presences, clock, seatedPages);
+  const presences = openPresenceSignals(moderator, storage, clock, currentTurnRelay);
   const actions = openSeatActions(clock, game.act, answer);
   let waiting: readonly Arrival[] = [];
   let lastId = 0;
@@ -128,7 +126,7 @@ export function openSeatLinks(
       return;
     }
     if (message?.type === "signal" && place?.kind === "seated") {
-      signals.passOn(place, message.to, message.signal);
+      presences.passOn(place, message.to, message.signal);
       return;
     }
     if (place?.kind !== "arriving" || message?.type !== "hello" || place.claim !== undefined) {
@@ -164,10 +162,8 @@ export function openSeatLinks(
   }
 
   function followPlaces() {
-    const claims = seatedPages().flatMap(({ seat, claim }) =>
-      claim === undefined ? [] : [{ ...claim, seat }]);
-    presences.follow(claims);
-    signals.followPages();
+    const pages = seatedPages();
+    presences.follow(pages);
     showConnectedSeats();
   }
 
@@ -289,7 +285,7 @@ export function openSeatLinks(
   return {
     arrivals,
     connectedSeats,
-    meshTransport: signals.meshTransport,
+    meshTransport: presences.meshTransport,
     turnRelayChanged: presences.turnRelayChanged,
     admit,
     showGame,

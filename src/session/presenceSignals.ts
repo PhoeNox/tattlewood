@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { TurnRelay } from "../connection/turnRelay";
 import type { MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import type { SeatId } from "../table/game";
 import { allowance, type Limit } from "./allowance";
 import type { Clock } from "./clock";
+import type { GameStorage } from "./gameStorage";
 import type { ModeratorMessage } from "./messages";
-import type { SeatPresences } from "./seatPresences";
+import { openSeatPresences } from "./seatPresences";
 
 /** A page with a game connection and a Seat; the same object for as long as it has both. */
 export interface SeatedPage {
@@ -18,19 +20,23 @@ export interface SeatedPage {
 }
 
 /**
- * Tells the pages of the Seats who takes part, and passes on the signals with which the Presences
- * connect directly.
+ * Knows from the pages of the Seats who takes part, tells them, and passes on the signals with
+ * which the Presences connect directly.
  */
 export interface PresenceSignals {
   /** For the Moderator's own page. */
   readonly meshTransport: MeshTransport;
+  /**
+   * Takes all pages that are seated now. One that is new gets the Roster first and then the signals
+   * held back for it.
+   */
+  readonly follow: (pages: readonly SeatedPage[]) => void;
   /** Names the sender, so that no Player can pose as someone else. */
   readonly passOn: (page: SeatedPage, to: PresenceId, signal: string) => void;
-  /**
-   * To be called whenever the seated pages have changed and the Presences have followed them. A
-   * page that is new gets the Roster first and then the signals held back for it.
-   */
-  readonly followPages: () => void;
+  /** For Seats that were deleted or given away; their pages get nothing more. */
+  readonly end: (isGone: (seat: SeatId) => boolean) => void;
+  readonly turnRelayChanged: () => void;
+  readonly close: () => void;
 }
 
 /**
@@ -49,10 +55,12 @@ interface DirectSignal {
 
 export function openPresenceSignals(
   moderator: PresenceId,
-  presences: Pick<SeatPresences, "roster" | "includes" | "includesAt">,
+  storage: Pick<GameStorage, "presences" | "keepPresences">,
   clock: Clock,
-  seatedPages: () => readonly SeatedPage[],
+  currentTurnRelay: () => TurnRelay | undefined,
 ): PresenceSignals {
+  const presences = openSeatPresences(moderator, storage, clock, currentTurnRelay);
+  let pages: readonly SeatedPage[] = [];
   const toldRosters = new WeakMap<SeatedPage, Roster>();
   let roster: Roster;
   const mayPassOn = allowance(clock, SIGNAL_LIMIT);
@@ -62,7 +70,7 @@ export function openPresenceSignals(
 
   /** Also for a page that has just got its Seat while the Roster stayed as it was. */
   function tellRoster() {
-    for (const page of seatedPages()) {
+    for (const page of pages) {
       if (toldRosters.get(page) !== roster) {
         toldRosters.set(page, roster);
         page.send({ type: "roster", roster });
@@ -84,7 +92,7 @@ export function openPresenceSignals(
 
   function sendSignal(directSignal: DirectSignal) {
     const { to, from, signal } = directSignal;
-    const page = seatedPages().findLast((other) => presenceAt(other) === to);
+    const page = pages.findLast((other) => presenceAt(other) === to);
     if (page !== undefined) {
       page.send({ type: "signal", from, signal });
     } else if (presences.includes(to)) {
@@ -108,6 +116,25 @@ export function openPresenceSignals(
     return presences.includesAt(claim.id, seat) ? claim.id : undefined;
   }
 
+  function follow(next: readonly SeatedPage[]) {
+    pages = next;
+    const claims = pages.flatMap(({ seat, claim }) =>
+      claim === undefined ? [] : [{ ...claim, seat }]);
+    presences.follow(claims);
+    tellRoster();
+    sendHeldSignals();
+  }
+
+  function end(isGone: (seat: SeatId) => boolean) {
+    pages = pages.filter(({ seat }) => !isGone(seat));
+    presences.end(isGone);
+  }
+
+  function close() {
+    pages = [];
+    presences.close();
+  }
+
   presences.roster.subscribe((next) => {
     roster = next;
     tellRoster();
@@ -121,10 +148,10 @@ export function openPresenceSignals(
         takeSignal = listener;
       },
     },
+    follow,
     passOn,
-    followPages: () => {
-      tellRoster();
-      sendHeldSignals();
-    },
+    end,
+    turnRelayChanged: presences.turnRelayChanged,
+    close,
   };
 }

@@ -6,7 +6,6 @@ import type { PresenceId } from "../media/presence";
 import type { SeatId } from "../table/game";
 import type { ModeratorMessage } from "./messages";
 import { openPresenceSignals, SIGNAL_LIMIT, type SeatedPage } from "./presenceSignals";
-import { openSeatPresences } from "./seatPresences";
 import { emptyGameStorage, fakeClock } from "./sessions.fixtures";
 
 const seatOfAnna = { id: "anna", seat: "first" };
@@ -17,18 +16,14 @@ const seatOfClara = { id: "clara", seat: "third" };
 function openTable() {
   const clock = fakeClock();
   const storage = emptyGameStorage();
-  const presences = openSeatPresences("moderator", storage, clock, () => undefined);
   let pages: readonly SeatedPage[] = [];
-  const signals = openPresenceSignals("moderator", presences, clock, () => pages);
+  const signals = openPresenceSignals("moderator", storage, clock, () => undefined);
   const heardByModerator: { from: PresenceId; signal: string }[] = [];
   signals.meshTransport.onSignal((from, signal) => heardByModerator.push({ from, signal }));
 
   function setPages(next: readonly SeatedPage[]) {
     pages = next;
-    const claims = pages.flatMap(({ seat, claim }) =>
-      claim === undefined ? [] : [{ ...claim, seat }]);
-    presences.follow(claims);
-    signals.followPages();
+    signals.follow(pages);
   }
 
   function connect({ id, seat }: { id: PresenceId; seat: SeatId }) {
