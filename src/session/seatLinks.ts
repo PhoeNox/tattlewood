@@ -8,7 +8,8 @@ import type { PresenceClaim, PresenceId } from "../media/presence";
 import type { SeatId } from "../table/game";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
-import { allowance } from "./allowance";
+import type { TalkAction } from "../talk/talkAction";
+import { allowance, type Limit } from "./allowance";
 import type { Clock } from "./clock";
 import { QUESTION_LIMIT } from "./commonTime";
 import type { GameStorage, SeatProof } from "./gameStorage";
@@ -66,6 +67,9 @@ export interface SeatLinks {
 /** How long a Player gets to take the news of a closed Room before the link is cut. */
 export const FAREWELL_LIMIT_MS = 5_000;
 
+/** How many Talk Requests a Seat may send, so that a changed page cannot flood the others. */
+export const TALK_REQUEST_LIMIT: Limit = { uses: 10, milliseconds: 10_000 };
+
 /** What a link is to the Moderator; a dismissed one gets nothing more. */
 type Place =
   /** The claim is there once the Player has introduced themselves. */
@@ -91,6 +95,7 @@ export function openSeatLinks(
   const toldRoleSets = new WeakMap<PeerLink, string>();
   const noRoleSet = writeMessage({ type: "roleSet" });
   const mayAskTime = allowance<PeerLink>(clock, QUESTION_LIMIT);
+  const maySendTalkRequest = allowance<SeatId>(clock, TALK_REQUEST_LIMIT);
   const presences = openRoomPresences(moderator, storage, clock, currentTurnRelay);
   const actions = openSeatActions(clock, game.act, answer);
   let waiting: readonly Arrival[] = [];
@@ -132,7 +137,7 @@ export function openSeatLinks(
       return;
     }
     if (message?.type === "talk" && place?.kind === "seated") {
-      if (presences.takesPart(place)) talks.act(place.seat, message.action);
+      if (presences.takesPart(place)) takeTalkAction(place.seat, message.action);
       return;
     }
     if (place?.kind !== "arriving" || message?.type !== "hello" || place.claim !== undefined) {
@@ -145,6 +150,11 @@ export function openSeatLinks(
     } else {
       returnToSeat(link, message.seatProof, message.presence);
     }
+  }
+
+  function takeTalkAction(seat: SeatId, action: TalkAction) {
+    if (action.type === "ask" && !maySendTalkRequest(seat)) return;
+    talks.act(seat, action);
   }
 
   function returnToSeat(link: PeerLink, proof: SeatProof, claim: PresenceClaim) {

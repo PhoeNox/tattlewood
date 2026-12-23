@@ -3,8 +3,9 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import { silence, type InMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import { inMemoryMedia, silence, type InMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import { islandPair } from "../content/testing/islandContent";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import type { TalkAction } from "../talk/talkAction";
 import { act, admitEveryone, cuttable, showRoles, tableOf, turnOn } from "./mediaTable.fixtures";
@@ -12,7 +13,10 @@ import { readModeratorMessage, type ModeratorMessage } from "./messages";
 import type { ModeratorSession, TableAction } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
-import { emptyPlayerStorage, everythingDelivered, playerOf } from "./sessions.fixtures";
+import {
+  clockWithLateTimers, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock,
+  moderatorOf, playerOf,
+} from "./sessions.fixtures";
 
 function seatOf(player: PlayerSession) {
   const view = get(player.view);
@@ -371,7 +375,7 @@ test("whoever loses the game connection is back at the table at once, and stays 
   cut();
   await everythingDelivered();
 
-  expect(get(anna.talks)).toEqual({ mayAsk: false, askedBy: [], asked: [] });
+  expect(get(anna.talks)).toEqual({ mayAsk: false, askedBy: [], asked: [], declinedBy: [] });
   expect(media.arriving("Moderator", "Anna")?.sound).toBe(media.microphones[0].sound);
   expect(peopleTalking(moderator)).toEqual([[seatOf(ben)]]);
 
@@ -390,7 +394,7 @@ test("a later tab of the same Seat takes over at the table, and the earlier one 
   const later = join("Anna", storage);
   await everythingDelivered();
 
-  expect(get(anna.talks)).toEqual({ mayAsk: false, askedBy: [], asked: [] });
+  expect(get(anna.talks)).toEqual({ mayAsk: false, askedBy: [], asked: [], declinedBy: [] });
   expect(get(later.talks).ownTalk).toBeUndefined();
   expect(peopleTalking(later)).toEqual([[seatOf(ben)]]);
 
@@ -423,7 +427,7 @@ test("by night nobody is told of talks when a Player comes or goes", async () =>
   const { moderator, anna, clara, typesSince } = await tableWithRecordedClara();
   await act(moderator, running[0]);
   await act(moderator, running[1]);
-  expect(get(clara.talks)).toEqual({ mayAsk: false, askedBy: [], asked: [] });
+  expect(get(clara.talks)).toEqual({ mayAsk: false, askedBy: [], asked: [], declinedBy: [] });
 
   const types = await typesSince(async () => {
     anna.close();
@@ -431,4 +435,119 @@ test("by night nobody is told of talks when a Player comes or goes", async () =>
   });
 
   expect(types).toEqual([]);
+});
+
+test("an unanswered Talk Request disappears for both after 30 seconds", async () => {
+  const { players: [anna, ben], pass } = await tableOf("Anna", "Ben");
+  await ask(anna, ben);
+  await pass(29_999);
+  expect(get(ben.talks).askedBy).toEqual([seatOf(anna)]);
+
+  await pass(1);
+
+  for (const player of [anna, ben]) {
+    expect(get(player.talks)).toMatchObject({ askedBy: [], asked: [] });
+  }
+});
+
+test("a second Talk Request to the same person only starts the 30 seconds of the first anew", async () => {
+  const { players: [anna, ben], pass } = await tableOf("Anna", "Ben");
+  await ask(anna, ben);
+  await pass(20_000);
+  await ask(anna, ben);
+  await pass(29_999);
+  expect(get(ben.talks).askedBy).toEqual([seatOf(anna)]);
+  expect(get(anna.talks).asked).toEqual([seatOf(ben)]);
+
+  await pass(1);
+
+  expect(get(ben.talks).askedBy).toEqual([]);
+});
+
+test("a withdrawn Talk Request is gone at once, and accepting it afterwards changes nothing", async () => {
+  const { players: [anna, ben] } = await tableOf("Anna", "Ben");
+  await ask(anna, ben);
+
+  await talk(anna, { type: "withdraw", to: seatOf(ben) });
+
+  expect(get(anna.talks).asked).toEqual([]);
+  expect(get(ben.talks).askedBy).toEqual([]);
+
+  await answer(ben, anna, true);
+
+  expect(get(anna.talks).ownTalk).toBeUndefined();
+  expect(get(ben.talks).ownTalk).toBeUndefined();
+});
+
+test("whoever is declined learns it for 5 seconds, and nobody else does", async () => {
+  const { players: [anna, ben, clara], pass } = await tableOf("Anna", "Ben", "Clara");
+  await ask(anna, ben);
+
+  await answer(ben, anna, false);
+
+  expect(get(anna.talks).declinedBy).toEqual([seatOf(ben)]);
+  expect(get(ben.talks).declinedBy).toEqual([]);
+  expect(get(clara.talks).declinedBy).toEqual([]);
+  await pass(4_999);
+  expect(get(anna.talks).declinedBy).toEqual([seatOf(ben)]);
+
+  await pass(1);
+
+  expect(get(anna.talks).declinedBy).toEqual([]);
+});
+
+test("asking again drops the note that the first Talk Request was declined", async () => {
+  const { players: [anna, ben] } = await tableOf("Anna", "Ben");
+  await ask(anna, ben);
+  await answer(ben, anna, false);
+
+  await ask(anna, ben);
+
+  expect(get(anna.talks)).toMatchObject({ asked: [seatOf(ben)], declinedBy: [] });
+});
+
+test("a Player whose page is gone leaves no note about a Talk Request behind", async () => {
+  const { players: [anna, ben] } = await tableOf("Anna", "Ben");
+  await ask(anna, ben);
+  await answer(ben, anna, false);
+
+  ben.close();
+  await everythingDelivered();
+
+  expect(get(anna.talks).declinedBy).toEqual([]);
+});
+
+test("an answer after the 30 seconds changes nothing, also while a timer is late", async () => {
+  const room = inMemoryRoom();
+  const media = inMemoryMedia();
+  const clock = fakeClock();
+  const lateClock = clockWithLateTimers(clock, 60_000);
+  const moderator = moderatorOf(room.host(), emptyGameStorage(), lateClock, media);
+  const [anna, ben] = ["Anna", "Ben"].map((name) =>
+    playerOf(room.join(), name, emptyPlayerStorage(), clock, media));
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  await ask(anna, ben);
+  clock.advance(30_000);
+
+  await answer(ben, anna, true);
+
+  expect(get(anna.talks).ownTalk).toBeUndefined();
+  expect(get(ben.talks)).toMatchObject({ askedBy: [] });
+});
+
+test("more than 10 Talk Requests of a Player in 10 seconds are ignored, leaving never", async () => {
+  const { players: [anna, ben, clara], pass } = await tableOf("Anna", "Ben", "Clara");
+  for (let count = 0; count < 10; count += 1) await ask(anna, ben);
+  await answer(ben, anna, true);
+  await talk(anna, { type: "leave" });
+  expect(get(anna.talks).ownTalk).toBeUndefined();
+
+  await pass(9_999);
+  await ask(anna, clara);
+  expect(get(clara.talks).askedBy).toEqual([]);
+
+  await pass(1);
+  await ask(anna, clara);
+  expect(get(clara.talks).askedBy).toEqual([seatOf(anna)]);
 });

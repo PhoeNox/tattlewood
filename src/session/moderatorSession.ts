@@ -64,7 +64,7 @@ export function openModeratorSession(
   let cancelStep = () => {};
   const presence = crypto.randomUUID();
   const seatedGame = { viewOf, act: actAsPlayer };
-  const talks = openRoomTalks();
+  const talks = openRoomTalks(clock);
   const links = openSeatLinks(
     room, storage, clock, seatedGame, talks, presence, currentTurnRelay,
   );
@@ -171,12 +171,14 @@ export function openModeratorSession(
     leave: () => {
       cancelStep();
       mesh.close();
+      talks.close();
       storage.forgetRoom();
       links.sayFarewell();
     },
     close: () => {
       cancelStep();
       mesh.close();
+      talks.close();
       links.close();
     },
   };

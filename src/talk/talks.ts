@@ -18,38 +18,78 @@ export interface Talk {
 export interface TalkRequest {
   readonly from: PersonId;
   readonly to: PersonId;
+  /** By the steady clock of the Moderator. */
+  readonly sentAt: number;
+}
+
+/** Of a Talk Request: that the asked person declined it. */
+export interface Refusal {
+  readonly from: PersonId;
+  readonly to: PersonId;
+  /** By the steady clock of the Moderator. */
+  readonly at: number;
 }
 
 /** Everything about Private Talks in a Room. It is no part of the Game and never stored. */
 export interface Talks {
   readonly talks: readonly Talk[];
   readonly requests: readonly TalkRequest[];
+  readonly refusals: readonly Refusal[];
 }
 
-export const noTalks: Talks = { talks: [], requests: [] };
+export const noTalks: Talks = { talks: [], requests: [], refusals: [] };
 
 /** Whether the Cameras at the table are shown decides who may do and know what. */
 export type TableCameras = "shown" | "hidden";
+
+export const TALK_REQUEST_MS = 30_000;
+/** How long whoever asked is shown that they were declined. */
+export const REFUSAL_MS = 5_000;
+
+/** Drops the Talk Requests and the refusals whose time is over. */
+export function withoutLapsed({ talks, requests, refusals }: Talks, now: number): Talks {
+  return {
+    talks,
+    requests: requests.filter((request) => lapseOfRequest(request) > now),
+    refusals: refusals.filter((refusal) => lapseOfRefusal(refusal) > now),
+  };
+}
+
+/** When the next one lapses, or undefined if nothing is left to lapse. */
+export function nextLapse({ requests, refusals }: Talks): number | undefined {
+  const lapses = [...requests.map(lapseOfRequest), ...refusals.map(lapseOfRefusal)];
+  return lapses.length === 0 ? undefined : Math.min(...lapses);
+}
+
+function lapseOfRequest({ sentAt }: TalkRequest): number {
+  return sentAt + TALK_REQUEST_MS;
+}
+
+function lapseOfRefusal({ at }: Refusal): number {
+  return at + REFUSAL_MS;
+}
 
 export function talkOf({ talks }: Talks, person: PersonId): Talk | undefined {
   return talks.find(({ people }) => people.includes(person));
 }
 
 /** The others in the talk of this person stay in it. */
-export function withoutMember({ talks, requests }: Talks, person: PersonId): Talks {
-  const remaining = talks
+export function withoutMember(talks: Talks, person: PersonId): Talks {
+  const remaining = talks.talks
     .map((talk) => ({ ...talk, people: talk.people.filter((other) => other !== person) }))
     .filter(({ people }) => people.length > 0);
-  return { talks: remaining, requests };
+  return { ...talks, talks: remaining };
 }
 
-export function withoutRequestsOf({ talks, requests }: Talks, person: PersonId): Talks {
-  const remaining = requests.filter(({ from, to }) => from !== person && to !== person);
-  return { talks, requests: remaining };
+export function withoutRequestsOf(talks: Talks, person: PersonId): Talks {
+  const requests = talks.requests.filter(({ from, to }) => from !== person && to !== person);
+  return { ...talks, requests };
 }
 
 /** For a person whose page is gone. */
 export function withoutPerson(talks: Talks, person: PersonId): Talks {
   const others = withoutMember(talks, person);
-  return withoutRequestsOf(others, person);
+  const unasked = withoutRequestsOf(others, person);
+  const refusals = unasked.refusals.filter(({ from, to }) => from !== person && to !== person);
+  return { ...unasked, refusals };
 }

@@ -17,10 +17,14 @@ export interface TalksView {
   readonly mayAsk: boolean;
   readonly askedBy: readonly PersonId[];
   readonly asked: readonly PersonId[];
+  /** Who has just declined a Talk Request of this person. */
+  readonly declinedBy: readonly PersonId[];
 }
 
 /** What a page knows before it is told anything. */
-export const nothingOfTalks: TalksView = { mayAsk: false, askedBy: [], asked: [] };
+export const nothingOfTalks: TalksView = {
+  mayAsk: false, askedBy: [], asked: [], declinedBy: [],
+};
 
 export function talksViewFor(
   talks: Talks, person: PersonId, cameras: TableCameras, connected: readonly PersonId[],
@@ -34,6 +38,7 @@ export function talksViewFor(
     mayAsk: isDay && ownTalk === undefined,
     askedBy: talks.requests.filter(({ to }) => to === person).map(({ from }) => from),
     asked: talks.requests.filter(({ from }) => from === person).map(({ to }) => to),
+    declinedBy: talks.refusals.filter(({ from }) => from === person).map(({ to }) => to),
   };
 }
 

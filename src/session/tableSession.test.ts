@@ -211,7 +211,12 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
         presences: [{ id: expect.any(String) as string }, { id: "!Anna", seat: seat.id }],
       },
     },
-    { type: "talks", view: { running: [], connected: [seat.id], mayAsk: true, askedBy: [], asked: [] } },
+    {
+      type: "talks",
+      view: {
+        running: [], connected: [seat.id], mayAsk: true, askedBy: [], asked: [], declinedBy: [],
+      },
+    },
     {
       type: "view",
       lastAction: 0,

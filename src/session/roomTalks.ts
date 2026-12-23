@@ -6,9 +6,11 @@ import { emptyGame, type Game } from "../table/game";
 import { endsTalks } from "../talk/endsTalks";
 import { applyTalkAction, type TalkAction } from "../talk/talkAction";
 import {
-  noTalks, theModerator, withoutPerson, type PersonId, type TableCameras,
+  nextLapse, noTalks, theModerator, withoutLapsed, withoutPerson,
+  type PersonId, type TableCameras, type Talks,
 } from "../talk/talks";
 import { nothingOfTalks, talksViewFor, type TalksView } from "../talk/talksView";
+import type { Clock } from "./clock";
 import { writeMessage, type ModeratorMessage } from "./messages";
 import { writable, type Readable } from "./readable";
 import type { SeatedPage } from "./roomPresences";
@@ -25,9 +27,11 @@ export interface RoomTalks {
    * out of their talk. A page that takes part again is told everything anew.
    */
   readonly followPages: (pages: readonly SeatedPage[]) => void;
+  /** Ends all talks without telling anyone, for the end of the Moderator's session. */
+  readonly close: () => void;
 }
 
-export function openRoomTalks(): RoomTalks {
+export function openRoomTalks(clock: Clock): RoomTalks {
   let talks = noTalks;
   let game = emptyGame;
   let pages: readonly SeatedPage[] = [];
@@ -35,6 +39,7 @@ export function openRoomTalks(): RoomTalks {
   const told = new WeakMap<SeatedPage, string>();
   const nothingTold = writeMessage({ type: "talks", view: nothingOfTalks });
   const own = writable(viewOf(theModerator));
+  let cancelLapse = () => {};
 
   function camerasNow(): TableCameras {
     return gameFacts(game).camerasHidden ? "hidden" : "shown";
@@ -66,27 +71,53 @@ export function openRoomTalks(): RoomTalks {
     }
   }
 
-  function act(by: PersonId, action: TalkAction) {
-    if (action.type === "ask" && !connectedNow().includes(action.to)) return;
-    const cameras = camerasNow();
-    const newId = () => crypto.randomUUID();
-    talks = applyTalkAction(talks, by, action, { cameras, newId });
+  function change(next: Talks) {
+    talks = next;
+    awaitLapse();
     tellEveryone();
   }
 
+  /** A timer that fires early lapses nothing and is set anew. */
+  function awaitLapse() {
+    cancelLapse();
+    const time = nextLapse(talks);
+    if (time === undefined) return;
+    const delay = Math.ceil(time - clock.steadyNow());
+    cancelLapse = clock.after(delay, lapse);
+  }
+
+  function lapse() {
+    const next = withoutLapsed(talks, clock.steadyNow());
+    change(next);
+  }
+
+  function act(by: PersonId, action: TalkAction) {
+    if (action.type === "ask" && !connectedNow().includes(action.to)) return;
+    const cameras = camerasNow();
+    const now = clock.steadyNow();
+    const newId = () => crypto.randomUUID();
+    const next = applyTalkAction(talks, by, action, { cameras, now, newId });
+    change(next);
+  }
+
   function followGame(next: Game) {
-    if (endsTalks(game, next)) talks = noTalks;
+    const kept = endsTalks(game, next) ? noTalks : talks;
     game = next;
-    tellEveryone();
+    change(kept);
   }
 
   function followPages(next: readonly SeatedPage[]) {
     const gone = pages.filter((page) => !next.includes(page));
     gone.forEach((page) => told.delete(page));
-    talks = gone.map(({ seat }) => seat).reduce(withoutPerson, talks);
     pages = next;
-    tellEveryone();
+    const remaining = gone.map(({ seat }) => seat).reduce(withoutPerson, talks);
+    change(remaining);
   }
 
-  return { own, act, followGame, followPages };
+  function close() {
+    cancelLapse();
+    talks = noTalks;
+  }
+
+  return { own, act, followGame, followPages, close };
 }
