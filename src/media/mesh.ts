@@ -211,6 +211,11 @@ export function openMediaMesh(
     return ownTalk.reached.has(person) ? "sameTalk" : "elsewhere";
   }
 
+  /** By night nobody is shown at the table, this person included. */
+  function hidesPictureAt(place: Place) {
+    return isHidden && place !== "sameTalk";
+  }
+
   function resizePictures() {
     const next = pictureSizeFor(seatCount, ownTalk?.size);
     if (isSamePictureSize(next, pictureSize)) return;
@@ -245,15 +250,16 @@ export function openMediaMesh(
   }
 
   function ownNow(): OwnMedia {
-    const isDark = isHidden && ownTalk === undefined;
+    const ownPlace = ownTalk === undefined ? "sameTable" : "sameTalk";
+    const hidesPicture = hidesPictureAt(ownPlace);
     return {
       takesPart: isPresent,
       replaced: isReplaced(self, ownSeat, lastRoster),
       microphone: microphoneNow.deviceState,
       camera: cameraNow.deviceState,
       speaking: isSpeaking,
-      picture: isDark ? undefined : cameraNow.device?.picture,
-      unseen: isDark && cameraNow.deviceState === "on",
+      picture: hidesPicture ? undefined : cameraNow.device?.picture,
+      unseen: hidesPicture && cameraNow.deviceState === "on",
     };
   }
 
@@ -300,11 +306,10 @@ export function openMediaMesh(
   function show() {
     const shown = [...neighbours.values()].map(({ presence, media }): OtherMedia => {
       const place = placeOf(presence);
-      const isDark = isHidden && place !== "sameTalk";
       return {
         ...media,
         presence,
-        picture: isDark ? undefined : media.picture,
+        picture: hidesPictureAt(place) ? undefined : media.picture,
         sound: place === "elsewhere" ? undefined : media.sound,
       };
     });
