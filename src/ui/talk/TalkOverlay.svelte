@@ -11,6 +11,7 @@
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
+  import FrameButton from "../table/FrameButton.svelte";
   import { ownFrameMedia, separatedFrameMedia, talkFrameMedia } from "../table/frameMedia";
   import { tableTexts } from "../table/tableTexts";
   import { largestPictureWidth } from "./largestPictureWidth";
@@ -90,14 +91,12 @@
         symbolCorner="bottom left"
         {...mediaOf(person)}
       />
-      <button
-        type="button"
-        class="resize"
+      <FrameButton
         title={resizeText}
         aria-label="{resizeText}: {name}"
         onkeydown={droppingKeyRepeats}
         onclick={onresize}
-      ></button>
+      />
     </div>
     <figcaption title={name}>{name}</figcaption>
   </figure>
@@ -178,21 +177,6 @@
 
   .frame {
     position: relative;
-  }
-
-  /* Over the frame, which keeps its own name and what it tells. */
-  .resize {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border: 2px solid transparent;
-    border-radius: 6px;
-    background: none;
-  }
-
-  .resize:hover {
-    border-color: var(--ink);
   }
 
   /* The corner is beside the controls, so that it covers nobody. */

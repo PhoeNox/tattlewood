@@ -12,6 +12,7 @@
   import {
     centreInset, moderatorCamera, seatPlace, type CameraPlace, type SeatSpace,
   } from "./circleLayout";
+  import FrameButton from "./FrameButton.svelte";
   import { otherFrameMedia, ownFrameMedia } from "./frameMedia";
   import { tableTexts as texts } from "./tableTexts";
   import TickingPointer from "./TickingPointer.svelte";
@@ -77,13 +78,11 @@
   >
     <CameraFrame {label} symbolCorner={place.symbolCorner} {...mediaAt(seat)} />
     {#if seat === undefined && onselectModerator}
-      <button
-        type="button"
-        class="select"
+      <FrameButton
         aria-label={moderatorLabel}
         aria-pressed={moderatorSelected}
         onclick={onselectModerator}
-      ></button>
+      />
     {/if}
   </div>
 {/snippet}
@@ -137,26 +136,6 @@
   /* Outside the Seat, so that the frame is no part of the button. */
   .camera-place {
     position: absolute;
-  }
-
-  /* Over the frame, which keeps its own name and what it tells. */
-  .select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border: 2px solid transparent;
-    border-radius: 6px;
-    background: none;
-  }
-
-  .select:hover {
-    border-color: var(--ink);
-  }
-
-  .select[aria-pressed="true"] {
-    border-color: var(--lantern);
-    box-shadow: 0 0 0 4px var(--lantern);
   }
 
   ol {
