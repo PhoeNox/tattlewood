@@ -48,7 +48,7 @@ _Avoid_: Chat, Whisper, Breakout, Call
 
 **Talk Request**:
 The question of one person to another whether they want to talk in private, which only the two learn of; it lapses soon if it is not accepted.
-Whoever asked then comes to the asked person, into their Private Talk if they are in one; only by night the asked Player comes to the Moderator instead.
+Once it is accepted, the two are in one Private Talk: in the one that either of them is in already, or in a new one.
 _Avoid_: Invitation (the link to the Room), Call, Knock
 
 ### Game content
