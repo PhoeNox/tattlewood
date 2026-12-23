@@ -44,6 +44,8 @@ export function writeMessage(message: PlayerMessage | ModeratorMessage): string 
   return JSON.stringify(message);
 }
 
+/** In UTF-16 units, as the length limit of an input field counts. */
+export const LONGEST_PLAYER_NAME = 40;
 /** Many times what a browser writes to describe a connection with sound and picture. */
 export const LONGEST_SIGNAL = 50_000;
 /** More than a random id needs; everyone at the table receives it. */
@@ -72,9 +74,15 @@ function readHello(message: Record<string, unknown>): PlayerMessage | undefined 
   ) {
     return undefined;
   }
-  const playerName = message.playerName.trim();
+  const playerName = shortened(message.playerName.trim());
   const seatProof = message.seatProof as SeatProof | undefined;
   return playerName === "" ? undefined : { type: "hello", playerName, seatProof, presence };
+}
+
+/** Refusing a longer name would keep a Player who joined with one from returning to the Seat. */
+function shortened(playerName: string): string {
+  const halfCharacterAtEnd = /[\uD800-\uDBFF]$/;
+  return playerName.slice(0, LONGEST_PLAYER_NAME).replace(halfCharacterAtEnd, "");
 }
 
 function readPresenceClaim(claim: unknown): PresenceClaim | undefined {

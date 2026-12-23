@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import { readPlayerMessage } from "./messages";
+import { LONGEST_PLAYER_NAME, readPlayerMessage } from "./messages";
 
 const presence = { id: "page", openedAt: 7 };
 const raising = { type: "raiseHand", raised: true, attempt: 1 };
@@ -38,6 +38,16 @@ test("the name in a hello is taken without the spaces around it", () => {
   const text = JSON.stringify({ ...hello, playerName: " Anna " });
 
   expect(readPlayerMessage(text)).toEqual(hello);
+});
+
+test.each([
+  { typed: "x".repeat(LONGEST_PLAYER_NAME), taken: "x".repeat(LONGEST_PLAYER_NAME) },
+  { typed: "x".repeat(LONGEST_PLAYER_NAME + 1), taken: "x".repeat(LONGEST_PLAYER_NAME) },
+  { typed: `${"x".repeat(LONGEST_PLAYER_NAME - 1)}🐺`, taken: "x".repeat(LONGEST_PLAYER_NAME - 1) },
+])("the name $typed is taken as $taken", ({ typed, taken }) => {
+  const text = JSON.stringify({ type: "hello", playerName: typed, presence });
+
+  expect(readPlayerMessage(text)).toMatchObject({ playerName: taken });
 });
 
 test("an action passes with nothing but its own fields", () => {

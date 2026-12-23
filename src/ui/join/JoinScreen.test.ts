@@ -31,6 +31,7 @@ test("a Player is told who sees what before anything is connected, then joins by
   await userEvent.click(join);
   expect(openRoom).not.toHaveBeenCalled();
 
+  expect(screen.getByLabelText("Your name")).toHaveAttribute("maxlength", "40");
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
 
   expect(await screen.findByText(/The Moderator will give you a Seat/)).toBeVisible();

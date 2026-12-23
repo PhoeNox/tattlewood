@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import { LONGEST_PLAYER_NAME } from "../../session/messages";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { joinScreenTexts as texts } from "./joinScreenTexts";
 
@@ -21,7 +22,13 @@
 <form onsubmit={submit}>
   <label>
     {texts.name[currentLanguage.value]}
-    <input type="text" bind:value={typedName} required autocomplete="nickname" />
+    <input
+      type="text"
+      bind:value={typedName}
+      required
+      maxlength={LONGEST_PLAYER_NAME}
+      autocomplete="nickname"
+    />
   </label>
   <p class="soft">{texts.addresses[currentLanguage.value]}</p>
   <p class="soft">{texts.relays[currentLanguage.value]}</p>
