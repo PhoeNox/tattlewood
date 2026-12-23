@@ -16,8 +16,8 @@
   import { lifeOf } from "../../table/life";
   import { canVote } from "../../table/nomination";
   import { publicNomination } from "../../table/nominationView";
+  import { theModerator } from "../../table/person";
   import { stageOf } from "../../table/stage";
-  import { theModerator } from "../../talk/talks";
   import { awayFromTable } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";

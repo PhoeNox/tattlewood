@@ -3,7 +3,7 @@
 
 import type { TurnRelay } from "../connection/turnRelay";
 import type { SeatId } from "../table/game";
-import { theModerator, type PersonId } from "../talk/talks";
+import { theModerator, type PersonId } from "../table/person";
 
 /** Random, made once for each page that is opened. */
 export type PresenceId = string;

@@ -3,8 +3,8 @@
 
 <script lang="ts">
   import type { MediaMesh } from "../../media/mesh";
+  import type { PersonId } from "../../table/person";
   import type { TalkAction } from "../../talk/talkAction";
-  import type { PersonId } from "../../talk/talks";
   import { mayBeAsked, isConnected, type TalksView } from "../../talk/talksView";
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";

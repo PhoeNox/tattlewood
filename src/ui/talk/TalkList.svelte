@@ -3,8 +3,8 @@
 
 <script lang="ts">
   import type { MediaMesh } from "../../media/mesh";
+  import { theModerator, type PersonId } from "../../table/person";
   import type { TalkAction } from "../../talk/talkAction";
-  import { theModerator, type PersonId } from "../../talk/talks";
   import type { TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PeopleList from "./PeopleList.svelte";

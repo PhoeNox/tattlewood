@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { theModerator, type PersonId } from "../table/person";
 import {
-  areInSameTalk, mayStartTalks, talkOf, theModerator, withoutLapsed, withoutMember,
-  withoutRequestsFrom, withSeparation,
-  type PersonId, type TableCameras, type Talk, type TalkId, type TalkRequest, type Talks,
+  areInSameTalk, mayStartTalks, talkOf, withoutLapsed, withoutMember, withoutRequestsFrom,
+  withSeparation,
+  type TableCameras, type Talk, type TalkId, type TalkRequest, type Talks,
 } from "./talks";
 
 export type TalkAction =

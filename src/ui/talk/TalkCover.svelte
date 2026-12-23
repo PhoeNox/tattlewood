@@ -4,8 +4,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
+  import type { PersonId } from "../../table/person";
   import type { TalkAction } from "../../talk/talkAction";
-  import type { PersonId } from "../../talk/talks";
   import type { TalksView } from "../../talk/talksView";
   import type { NamedSeat } from "./personName";
   import TalkOverlay from "./TalkOverlay.svelte";

@@ -11,6 +11,7 @@ import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAc
 import {
   abortVoteInTurn, closeVoteInTime, runningTimetable, type StartVote,
 } from "../table/nomination";
+import { theModerator } from "../table/person";
 import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
@@ -18,7 +19,6 @@ import { giveSeat, seatPlayer } from "../table/seats";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
 import { withoutConnection } from "../talk/directConnection";
 import type { TalkAction } from "../talk/talkAction";
-import { theModerator } from "../talk/talks";
 import type { TalksView } from "../talk/talksView";
 import { atNextStep } from "./atNextStep";
 import type { Clock } from "./clock";

@@ -3,9 +3,9 @@
 
 <script lang="ts">
   import type { MediaMesh } from "../../media/mesh";
+  import { theModerator } from "../../table/person";
   import type { PublicSeat } from "../../table/playerView";
   import type { TalkAction } from "../../talk/talkAction";
-  import { theModerator } from "../../talk/talks";
   import type { TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { tableTexts } from "../table/tableTexts";

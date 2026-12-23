@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { PersonId } from "../table/person";
 import {
   mayStartTalks, separatedFrom, talkOf,
-  type PersonId, type RunningTalk, type TableCameras, type Talk, type Talks,
+  type RunningTalk, type TableCameras, type Talk, type Talks,
 } from "./talks";
 
 export interface OwnTalk extends RunningTalk {

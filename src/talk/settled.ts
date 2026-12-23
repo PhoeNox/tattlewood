@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import {
-  separatedFrom, theModerator, withoutMember,
-  type PersonId, type TableCameras, type Talk, type Talks,
-} from "./talks";
+import { theModerator, type PersonId } from "../table/person";
+import { separatedFrom, withoutMember, type TableCameras, type Talk, type Talks } from "./talks";
 
 /**
  * What must hold after every change, whatever caused it: whoever is separated from everyone else in

@@ -11,8 +11,8 @@ import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
+import { theModerator } from "../table/person";
 import type { TalkAction } from "../talk/talkAction";
-import { theModerator } from "../talk/talks";
 import { nothingOfTalks } from "../talk/talksView";
 import {
   act, admitEveryone, cuttable, showRoles, tableOf, turnOn,

@@ -14,7 +14,7 @@ import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSi
 import { personOf, type Presence, type PresenceId, type Roster } from "./presence";
 import { isReplaced, rosterChanges, takesPart } from "./rosterChanges";
 import type { SeatId } from "../table/game";
-import { theModerator, type PersonId } from "../talk/talks";
+import { theModerator, type PersonId } from "../table/person";
 import { sharedWith, type Place } from "./sharing";
 import {
   openSteadyLink, RETRY_PAUSE_MS, type LinkMedia, type SharedMedia, type SteadyLink,

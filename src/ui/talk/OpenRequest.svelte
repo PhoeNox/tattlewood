@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { PersonId } from "../../table/person";
   import type { TalkAction } from "../../talk/talkAction";
-  import type { PersonId } from "../../talk/talks";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { talkTexts as texts } from "./talkTexts";
 

@@ -3,8 +3,8 @@
 
 import type { Language } from "../../language";
 import { playerNameAt } from "../../table/game";
+import { theModerator, type PersonId } from "../../table/person";
 import type { PublicSeat } from "../../table/playerView";
-import { theModerator, type PersonId } from "../../talk/talks";
 import { tableTexts } from "../table/tableTexts";
 
 /** What it takes of a Seat to name its Player. */

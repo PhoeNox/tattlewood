@@ -5,8 +5,8 @@
   import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
+  import { theModerator, type PersonId } from "../../table/person";
   import type { Timetable } from "../../table/timetable";
-  import { theModerator, type PersonId } from "../../talk/talks";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { talkTexts } from "../talk/talkTexts";
   import CameraFrame from "./CameraFrame.svelte";

@@ -5,8 +5,8 @@
   import { tick } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import { personOf } from "../../media/presence";
+  import { theModerator, type PersonId } from "../../table/person";
   import type { TalkAction } from "../../talk/talkAction";
-  import { theModerator, type PersonId } from "../../talk/talks";
   import type { OwnTalk, TalksView } from "../../talk/talksView";
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";

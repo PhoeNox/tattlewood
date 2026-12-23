@@ -4,12 +4,12 @@
 <script lang="ts">
   import { textIn } from "../../content/text";
   import type { MediaMesh } from "../../media/mesh";
+  import { theModerator, type PersonId } from "../../table/person";
   import type { PlayerAction } from "../../table/playerAction";
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import type { SeenView } from "../../table/viewAt";
   import type { TalkAction } from "../../talk/talkAction";
-  import { theModerator, type PersonId } from "../../talk/talks";
   import { awayFromTable, type TalksView } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";

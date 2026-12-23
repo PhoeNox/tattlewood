@@ -3,8 +3,9 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
+  import type { PersonId } from "../../table/person";
   import type { TalkAction } from "../../talk/talkAction";
-  import type { PersonId, RunningTalk } from "../../talk/talks";
+  import type { RunningTalk } from "../../talk/talks";
   import { acceptanceOf, talkChanges, type TalkChange, type TalksView } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";

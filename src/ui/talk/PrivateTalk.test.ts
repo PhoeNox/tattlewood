@@ -12,7 +12,7 @@ import { RETRY_PAUSE_MS } from "../../media/steadyLink";
 import type { PlayerSession } from "../../session/playerSession";
 import { emptyGame } from "../../table/game";
 import { applyModeratorAction } from "../../table/moderatorAction";
-import { theModerator, type PersonId } from "../../talk/talks";
+import { theModerator, type PersonId } from "../../table/person";
 import {
   emptyGameStorage, emptyPlayerStorage, fakeClock, moderatorOf, playerOf, seatEveryone,
 } from "../../session/sessions.fixtures";

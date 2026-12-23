@@ -3,7 +3,7 @@
 
 import type { OtherMedia } from "../media/mesh";
 import { personOf } from "../media/presence";
-import type { PersonId } from "./talks";
+import type { PersonId } from "../table/person";
 import type { OwnTalk } from "./talksView";
 
 /**

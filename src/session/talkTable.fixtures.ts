@@ -4,8 +4,8 @@
 import { get } from "svelte/store";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import { silence, type InMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import { theModerator } from "../table/person";
 import type { TalkAction } from "../talk/talkAction";
-import { theModerator } from "../talk/talks";
 import { tableOf, turnOn, type Person } from "./mediaTable.fixtures";
 import { readModeratorMessage, type ModeratorMessage } from "./messages";
 import { everythingDelivered } from "./sessions.fixtures";
