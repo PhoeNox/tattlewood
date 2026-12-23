@@ -90,6 +90,7 @@ _Avoid_: Accusation, Charge, Motion
 
 **Vote**:
 The decision of the table on a Nomination by raised hands, taken in turn or all at once; also the raised hand of a single Seat in it, which the Moderator can give another weight.
+Hands can be raised from the Nomination on, but count only in the Vote: all at once from its start, in turn once the Pointer has reached the Seat.
 _Avoid_: Ballot, Poll, Election
 
 **Last Vote**:
@@ -97,7 +98,8 @@ The one vote that a dead Player still has and can use up, if the Rulebook gives 
 _Avoid_: Ghost vote, Dead vote, Vote token
 
 **Pointer**:
-What goes around the circle in a Vote taken in turn, clockwise from the Seat after the nominated one, and locks the vote of each Seat it reaches.
+What goes around the circle clockwise in a Vote taken in turn and locks the vote of each Seat it reaches.
+It sets out from the nominated Seat, whose vote it locks last.
 _Avoid_: Clock hand, Cursor, Timer
 
 **History**:
