@@ -9,7 +9,8 @@ import type { PeerLink } from "../connection/room";
 import { noNotes } from "../table/privateNotes";
 import { FAREWELL_LIMIT_MS } from "./seatLinks";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf,
+  playerOf,
 } from "./sessions.fixtures";
 
 test("a Moderator who leaves the Room closes it for every Player, and no browser keeps it", async () => {
@@ -68,6 +69,23 @@ test("a Player still hears that the Room is closed when the session is closed af
   await everythingDelivered();
 
   expect(get(anna.state)).toBe("roomClosed");
+});
+
+test("a seated Player gets nothing more after the news of the closed Room", async () => {
+  const room = inMemoryRoom();
+  const moderator = moderatorOf(room.host());
+  const link = await room.join().connect();
+  const received: string[] = [];
+  link.onMessage((text) => received.push((JSON.parse(text) as { type: string }).type));
+  link.send(helloOf("Anna"));
+  await everythingDelivered();
+  moderator.admit(get(moderator.arrivals)[0].id);
+
+  moderator.leave();
+  moderator.turnRelayChanged();
+  await everythingDelivered();
+
+  expect(received).toEqual(["seatProof", "roster", "view", "roomClosed"]);
 });
 
 test("the Moderator cuts the link of a Player who does not take the news of the closed Room", async () => {
