@@ -42,7 +42,10 @@ export interface SeatLinks {
    * Player, or undefined if the arrival is gone. The Player sees the table with the next showGame.
    */
   readonly admit: (arrival: ArrivalId, seat: SeatId) => string | undefined;
-  /** Sends every seated Player their view, and dismisses those whose Seat is gone. */
+  /**
+   * Sends every seated Player their view, preceded by the Role Set if it is new to them, and
+   * dismisses those whose Seat is gone.
+   */
   readonly showGame: () => void;
   /** Closes the Room for good and tells every connected Player, also one who connects later. */
   readonly sayFarewell: () => void;
@@ -75,6 +78,9 @@ export function openSeatLinks(
   const noSeats: ReadonlySet<SeatId> = new Set();
   const connectedSeats = writable(noSeats);
   const places = new Map<PeerLink, Place>();
+  /** The last message about the Role Set on each link. */
+  const toldRoleSets = new WeakMap<PeerLink, string>();
+  const noRoleSet = writeMessage({ type: "roleSet" });
   const presences = openSeatPresences(moderator, storage, clock, currentTurnRelay);
   const signals = openPresenceSignals(moderator, presences, clock, seatedPages);
   let waiting: readonly Arrival[] = [];
@@ -176,12 +182,22 @@ export function openSeatLinks(
   }
 
   function showGameTo(link: PeerLink, seat: SeatId) {
-    const view = game.viewOf(seat);
-    if (view === undefined) {
+    const playerView = game.viewOf(seat);
+    if (playerView === undefined) {
       dismiss(link);
       return;
     }
+    const { roleSet, ...view } = playerView;
+    tellRoleSet(link, roleSet);
     send(link, { type: "view", view });
+  }
+
+  function tellRoleSet(link: PeerLink, roleSet: PlayerView["roleSet"]) {
+    const text = writeMessage({ type: "roleSet", roleSet });
+    if (text !== (toldRoleSets.get(link) ?? noRoleSet)) {
+      toldRoleSets.set(link, text);
+      link.send(text);
+    }
   }
 
   function dismiss(link: PeerLink) {

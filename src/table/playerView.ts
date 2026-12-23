@@ -20,7 +20,7 @@ export interface PublicSeat {
   readonly canVote: boolean;
 }
 
-/** Everything one Player may know; it is sent whole after every change. */
+/** Everything one Player may know. */
 export interface PlayerView extends RoleView, EndView {
   /** A Player's browser forgets what it noted in a game with another number. */
   readonly gameNumber: number;

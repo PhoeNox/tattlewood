@@ -14,9 +14,14 @@ export type PlayerMessage =
   /** For another Presence, to connect with it directly. */
   | { type: "signal"; to: PresenceId; signal: string };
 
+/** The view without the Role Set, whose long texts seldom change. */
+type ChangingView = Omit<PlayerView, "roleSet">;
+
 export type ModeratorMessage =
   | { type: "seatProof"; proof: SeatProof }
-  | { type: "view"; view: PlayerView }
+  | { type: "view"; view: ChangingView }
+  /** Goes ahead of the view that needs it; it names none while no game is chosen. */
+  | { type: "roleSet"; roleSet?: PlayerView["roleSet"] }
   | { type: "roster"; roster: Roster }
   | { type: "signal"; from: PresenceId; signal: string }
   | { type: "seatDeleted" }

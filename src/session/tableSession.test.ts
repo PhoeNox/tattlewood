@@ -409,9 +409,11 @@ test("no True Role, true Team or Role of another Seat reaches a Player", async (
   const messages = received.map((text) => JSON.parse(text) as { type: string; view: PlayerView });
   const views = messages.filter((message) => message.type === "view").map(({ view }) => view);
   expect(views.at(-1)).toMatchObject({ believedRole: "false-pilot", believedTeam: "wreckers" });
-  const withoutRoleSet = views.map((view) => JSON.stringify({ ...view, roleSet: undefined })).join();
+  // the Role Set names every Role; sent once, before the deal, it tells nothing of it
+  expect(messages.filter((message) => message.type === "roleSet")).toHaveLength(1);
+  const besidesRoleSet = messages.filter((message) => message.type !== "roleSet");
   const secrets = ["lantern-thief", "muddled-cooper", "tide-reader", "kelp-farmer", "islanders"];
-  secrets.forEach((secret) => expect(withoutRoleSet).not.toContain(secret));
+  secrets.forEach((secret) => expect(JSON.stringify(besidesRoleSet)).not.toContain(secret));
   expect(get(others[0].view)).toMatchObject({ ownSeat: ben, believedRole: "lantern-thief" });
   expect(get(others[1].view)).toMatchObject({ believedRole: "tide-reader", believedTeam: "islanders" });
 });

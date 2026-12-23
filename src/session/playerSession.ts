@@ -45,6 +45,8 @@ export function openPlayerSession(
 ): PlayerSession {
   const state = writable<PlayerState>("connecting");
   const view = writable<PlayerView | undefined>(undefined);
+  /** Shown with the next view, so that the page never has a Role without its text. */
+  let roleSet: PlayerView["roleSet"];
   let kept: KeptNotes = storage.notes() ?? { notes: noNotes };
   const notes = writable(kept.notes);
   const stopFollowingNotes = storage.onNotesChangedElsewhere(takeOverNotes);
@@ -96,6 +98,8 @@ export function openPlayerSession(
     if (seatProof === undefined) {
       state.set("waiting");
     }
+    // a new link is told nothing while there is no Role Set, so none may be left from before
+    roleSet = undefined;
     link.onMessage(receive);
     say({ type: "hello", playerName, seatProof, presence });
     await link.closed;
@@ -110,10 +114,12 @@ export function openPlayerSession(
       if (message.view.gameNumber !== kept.gameNumber) {
         keepNotes({ gameNumber: message.view.gameNumber, notes: noNotes });
       }
-      view.set(message.view);
+      view.set({ ...message.view, ...(roleSet && { roleSet }) });
       const facts = gameFacts(message.view);
       mesh.followGame(facts);
       state.set("seated");
+    } else if (message?.type === "roleSet") {
+      roleSet = message.roleSet;
     } else if (message?.type === "roster") {
       roster.set(message.roster);
     } else if (message?.type === "signal") {
