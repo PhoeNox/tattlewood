@@ -73,6 +73,10 @@ export function talkOf({ talks }: Talks, person: PersonId): Talk | undefined {
   return talks.find(({ people }) => people.includes(person));
 }
 
+export function areInSameTalk(talks: Talks, person: PersonId, other: PersonId): boolean {
+  return talkOf(talks, person)?.people.includes(other) === true;
+}
+
 /** The others in the talk of this person stay in it. */
 export function withoutMember(talks: Talks, person: PersonId): Talks {
   const remaining = talks.talks
@@ -81,15 +85,16 @@ export function withoutMember(talks: Talks, person: PersonId): Talks {
   return { ...talks, talks: remaining };
 }
 
-export function withoutRequestsOf(talks: Talks, person: PersonId): Talks {
-  const requests = talks.requests.filter(({ from, to }) => from !== person && to !== person);
+/** For whoever leaves their talk or joins a running one. Those sent to them stay open. */
+export function withoutRequestsFrom(talks: Talks, person: PersonId): Talks {
+  const requests = talks.requests.filter(({ from }) => from !== person);
   return { ...talks, requests };
 }
 
 /** For a person whose page is gone. */
 export function withoutPerson(talks: Talks, person: PersonId): Talks {
   const others = withoutMember(talks, person);
-  const unasked = withoutRequestsOf(others, person);
-  const refusals = unasked.refusals.filter(({ from, to }) => from !== person && to !== person);
-  return { ...unasked, refusals };
+  const requests = others.requests.filter(({ from, to }) => from !== person && to !== person);
+  const refusals = others.refusals.filter(({ from, to }) => from !== person && to !== person);
+  return { ...others, requests, refusals };
 }

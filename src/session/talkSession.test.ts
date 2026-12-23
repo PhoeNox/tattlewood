@@ -145,6 +145,168 @@ test("whoever is left alone stays in the talk until they return to the table as 
   expect(speakersFor(ben).heard).toEqual([undefined, seatOf(anna), seatOf(clara)]);
 });
 
+/** Anna and Ben talk, and Clara is at the table. */
+async function tableWithTalkAndClara() {
+  const table = await tableWithEverythingOn();
+  await beginTalk(table.anna, table.ben);
+  return table;
+}
+
+test.each([
+  { who: "whoever asks from the table", asker: "clara", asked: "anna" },
+  { who: "whoever is asked from the talk", asker: "anna", asked: "clara" },
+] as const)("$who, the one at the table joins the talk", async ({ asker, asked }) => {
+  const table = await tableWithTalkAndClara();
+  const { anna, ben, clara, media, sent } = table;
+
+  await beginTalk(table[asker], table[asked]);
+
+  const people = [seatOf(anna), seatOf(ben), seatOf(clara)];
+  expect(peopleTalking(clara)).toEqual([people]);
+  expect(arrivingAt(media, "Clara", "Ben")).toEqual(sent.bens);
+  expect(arrivingAt(media, "Ben", "Clara")).toEqual(sent.claras);
+  expect(arrivingAt(media, "Moderator", "Clara")).toEqual(nothing);
+});
+
+test("of two talks, whoever asked leaves theirs for that of the asked person", async () => {
+  const table = await tableOf("Anna", "Ben", "Clara", "Dora");
+  const { players: [anna, ben, clara, dora], media } = table;
+  await turnOn(anna, "microphone");
+  await beginTalk(anna, ben);
+  await beginTalk(clara, dora);
+
+  await beginTalk(anna, clara);
+
+  const people = [[seatOf(ben)], [seatOf(clara), seatOf(dora), seatOf(anna)]];
+  expect(peopleTalking(ben)).toEqual(people);
+  expect(arrivingAt(media, "Ben", "Anna")).toEqual(nothing);
+  expect(arrivingAt(media, "Dora", "Anna").sound).toBe(media.microphones[0].sound);
+});
+
+/** Anna and Ben talk, Clara and Dora are at the table. */
+async function tableOfTwoInTalkAndTwoAtTable() {
+  const table = await tableOf("Anna", "Ben", "Clara", "Dora");
+  const [anna, ben, clara, dora] = table.players;
+  await beginTalk(anna, ben);
+  return { ...table, anna, ben, clara, dora };
+}
+
+test("only the asked person sees a Talk Request to someone in a talk and decides alone", async () => {
+  const { anna, ben, clara, moderator } = await tableOfTwoInTalkAndTwoAtTable();
+  const before = get(ben.talks);
+
+  await ask(clara, anna);
+
+  expect(get(anna.talks).askedBy).toEqual([seatOf(clara)]);
+  expect(get(ben.talks)).toBe(before);
+  expect(get(moderator.talks).askedBy).toEqual([]);
+
+  await answer(ben, clara, true);
+
+  expect(get(clara.talks).ownTalk).toBeUndefined();
+});
+
+test.each([
+  { event: "they join a running talk by asking into it", asker: "clara", asked: "anna" },
+  { event: "they join a running talk that asks them", asker: "anna", asked: "clara" },
+] as const)("the open Talk Requests of a sender lapse when $event", async ({ asker, asked }) => {
+  const table = await tableOfTwoInTalkAndTwoAtTable();
+  const { clara, dora } = table;
+  await ask(clara, dora);
+
+  await beginTalk(table[asker], table[asked]);
+
+  expect(get(dora.talks).askedBy).toEqual([]);
+  expect(get(clara.talks).asked).toEqual([]);
+});
+
+test("the open Talk Requests of a sender lapse when they leave their talk, those to them stay", async () => {
+  const { anna, clara, dora } = await tableOfTwoInTalkAndTwoAtTable();
+  await ask(anna, clara);
+  await ask(dora, anna);
+
+  await talk(anna, { type: "leave" });
+
+  expect(get(clara.talks).askedBy).toEqual([]);
+  expect(get(anna.talks).askedBy).toEqual([seatOf(dora)]);
+});
+
+test("the open Talk Requests of a sender stay when a new talk begins with them, so that several can join", async () => {
+  const { players: [anna, ben, clara] } = await tableOf("Anna", "Ben", "Clara");
+  await ask(anna, ben);
+  await ask(anna, clara);
+
+  await answer(ben, anna, true);
+
+  expect(get(clara.talks).askedBy).toEqual([seatOf(anna)]);
+
+  await answer(clara, anna, true);
+
+  expect(peopleTalking(anna)).toEqual([[seatOf(anna), seatOf(ben), seatOf(clara)]]);
+});
+
+test("Talk Requests between two people in the same talk lapse, and none can be sent", async () => {
+  const { anna, ben, clara } = await tableOfTwoInTalkAndTwoAtTable();
+  await ask(anna, clara);
+  await ask(clara, ben);
+
+  await answer(ben, clara, true);
+
+  expect(get(clara.talks).askedBy).toEqual([]);
+  expect(get(anna.talks).asked).toEqual([]);
+
+  await ask(clara, anna);
+
+  expect(get(anna.talks).askedBy).toEqual([]);
+});
+
+/** A game connection over which the test can keep the news of talks back for a while. */
+function withheldTalks(room: JoinedRoom) {
+  let held: (() => void)[] | undefined;
+  const connect = async () => {
+    const link = await room.connect();
+    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
+      if (held !== undefined && readModeratorMessage(text)?.type === "talks") {
+        held.push(() => listener(text));
+      } else {
+        listener(text);
+      }
+    });
+    return { ...link, onMessage };
+  };
+  const hold = () => {
+    held = [];
+  };
+  const letThrough = async () => {
+    held?.forEach((deliver) => deliver());
+    held = undefined;
+    await everythingDelivered();
+  };
+  return { room: { ...room, connect }, hold, letThrough };
+}
+
+test("those in a talk send to a newcomer only once their own page shows the newcomer in it", async () => {
+  const { players: [ben, clara], moderator, room, media, clock } = await tableOf("Ben", "Clara");
+  const { room: line, hold, letThrough } = withheldTalks(room.join());
+  const anna = playerOf(line, "Anna", emptyPlayerStorage(), clock, media);
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  await turnOn(anna, "camera", "microphone");
+  await beginTalk(anna, ben);
+  hold();
+
+  await beginTalk(clara, ben);
+
+  expect(get(clara.talks).ownTalk?.people).toContain(seatOf(anna));
+  expect(arrivingAt(media, "Clara", "Anna")).toEqual(nothing);
+
+  await letThrough();
+
+  const [{ picture }] = media.cameras;
+  const [{ sound }] = media.microphones;
+  expect(arrivingAt(media, "Clara", "Anna")).toEqual({ sound, picture });
+});
+
 const running: readonly TableAction[] = [
   { type: "chooseGame", ...islandPair() }, { type: "showRoles" }, { type: "nextPhase" },
 ];

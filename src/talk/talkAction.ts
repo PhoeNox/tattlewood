@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  talkOf, withoutLapsed, withoutMember, withoutRequestsOf,
-  type PersonId, type TableCameras, type TalkId, type TalkRequest, type Talks,
+  areInSameTalk, talkOf, withoutLapsed, withoutMember, withoutRequestsFrom,
+  type PersonId, type TableCameras, type Talk, type TalkId, type TalkRequest, type Talks,
 } from "./talks";
 
 export type TalkAction =
@@ -32,14 +32,13 @@ export function applyTalkAction(
     case "ask": return ask(talks, by, action.to, moment);
     case "withdraw": return withoutRequest(talks, { from: by, to: action.to });
     case "answer": return answer(talks, { from: action.from, to: by }, action.accepted, moment);
-    case "leave": return withoutMember(talks, by);
+    case "leave": return leave(talks, by);
   }
 }
 
 function ask(talks: Talks, from: PersonId, to: PersonId, { cameras, now }: TalkMoment): Talks {
   const request = { from, to, sentAt: now };
-  const areAtTheTable = [from, to].every((person) => talkOf(talks, person) === undefined);
-  const isAllowed = cameras === "shown" && areAtTheTable && from !== to;
+  const isAllowed = cameras === "shown" && from !== to && !areInSameTalk(talks, from, to);
   if (!isAllowed) return talks;
   const requests = withRequest(talks, request);
   const refusals = talks.refusals.filter((refusal) => !isSameRequest(refusal, request));
@@ -61,12 +60,38 @@ function decline(talks: Talks, { from, to }: Addressed, now: number): Talks {
   return { ...unasked, refusals: [...talks.refusals, { from, to, at: now }] };
 }
 
-/** Whoever is in a talk is asked no more, so the other Talk Requests of the two end as well. */
-function begin(talks: Talks, { from, to }: Addressed, newId: () => TalkId): Talks {
-  const id = newId();
-  const people = [from, to];
-  const { requests } = people.reduce(withoutRequestsOf, talks);
-  return { ...talks, talks: [...talks.talks, { id, people }], requests };
+function begin(talks: Talks, request: Addressed, newId: () => TalkId): Talks {
+  const answered = withoutRequest(talks, request);
+  const together = bringTogether(answered, request, newId);
+  return withoutRequestsWithinTalks(together);
+}
+
+/** Accepting pulls nobody out of their talk: of two talks, whoever asked leaves theirs. */
+function bringTogether(talks: Talks, { from, to }: Addressed, newId: () => TalkId): Talks {
+  const talkOfAsked = talkOf(talks, to);
+  if (talkOfAsked !== undefined) return moveInto(talks, from, talkOfAsked);
+  const talkOfAsking = talkOf(talks, from);
+  if (talkOfAsking !== undefined) return moveInto(talks, to, talkOfAsking);
+  const talk = { id: newId(), people: [from, to] };
+  return { ...talks, talks: [...talks.talks, talk] };
+}
+
+function moveInto(talks: Talks, person: PersonId, { id }: Talk): Talks {
+  const left = withoutMember(talks, person);
+  const joined = left.talks.map((talk) =>
+    talk.id === id ? { ...talk, people: [...talk.people, person] } : talk);
+  return withoutRequestsFrom({ ...left, talks: joined }, person);
+}
+
+function leave(talks: Talks, person: PersonId): Talks {
+  if (talkOf(talks, person) === undefined) return talks;
+  const left = withoutMember(talks, person);
+  return withoutRequestsFrom(left, person);
+}
+
+function withoutRequestsWithinTalks(talks: Talks): Talks {
+  const requests = talks.requests.filter(({ from, to }) => !areInSameTalk(talks, from, to));
+  return { ...talks, requests };
 }
 
 /** One that is open already keeps its place among the others and only starts anew. */
