@@ -7,7 +7,9 @@ import { BrowserStorage } from "../browserStorage";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom } from "../connection/room";
 import { islandPair } from "../content/testing/islandContent";
+import type { SeatId } from "../table/game";
 import { noNotes } from "../table/privateNotes";
+import type { ModeratorSession } from "./moderatorSession";
 import { playerStorage } from "./playerStorage";
 import {
   emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf,
@@ -189,6 +191,20 @@ test("a Player whose Seat is deleted loses their Guesses and notes of that Room"
   await everythingDelivered();
 
   expect(get(anna.state)).toBe("seatDeleted");
+  expect(get(anna.notes)).toEqual(noNotes);
+  expect(storage.notes()).toBeUndefined();
+});
+
+test.each<[string, (moderator: ModeratorSession, own: SeatId) => void]>([
+  ["the own Seat is deleted", (moderator, own) => moderator.act({ type: "deleteSeat", seat: own })],
+  ["the Room is closed", (moderator) => moderator.leave()],
+])("nothing can be noted any more once %s", async (_, end) => {
+  const { moderator, storage, anna, own } = await annaTakingNotes();
+  end(moderator, own);
+  await everythingDelivered();
+
+  anna.note({ seat: own, note: "Too late" });
+
   expect(get(anna.notes)).toEqual(noNotes);
   expect(storage.notes()).toBeUndefined();
 });

@@ -14,7 +14,10 @@ export interface OwnNotes {
   readonly note: (change: NoteChange) => void;
   /** Takes the game of each view; a new one, also after a return, begins without notes. */
   readonly followGame: (gameNumber: number) => void;
-  /** For a Seat that was deleted or handed to someone else, and for a closed Room. */
+  /**
+   * For a Seat that was deleted or handed to someone else, and for a closed Room. Nothing can be
+   * noted from then on.
+   */
   readonly forget: () => void;
   /** What is stored stays as it is, for the next time the page is opened. */
   readonly close: () => void;
@@ -27,6 +30,7 @@ export function openOwnNotes(
 ): OwnNotes {
   let kept: KeptNotes = storage.notes() ?? { notes: noNotes };
   const notes = writable(kept.notes);
+  let isForgotten = false;
   const stopFollowing = storage.onNotesChangedElsewhere(readAnew);
 
   /**
@@ -45,6 +49,7 @@ export function openOwnNotes(
   }
 
   function note(change: NoteChange) {
+    if (isForgotten) return;
     readAnew();
     const changed = changeNotes(kept.notes, change);
     keep({ ...kept, notes: changed });
@@ -58,6 +63,7 @@ export function openOwnNotes(
   }
 
   function forget() {
+    isForgotten = true;
     storage.forgetNotes();
     notes.set(noNotes);
   }
