@@ -8,13 +8,14 @@ import type { PresenceClaim, PresenceId } from "../media/presence";
 import type { SeatId } from "../table/game";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
+import { allowance } from "./allowance";
 import type { Clock } from "./clock";
+import { QUESTION_LIMIT } from "./commonTime";
 import type { GameStorage, SeatProof } from "./gameStorage";
-import {
-  readPlayerMessage, writeMessage, type ActionNumber, type ModeratorMessage,
-} from "./messages";
+import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messages";
 import { openPresenceSignals, type SeatedPage } from "./presenceSignals";
 import { writable, type Readable } from "./readable";
+import { openSeatActions } from "./seatActions";
 import { openSeatPresences } from "./seatPresences";
 
 export type ArrivalId = number;
@@ -30,10 +31,10 @@ export interface SeatedGame {
   /** Undefined for a Seat that is gone. */
   readonly viewOf: (seat: SeatId) => PlayerView | undefined;
   /**
-   * Has to show the game again also when the action changed nothing, because the Player waits for
-   * the answer.
+   * Returns whether the action changed the game, which then everyone has been shown; otherwise
+   * nobody has been.
    */
-  readonly act: (seat: SeatId, action: PlayerAction) => void;
+  readonly act: (seat: SeatId, action: PlayerAction) => boolean;
 }
 
 /** Knows which link belongs to which Seat, from the arrival of a Player to the farewell. */
@@ -86,10 +87,11 @@ export function openSeatLinks(
   const places = new Map<PeerLink, Place>();
   /** The last message about the Role Set on each link. */
   const toldRoleSets = new WeakMap<PeerLink, string>();
-  const lastActions = new WeakMap<PeerLink, ActionNumber>();
   const noRoleSet = writeMessage({ type: "roleSet" });
+  const mayAskTime = allowance<PeerLink>(clock, QUESTION_LIMIT);
   const presences = openSeatPresences(moderator, storage, clock, currentTurnRelay);
   const signals = openPresenceSignals(moderator, presences, clock, seatedPages);
+  const actions = openSeatActions(clock, game.act, answer);
   let waiting: readonly Arrival[] = [];
   let lastId = 0;
   /** A link may still open after the farewell, from a knock answered just before. */
@@ -115,12 +117,13 @@ export function openSeatLinks(
     const place = places.get(link);
     const message = readPlayerMessage(text);
     if (message?.type === "askTime" && place !== undefined && place.kind !== "dismissed") {
-      send(link, { type: "time", askedAt: message.askedAt, moderatorTime: clock.steadyNow() });
+      if (mayAskTime(link)) {
+        send(link, { type: "time", askedAt: message.askedAt, moderatorTime: clock.steadyNow() });
+      }
       return;
     }
     if (message?.type === "act" && place?.kind === "seated") {
-      lastActions.set(link, message.number);
-      game.act(place.seat, message.action);
+      actions.take(link, place.seat, message.number, message.action);
       return;
     }
     if (message?.type === "signal" && place?.kind === "seated") {
@@ -193,6 +196,13 @@ export function openSeatLinks(
     followPlaces();
   }
 
+  function answer(link: PeerLink) {
+    const place = places.get(link);
+    if (place?.kind === "seated") {
+      showGameTo(link, place.seat);
+    }
+  }
+
   function showGameTo(link: PeerLink, seat: SeatId) {
     const playerView = game.viewOf(seat);
     if (playerView === undefined) {
@@ -201,7 +211,7 @@ export function openSeatLinks(
     }
     const { roleSet, ...view } = playerView;
     tellRoleSet(link, roleSet);
-    const lastAction = lastActions.get(link) ?? 0;
+    const lastAction = actions.lastOn(link);
     send(link, { type: "view", view, lastAction });
   }
 

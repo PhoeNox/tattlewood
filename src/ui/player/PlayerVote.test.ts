@@ -128,6 +128,29 @@ test("two quick clicks raise the hand and lower it again", async () => {
   expect(screen.getByRole("button", { name: "Raise hand" })).toBeVisible();
 });
 
+test("a key held down on the hand button clicks once, and every separate key press counts", async () => {
+  const user = userEvent.setup();
+  let game = votingGame();
+  const acted: PlayerAction[] = [];
+  const onact = (action: PlayerAction) => {
+    acted.push(action);
+    game = applyPlayerAction(game, "s1", action, 0);
+    void rerender({ view: viewFor(game, "s1", 0) });
+  };
+  const view = viewFor(game, "s1", 0);
+  const { rerender } = render(PlayerScreen, { view, ...besidesView, onact });
+  screen.getByRole("button", { name: "Raise hand" }).focus();
+
+  await user.keyboard("{Enter>5/}");
+  expect(acted).toEqual([{ type: "raiseHand", raised: true }]);
+  await user.keyboard("{Enter}{Enter}");
+
+  expect(acted.slice(1)).toEqual([
+    { type: "raiseHand", raised: false },
+    { type: "raiseHand", raised: true },
+  ]);
+});
+
 test("a double click elsewhere on the screen of a Player counts only once", async () => {
   const user = userEvent.setup();
   let clicks = 0;

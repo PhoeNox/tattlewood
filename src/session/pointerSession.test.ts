@@ -4,12 +4,15 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
+import type { JoinedRoom, PeerLink } from "../connection/room";
 import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import type { SeatId } from "../table/game";
 import type { ModeratorAction } from "../table/moderatorAction";
 import { closedNominations } from "../table/nomination";
 import { publicNomination } from "../table/nominationView";
 import type { Countdown } from "../table/timetable";
+import { QUESTION_LIMIT } from "./commonTime";
+import { readModeratorMessage, readPlayerMessage, writeMessage } from "./messages";
 import type { PlayerSession } from "./playerSession";
 import {
   clockCorrectedBy, clockOffBy, clockWithLateTimers, emptyGameStorage, emptyPlayerStorage,
@@ -382,4 +385,69 @@ test("a Player who returns after the end of the vote sees it closed, although th
   await pass(10);
 
   expect(get(returned.view)?.nomination?.state).toBe("closed");
+});
+
+test("one connection gets only so many answers about the time in a period, also before its admission", async () => {
+  const room = inMemoryRoom();
+  const clock = fakeClock();
+  moderatorOf(room.host(), undefined, clock);
+  const asking = async () => {
+    const link = await room.join().connect();
+    let answers = 0;
+    link.onMessage((text) => {
+      if (readModeratorMessage(text)?.type === "time") answers += 1;
+    });
+    const ask = async (times: number) => {
+      for (let asked = 0; asked < times; asked += 1) {
+        link.send(writeMessage({ type: "askTime", askedAt: 0 }));
+      }
+      await everythingDelivered();
+      return answers;
+    };
+    return ask;
+  };
+  const flooding = await asking();
+  const other = await asking();
+
+  expect(await flooding(3 * QUESTION_LIMIT.uses)).toBe(QUESTION_LIMIT.uses);
+  expect(await other(1)).toBe(1);
+
+  clock.advance(QUESTION_LIMIT.milliseconds);
+  expect(await flooding(1)).toBe(QUESTION_LIMIT.uses + 1);
+});
+
+/** The questions about the time get lost until the test lets them through. */
+function losingTimeQuestions(room: JoinedRoom) {
+  let areLost = true;
+  const connect = async () => {
+    const link = await room.connect();
+    const send: PeerLink["send"] = (text) => {
+      if (!areLost || readPlayerMessage(text)?.type !== "askTime") link.send(text);
+    };
+    return { ...link, send };
+  };
+  return { room: { ...room, connect }, letThrough: () => (areLost = false) };
+}
+
+test("a page whose questions about the time stayed unanswered measures it with its next round", async () => {
+  const room = inMemoryRoom();
+  const clock = fakeClock();
+  const moderator = moderatorOf(room.host(), undefined, clock);
+  const line = losingTimeQuestions(room.join());
+  const annasClock = clockOffBy(clock, () => 7_000);
+  const anna = playerOf(line.room, "Anna", undefined, annasClock);
+  await everythingDelivered();
+  moderator.admit(get(moderator.arrivals)[0].id);
+  const [seat] = get(moderator.game).seats.map(({ id }) => id);
+  moderator.act({ type: "chooseGame", rulebook, roleSet });
+  moderator.act({ type: "showRoles" });
+  moderator.act({ type: "nextPhase" });
+  await everythingDelivered();
+  expect(get(anna.moderatorAhead)).toBe(0);
+
+  line.letThrough();
+  moderator.act({ type: "nominate", nominator: seat, nominee: seat });
+  await everythingDelivered();
+
+  expect(get(anna.moderatorAhead)).toBe(-7_000);
 });

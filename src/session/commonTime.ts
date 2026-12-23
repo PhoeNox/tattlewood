@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { Limit } from "./allowance";
 import type { Clock } from "./clock";
 import type { TimeAnswer } from "./messages";
 import { writable, type Readable } from "./readable";
@@ -17,6 +18,13 @@ export interface CommonTime {
 }
 
 const QUESTIONS = 5;
+
+/**
+ * How many questions about the time the Moderator answers on one link in a period. An honest page
+ * asks one round after connecting, with a Nomination and with a vote, so that even a Moderator who
+ * changes their mind in quick succession stays below it.
+ */
+export const QUESTION_LIMIT: Limit = { uses: 10 * QUESTIONS, milliseconds: 10_000 };
 
 export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): CommonTime {
   let known = 0;

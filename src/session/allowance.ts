@@ -8,24 +8,32 @@ export interface Limit {
   readonly milliseconds: number;
 }
 
-/** Allows each key so many uses within any period of that length, and refuses the rest. */
-export function allowance(clock: Clock, { uses, milliseconds }: Limit): (key: string) => boolean {
-  const used = new Map<string, number>();
+/**
+ * Allows each key so many uses within any period of that length, and refuses the rest. Judges by
+ * the steady clock and needs no timer, which a browser holds back in a hidden tab.
+ */
+export function allowance<Key = string>(
+  clock: Clock, { uses, milliseconds }: Limit,
+): (key: Key) => boolean {
+  /** When each use that may still count was made; the key used longest ago comes first. */
+  const used = new Map<Key, readonly number[]>();
 
-  function giveBack(key: string) {
-    const remaining = (used.get(key) ?? 0) - 1;
-    if (remaining > 0) {
-      used.set(key, remaining);
-    } else {
+  function forgetKeysUnusedSince(time: number) {
+    for (const [key, times] of used) {
+      if (times[times.length - 1] > time) return;
       used.delete(key);
     }
   }
 
   return (key) => {
-    const soFar = used.get(key) ?? 0;
-    if (soFar >= uses) return false;
-    used.set(key, soFar + 1);
-    clock.after(milliseconds, () => giveBack(key));
+    const now = clock.steadyNow();
+    const periodStart = now - milliseconds;
+    forgetKeysUnusedSince(periodStart);
+    const counting = used.get(key)?.filter((time) => time > periodStart) ?? [];
+    if (counting.length >= uses) return false;
+    // inserted anew, so that the keys stay in the order of their last use
+    used.delete(key);
+    used.set(key, [...counting, now]);
     return true;
   };
 }

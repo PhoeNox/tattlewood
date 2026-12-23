@@ -74,14 +74,24 @@ export function openModeratorSession(
   }
 
   function actAsPlayer(seat: SeatId, action: PlayerAction) {
-    change((game, now) => applyPlayerAction(game, seat, action, now));
+    const now = clock.steadyNow();
+    const due = closeVoteInTime(current, now);
+    const next = applyPlayerAction(due, seat, action, now);
+    // against what is stored, so that the closing of a vote whose time is over is a change as well
+    const isChanged = next !== current;
+    if (isChanged) takeOver(next, now);
+    return isChanged;
   }
 
   /** A vote whose time is over closes first, because the timer that closes it may be late. */
   function change(apply: (game: Game, now: number) => Game) {
     const now = clock.steadyNow();
     const due = closeVoteInTime(current, now);
-    current = apply(due, now);
+    takeOver(apply(due, now), now);
+  }
+
+  function takeOver(next: Game, now: number) {
+    current = next;
     storage.keepGame(current);
     tableTime.set(now);
     game.set(current);

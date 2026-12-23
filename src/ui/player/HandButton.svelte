@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { OwnHand } from "../../table/nomination";
   import type { PlayerAction } from "../../table/playerAction";
-  import { repeatable } from "../clickGuards";
+  import { droppingKeyRepeats, repeatable } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts as texts } from "../table/nominationTexts";
 
@@ -21,6 +21,7 @@
     type="button"
     class="main"
     {...repeatable}
+    onkeydown={droppingKeyRepeats}
     onclick={() => onact({ type: "raiseHand", raised: hand === "canRaise" })}
   >
     {texts[hand === "canRaise" ? "raiseHand" : "lowerHand"][currentLanguage.value]}
