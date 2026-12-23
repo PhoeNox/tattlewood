@@ -46,13 +46,10 @@ By day everyone sees who talks with whom; by night only the Moderator can hold o
 It ends with the Phase, and by night also when the Moderator leaves it.
 _Avoid_: Chat, Whisper, Breakout, Call
 
-**Talk Invitation**:
-The offer to one person to come to a Private Talk, which nobody but the two learns of; it lapses soon if it is not accepted.
-_Avoid_: Invitation (the link to the Room), Call, Ring
-
 **Talk Request**:
-The wish of one person to be let into a Private Talk that is going on; anyone in it can accept.
-_Avoid_: Knock, Application
+The question of one person to another whether they want to talk in private, which only the two learn of; it lapses soon if it is not accepted.
+If the asked person is in a Private Talk and the one who asks is not, it asks to be brought into that talk.
+_Avoid_: Invitation (the link to the Room), Call, Knock
 
 ### Game content
 
