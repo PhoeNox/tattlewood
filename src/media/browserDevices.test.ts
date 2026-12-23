@@ -20,11 +20,13 @@ function browserAnswering(getUserMedia: () => Promise<unknown>) {
 
 const { openCamera, openMicrophone } = browserDevices;
 
-const size = { width: 240, height: 180, maxBitrate: 130_000 };
-const smaller = { width: 160, height: 120, maxBitrate: 60_000 };
+const size = { width: 240, height: 180, frameRate: 15, maxBitrate: 130_000 };
+const better = { width: 640, height: 480, frameRate: 24, maxBitrate: 800_000 };
 
-function videoOf({ width, height }: typeof size) {
-  return { video: { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 15 } } };
+function videoOf({ width, height, frameRate }: typeof size) {
+  return {
+    video: { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: frameRate } },
+  };
 }
 
 test.each([
@@ -57,16 +59,20 @@ test.each([
   await expect(device.ended).resolves.toBeUndefined();
 });
 
-test("a Camera changes the size of its running picture without asking the browser again", async () => {
-  const track = Object.assign(new EventTarget(), { stop: vi.fn(), applyConstraints: vi.fn(() => Promise.resolve()) });
+test.each([
+  { camera: "a Camera", answer: () => Promise.resolve() },
+  { camera: "a Camera that cannot take it", answer: () => Promise.reject(new DOMException("no", "OverconstrainedError")) },
+])("$camera is told the new size of its running picture without asking the browser again", async ({ answer }) => {
+  const track = Object.assign(new EventTarget(), { stop: vi.fn(), applyConstraints: vi.fn(answer) });
   const captured = { getTracks: () => [track], getVideoTracks: () => [track] };
   const asked = browserAnswering(() => Promise.resolve(captured));
   const camera = await openCamera(size);
 
-  camera.resize(smaller);
+  camera.resize(better);
 
-  expect(track.applyConstraints.mock.calls).toEqual([[videoOf(smaller).video]]);
+  expect(track.applyConstraints.mock.calls).toEqual([[videoOf(better).video]]);
   expect(asked).toHaveBeenCalledOnce();
+  expect(track.stop).not.toHaveBeenCalled();
 });
 
 test("a microphone tells whether a voice is heard in the sound it sends, and stops measuring once released", async () => {

@@ -49,6 +49,8 @@ export interface InMemoryMedia extends InMemoryNetwork {
 export interface Arriving extends SentMedia {
   /** Everything told since the link opened; the last one holds. */
   readonly told: readonly MediaStatus[];
+  /** Of each time a picture was sent since the link opened; the last one holds. */
+  readonly sizes: readonly PictureSize[];
 }
 
 export interface InMemoryDevice extends CaptureDevice {
@@ -72,6 +74,7 @@ interface End {
   readonly received: Writable<SentMedia>;
   hear: (status: MediaStatus) => void;
   readonly told: MediaStatus[];
+  readonly sizes: PictureSize[];
   partner?: End;
   sentPictureSize?: PictureSize;
 }
@@ -175,6 +178,7 @@ export function inMemoryMedia(): InMemoryMedia {
       received: writable<SentMedia>({}),
       hear: () => {},
       told: [],
+      sizes: [],
     };
     ends.push(end);
     turnRelays.push(turnRelay);
@@ -184,6 +188,7 @@ export function inMemoryMedia(): InMemoryMedia {
       received: end.received,
       send: ({ sound = silence, picture = blank }, size) => {
         end.sentPictureSize = picture === blank ? undefined : size;
+        if (picture !== blank) end.partner?.sizes.push(size);
         end.partner?.received.set({ sound, picture });
       },
       tell: (status) => {
@@ -203,6 +208,7 @@ export function inMemoryMedia(): InMemoryMedia {
       sound: sound === silence ? undefined : sound,
       picture: picture === blank ? undefined : picture,
       told: end.told,
+      sizes: end.sizes,
     };
   }
 

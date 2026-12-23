@@ -58,6 +58,8 @@ export interface MediaMesh {
 
 /** The Private Talk this page is in. */
 export interface MeshTalk {
+  /** How many people are in it, also those whom this page does not reach. */
+  readonly size: number;
   /** Whom this page sends to and hears; whether it names this page's own person does not matter. */
   readonly reached: ReadonlySet<PersonId>;
 }
@@ -115,7 +117,8 @@ export function openMediaMesh(
   let ownTalk: MeshTalk | undefined;
   let nightChanged = () => {};
   let isSpeaking = false;
-  let pictureSize = pictureSizeFor(0);
+  let seatCount = 0;
+  let pictureSize = pictureSizeFor(seatCount);
   let pictureSizeAsked: PictureSize = pictureSize;
   let stopListening = () => {};
   let isShownHidden = false;
@@ -169,7 +172,7 @@ export function openMediaMesh(
     return media.devices.openCamera(pictureSize);
   }
 
-  /** The table may have changed its size while the browser still asked for the device. */
+  /** Another size may hold by now than when the browser was asked for the device. */
   function followCamera(next: SwitchState<CameraDevice>) {
     const isNew = next.device !== undefined && next.device !== cameraNow.device;
     cameraNow = next;
@@ -182,14 +185,16 @@ export function openMediaMesh(
   function followGame(facts: GameFacts) {
     isHidden = facts.camerasHidden;
     ownSeat = facts.ownSeat;
-    const nextSize = pictureSizeFor(facts.seatCount);
-    resizePictures(nextSize);
+    seatCount = facts.seatCount;
+    resizePictures();
     update();
   }
 
   function followTalk(talk?: MeshTalk) {
     const returnsToTable = ownTalk !== undefined && talk === undefined;
     ownTalk = talk;
+    // before anything is shared anew, so that nobody at the table is sent a picture at talk size
+    resizePictures();
     // nothing said in the talk is for the table; a voice that goes on is heard anew
     if (returnsToTable) speech.startAfresh();
     update();
@@ -206,7 +211,8 @@ export function openMediaMesh(
     return ownTalk.reached.has(person) ? "sameTalk" : "elsewhere";
   }
 
-  function resizePictures(next: PictureSize) {
+  function resizePictures() {
+    const next = pictureSizeFor(seatCount, ownTalk?.size);
     if (isSamePictureSize(next, pictureSize)) return;
     pictureSize = next;
     cameraNow.device?.resize(next);

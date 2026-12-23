@@ -4,7 +4,7 @@
 import {
   DeviceUnavailable, type CaptureDevice, type CaptureDevices, type DeviceProblem,
 } from "./captureDevices";
-import { PICTURE_FRAME_RATE, type PictureSize } from "./pictureSize";
+import type { PictureSize } from "./pictureSize";
 import { measureVoice } from "./voiceMeter";
 
 /** By the name of the error; every other one means that the device does not work. */
@@ -41,11 +41,11 @@ export const browserDevices: CaptureDevices = {
   },
 };
 
-function videoOf({ width, height }: PictureSize): MediaTrackConstraints {
+function videoOf({ width, height, frameRate }: PictureSize): MediaTrackConstraints {
   return {
     width: { ideal: width },
     height: { ideal: height },
-    frameRate: { ideal: PICTURE_FRAME_RATE },
+    frameRate: { ideal: frameRate },
   };
 }
 

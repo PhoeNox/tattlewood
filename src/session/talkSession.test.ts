@@ -840,13 +840,16 @@ test.each([
 
 /**
  * Records from now on all that Clara is sent: every message over the game connection, with the
- * Seats named for their Players, and every status over the direct connections.
+ * Seats named for their Players, and every status and the size of every picture over the direct
+ * connections.
  */
 function recordingWhatClaraGets(table: Awaited<ReturnType<typeof tableWithRecordedClara>>) {
   const { anna, ben, clara, media, received } = table;
   const senders = ["Moderator", "Anna", "Ben"];
   const toldBy = (sender: string) => media.arriving("Clara", sender)?.told ?? [];
+  const sizedBy = (sender: string) => media.arriving("Clara", sender)?.sizes ?? [];
   const toldBefore = senders.map((sender) => toldBy(sender).length);
+  const sizedBefore = senders.map((sender) => sizedBy(sender).length);
   received.length = 0;
   return () => {
     const seated = [[anna, "Anna"], [ben, "Ben"], [clara, "Clara"]] as const;
@@ -855,7 +858,8 @@ function recordingWhatClaraGets(table: Awaited<ReturnType<typeof tableWithRecord
       (text, [player, name]) => text.replaceAll(seatOf(player), name), written,
     );
     const statuses = senders.map((sender, index) => toldBy(sender).slice(toldBefore[index]));
-    return { messages: JSON.parse(named) as ModeratorMessage[], statuses };
+    const sizes = senders.map((sender, index) => sizedBy(sender).slice(sizedBefore[index]));
+    return { messages: JSON.parse(named) as ModeratorMessage[], statuses, sizes };
   };
 }
 
@@ -926,6 +930,7 @@ test("by night nothing sent to a Player outside tells of a talk, neither what no
 
   expect(quiet.messages.map(({ type }) => type)).toEqual(["talks", "view"]);
   expect(quiet.statuses.map((told) => told.length)).not.toContain(0);
+  expect(quiet.sizes.flat()).not.toEqual([]);
   expect(withTalks).toEqual(quiet);
 });
 

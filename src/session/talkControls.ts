@@ -19,7 +19,7 @@ export function meshTalkOf({ ownTalk }: TalksView): MeshTalk | undefined {
   if (ownTalk === undefined) return undefined;
   const { people, separatedFrom } = ownTalk;
   const reached = new Set(people.filter((person) => !separatedFrom.includes(person)));
-  return { reached };
+  return { size: people.length, reached };
 }
 
 /**

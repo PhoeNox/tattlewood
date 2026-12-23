@@ -9,7 +9,7 @@ import type { TurnRelay } from "../connection/turnRelay";
 import { isRecord, parseJson } from "../json";
 import { writable } from "../session/readable";
 import { browserDevices } from "./browserDevices";
-import { PICTURE_FRAME_RATE, isSamePictureSize, type PictureSize } from "./pictureSize";
+import { isSamePictureSize, type PictureSize } from "./pictureSize";
 import type {
   ConnectMedia, LinkState, MediaAdapters, MediaLink, MediaStatus, SentMedia, SignalPath,
 } from "./mediaLink";
@@ -167,11 +167,11 @@ async function preferSound({ sender }: RTCRtpTransceiver) {
  * Every receiver gets the picture as it is captured, within the bitrate that suits its size; the
  * browser neither scales it down for any of them nor takes more of the connection.
  */
-async function limitPicture({ sender }: RTCRtpTransceiver, { maxBitrate }: PictureSize) {
+async function limitPicture({ sender }: RTCRtpTransceiver, { frameRate, maxBitrate }: PictureSize) {
   const parameters = sender.getParameters();
   parameters.encodings.forEach((encoding) => {
     encoding.maxBitrate = maxBitrate;
-    encoding.maxFramerate = PICTURE_FRAME_RATE;
+    encoding.maxFramerate = frameRate;
     encoding.scaleResolutionDownBy = 1;
   });
   await sender.setParameters(parameters).catch(() => {});

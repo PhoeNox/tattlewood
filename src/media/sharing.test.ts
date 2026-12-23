@@ -6,7 +6,7 @@ import { sharedWith } from "./sharing";
 
 const sound = { id: "voice" } as MediaStream;
 const picture = { id: "picture" } as MediaStream;
-const size = { width: 240, height: 180, maxBitrate: 130_000 };
+const size = { width: 240, height: 180, frameRate: 15, maxBitrate: 130_000 };
 const byDay = { camerasHidden: false };
 const byNight = { camerasHidden: true };
 const player = { isModerator: false };

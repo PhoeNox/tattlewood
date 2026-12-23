@@ -45,8 +45,8 @@ const codecs: RTCRtpCodec[] = [
   { mimeType: "video/ulpfec", clockRate: 90_000 },
 ];
 
-const size = { width: 240, height: 180, maxBitrate: 130_000 };
-const smaller = { width: 160, height: 120, maxBitrate: 60_000 };
+const size = { width: 640, height: 480, frameRate: 24, maxBitrate: 800_000 };
+const smaller = { width: 160, height: 120, frameRate: 15, maxBitrate: 60_000 };
 
 function captured(kind: "audio" | "video", name: string) {
   const track = { id: name, kind } as MediaStreamTrack;
@@ -179,10 +179,10 @@ test("each side sends its picture to the other one at the size it is given, whic
   links.forEach((link) => link.send({ picture: other }, smaller));
   await delivered();
 
-  const pace = { maxFramerate: 15, scaleResolutionDownBy: 1 };
-  expect(atFirst).toEqual([[{ ...pace, maxBitrate: 130_000 }], [{ ...pace, maxBitrate: 130_000 }]]);
-  expect(encodingsOfPictures())
-    .toEqual([[{ ...pace, maxBitrate: 60_000 }], [{ ...pace, maxBitrate: 60_000 }]]);
+  const larger = { scaleResolutionDownBy: 1, maxFramerate: 24, maxBitrate: 800_000 };
+  const changed = { scaleResolutionDownBy: 1, maxFramerate: 15, maxBitrate: 60_000 };
+  expect(atFirst).toEqual([[larger], [larger]]);
+  expect(encodingsOfPictures()).toEqual([[changed], [changed]]);
   expect(connections.all.map(({ transceivers }) => transceivers[1].parametersSet)).toEqual([2, 2]);
   expect(connections.all).toHaveLength(2);
 });
