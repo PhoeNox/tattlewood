@@ -33,16 +33,13 @@
     view: SeenView;
     moderatorAway: boolean;
     clickCameTooLate: boolean;
-    moderatorAhead: number;
     notes: PrivateNotes;
     mesh: MediaMesh;
     onnote: (change: NoteChange) => void;
     onact: (action: PlayerAction) => void;
   }
 
-  const {
-    view, moderatorAway, clickCameTooLate, moderatorAhead, notes, mesh, onnote, onact,
-  }: Props = $props();
+  const { view, moderatorAway, clickCameTooLate, notes, mesh, onnote, onact }: Props = $props();
 
   let selectedSeatId = $state<SeatId>();
 
@@ -82,7 +79,6 @@
         {mesh}
         pointer={view.nomination?.pointer?.at}
         timetable={view.nomination?.timetable}
-        {moderatorAhead}
       >
         {#snippet centre()}
           {#if view.winner !== undefined}

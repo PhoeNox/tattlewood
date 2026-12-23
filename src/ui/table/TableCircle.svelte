@@ -22,13 +22,11 @@
     mesh: MediaMesh;
     /** The Seat the pointer of a vote in turn points at. */
     pointer?: SeatId;
+    /** By the steady clock of this page. */
     timetable?: Timetable;
-    moderatorAhead?: number;
   }
 
-  const {
-    seats, seat, centre, ownSeat, mesh, pointer, timetable, moderatorAhead = 0,
-  }: Props = $props();
+  const { seats, seat, centre, ownSeat, mesh, pointer, timetable }: Props = $props();
 
   const { own, others } = $derived(mesh);
 
@@ -87,7 +85,7 @@
     {/each}
   </ol>
   {#if pointer !== undefined}
-    <TickingPointer {seats} at={pointer} {timetable} {moderatorAhead} />
+    <TickingPointer {seats} at={pointer} {timetable} />
   {/if}
 </div>
 

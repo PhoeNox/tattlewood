@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { isHandRefused, withHandUnderWay } from "../table/handUnderWay";
+import type { PublicNomination } from "../table/nominationView";
 import { ownHand } from "../table/ownHand";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import { viewAt, type SeenView } from "../table/viewAt";
 import { atNextStep } from "./atNextStep";
 import type { Clock } from "./clock";
-import type { CommonTime } from "./commonTime";
-import type { ActionNumber } from "./messages";
+import { openCommonTime } from "./commonTime";
+import type { ActionNumber, TimeAnswer } from "./messages";
 import { writable, type Readable } from "./readable";
 
 /**
@@ -17,12 +18,18 @@ import { writable, type Readable } from "./readable";
  * in turn and changed by a click under way.
  */
 export interface SeenTable {
+  /** Its timetable goes by the steady clock of the Player's own page. */
   readonly view: Readable<SeenView | undefined>;
   /**
    * For a while after the Moderator did not accept the hand, at most until the next click or until
    * the hand can be raised or lowered again.
    */
   readonly clickCameTooLate: Readable<boolean>;
+  /**
+   * To be called on each new link ahead of the hello, so that the first answer about the time is
+   * there before a view of a running vote.
+   */
+  readonly measureTime: () => void;
   /**
    * Takes over a view of the Moderator, which contains the actions up to that number and was sent
    * at that time of the Moderator.
@@ -35,17 +42,19 @@ export interface SeenTable {
   readonly act: (action: PlayerAction) => ActionNumber | undefined;
   /** Drops the click under way, whose answer will never come. Lasts until the next view. */
   readonly moderatorLeft: () => void;
-  /** Has to be told, because the Pointer may stand elsewhere by a better measured time. */
-  readonly commonTimeChanged: () => void;
+  /** Takes the Moderator's answer to a question about the time. */
+  readonly takeTime: (answer: TimeAnswer) => void;
 }
 
 export const LATE_NOTE_MS = 5_000;
 
-export function openSeenTable(clock: Clock, commonTime: Pick<CommonTime, "now">): SeenTable {
+export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void): SeenTable {
+  const commonTime = openCommonTime(clock, askTime);
   const view = writable<SeenView | undefined>(undefined);
   const clickCameTooLate = writable(false);
   let told: PlayerView | undefined;
   let isModeratorHere = false;
+  let lastMoment: MeasuringMoment | undefined;
   let lastNumber: ActionNumber = 0;
   /** Only the last one, because it alone says how the hand shall be. */
   let underWay: { number: ActionNumber; action: PlayerAction } | undefined;
@@ -56,8 +65,17 @@ export function openSeenTable(clock: Clock, commonTime: Pick<CommonTime, "now">)
     const now = commonTime.now();
     const clicked = told && underWay ? withHandUnderWay(told, underWay.action) : told;
     const seen = clicked && viewAt(clicked, now);
-    view.set(seen);
+    const shown = seen && inOwnTime(seen);
+    view.set(shown);
     followTimetable(now);
+  }
+
+  function inOwnTime(seen: SeenView): SeenView {
+    const { nomination } = seen;
+    if (nomination?.timetable === undefined) return seen;
+    const start = commonTime.onOwnClock(nomination.timetable.start);
+    const timetable = { ...nomination.timetable, start };
+    return { ...seen, nomination: { ...nomination, timetable } };
   }
 
   function followTimetable(since: number) {
@@ -88,6 +106,20 @@ export function openSeenTable(clock: Clock, commonTime: Pick<CommonTime, "now">)
       underWay = undefined;
     }
     refresh();
+    checkTime(next.nomination, moderatorTime);
+  }
+
+  function checkTime(nomination: PublicNomination | undefined, moderatorTime: number) {
+    const moment = measuringMoment(nomination);
+    if (moment !== undefined && moment !== lastMoment) commonTime.measure();
+    else commonTime.check(moderatorTime);
+    lastMoment = moment;
+  }
+
+  /** By a better measured time, the Pointer may stand elsewhere. */
+  function takeTime(answer: TimeAnswer) {
+    commonTime.take(answer);
+    refresh();
   }
 
   function act(action: PlayerAction) {
@@ -105,5 +137,24 @@ export function openSeenTable(clock: Clock, commonTime: Pick<CommonTime, "now">)
     refresh();
   }
 
-  return { view, clickCameTooLate, show, act, moderatorLeft, commonTimeChanged: refresh };
+  return {
+    view,
+    clickCameTooLate,
+    measureTime: commonTime.measure,
+    show,
+    act,
+    moderatorLeft,
+    takeTime,
+  };
+}
+
+/**
+ * Clocks drift during a long evening, and the one of a sleeping phone may stand still until just
+ * before the vote. The countdown leaves time to measure.
+ */
+type MeasuringMoment = "nominationEntered" | "voteInTurnStarted";
+
+function measuringMoment(nomination: PublicNomination | undefined): MeasuringMoment | undefined {
+  if (nomination?.timetable !== undefined) return "voteInTurnStarted";
+  return nomination?.state === "entered" ? "nominationEntered" : undefined;
 }

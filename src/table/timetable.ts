@@ -5,8 +5,8 @@ import type { SeatId } from "./game";
 
 /**
  * Fixed at the start of a vote in turn, so that every browser works out on its own where the
- * Pointer is and which Seats are locked. All times are in milliseconds, by a clock of the
- * Moderator's page that never jumps.
+ * Pointer is and which Seats are locked. All times are in milliseconds, by a clock that never
+ * jumps: that of the Moderator's page or, in what a Player's session publishes, of the own page.
  */
 export interface Timetable {
   readonly start: number;

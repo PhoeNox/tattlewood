@@ -8,13 +8,11 @@ import { gameFacts } from "../media/gameFacts";
 import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh, type MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
-import type { PublicNomination } from "../table/nominationView";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import { changeNotes, noNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
 import type { SeenView } from "../table/viewAt";
 import type { Clock } from "./clock";
-import { openCommonTime } from "./commonTime";
 import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
 import type { KeptNotes, PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
@@ -29,12 +27,13 @@ export type PlayerState =
 
 export interface PlayerSession {
   readonly state: Readable<PlayerState>;
-  /** Shows the own hand as clicked, before the Moderator has answered. */
+  /**
+   * Shows the own hand as clicked, before the Moderator has answered. Its timetable goes by the
+   * steady clock of the own page.
+   */
   readonly view: Readable<SeenView | undefined>;
   /** For a while after the Moderator did not accept a hand, which has gone back. */
   readonly clickCameTooLate: Readable<boolean>;
-  /** How far the Moderator's steady clock is ahead of the own one, in milliseconds. */
-  readonly moderatorAhead: Readable<number>;
   readonly notes: Readable<PrivateNotes>;
   readonly mesh: MediaMesh;
   /** Lost while the Moderator is away, because a hand raised later could no longer be right. */
@@ -53,9 +52,7 @@ export function openPlayerSession(
   media: MediaAdapters,
 ): PlayerSession {
   const state = writable<PlayerState>("connecting");
-  const commonTime = openCommonTime(clock, (askedAt) => say({ type: "askTime", askedAt }));
-  const table = openSeenTable(clock, commonTime);
-  let lastMoment: MeasuringMoment | undefined;
+  const table = openSeenTable(clock, (askedAt) => say({ type: "askTime", askedAt }));
   /** Shown with the next view, so that the page never has a Role without its text. */
   let roleSet: PlayerView["roleSet"];
   let kept: KeptNotes = storage.notes() ?? { notes: noNotes };
@@ -112,8 +109,7 @@ export function openPlayerSession(
     // a new link is told nothing while there is no Role Set, so none may be left from before
     roleSet = undefined;
     link.onMessage(receive);
-    // ahead of the hello, so that the first answer is there before a view of a running vote
-    commonTime.measure();
+    table.measureTime();
     say({ type: "hello", playerName, seatProof, presence });
     await link.closed;
     table.moderatorLeft();
@@ -133,10 +129,8 @@ export function openPlayerSession(
       const facts = gameFacts(message.view);
       mesh.followGame(facts);
       state.set("seated");
-      checkTime(message.view.nomination, message.moderatorTime);
     } else if (message?.type === "time") {
-      commonTime.take(message);
-      table.commonTimeChanged();
+      table.takeTime(message);
     } else if (message?.type === "roleSet") {
       roleSet = message.roleSet;
     } else if (message?.type === "roster") {
@@ -155,13 +149,6 @@ export function openPlayerSession(
       state.set("roomClosed");
       close();
     }
-  }
-
-  function checkTime(nomination: PublicNomination | undefined, moderatorTime: number) {
-    const moment = measuringMoment(nomination);
-    if (moment !== undefined && moment !== lastMoment) commonTime.measure();
-    else commonTime.check(moderatorTime);
-    lastMoment = moment;
   }
 
   /**
@@ -207,24 +194,12 @@ export function openPlayerSession(
     state,
     view: table.view,
     clickCameTooLate: table.clickCameTooLate,
-    moderatorAhead: commonTime.ahead,
     notes,
     mesh,
     act,
     note,
     close,
   };
-}
-
-/**
- * Clocks drift during a long evening, and the one of a sleeping phone may stand still until just
- * before the vote. The countdown leaves time to measure.
- */
-type MeasuringMoment = "nominationEntered" | "voteInTurnStarted";
-
-function measuringMoment(nomination: PublicNomination | undefined): MeasuringMoment | undefined {
-  if (nomination?.timetable !== undefined) return "voteInTurnStarted";
-  return nomination?.state === "entered" ? "nominationEntered" : undefined;
 }
 
 /** Some attempts fail at once, such as in a browser without WebRTC. */

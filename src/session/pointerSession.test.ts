@@ -96,6 +96,11 @@ async function tableOfThree({
   };
 }
 
+/** When the vote began, by the clock that the Player's page draws the Pointer by. */
+function voteStartSeenBy(player: PlayerSession) {
+  return get(player.view)?.nomination?.timetable?.start;
+}
+
 test("everyone sees the Pointer at the same Seat however wrong their clock is, and it locks their button at once", async () => {
   const { clock, anna, ben, clara, pass, pointers } = await tableOfThree({
     clarasDelay: 100, annaAhead: () => 7_000,
@@ -117,13 +122,13 @@ test("everyone sees the Pointer at the same Seat however wrong their clock is, a
 });
 
 test("everyone sees 3, 2, 1 and go change at the same time however wrong their clock is", async () => {
-  const { clock, anna, pass, countdowns } = await tableOfThree({
+  const { clock, anna, annasClock, pass, countdowns } = await tableOfThree({
     clarasDelay: 100, annaAhead: () => 7_000,
   });
   const everyone = (countdown?: Countdown) => [countdown, countdown, countdown, countdown];
   await pass(990);
   expect(countdowns()).toEqual(everyone(3));
-  expect(get(anna.moderatorAhead)).toBe(-7_000);
+  expect(voteStartSeenBy(anna)).toBe(annasClock.steadyNow() - 990);
 
   clock.advance(10);
   expect(countdowns()).toEqual(everyone(2));
@@ -233,7 +238,7 @@ test.each([
   annaAheadAfterwards,
 }) => {
   let ahead = 0;
-  const { clock, anna, pass, pointers, pointerSeenBy } = await tableOfThree({
+  const { clock, anna, annasClock, pass, pointers, pointerSeenBy } = await tableOfThree({
     annaAhead: () => ahead,
   });
   await pass(3_500);
@@ -243,7 +248,7 @@ test.each([
 
   await pass(100);
   expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
-  expect(get(anna.moderatorAhead)).toBe(-annaAheadAfterwards);
+  expect(voteStartSeenBy(anna)).toBe(annasClock.steadyNow() - 4_000);
   clock.advance(1_000);
 
   expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
@@ -285,7 +290,9 @@ test("a held-up answer that contradicts a fast one by a few milliseconds does no
 });
 
 test("messages held up for a while during the vote do not move the Pointer", async () => {
-  const { anna, ben, pass, pointerSeenBy, annasNextDelays } = await tableOfThree();
+  const {
+    anna, annasClock, ben, pass, pointerSeenBy, annasNextDelays,
+  } = await tableOfThree();
   await pass(100);
   const view = 1_500;
   const slowAnswer = [0, 1_500];
@@ -294,7 +301,7 @@ test("messages held up for a while during the vote do not move the Pointer", asy
   await pass(3_100);
 
   expect(annasNextDelays).toEqual([]);
-  expect(get(anna.moderatorAhead)).toBe(0);
+  expect(voteStartSeenBy(anna)).toBe(annasClock.steadyNow() - 3_200);
   await pass(800);
   expect(pointerSeenBy(anna)).toBe("Clara");
 });
@@ -538,12 +545,15 @@ test("a page whose questions about the time stayed unanswered measures it with i
   await everythingDelivered();
   const [seat] = seatEveryone(moderator);
   beginFirstDay(moderator);
+  moderator.act({ type: "nominate", nominator: seat, nominee: seat });
+  moderator.act({ type: "startVote", pace: 1000 });
   await everythingDelivered();
-  expect(get(anna.moderatorAhead)).toBe(0);
+  expect(voteStartSeenBy(anna)).toBe(clock.steadyNow());
 
   line.letThrough();
-  moderator.act({ type: "nominate", nominator: seat, nominee: seat });
+  moderator.act({ type: "abortVote" });
+  moderator.act({ type: "startVote", pace: 1000 });
   await everythingDelivered();
 
-  expect(get(anna.moderatorAhead)).toBe(-7_000);
+  expect(voteStartSeenBy(anna)).toBe(annasClock.steadyNow());
 });

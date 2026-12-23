@@ -13,11 +13,11 @@
     seats: readonly { readonly id: SeatId }[];
     /** One of the Seats. */
     at: SeatId;
+    /** By the steady clock of this page. */
     timetable?: Timetable;
-    moderatorAhead: number;
   }
 
-  const { seats, at, timetable, moderatorAhead }: Props = $props();
+  const { seats, at, timetable }: Props = $props();
 
   const place = $derived(placeOf(at));
 
@@ -36,7 +36,7 @@
     const swing = pointerSwing(places);
     const duration = travelTime(timetable);
     const animation = pointer.animate(swing, { duration, fill: "both" });
-    const setsOutAt = goTime(timetable) - moderatorAhead;
+    const setsOutAt = goTime(timetable);
     animation.startTime = onPageTimeline(setsOutAt);
     return () => animation.cancel();
   }

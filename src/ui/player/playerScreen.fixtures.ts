@@ -8,7 +8,6 @@ import { noNotes } from "../../table/privateNotes";
 export const besidesView = {
   moderatorAway: false,
   clickCameTooLate: false,
-  moderatorAhead: 0,
   notes: noNotes,
   mesh: fakeMesh(),
   onnote: () => {},
