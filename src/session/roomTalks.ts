@@ -19,7 +19,7 @@ import type { SeatedPage } from "./roomPresences";
 export interface RoomTalks {
   /** The Moderator's own. */
   readonly own: Readable<TalksView>;
-  /** Only whoever takes part can be asked. */
+  /** Only whoever takes part can be asked, as the Moderator always does. */
   readonly act: (by: PersonId, action: TalkAction) => void;
   readonly followGame: (game: Game) => void;
   /**
@@ -46,7 +46,8 @@ export function openRoomTalks(clock: Clock): RoomTalks {
   }
 
   function connectedNow(): PersonId[] {
-    return pages.map(({ seat }) => seat);
+    const seats = pages.map(({ seat }) => seat);
+    return [theModerator, ...seats];
   }
 
   function viewOf(person: PersonId) {

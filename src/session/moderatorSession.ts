@@ -16,6 +16,8 @@ import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
+import type { TalkAction } from "../talk/talkAction";
+import { theModerator } from "../talk/talks";
 import type { TalksView } from "../talk/talksView";
 import { atNextStep } from "./atNextStep";
 import type { Clock } from "./clock";
@@ -23,11 +25,12 @@ import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
 import { openRoomTalks } from "./roomTalks";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
+import { meshTalkOf, type TalkControls } from "./talkControls";
 
 /** The session itself sets the time at which a vote starts. */
 export type TableAction = Exclude<ModeratorAction, StartVote> | Omit<StartVote, "start">;
 
-export interface ModeratorSession {
+export interface ModeratorSession extends TalkControls {
   readonly invitation: string;
   readonly game: Readable<Game>;
   /** When the game, the countdown or the Pointer last changed, by the steady clock. */
@@ -35,7 +38,6 @@ export interface ModeratorSession {
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
   readonly mesh: MediaMesh;
-  readonly talks: Readable<TalksView>;
   /** The direct connections of the table that open from now on use the current TURN relay. */
   readonly turnRelayChanged: () => void;
   /** Gives the arrival a new Seat, or the whole Seat of someone else. */
@@ -151,6 +153,12 @@ export function openModeratorSession(
       : giveSeat(game, seat, playerName));
   }
 
+  function followOwnTalk(view: TalksView) {
+    const ownTalk = meshTalkOf(view);
+    mesh.followTalk(ownTalk);
+  }
+
+  talks.own.subscribe(followOwnTalk);
   talks.followGame(current);
   tellMesh();
 
@@ -162,6 +170,7 @@ export function openModeratorSession(
     connectedSeats: links.connectedSeats,
     mesh,
     talks: talks.own,
+    talk: (action: TalkAction) => talks.act(theModerator, action),
     turnRelayChanged: links.turnRelayChanged,
     admit,
     act: (action) => change((game, now) => {

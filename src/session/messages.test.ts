@@ -35,6 +35,7 @@ test.each([
   JSON.stringify({ type: "talk", action: { type: "withdraw" } }),
   JSON.stringify({ type: "talk", action: { type: "answer", from: "s1" } }),
   JSON.stringify({ type: "talk", action: { type: "answer", accepted: true } }),
+  JSON.stringify({ type: "talk", action: { type: "join" } }),
 ])("the message %j of a Player is not accepted", (text) => {
   expect(readPlayerMessage(text)).toBeUndefined();
 });

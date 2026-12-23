@@ -8,7 +8,10 @@ import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import type { TalkAction } from "../talk/talkAction";
-import { act, admitEveryone, cuttable, showRoles, tableOf, turnOn } from "./mediaTable.fixtures";
+import { theModerator } from "../talk/talks";
+import {
+  act, admitEveryone, cuttable, showRoles, tableOf, turnOn, type Person,
+} from "./mediaTable.fixtures";
 import { readModeratorMessage, type ModeratorMessage } from "./messages";
 import type { ModeratorSession, TableAction } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
@@ -18,26 +21,28 @@ import {
   moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
-function seatOf(player: PlayerSession) {
-  const view = get(player.view);
+/** The Seat of a Player, or the id of the Moderator. */
+function seatOf(person: Person) {
+  if (!("view" in person)) return theModerator;
+  const view = get(person.view);
   if (view === undefined) throw new Error("no Seat yet");
   return view.ownSeat;
 }
 
-async function talk(player: PlayerSession, action: TalkAction) {
-  player.talk(action);
+async function talk(person: Person, action: TalkAction) {
+  person.talk(action);
   await everythingDelivered();
 }
 
-function ask(asking: PlayerSession, asked: PlayerSession) {
+function ask(asking: Person, asked: Person) {
   return talk(asking, { type: "ask", to: seatOf(asked) });
 }
 
-function answer(asked: PlayerSession, asking: PlayerSession, accepted: boolean) {
+function answer(asked: Person, asking: Person, accepted: boolean) {
   return talk(asked, { type: "answer", from: seatOf(asking), accepted });
 }
 
-async function beginTalk(asking: PlayerSession, asked: PlayerSession) {
+async function beginTalk(asking: Person, asked: Person) {
   await ask(asking, asked);
   await answer(asked, asking, true);
 }
@@ -575,10 +580,11 @@ test("a later tab of the same Seat takes over at the table, and the earlier one 
 test("a Player without a page cannot be asked, which the others know by day", async () => {
   const { anna, ben, cut } = await tableWithCuttableAnna();
   await talk(ben, { type: "leave" });
-  expect(new Set(get(ben.talks).connected)).toEqual(new Set([seatOf(anna), seatOf(ben)]));
+  const everyone = new Set([theModerator, seatOf(anna), seatOf(ben)]);
+  expect(new Set(get(ben.talks).connected)).toEqual(everyone);
   cut();
   await everythingDelivered();
-  expect(get(ben.talks).connected).toEqual([seatOf(ben)]);
+  expect(get(ben.talks).connected).toEqual([theModerator, seatOf(ben)]);
 
   await ask(ben, anna);
 
@@ -712,4 +718,91 @@ test("more than 10 Talk Requests of a Player in 10 seconds are ignored, leaving 
   await pass(1);
   await ask(anna, clara);
   expect(get(clara.talks).askedBy).toEqual([seatOf(anna)]);
+});
+
+test("the Moderator is asked and asks like a Player, and hears only those in the talk", async () => {
+  const { anna, ben, moderator, media, sent } = await tableWithEverythingOn();
+
+  await ask(anna, moderator);
+
+  expect(get(moderator.talks).askedBy).toEqual([seatOf(anna)]);
+
+  await answer(moderator, anna, true);
+
+  expect(get(anna.talks).ownTalk?.people).toEqual([seatOf(anna), theModerator]);
+  expect(arrivingAt(media, "Anna", "Moderator")).toEqual(sent.moderators);
+  expect(arrivingAt(media, "Moderator", "Anna")).toEqual(sent.annas);
+  expect(arrivingAt(media, "Ben", "Moderator")).toEqual(nothing);
+  media.microphones.forEach(({ speak }) => speak(true));
+  await everythingDelivered();
+  expect(speakersFor(moderator).heard).toEqual([seatOf(anna)]);
+
+  await ask(moderator, ben);
+  await answer(ben, moderator, true);
+
+  expect(peopleTalking(moderator)).toEqual([[seatOf(anna), theModerator, seatOf(ben)]]);
+  expect(arrivingAt(media, "Ben", "Moderator")).toEqual(sent.moderators);
+});
+
+/** What the Moderator does to join the talk that this Player is in. */
+function joinTalkOf(player: PlayerSession): TalkAction {
+  const talk = get(player.talks).ownTalk;
+  if (talk === undefined) throw new Error("in no talk");
+  return { type: "join", talk: talk.id };
+}
+
+test("the Moderator joins a talk without asking, and hears only those who are shown them in it", async () => {
+  const { players: [ben], moderator, room, media, clock } = await tableOf("Ben");
+  const { room: line, hold, letThrough } = withheldTalks(room.join());
+  const anna = playerOf(line, "Anna", emptyPlayerStorage(), clock, media);
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  for (const person of [moderator, ben, anna]) await turnOn(person, "camera", "microphone");
+  await beginTalk(anna, ben);
+  hold();
+
+  await talk(moderator, joinTalkOf(ben));
+
+  const people = [seatOf(anna), seatOf(ben), theModerator];
+  expect(get(ben.talks).ownTalk?.people).toEqual(people);
+  expect(get(moderator.talks).ownTalk?.people).toEqual(people);
+  const [moderators, bens, annas] = media.cameras.map(({ picture }, index) =>
+    ({ sound: media.microphones[index].sound, picture }));
+  expect(arrivingAt(media, "Ben", "Moderator")).toEqual(moderators);
+  expect(arrivingAt(media, "Moderator", "Ben")).toEqual(bens);
+  expect(arrivingAt(media, "Moderator", "Anna")).toEqual(nothing);
+
+  await letThrough();
+
+  expect(get(anna.talks).ownTalk?.people).toEqual(people);
+  expect(arrivingAt(media, "Moderator", "Anna")).toEqual(annas);
+});
+
+test("joining takes the Moderator out of their own talk and lets their open Talk Requests lapse", async () => {
+  const table = await tableOfTwoInTalkAndTwoAtTable();
+  const { moderator, anna, ben, clara, dora } = table;
+  await beginTalk(moderator, clara);
+  await ask(moderator, dora);
+  const join = joinTalkOf(anna);
+
+  await talk(moderator, join);
+
+  const joined = [seatOf(anna), seatOf(ben), theModerator];
+  expect(peopleTalking(moderator)).toEqual([joined, [seatOf(clara)]]);
+  expect(get(dora.talks).askedBy).toEqual([]);
+
+  await talk(anna, { type: "leave" });
+  await talk(ben, { type: "leave" });
+  await talk(moderator, join);
+
+  expect(peopleTalking(moderator)).toEqual([[theModerator], [seatOf(clara)]]);
+});
+
+test("no Player can join a talk without asking, not even with a changed browser", async () => {
+  const { anna, clara } = await tableOfTwoInTalkAndTwoAtTable();
+
+  await talk(clara, joinTalkOf(anna));
+
+  expect(get(clara.talks).ownTalk).toBeUndefined();
+  expect(get(anna.talks).ownTalk?.people).toHaveLength(2);
 });

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  areInSameTalk, talkOf, withoutLapsed, withoutMember, withoutRequestsFrom,
+  areInSameTalk, talkOf, theModerator, withoutLapsed, withoutMember, withoutRequestsFrom,
   type PersonId, type TableCameras, type Talk, type TalkId, type TalkRequest, type Talks,
 } from "./talks";
 
@@ -11,6 +11,8 @@ export type TalkAction =
   | { readonly type: "withdraw"; readonly to: PersonId }
   /** Of the Talk Request that this person has sent. */
   | { readonly type: "answer"; readonly from: PersonId; readonly accepted: boolean }
+  /** A running talk, without asking anyone. */
+  | { readonly type: "join"; readonly talk: TalkId }
   | { readonly type: "leave" };
 
 export interface TalkMoment {
@@ -32,6 +34,7 @@ export function applyTalkAction(
     case "ask": return ask(talks, by, action.to, moment);
     case "withdraw": return withoutRequest(talks, { from: by, to: action.to });
     case "answer": return answer(talks, { from: action.from, to: by }, action.accepted, moment);
+    case "join": return join(talks, by, action.talk, moment);
     case "leave": return leave(talks, by);
   }
 }
@@ -74,6 +77,15 @@ function bringTogether(talks: Talks, { from, to }: Addressed, newId: () => TalkI
   if (talkOfAsking !== undefined) return moveInto(talks, to, talkOfAsking);
   const talk = { id: newId(), people: [from, to] };
   return { ...talks, talks: [...talks.talks, talk] };
+}
+
+/** Only the Moderator joins without asking, and only by day. */
+function join(talks: Talks, by: PersonId, id: TalkId, { cameras }: TalkMoment): Talks {
+  const talk = talks.talks.find((other) => other.id === id);
+  const isAllowed = by === theModerator && cameras === "shown";
+  if (!isAllowed || talk === undefined || talk.people.includes(by)) return talks;
+  const joined = moveInto(talks, by, talk);
+  return withoutRequestsWithinTalks(joined);
 }
 
 function moveInto(talks: Talks, person: PersonId, { id }: Talk): Talks {

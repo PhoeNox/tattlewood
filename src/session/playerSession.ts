@@ -21,7 +21,7 @@ import { openOwnNotes } from "./ownNotes";
 import type { PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 import { openSeenTable } from "./seenTable";
-import type { TalkControls } from "./talkControls";
+import { meshTalkOf, type TalkControls } from "./talkControls";
 
 /**
  * After a ConnectionFailure the attempts to connect go on; after "seatDeleted" and "roomClosed"
@@ -157,9 +157,8 @@ export function openPlayerSession(
 
   function followTalks(view: TalksView) {
     talks.set(view);
-    const { ownTalk } = view;
-    const reached = new Set(ownTalk?.people);
-    mesh.followTalk(ownTalk && { reached });
+    const ownTalk = meshTalkOf(view);
+    mesh.followTalk(ownTalk);
   }
 
   function talk(action: TalkAction) {

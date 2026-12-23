@@ -134,11 +134,12 @@ function readTalk({ action }: Record<string, unknown>): PlayerMessage | undefine
 }
 
 function readTalkAction(action: Record<string, unknown>): TalkAction | undefined {
-  const { type, to, from, accepted } = action;
+  const { type, to, from, accepted, talk } = action;
   if ((type === "ask" || type === "withdraw") && typeof to === "string") return { type, to };
   if (type === "answer" && typeof from === "string" && typeof accepted === "boolean") {
     return { type, from, accepted };
   }
+  if (type === "join" && typeof talk === "string") return { type, talk };
   return type === "leave" ? { type } : undefined;
 }
 
