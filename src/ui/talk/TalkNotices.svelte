@@ -22,8 +22,14 @@
   /** How long it is told that someone joined or left. */
   const NEWS_MS = 5_000;
 
-  let news = $state.raw<readonly TalkChange[]>([]);
+  /** With the Seats as they were then: whoever left may have lost theirs, and with it the name. */
+  interface TalkNews extends TalkChange {
+    readonly seats: readonly NamedSeat[];
+  }
+
+  let news = $state.raw<readonly TalkNews[]>([]);
   let seenTalk: RunningTalk | undefined;
+  let seenSeats: readonly NamedSeat[] = [];
 
   $effect(() => {
     const talk = talks.ownTalk;
@@ -32,12 +38,14 @@
 
   /** News of a talk that this person has left is of no use any more. */
   function followOwnTalk(talk?: RunningTalk) {
-    const changes = talkChanges(seenTalk, talk);
+    const changes = talkChanges(seenTalk, talk)
+      .map((item) => ({ ...item, seats: item.change === "left" ? seenSeats : seats }));
     news = talk?.id === seenTalk?.id ? [...news, ...changes] : [];
     seenTalk = talk;
+    seenSeats = seats;
   }
 
-  function forgetLater(item: TalkChange) {
+  function forgetLater(item: TalkNews) {
     const timer = setTimeout(() => (news = news.filter((other) => other !== item)), NEWS_MS);
     return () => clearTimeout(timer);
   }
@@ -88,7 +96,7 @@
     </li>
   {/each}
   {#each news as item (item)}
-    {@const playerName = personName(seats, item.person, currentLanguage.value)}
+    {@const playerName = personName(item.seats, item.person, currentLanguage.value)}
     <li {@attach () => forgetLater(item)}>
       <span>{texts[item.change][currentLanguage.value](playerName)}</span>
     </li>

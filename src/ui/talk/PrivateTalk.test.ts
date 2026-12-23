@@ -65,7 +65,7 @@ async function screenOfAnna() {
   await user.click(await screen.findByRole("button", { name: "Turn Camera on" }));
   [ben, clara].forEach((player) => player.mesh.turnCamera(true));
   await vi.waitFor(() => expect(document.querySelectorAll("video")).toHaveLength(3));
-  return { user, media, clock, moderator, ben, clara, annasSeat };
+  return { user, media, clock, moderator, join, ben, clara, annasSeat };
 }
 
 test("a Player selects the Moderator at their Camera frame, also with the keyboard, and asks there", async () => {
@@ -305,6 +305,23 @@ test("whoever is separated from this person in a talk keeps the symbol for it, a
   expect(symbolOfBen()).toBeVisible();
   expect(bens.querySelector("video")).toBeNull();
   expect(claras.querySelector("video")).not.toBeNull();
+});
+
+test.each(["deleted", "given away"])("whoever left because their Seat is %s is told by name", async (event) => {
+  const { moderator, join, clara } = await screenOfAnnaInTalk();
+  const seat = seatOf(clara);
+
+  if (event === "deleted") {
+    moderator.act({ type: "deleteSeat", seat });
+  } else {
+    join("Dora");
+    await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
+    moderator.admit(get(moderator.arrivals)[0].id, seat);
+  }
+
+  const circle = within(screen.getByRole("list", { name: "Seats" }));
+  await vi.waitFor(() => expect(circle.queryByRole("button", { name: /^Clara/ })).toBeNull());
+  expect(screen.getByText("Clara left the Private Talk")).toBeVisible();
 });
 
 test("a Talk Request says what accepting would do, also once one of the two has moved", async () => {
