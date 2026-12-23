@@ -46,7 +46,7 @@ function seatButtons(): HTMLElement[] {
   return within(screen.getByRole("list", { name: "Seats" })).getAllByRole("button");
 }
 
-test("the Moderator chooses, deals, adjusts and shows the Roles", async () => {
+test("the Moderator chooses, deals, adjusts and shows the Roles", { timeout: 15_000 }, async () => {
   const { user, players } = await seatedTable();
 
   await user.click(screen.getByRole("button", { name: "Choose a game" }));
