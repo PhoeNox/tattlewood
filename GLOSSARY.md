@@ -43,7 +43,7 @@ _Avoid_: Participant, Peer, Connection
 A conversation of some Players, of the Moderator with Players, or of one person still waiting in it, that nobody else in the Room hears or sees.
 Whoever is in it is away from the table and hears only the Private Talk; nobody is in more than one.
 By day everyone sees who talks with whom; by night only the Moderator can hold one, and nobody outside learns of it.
-It ends with the Phase, and by night also when the Moderator leaves it.
+It ends with the Phase, and by night also when the Moderator leaves it, a winner is entered or a new game begins.
 _Avoid_: Chat, Whisper, Breakout, Call
 
 **Talk Request**:
