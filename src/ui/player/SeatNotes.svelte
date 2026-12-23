@@ -15,6 +15,7 @@
   interface Props {
     /** Without one the Player is told how to choose one. */
     seat: PublicSeat | undefined;
+    seats: readonly PublicSeat[];
     roleSet: PublicRoleSet | undefined;
     notes: PrivateNotes;
     talks: TalksView;
@@ -22,7 +23,7 @@
     ontalk: (action: TalkAction) => void;
   }
 
-  const { seat, roleSet, notes, talks, onnote, ontalk }: Props = $props();
+  const { seat, seats, roleSet, notes, talks, onnote, ontalk }: Props = $props();
   const fieldId = $props.id();
 </script>
 
@@ -31,7 +32,7 @@
 {:else}
   <section aria-labelledby="{fieldId}-title">
     <h2 id="{fieldId}-title">{seat.playerName}</h2>
-    <PersonTalk person={seat.id} {talks} {ontalk} />
+    <PersonTalk person={seat.id} {seats} {talks} {ontalk} />
     {#if roleSet}
       <label for="{fieldId}-guess">{texts.guess[currentLanguage.value]}</label>
       <select

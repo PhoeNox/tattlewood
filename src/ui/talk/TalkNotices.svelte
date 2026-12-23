@@ -2,33 +2,55 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import { playerNameAt } from "../../table/game";
-  import type { PublicSeat } from "../../table/playerView";
+  import { untrack } from "svelte";
   import type { TalkAction } from "../../talk/talkAction";
-  import type { PersonId } from "../../talk/talks";
+  import type { PersonId, Talk } from "../../talk/talks";
+  import { acceptanceOf, talkChanges, type TalkChange, type TalksView } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { personName, type NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
   interface Props {
-    askedBy: readonly PersonId[];
-    declinedBy: readonly PersonId[];
-    seats: readonly PublicSeat[];
+    talks: TalksView;
+    seats: readonly NamedSeat[];
     ontalk: (action: TalkAction) => void;
   }
 
-  const { askedBy, declinedBy, seats, ontalk }: Props = $props();
+  const { talks, seats, ontalk }: Props = $props();
 
-  function nameOf(person: PersonId): string {
-    return playerNameAt(seats, person) ?? "";
+  /** How long it is told that someone joined or left. */
+  const NEWS_MS = 5_000;
+
+  let news = $state.raw<readonly TalkChange[]>([]);
+  let seenTalk: Talk | undefined;
+
+  $effect(() => {
+    const talk = talks.ownTalk;
+    untrack(() => followOwnTalk(talk));
+  });
+
+  /** News of a talk that this person has left is of no use any more. */
+  function followOwnTalk(talk?: Talk) {
+    const changes = talkChanges(seenTalk, talk);
+    news = talk?.id === seenTalk?.id ? [...news, ...changes] : [];
+    seenTalk = talk;
+  }
+
+  function forgetLater(item: TalkChange) {
+    const timer = setTimeout(() => (news = news.filter((other) => other !== item)), NEWS_MS);
+    return () => clearTimeout(timer);
   }
 
   function requestText(from: PersonId): string {
-    const playerName = nameOf(from);
-    return texts.wantsToTalk[currentLanguage.value](playerName);
+    const playerName = personName(seats, from);
+    const acceptance = acceptanceOf(talks, from);
+    return texts[acceptance][currentLanguage.value](playerName);
   }
 
-  const openRequest = $derived(askedBy.length === 0 ? undefined : requestText(askedBy[0]));
+  const openRequest = $derived(
+    talks.askedBy.length === 0 ? undefined : requestText(talks.askedBy[0]),
+  );
 
   /** So that a Talk Request is noticed in another tab as well. */
   $effect(() => {
@@ -44,7 +66,7 @@
   aria-live="polite"
   {@attach droppingDoubleClicks}
 >
-  {#each askedBy as from (from)}
+  {#each talks.askedBy as from (from)}
     <li>
       <span>{requestText(from)}</span>
       <button
@@ -59,10 +81,16 @@
       </button>
     </li>
   {/each}
-  {#each declinedBy as to (to)}
-    {@const playerName = nameOf(to)}
+  {#each talks.declinedBy as to (to)}
+    {@const playerName = personName(seats, to)}
     <li>
       <span>{texts.declined[currentLanguage.value](playerName)}</span>
+    </li>
+  {/each}
+  {#each news as item (item)}
+    {@const playerName = personName(seats, item.person)}
+    <li {@attach () => forgetLater(item)}>
+      <span>{texts[item.change][currentLanguage.value](playerName)}</span>
     </li>
   {/each}
 </ul>

@@ -21,6 +21,7 @@
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
+  import TalkList from "../talk/TalkList.svelte";
   import TalkOverlay from "../talk/TalkOverlay.svelte";
   import HandButton from "./HandButton.svelte";
   import ModeratorAway from "./ModeratorAway.svelte";
@@ -79,6 +80,7 @@
       {#if view.seats.length > 1}
         <SeatNotes
           seat={selectedSeat}
+          seats={view.seats}
           roleSet={view.roleSet}
           {notes}
           {talks}
@@ -136,6 +138,7 @@
       {#if talks.ownTalk}
         <TalkOverlay
           talk={talks.ownTalk}
+          {talks}
           ownPerson={view.ownSeat}
           seats={view.seats}
           {mesh}
@@ -144,6 +147,7 @@
       {/if}
     {/snippet}
     {#snippet right()}
+      <TalkList ownPerson={view.ownSeat} seats={view.seats} {talks} {ontalk} />
       {#if view.roleSet}
         <RoleList roleSet={view.roleSet} />
       {/if}

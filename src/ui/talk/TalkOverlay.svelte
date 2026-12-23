@@ -4,28 +4,35 @@
 <script lang="ts">
   import type { MediaMesh } from "../../media/mesh";
   import { personOf } from "../../media/presence";
-  import { playerNameAt } from "../../table/game";
-  import type { PublicSeat } from "../../table/playerView";
   import type { TalkAction } from "../../talk/talkAction";
   import type { PersonId, Talk } from "../../talk/talks";
+  import type { TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
   import { otherFrameMedia, ownFrameMedia } from "../table/frameMedia";
   import { tableTexts } from "../table/tableTexts";
+  import PeopleList from "./PeopleList.svelte";
+  import { personName, type NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
   interface Props {
     talk: Talk;
+    talks: TalksView;
     /** Who looks at it, as one of those in the talk. */
     ownPerson: PersonId;
-    seats: readonly PublicSeat[];
+    seats: readonly NamedSeat[];
     mesh: MediaMesh;
     ontalk: (action: TalkAction) => void;
   }
 
-  const { talk, ownPerson, seats, mesh, ontalk }: Props = $props();
+  const { talk, talks, ownPerson, seats, mesh, ontalk }: Props = $props();
   const { own, others } = $derived(mesh);
   const titleId = $props.id();
+
+  const outside = $derived(
+    seats.map((seat) => seat.id)
+      .filter((person) => person !== ownPerson && !talk.people.includes(person)),
+  );
 
   function mediaOf(person: PersonId) {
     const other = $others.find(({ presence }) => personOf(presence) === person);
@@ -37,7 +44,7 @@
   <h2 id={titleId}>{texts.privateTalk[currentLanguage.value]}</h2>
   <div class="people">
     {#each talk.people as person (person)}
-      {@const playerName = playerNameAt(seats, person) ?? ""}
+      {@const playerName = personName(seats, person)}
       <figure>
         <CameraFrame
           label={tableTexts.camera[currentLanguage.value](playerName)}
@@ -48,6 +55,12 @@
       </figure>
     {/each}
   </div>
+  {#if talks.mayAsk && outside.length > 0}
+    <div class="ask-more">
+      <h3>{texts.askMore[currentLanguage.value]}</h3>
+      <PeopleList people={outside} {ownPerson} {seats} {talks} {ontalk} />
+    </div>
+  {/if}
   <button type="button" class="main" onclick={() => ontalk({ type: "leave" })}>
     {texts.returnToTable[currentLanguage.value]}
   </button>
@@ -59,7 +72,7 @@
     z-index: 1;
     inset: 0;
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto 1fr;
     justify-items: center;
     gap: 16px;
     padding: 20px;
@@ -79,6 +92,12 @@
     flex: 1 1 300px;
     max-width: min(640px, 100%);
     margin: 0;
+  }
+
+  .ask-more {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
   }
 
   figcaption {

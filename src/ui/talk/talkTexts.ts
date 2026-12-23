@@ -5,14 +5,37 @@ import type { Texts } from "../texts";
 
 export const talkTexts = {
   privateTalk: { de: "Privatgespräch", en: "Private Talk" },
+  privateTalks: { de: "Privatgespräche", en: "Private Talks" },
+  askMore: { de: "Weitere dazubitten", en: "Ask more people" },
+  talkingWith: {
+    de: (names: string) => `Im Privatgespräch mit ${names}`,
+    en: (names: string) => `In a Private Talk with ${names}`,
+  },
+  talkingAlone: { de: "Allein im Privatgespräch", en: "Alone in a Private Talk" },
   returnToTable: { de: "Zurück zum Tisch", en: "Back to the table" },
   ask: { de: "Um ein Privatgespräch bitten", en: "Ask for a Private Talk" },
   asked: { de: "Gesprächsanfrage gesendet", en: "Talk Request sent" },
   withdraw: { de: "Zurückziehen", en: "Withdraw" },
   requests: { de: "Gesprächsanfragen", en: "Talk Requests" },
-  wantsToTalk: {
+  beginsTalk: {
     de: (playerName: string) => `${playerName} möchte mit dir sprechen`,
     en: (playerName: string) => `${playerName} would like to talk with you`,
+  },
+  joinsTheirs: {
+    de: (playerName: string) => `${playerName} möchte, dass du dazukommst`,
+    en: (playerName: string) => `${playerName} would like you to join them`,
+  },
+  joinsOwn: {
+    de: (playerName: string) => `${playerName} möchte zu euch dazukommen`,
+    en: (playerName: string) => `${playerName} would like to join you`,
+  },
+  joined: {
+    de: (playerName: string) => `${playerName} ist zum Privatgespräch dazugekommen`,
+    en: (playerName: string) => `${playerName} joined the Private Talk`,
+  },
+  left: {
+    de: (playerName: string) => `${playerName} hat das Privatgespräch verlassen`,
+    en: (playerName: string) => `${playerName} left the Private Talk`,
   },
   accept: { de: "Annehmen", en: "Accept" },
   decline: { de: "Ablehnen", en: "Decline" },

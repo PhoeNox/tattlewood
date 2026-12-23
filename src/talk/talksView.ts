@@ -35,11 +35,51 @@ export function talksViewFor(
     ownTalk,
     running: isDay ? talks.talks : undefined,
     connected: isDay ? connected : undefined,
-    mayAsk: isDay && ownTalk === undefined,
+    mayAsk: isDay,
     askedBy: talks.requests.filter(({ to }) => to === person).map(({ from }) => from),
     asked: talks.requests.filter(({ from }) => from === person).map(({ to }) => to),
     declinedBy: talks.refusals.filter(({ from }) => from === person).map(({ to }) => to),
   };
+}
+
+/** Whether this person may send that one a Talk Request now, connected or not. */
+export function mayBeAsked({ mayAsk, ownTalk }: TalksView, person: PersonId): boolean {
+  return mayAsk && ownTalk?.people.includes(person) !== true;
+}
+
+export function isConnected({ connected = [] }: TalksView, person: PersonId): boolean {
+  return connected.includes(person);
+}
+
+export function runningTalkOf({ running = [] }: TalksView, person: PersonId): Talk | undefined {
+  return running.find(({ people }) => people.includes(person));
+}
+
+export type Acceptance = "beginsTalk" | "joinsTheirs" | "joinsOwn";
+
+/**
+ * What accepting the Talk Request of this person would do now, by the rule that the Moderator's
+ * browser follows.
+ */
+export function acceptanceOf(view: TalksView, from: PersonId): Acceptance {
+  if (view.ownTalk !== undefined) return "joinsOwn";
+  return runningTalkOf(view, from) === undefined ? "beginsTalk" : "joinsTheirs";
+}
+
+export interface TalkChange {
+  readonly person: PersonId;
+  readonly change: "joined" | "left";
+}
+
+/** Who came into the own talk or went from it; nothing when the own talk is another one. */
+export function talkChanges(before?: Talk, after?: Talk): readonly TalkChange[] {
+  if (before === undefined || after === undefined || before.id !== after.id) return [];
+  const joined = after.people.filter((person) => !before.people.includes(person));
+  const left = before.people.filter((person) => !after.people.includes(person));
+  return [
+    ...joined.map((person) => ({ person, change: "joined" as const })),
+    ...left.map((person) => ({ person, change: "left" as const })),
+  ];
 }
 
 /** Whoever is in a Private Talk that this person may know of, their own one included. */

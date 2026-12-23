@@ -6,8 +6,10 @@
   import type { ModeratorAction } from "../../table/moderatorAction";
   import type { MoveSeat } from "../../table/seats";
   import { stageOf } from "../../table/stage";
+  import type { TalksView } from "../../talk/talksView";
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import PersonTalk from "../talk/PersonTalk.svelte";
   import SeatIdentity from "./SeatIdentity.svelte";
   import SeatLastVote from "./SeatLastVote.svelte";
   import SeatLife from "./SeatLife.svelte";
@@ -19,11 +21,12 @@
   interface Props {
     seat: Seat | undefined;
     game: Game;
+    talks: TalksView;
     connected: boolean;
     onact: (action: ModeratorAction) => void;
   }
 
-  const { seat, game, connected, onact }: Props = $props();
+  const { seat, game, talks, connected, onact }: Props = $props();
 
   const stage = $derived(stageOf(game));
 
@@ -41,6 +44,7 @@
   <section>
     <h2>{seat.playerName}</h2>
     <p class="soft">{texts[connected ? "connected" : "notConnected"][currentLanguage.value]}</p>
+    <PersonTalk person={seat.id} seats={game.seats} {talks} />
     <div class="moves">
       <button type="button" onclick={moveCounterclockwise}>
         {texts.moveCounterclockwise[currentLanguage.value]}

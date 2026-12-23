@@ -17,6 +17,7 @@
   import { canVote } from "../../table/nomination";
   import { publicNomination } from "../../table/nominationView";
   import { stageOf } from "../../table/stage";
+  import { theModerator } from "../../talk/talks";
   import { awayFromTable } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -28,6 +29,7 @@
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
+  import TalkList from "../talk/TalkList.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
   import TopBar from "../TopBar.svelte";
   import ArrivalList from "./ArrivalList.svelte";
@@ -189,10 +191,12 @@
       </TableCircle>
     {/snippet}
     {#snippet right()}
+      <TalkList ownPerson={theModerator} seats={$game.seats} talks={$talks} />
       {#key selectedSeat?.id}
         <SeatPanel
           seat={selectedSeat}
           game={$game}
+          talks={$talks}
           connected={selectedSeat !== undefined && $connectedSeats.has(selectedSeat.id)}
           onact={session.act}
         />

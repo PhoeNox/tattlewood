@@ -4,35 +4,48 @@
 <script lang="ts">
   import type { TalkAction } from "../../talk/talkAction";
   import type { PersonId } from "../../talk/talks";
-  import { awayFromTable, type TalksView } from "../../talk/talksView";
+  import { mayBeAsked, isConnected, runningTalkOf, type TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import OpenRequest from "./OpenRequest.svelte";
+  import { personName, type NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
   interface Props {
     person: PersonId;
+    seats: readonly NamedSeat[];
     talks: TalksView;
-    ontalk: (action: TalkAction) => void;
+    /** Without it nothing can be asked. */
+    ontalk?: (action: TalkAction) => void;
   }
 
-  const { person, talks, ontalk }: Props = $props();
+  const { person, seats, talks, ontalk }: Props = $props();
 
-  const isConnected = $derived(talks.connected?.includes(person) === true);
-  const isAway = $derived(awayFromTable(talks).has(person));
+  const talk = $derived(runningTalkOf(talks, person));
+  const companions = $derived(
+    talk?.people
+      .filter((other) => other !== person)
+      .map((other) => personName(seats, other))
+      .join(", "),
+  );
 </script>
 
-{#if talks.asked.includes(person)}
-  <p role="status">{texts.asked[currentLanguage.value]}</p>
-  <button type="button" onclick={() => ontalk({ type: "withdraw", to: person })}>
-    {texts.withdraw[currentLanguage.value]}
-  </button>
-{:else if talks.mayAsk}
-  <button
-    type="button"
-    disabled={!isConnected || isAway}
-    onclick={() => ontalk({ type: "ask", to: person })}
-  >
-    {texts.ask[currentLanguage.value]}
-  </button>
+{#if companions === ""}
+  <p>{texts.talkingAlone[currentLanguage.value]}</p>
+{:else if companions !== undefined}
+  <p>{texts.talkingWith[currentLanguage.value](companions)}</p>
+{/if}
+{#if ontalk}
+  {#if talks.asked.includes(person)}
+    <OpenRequest {person} {ontalk} />
+  {:else if mayBeAsked(talks, person)}
+    <button
+      type="button"
+      disabled={!isConnected(talks, person)}
+      onclick={() => ontalk({ type: "ask", to: person })}
+    >
+      {texts.ask[currentLanguage.value]}
+    </button>
+  {/if}
 {/if}
 
 <style>
