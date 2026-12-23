@@ -14,6 +14,8 @@ export const talkTexts = {
   talkingAlone: { de: "Allein im Privatgespräch", en: "Alone in a Private Talk" },
   join: { de: "Dazukommen", en: "Join" },
   returnToTable: { de: "Zurück zum Tisch", en: "Back to the table" },
+  makeSmall: { de: "Verkleinern", en: "Make small" },
+  makeLarge: { de: "Vergrößern", en: "Make large" },
   ask: { de: "Um ein Privatgespräch bitten", en: "Ask for a Private Talk" },
   asked: { de: "Gesprächsanfrage gesendet", en: "Talk Request sent" },
   noConnection: {

@@ -7,10 +7,12 @@
   import type { TalkAction } from "../../talk/talkAction";
   import { theModerator, type PersonId } from "../../talk/talks";
   import type { OwnTalk, TalksView } from "../../talk/talksView";
+  import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
   import { ownFrameMedia, separatedFrameMedia, talkFrameMedia } from "../table/frameMedia";
   import { tableTexts } from "../table/tableTexts";
+  import { largestPictureWidth } from "./largestPictureWidth";
   import PeopleList from "./PeopleList.svelte";
   import { personName, type NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
@@ -23,11 +25,23 @@
     seats: readonly NamedSeat[];
     mesh: MediaMesh;
     ontalk: (action: TalkAction) => void;
+    isSmall: boolean;
+    /** Asks for the other one of the two sizes. */
+    onresize: () => void;
   }
 
-  const { talk, talks, ownPerson, seats, mesh, ontalk }: Props = $props();
+  const { talk, talks, ownPerson, seats, mesh, ontalk, isSmall, onresize }: Props = $props();
   const { own, others } = $derived(mesh);
   const titleId = $props.id();
+
+  /** Up to this many people all pictures are equally large. */
+  const equalPicturesUpTo = 4;
+
+  /** Among more people the others fill the area better without the own picture between them. */
+  const cornered = $derived(talk.people.length > equalPicturesUpTo ? ownPerson : undefined);
+  const inGrid = $derived(talk.people.filter((person) => person !== cornered));
+
+  const resizeText = $derived(texts[isSmall ? "makeLarge" : "makeSmall"][currentLanguage.value]);
 
   const everyone = $derived([theModerator, ...seats.map((seat) => seat.id)]);
   const outside = $derived(
@@ -49,30 +63,56 @@
   }
 </script>
 
-<section aria-labelledby={titleId}>
+{#snippet picture(person: PersonId)}
+  {@const name = personName(seats, person, currentLanguage.value)}
+  <figure class:corner={person === cornered}>
+    <div class="frame">
+      <CameraFrame
+        label={cameraLabel(person, name)}
+        symbolCorner="bottom left"
+        {...mediaOf(person)}
+      />
+      <button
+        type="button"
+        class="resize"
+        title={resizeText}
+        aria-label="{resizeText}: {name}"
+        onkeydown={droppingKeyRepeats}
+        onclick={onresize}
+      ></button>
+    </div>
+    <figcaption title={name}>{name}</figcaption>
+  </figure>
+{/snippet}
+
+<section class:small={isSmall} aria-labelledby={titleId}>
   <h2 id={titleId}>{texts.privateTalk[currentLanguage.value]}</h2>
-  <div class="people">
-    {#each talk.people as person (person)}
-      {@const name = personName(seats, person, currentLanguage.value)}
-      <figure>
-        <CameraFrame
-          label={cameraLabel(person, name)}
-          symbolCorner="bottom left"
-          {...mediaOf(person)}
-        />
-        <figcaption>{name}</figcaption>
-      </figure>
+  <div class="people" style:--picture-width={largestPictureWidth(inGrid.length)}>
+    {#each inGrid as person (person)}
+      {@render picture(person)}
     {/each}
   </div>
-  {#if talks.mayAsk && outside.length > 0}
-    <div class="ask-more">
-      <h3>{texts.askMore[currentLanguage.value]}</h3>
-      <PeopleList people={outside} {ownPerson} {seats} {talks} {mesh} {ontalk} />
+  <div class="foot">
+    <div class="controls">
+      {#if !isSmall && talks.mayAsk && outside.length > 0}
+        <div class="ask-more">
+          <h3>{texts.askMore[currentLanguage.value]}</h3>
+          <PeopleList people={outside} {ownPerson} {seats} {talks} {mesh} {ontalk} />
+        </div>
+      {/if}
+      <div class="buttons">
+        <button type="button" onkeydown={droppingKeyRepeats} onclick={onresize}>
+          {resizeText}
+        </button>
+        <button type="button" class="main" onclick={() => ontalk({ type: "leave" })}>
+          {texts.returnToTable[currentLanguage.value]}
+        </button>
+      </div>
     </div>
-  {/if}
-  <button type="button" class="main" onclick={() => ontalk({ type: "leave" })}>
-    {texts.returnToTable[currentLanguage.value]}
-  </button>
+    {#if cornered !== undefined}
+      {@render picture(cornered)}
+    {/if}
+  </div>
 </section>
 
 <style>
@@ -81,26 +121,81 @@
     z-index: 1;
     inset: 0;
     display: grid;
-    grid-template-rows: auto 1fr;
-    justify-items: center;
-    gap: 16px;
-    padding: 20px;
+    grid-template: auto minmax(120px, 1fr) auto / minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
     background: var(--ground);
     overflow-y: auto;
   }
 
+  h2 {
+    text-align: center;
+  }
+
   .people {
+    --gap: 12px;
+    --name-height: 26px;
+
+    container-type: size;
     display: flex;
     flex-wrap: wrap;
     place-content: center;
-    gap: 16px;
-    width: 100%;
+    gap: var(--gap);
   }
 
   figure {
-    flex: 1 1 300px;
-    max-width: min(640px, 100%);
+    width: var(--picture-width);
     margin: 0;
+  }
+
+  /* One line, so that how high a picture with its name is can be told in advance. */
+  figcaption {
+    overflow: hidden;
+    font-weight: 700;
+    line-height: var(--name-height);
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .frame {
+    position: relative;
+  }
+
+  /* Over the frame, which keeps its own name and what it tells. */
+  .resize {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: none;
+  }
+
+  .resize:hover {
+    border-color: var(--ink);
+  }
+
+  /* The corner is beside the controls, so that it covers nobody. */
+  .foot {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
+    align-items: end;
+    gap: 12px;
+  }
+
+  .controls {
+    grid-column: 2;
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+  }
+
+  .corner {
+    grid-column: 3;
+    justify-self: end;
+    width: clamp(96px, 12vw, 176px);
   }
 
   .ask-more {
@@ -109,10 +204,49 @@
     gap: 6px;
   }
 
-  figcaption {
-    margin-top: 4px;
-    font-weight: 700;
-    text-align: center;
-    overflow-wrap: anywhere;
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  /*
+   * Small, it is a strip below the table, which it leaves free. Everything in it flows in one row,
+   * so that as much as possible is left for the table.
+   */
+  .small {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+
+    /* a strip too low for all of it starts at the top, so that scrolling reaches everything */
+    place-content: safe center center;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0 0;
+  }
+
+  .small .people,
+  .small .foot {
+    display: contents;
+  }
+
+  .small figure {
+    width: 96px;
+  }
+
+  .small .buttons {
+    flex-direction: column;
+  }
+
+  /* The pictures speak for themselves; the title goes on naming the overlay. */
+  .small h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>

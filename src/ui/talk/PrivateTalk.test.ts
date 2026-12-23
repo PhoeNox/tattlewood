@@ -352,6 +352,116 @@ test("a Player is told at the Seat and in the list whom they have no connection 
   expect(screen.queryByText(hint)).toBeNull();
 });
 
+/** jsdom ignores `inert`, so a click would reach a covered table in a test as well. */
+function isCovered(element: Element | null): boolean {
+  if (element === null) return false;
+  return (element as HTMLElement).inert === true || isCovered(element.parentElement);
+}
+
+test.each([
+  { control: "the button", small: "Make small", large: "Make large" },
+  { control: "a picture", small: "Make small: Ben", large: "Make large: Ben" },
+])("$control makes the overlay small and large, also by keyboard", async ({ small, large }) => {
+  const { user, talk } = await screenOfAnnaInTalk();
+  const videos = () =>
+    screen.getByRole("region", { name: "Private Talk" }).querySelectorAll("video");
+  await vi.waitFor(() => expect(videos()).toHaveLength(3));
+  const shownLarge = [...videos()];
+  expect(isCovered(seatToken("Ben"))).toBe(true);
+  talk.getByRole("button", { name: small }).focus();
+
+  await user.keyboard("{Enter}");
+
+  expect(isCovered(seatToken("Ben"))).toBe(false);
+  expect([...videos()]).toEqual(shownLarge);
+
+  await user.click(talk.getByRole("button", { name: large }));
+
+  expect(isCovered(seatToken("Ben"))).toBe(true);
+  expect(talk.getByRole("button", { name: small })).toBeVisible();
+});
+
+test("a change of who is in a talk keeps the size, and every newly joined talk opens large", async () => {
+  const { user, moderator, ben, clara, annasSeat } = await screenOfAnna();
+  const isLarge = () => isCovered(seatToken("Ben"));
+  const makeSmall = () => user.click(screen.getByRole("button", { name: "Make small" }));
+  const accept = async () => user.click(await screen.findByRole("button", { name: "Accept" }));
+  ben.talk({ type: "ask", to: annasSeat });
+  await accept();
+  await screen.findByRole("region", { name: "Private Talk" });
+  await makeSmall();
+
+  clara.talk({ type: "ask", to: annasSeat });
+  await accept();
+  expect(await screen.findByText("Clara joined the Private Talk")).toBeVisible();
+
+  expect(isLarge()).toBe(false);
+
+  await user.click(screen.getByRole("button", { name: "Back to the table" }));
+  await vi.waitFor(() => expect(overlay()).toBeNull());
+  ben.talk({ type: "ask", to: annasSeat });
+  await accept();
+  await screen.findByRole("region", { name: "Private Talk" });
+
+  expect(isLarge()).toBe(true);
+
+  await makeSmall();
+  clara.talk({ type: "leave" });
+  clara.talk({ type: "ask", to: theModerator });
+  await vi.waitFor(() => expect(get(moderator.talks).askedBy).toEqual([seatOf(clara)]));
+  moderator.talk({ type: "answer", from: seatOf(clara), accepted: true });
+  await vi.waitFor(() => expect(get(clara.talks).ownTalk?.people).toContain(theModerator));
+  expect(isLarge()).toBe(false);
+  await user.click(seatToken("Clara"));
+  await user.click(screen.getByRole("button", { name: "Ask for a Private Talk" }));
+  await acceptFrom(clara, annasSeat);
+
+  await vi.waitFor(() => expect(isLarge()).toBe(true));
+});
+
+test("the overlay shows no Nomination and no hand button, and the small one leaves them to the table", async () => {
+  const { user, moderator, ben, clara, annasSeat } = await screenOfAnna();
+  moderator.act({ type: "chooseGame", ...islandPair() });
+  moderator.act({ type: "showRoles" });
+  moderator.act({ type: "nextPhase" });
+  moderator.act({ type: "nominate", nominator: seatOf(ben), nominee: seatOf(clara) });
+  ben.talk({ type: "ask", to: annasSeat });
+  await user.click(await screen.findByRole("button", { name: "Accept" }));
+  const talk = within(await screen.findByRole("region", { name: "Private Talk" }));
+  const raise = await screen.findByRole("button", { name: "Raise hand" });
+  expect(talk.queryByRole("button", { name: "Raise hand" })).toBeNull();
+  expect(screen.getByText("Ben nominates Clara")).toBeInTheDocument();
+  expect(talk.queryByText("Ben nominates Clara")).toBeNull();
+  expect(isCovered(raise)).toBe(true);
+
+  await user.click(talk.getByRole("button", { name: "Make small" }));
+  expect(isCovered(raise)).toBe(false);
+  await user.click(raise);
+
+  expect(await screen.findByRole("button", { name: "Lower hand" })).toBeVisible();
+  expect(overlay()).not.toBeNull();
+});
+
+test("from 5 people on the own picture is the small one in a corner", async () => {
+  const { user, moderator, join, ben, annasSeat, talk } = await screenOfAnnaInTalk();
+  const inCorner = () => talk.getAllByRole("figure")
+    .filter((figure) => figure.classList.contains("corner"))
+    .map((figure) => figure.querySelector("figcaption")?.textContent);
+  const dora = join("Dora");
+  await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
+  seatEveryone(moderator);
+  await vi.waitFor(() => expect(get(dora.mesh.own).takesPart).toBe(true));
+  moderator.talk({ type: "join", talk: get(ben.talks).ownTalk!.id });
+  await vi.waitFor(() => expect(talk.getAllByRole("figure")).toHaveLength(4));
+  expect(inCorner()).toEqual([]);
+
+  dora.talk({ type: "ask", to: annasSeat });
+  await user.click(await screen.findByRole("button", { name: "Accept" }));
+
+  await vi.waitFor(() => expect(talk.getAllByRole("figure")).toHaveLength(5));
+  expect(inCorner()).toEqual(["Anna"]);
+});
+
 test.each(["deleted", "given away"])("whoever left because their Seat is %s is told by name", async (event) => {
   const { moderator, join, clara } = await screenOfAnnaInTalk();
   const seat = seatOf(clara);

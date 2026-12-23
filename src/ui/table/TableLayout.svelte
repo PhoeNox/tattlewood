@@ -56,5 +56,6 @@
     min-width: 0;
     min-height: 0;
     padding: 8px;
+    container-type: size;
   }
 </style>

@@ -115,7 +115,7 @@
 <style>
   .table {
     position: relative;
-    width: min(100%, 100vh - 16px);
+    width: min(100cqw, 100cqh);
     aspect-ratio: 1;
     container-type: inline-size;
   }
