@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { talkOf, type PersonId, type TableCameras, type Talk, type Talks } from "./talks";
+import {
+  mayStartTalks, talkOf, type PersonId, type TableCameras, type Talk, type Talks,
+} from "./talks";
 
 /** Everything one person may know of the Private Talks, as the Moderator's browser sends it. */
 export interface TalksView {
   readonly ownTalk?: Talk;
-  /** Everyone may know who talks with whom, but only by day. */
+  /** By day everyone may know who talks with whom, by night only the Moderator. */
   readonly running?: readonly Talk[];
   /**
-   * The Players whom a Talk Request would reach, because they have a game connection. Told only by
-   * day, when Talk Requests can be sent.
+   * The people whom a Talk Request would reach, because they have a game connection. Told only to
+   * whoever can send one now.
    */
   readonly connected?: readonly PersonId[];
   /** Whether this person may send Talk Requests now. */
@@ -30,12 +32,12 @@ export function talksViewFor(
   talks: Talks, person: PersonId, cameras: TableCameras, connected: readonly PersonId[],
 ): TalksView {
   const ownTalk = talkOf(talks, person);
-  const isDay = cameras === "shown";
+  const mayAsk = mayStartTalks(person, cameras);
   return {
     ownTalk,
-    running: isDay ? talks.talks : undefined,
-    connected: isDay ? connected : undefined,
-    mayAsk: isDay,
+    running: mayAsk ? talks.talks : undefined,
+    connected: mayAsk ? connected : undefined,
+    mayAsk,
     askedBy: talks.requests.filter(({ to }) => to === person).map(({ from }) => from),
     asked: talks.requests.filter(({ from }) => from === person).map(({ to }) => to),
     declinedBy: talks.refusals.filter(({ from }) => from === person).map(({ to }) => to),

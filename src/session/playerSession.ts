@@ -74,6 +74,8 @@ export function openPlayerSession(
   };
   const mesh = openMediaMesh(presence.id, transport, media, clock);
   const talks = writable(nothingOfTalks);
+  let isInTalk = false;
+  mesh.onDirectNightChange(endOwnTalk);
 
   function close() {
     open = false;
@@ -156,9 +158,19 @@ export function openPlayerSession(
   }
 
   function followTalks(view: TalksView) {
+    // a Player may ask by day only, so a talk that is over for one who may ask ended with the night
+    const endsNight = isInTalk && view.ownTalk === undefined && view.mayAsk;
+    isInTalk = view.ownTalk !== undefined;
     talks.set(view);
     const ownTalk = meshTalkOf(view);
     mesh.followTalk(ownTalk);
+    // after the talk, so that those outside are told of this page once, as without a talk
+    if (endsNight) mesh.followDay();
+  }
+
+  /** For an end of the talk that the Moderator's browser has not told of yet. */
+  function endOwnTalk() {
+    if (isInTalk) followTalks(nothingOfTalks);
   }
 
   function talk(action: TalkAction) {

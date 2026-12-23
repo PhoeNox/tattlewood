@@ -210,3 +210,20 @@ test("the frame of whoever speaks is lit, the own one and that of the Moderator 
   expect(within(screen.getByRole("group", { name: "Kamera von Anna" })).getByText("Spricht"))
     .toBeInTheDocument();
 });
+
+test("by night no frame at the table shows a picture, also none that a Private Talk shows", async () => {
+  const [annas, bens] = ["a", "b"].map((id) => ({ id }) as MediaStream);
+  const mesh = fakeMesh({ camera: "on", picture: annas }, [other("connected", "s2", bens)]);
+  renderCircle(["Anna", "Ben"], mesh);
+  const shown = () => screen.getAllByRole("group", { name: /^Camera of / })
+    .flatMap((frame) => frame.querySelector("video")?.srcObject ?? []);
+  expect(shown()).toEqual([annas, bens]);
+
+  mesh.camerasHidden.set(true);
+  await tick();
+  expect(shown()).toEqual([]);
+
+  mesh.camerasHidden.set(false);
+  await tick();
+  expect(shown()).toEqual([annas, bens]);
+});

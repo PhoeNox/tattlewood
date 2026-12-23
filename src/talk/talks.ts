@@ -42,6 +42,11 @@ export const noTalks: Talks = { talks: [], requests: [], refusals: [] };
 /** Whether the Cameras at the table are shown decides who may do and know what. */
 export type TableCameras = "shown" | "hidden";
 
+/** By day everyone may, by night only the Moderator. */
+export function mayStartTalks(person: PersonId, cameras: TableCameras): boolean {
+  return cameras === "shown" || person === theModerator;
+}
+
 export const TALK_REQUEST_MS = 30_000;
 /** How long whoever asked is shown that they were declined. */
 export const REFUSAL_MS = 5_000;

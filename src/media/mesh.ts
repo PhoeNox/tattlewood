@@ -30,7 +30,7 @@ export interface OwnMedia {
   readonly camera: DeviceState;
   /** Only while the microphone is on; it stays true a moment between words. */
   readonly speaking: boolean;
-  /** Only while the Camera is on and not hidden. */
+  /** Only while the Camera is on; by night only in a Private Talk, whose people see it. */
   readonly picture?: MediaStream;
   /** The Camera is on, but nobody sees it because Cameras are hidden. */
   readonly unseen: boolean;
@@ -46,8 +46,9 @@ export interface MediaMesh {
   readonly own: Readable<OwnMedia>;
   readonly others: Readable<readonly OtherMedia[]>;
   /**
-   * By night nobody sends or shows a picture; the device stays on. The Moderator's direct status
-   * counts too, because the game connection of a Player may be down at nightfall.
+   * By night nobody sends or shows a picture at the table, only within a Private Talk; the device
+   * stays on. The Moderator's direct status counts too, because the game connection of a Player may
+   * be down at nightfall.
    */
   readonly camerasHidden: Readable<boolean>;
   /** Asks the browser for the device, or releases it, like turnCamera. */
@@ -71,6 +72,13 @@ export interface OpenMediaMesh extends MediaMesh {
   readonly followGame: (facts: GameFacts) => void;
   /** Without a Private Talk this page is at the table. */
   readonly followTalk: (talk?: MeshTalk) => void;
+  /** For news that it is day which arrives ahead of the game. */
+  readonly followDay: () => void;
+  /**
+   * The Moderator's direct status can tell of nightfall or morning before anything else does. Both
+   * end every Private Talk, so whoever listens ends the own one through followTalk.
+   */
+  readonly onDirectNightChange: (listener: () => void) => void;
   readonly close: () => void;
 }
 
@@ -105,6 +113,7 @@ export function openMediaMesh(
   let lastRoster: Roster = { presences: [] };
   let isHidden = false;
   let ownTalk: MeshTalk | undefined;
+  let nightChanged = () => {};
   let isSpeaking = false;
   let pictureSize = pictureSizeFor(0);
   let pictureSizeAsked: PictureSize = pictureSize;
@@ -179,7 +188,15 @@ export function openMediaMesh(
   }
 
   function followTalk(talk?: MeshTalk) {
+    const returnsToTable = ownTalk !== undefined && talk === undefined;
     ownTalk = talk;
+    // nothing said in the talk is for the table; a voice that goes on is heard anew
+    if (returnsToTable) speech.startAfresh();
+    update();
+  }
+
+  function followDay() {
+    isHidden = false;
     update();
   }
 
@@ -199,7 +216,13 @@ export function openMediaMesh(
   function hearModerator({ presence, media: before }: Neighbour, now: LinkMedia) {
     const told = now.status?.camerasHidden;
     const isNews = told !== undefined && told !== before.status?.camerasHidden;
-    if (isModerator(presence) && isNews) isHidden = told;
+    if (isModerator(presence) && isNews) followDirectNight(told);
+  }
+
+  function followDirectNight(hidden: boolean) {
+    const isChange = hidden !== isHidden;
+    isHidden = hidden;
+    if (isChange) nightChanged();
   }
 
   function sharedNow(presence: Presence): SharedMedia {
@@ -216,14 +239,15 @@ export function openMediaMesh(
   }
 
   function ownNow(): OwnMedia {
+    const isDark = isHidden && ownTalk === undefined;
     return {
       takesPart: isPresent,
       replaced: isReplaced(self, ownSeat, lastRoster),
       microphone: microphoneNow.deviceState,
       camera: cameraNow.deviceState,
       speaking: isSpeaking,
-      picture: isHidden ? undefined : cameraNow.device?.picture,
-      unseen: isHidden && cameraNow.deviceState === "on",
+      picture: isDark ? undefined : cameraNow.device?.picture,
+      unseen: isDark && cameraNow.deviceState === "on",
     };
   }
 
@@ -268,12 +292,16 @@ export function openMediaMesh(
   }
 
   function show() {
-    const shown = [...neighbours.values()].map(({ presence, media }): OtherMedia => ({
-      ...media,
-      presence,
-      picture: isHidden ? undefined : media.picture,
-      sound: placeOf(presence) === "elsewhere" ? undefined : media.sound,
-    }));
+    const shown = [...neighbours.values()].map(({ presence, media }): OtherMedia => {
+      const place = placeOf(presence);
+      const isDark = isHidden && place !== "sameTalk";
+      return {
+        ...media,
+        presence,
+        picture: isDark ? undefined : media.picture,
+        sound: place === "elsewhere" ? undefined : media.sound,
+      };
+    });
     others.set(shown);
   }
 
@@ -294,6 +322,10 @@ export function openMediaMesh(
     },
     followGame,
     followTalk,
+    followDay,
+    onDirectNightChange: (listener) => {
+      nightChanged = listener;
+    },
     close: () => {
       stopFollowing();
       follow({ presences: [] });

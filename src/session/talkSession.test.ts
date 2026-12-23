@@ -3,12 +3,16 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import { inMemoryMedia, silence, type InMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import {
+  inMemoryMedia, silence, type InMemoryMedia, type InMemoryMicrophone, type InMemoryNetwork,
+} from "../media/inMemoryMedia.fixtures";
+import type { ConnectMedia, MediaLink } from "../media/mediaLink";
 import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import type { TalkAction } from "../talk/talkAction";
 import { theModerator } from "../talk/talks";
+import { nothingOfTalks } from "../talk/talksView";
 import {
   act, admitEveryone, cuttable, showRoles, tableOf, turnOn, type Person,
 } from "./mediaTable.fixtures";
@@ -265,13 +269,14 @@ test("Talk Requests between two people in the same talk lapse, and none can be s
   expect(get(anna.talks).askedBy).toEqual([]);
 });
 
-/** A game connection over which the test can keep the news of talks back for a while. */
-function withheldTalks(room: JoinedRoom) {
+/** A game connection over which the test can keep messages of these kinds back for a while. */
+function withheld(room: JoinedRoom, ...types: ModeratorMessage["type"][]) {
   let held: (() => void)[] | undefined;
   const connect = async () => {
     const link = await room.connect();
     const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
-      if (held !== undefined && readModeratorMessage(text)?.type === "talks") {
+      const type = readModeratorMessage(text)?.type;
+      if (held !== undefined && type !== undefined && types.includes(type)) {
         held.push(() => listener(text));
       } else {
         listener(text);
@@ -292,7 +297,7 @@ function withheldTalks(room: JoinedRoom) {
 
 test("those in a talk send to a newcomer only once their own page shows the newcomer in it", async () => {
   const { players: [ben, clara], moderator, room, media, clock } = await tableOf("Ben", "Clara");
-  const { room: line, hold, letThrough } = withheldTalks(room.join());
+  const { room: line, hold, letThrough } = withheld(room.join(), "talks");
   const anna = playerOf(line, "Anna", emptyPlayerStorage(), clock, media);
   await everythingDelivered();
   await admitEveryone(moderator);
@@ -437,7 +442,7 @@ async function tableWithRecordedClara() {
     await step();
     return received.map(({ type }) => type);
   };
-  return { ...table, anna, ben, clara, typesSince };
+  return { ...table, anna, ben, clara, received, typesSince };
 }
 
 test("a Talk Request is told to nobody but the two, and nothing is told twice", async () => {
@@ -753,7 +758,7 @@ function joinTalkOf(player: PlayerSession): TalkAction {
 
 test("the Moderator joins a talk without asking, and hears only those who are shown them in it", async () => {
   const { players: [ben], moderator, room, media, clock } = await tableOf("Ben");
-  const { room: line, hold, letThrough } = withheldTalks(room.join());
+  const { room: line, hold, letThrough } = withheld(room.join(), "talks");
   const anna = playerOf(line, "Anna", emptyPlayerStorage(), clock, media);
   await everythingDelivered();
   await admitEveryone(moderator);
@@ -805,4 +810,351 @@ test("no Player can join a talk without asking, not even with a changed browser"
 
   expect(get(clara.talks).ownTalk).toBeUndefined();
   expect(get(anna.talks).ownTalk?.people).toHaveLength(2);
+});
+
+const toNightfall = running.slice(0, 2);
+
+/** Everyone has microphone and Camera on, and the first night has just begun. */
+async function nightWithEverythingOn() {
+  const table = await tableWithEverythingOn();
+  for (const action of toNightfall) await act(table.moderator, action);
+  return table;
+}
+
+test("by night the Moderator asks several Players, and each who accepts joins their talk", async () => {
+  const { moderator, anna, ben, clara } = await nightWithEverythingOn();
+  expect(get(moderator.talks)).toMatchObject({ mayAsk: true, running: [] });
+  expect(get(moderator.talks).connected).toHaveLength(4);
+
+  await ask(moderator, anna);
+  await ask(moderator, ben);
+
+  expect(get(moderator.talks).asked).toEqual([seatOf(anna), seatOf(ben)]);
+  expect(get(anna.talks).askedBy).toEqual([theModerator]);
+
+  await answer(anna, moderator, true);
+  await answer(ben, moderator, true);
+
+  const people = [theModerator, seatOf(anna), seatOf(ben)];
+  expect(peopleTalking(moderator)).toEqual([people]);
+  expect(get(anna.talks).ownTalk?.people).toEqual(people);
+  expect(get(ben.talks).ownTalk?.people).toEqual(people);
+  for (const player of [anna, ben, clara]) {
+    expect(peopleTalking(player)).toBeUndefined();
+    expect(get(player.talks)).toMatchObject({ mayAsk: false });
+    expect(get(player.talks).connected).toBeUndefined();
+  }
+});
+
+/** Where the others sit whose picture this person is shown, and whose microphone they know of. */
+function shownTo(person: ModeratorSession | PlayerSession) {
+  const others = get(person.mesh.others);
+  const seats = (chosen: typeof others) => chosen.map(({ presence }) => presence.seat);
+  return {
+    pictures: seats(others.filter(({ picture }) => picture !== undefined)),
+    microphonesOn: seats(others.filter(({ status }) => status?.microphoneOn === true)),
+  };
+}
+
+test("by night those in the talk see each other and their microphones, while the table stays dark", async () => {
+  const { moderator, anna, ben, media, sent } = await nightWithEverythingOn();
+  expect(shownTo(anna)).toEqual({ pictures: [], microphonesOn: [] });
+
+  await beginTalk(moderator, anna);
+
+  expect(arrivingAt(media, "Anna", "Moderator")).toEqual(sent.moderators);
+  expect(arrivingAt(media, "Moderator", "Anna")).toEqual(sent.annas);
+  expect(arrivingAt(media, "Ben", "Moderator")).toEqual(nothing);
+  expect(arrivingAt(media, "Ben", "Anna")).toEqual(nothing);
+  expect(arrivingAt(media, "Moderator", "Ben")).toEqual({ ...nothing, sound: sent.bens.sound });
+  expect(shownTo(anna)).toEqual({ pictures: [undefined], microphonesOn: [undefined] });
+  expect(shownTo(moderator).pictures).toEqual([seatOf(anna)]);
+  expect(shownTo(ben)).toEqual({ pictures: [], microphonesOn: [] });
+  expect(get(anna.mesh.own)).toMatchObject({ picture: sent.annas.picture, unseen: false });
+  expect(get(ben.mesh.own)).toMatchObject({ picture: undefined, unseen: true });
+  expect([moderator, anna].map((person) => get(person.mesh.camerasHidden))).toEqual([true, true]);
+
+  await talk(anna, { type: "leave" });
+
+  expect(shownTo(anna)).toEqual({ pictures: [], microphonesOn: [] });
+  expect(get(anna.mesh.own)).toMatchObject({ picture: undefined, unseen: true });
+});
+
+test("by night a Player leaves the talk alone, and when the Moderator leaves all are at the table", async () => {
+  const { moderator, anna, ben, clara } = await nightWithEverythingOn();
+  await beginTalk(moderator, anna);
+  await beginTalk(moderator, ben);
+  await ask(moderator, clara);
+
+  await talk(anna, { type: "leave" });
+
+  expect(get(anna.talks).ownTalk).toBeUndefined();
+  expect(peopleTalking(moderator)).toEqual([[theModerator, seatOf(ben)]]);
+  expect(get(clara.talks).askedBy).toEqual([theModerator]);
+
+  await talk(moderator, { type: "leave" });
+
+  expect(peopleTalking(moderator)).toEqual([]);
+  expect(get(ben.talks).ownTalk).toBeUndefined();
+  expect(get(clara.talks).askedBy).toEqual([]);
+});
+
+test.each([
+  { event: "the morning", action: { type: "nextPhase" } },
+  { event: "a winner", action: winner },
+  { event: "a new game", action: { type: "newGame" } },
+] satisfies { event: string; action: TableAction }[])(
+  "$event ends the talk of the night and the open Talk Requests of the Moderator",
+  async ({ action }) => {
+    const { moderator, players: [anna, ben] } = await tableOf("Anna", "Ben");
+    for (const before of toNightfall) await act(moderator, before);
+    await beginTalk(moderator, anna);
+    await ask(moderator, ben);
+
+    await act(moderator, action);
+
+    expect(get(moderator.talks).ownTalk).toBeUndefined();
+    expect(get(anna.talks).ownTalk).toBeUndefined();
+    expect(get(ben.talks).askedBy).toEqual([]);
+  },
+);
+
+/**
+ * Records from now on all that Clara is sent: every message over the game connection, with the
+ * Seats named for their Players, and every status over the direct connections.
+ */
+function recordingWhatClaraGets(table: Awaited<ReturnType<typeof tableWithRecordedClara>>) {
+  const { anna, ben, clara, media, received } = table;
+  const senders = ["Moderator", "Anna", "Ben"];
+  const toldBy = (sender: string) => media.arriving("Clara", sender)?.told ?? [];
+  const toldBefore = senders.map((sender) => toldBy(sender).length);
+  received.length = 0;
+  return () => {
+    const seated = [[anna, "Anna"], [ben, "Ben"], [clara, "Clara"]] as const;
+    const written = JSON.stringify(received);
+    const named = seated.reduce(
+      (text, [player, name]) => text.replaceAll(seatOf(player), name), written,
+    );
+    const statuses = senders.map((sender, index) => toldBy(sender).slice(toldBefore[index]));
+    return { messages: JSON.parse(named) as ModeratorMessage[], statuses };
+  };
+}
+
+/**
+ * All that Clara is sent from nightfall until the morning. With or without the talks, the same
+ * devices are turned on and off and the same time passes.
+ */
+async function nightAsSentToClara(withTalks: boolean) {
+  const table = await tableWithRecordedClara();
+  const { moderator, anna, ben, media, pass } = table;
+  await turnOn(moderator, "camera", "microphone");
+  for (const action of toNightfall) await act(moderator, action);
+  const recorded = recordingWhatClaraGets(table);
+  const inTalks = async (step: () => unknown) => {
+    if (withTalks) await step();
+  };
+  const speak = async (isSpeaking: boolean) => {
+    await inTalks(() => media.microphones.slice(0, 2).forEach((one) => one.speak(isSpeaking)));
+    await pass(1_000);
+  };
+  /** The Moderator and Anna, whose microphone is the latest one, say a word. */
+  const sayAWord = () => [media.microphones[0], media.microphones.at(-1)].forEach((one) => {
+    one?.speak(true);
+    one?.speak(false);
+  });
+
+  await inTalks(async () => {
+    await beginTalk(moderator, anna);
+    await ask(moderator, ben);
+    await answer(ben, moderator, false);
+  });
+  await pass(5_000);
+  await turnOn(anna, "camera", "microphone");
+  await turnOn(ben, "microphone");
+  await speak(true);
+  await speak(false);
+  await inTalks(() => ask(moderator, ben));
+  await pass(30_000);
+  anna.mesh.turnMicrophone(false);
+  await turnOn(anna, "microphone");
+  await inTalks(async () => {
+    await beginTalk(moderator, ben);
+    expect(peopleTalking(moderator)).toEqual([[theModerator, seatOf(anna), seatOf(ben)]]);
+    sayAWord();
+    await talk(anna, { type: "leave" });
+    await talk(moderator, { type: "leave" });
+    await beginTalk(moderator, anna);
+    sayAWord();
+  });
+  await act(moderator, { type: "nextPhase" });
+  await pass(1_000);
+  return recorded();
+}
+
+test("by night nothing sent to a Player outside tells of a talk, neither what nor how often", async () => {
+  const quiet = await nightAsSentToClara(false);
+
+  const withTalks = await nightAsSentToClara(true);
+
+  expect(quiet.messages.map(({ type }) => type)).toEqual(["talks", "view"]);
+  expect(quiet.statuses.map((told) => told.length)).not.toContain(0);
+  expect(withTalks).toEqual(quiet);
+});
+
+/** A voice without a pause, which the meter of the microphone reports again and again. */
+async function goOnSpeaking(
+  microphone: InMemoryMicrophone, pass: (milliseconds: number) => Promise<void>, duration: number,
+) {
+  const reportEvery = 50;
+  for (let spoken = 0; spoken < duration; spoken += reportEvery) {
+    microphone.speak(true);
+    await pass(reportEvery);
+  }
+}
+
+/**
+ * All that Clara is sent from nightfall until after the night, which ends while this person speaks:
+ * in a talk, or else at the table only once it is over.
+ */
+async function nightEndAsSentToClara(
+  withTalk: boolean, speaker: "Moderator" | "Anna", ending: TableAction,
+) {
+  const table = await tableWithRecordedClara();
+  const { moderator, anna, media, pass } = table;
+  await turnOn(moderator, "microphone");
+  await turnOn(anna, "microphone");
+  for (const action of toNightfall) await act(moderator, action);
+  const recorded = recordingWhatClaraGets(table);
+  const voice = media.microphones[speaker === "Moderator" ? 0 : 1];
+  if (withTalk) {
+    await beginTalk(moderator, anna);
+    await goOnSpeaking(voice, pass, 100);
+  } else {
+    await pass(100);
+  }
+
+  await act(moderator, ending);
+  await goOnSpeaking(voice, pass, 1_000);
+  return recorded();
+}
+
+test.each([
+  { speaker: "Moderator", end: "the morning", ending: { type: "nextPhase" } },
+  { speaker: "Moderator", end: "a winner", ending: winner },
+  { speaker: "Anna", end: "the morning", ending: { type: "nextPhase" } },
+  { speaker: "Anna", end: "a winner", ending: winner },
+] satisfies { speaker: "Moderator" | "Anna"; end: string; ending: TableAction }[])(
+  "$end while $speaker speaks in a talk tells those outside nothing that a quiet night does not",
+  async ({ speaker, ending }) => {
+    const quiet = await nightEndAsSentToClara(false, speaker, ending);
+
+    const withTalk = await nightEndAsSentToClara(true, speaker, ending);
+
+    expect(quiet.statuses.flat().filter(({ speaking }) => speaking)).toHaveLength(1);
+    expect(withTalk).toEqual(quiet);
+  },
+);
+
+test("what the meter still reports from a talk is never told to the table", async () => {
+  const { anna, ben, media, pass } = await tableWithEverythingOn();
+  const [, annasMicrophone] = media.microphones;
+  await beginTalk(anna, ben);
+  await goOnSpeaking(annasMicrophone, pass, 100);
+  const told = () => media.arriving("Clara", "Anna")?.told ?? [];
+  const toldBefore = told().length;
+
+  await talk(anna, { type: "leave" });
+  await goOnSpeaking(annasMicrophone, pass, 100);
+  await beginTalk(anna, ben);
+  await talk(anna, { type: "leave" });
+  await goOnSpeaking(annasMicrophone, pass, 150);
+  annasMicrophone?.speak(false);
+  await pass(1_000);
+
+  const since = told().slice(toldBefore);
+  expect(since).not.toEqual([]);
+  expect(since.filter(({ speaking }) => speaking)).toEqual([]);
+});
+
+test("a voice that goes on after a talk is soon told to the table, without a pause", async () => {
+  const { anna, ben, clara, media, pass } = await tableWithEverythingOn();
+  const [, annasMicrophone] = media.microphones;
+  await beginTalk(anna, ben);
+  await goOnSpeaking(annasMicrophone, pass, 100);
+
+  await talk(anna, { type: "leave" });
+  await goOnSpeaking(annasMicrophone, pass, 300);
+
+  expect(speakersFor(clara).lit).toEqual([seatOf(anna)]);
+});
+
+/** A network in which the direct statuses that arrive wait while the test holds them back. */
+function statusesHeldBack(media: InMemoryNetwork) {
+  let held: (() => void)[] | undefined;
+  const adaptersOf: InMemoryNetwork["adaptersOf"] = (person) => {
+    const adapters = media.adaptersOf(person);
+    const connect: ConnectMedia = (...options) => {
+      const link = adapters.connect(...options);
+      const onStatus: MediaLink["onStatus"] = (listener) => link.onStatus((status) => {
+        if (held === undefined) {
+          listener(status);
+        } else {
+          held.push(() => listener(status));
+        }
+      });
+      return { ...link, onStatus };
+    };
+    return { ...adapters, connect };
+  };
+  const hold = () => {
+    held = [];
+  };
+  return { network: { adaptersOf }, hold };
+}
+
+/**
+ * Anna talks with the Moderator by night, with her microphone on, and Clara is outside. What
+ * reaches Anna's page can be kept back: over the game connection, and over the direct ones.
+ */
+async function nightTalkWithLaggingAnna(...types: ModeratorMessage["type"][]) {
+  const { moderator, room, media, clock, pass } = await tableOf("Clara");
+  const { room: line, hold, letThrough } = withheld(room.join(), ...types);
+  const { network, hold: holdStatuses } = statusesHeldBack(media);
+  const anna = playerOf(line, "Anna", emptyPlayerStorage(), clock, network);
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  await turnOn(anna, "microphone");
+  for (const action of toNightfall) await act(moderator, action);
+  await beginTalk(moderator, anna);
+  return { moderator, anna, media, pass, hold, letThrough, holdStatuses };
+}
+
+test("the morning told directly takes a page out of its talk, on the screen as in what it sends, while the game connection lags", async () => {
+  const { moderator, anna, media, hold, letThrough } = await nightTalkWithLaggingAnna("talks", "view");
+  hold();
+
+  await act(moderator, { type: "nextPhase" });
+
+  expect(get(anna.talks)).toEqual(nothingOfTalks);
+  expect(arrivingAt(media, "Clara", "Anna").sound).toBe(media.microphones[0]?.sound);
+
+  await letThrough();
+
+  expect(get(anna.talks)).toMatchObject({ mayAsk: true, running: [] });
+});
+
+test("nobody outside is told that a Player speaks by night, when the news that the talk is over comes first", async () => {
+  const { moderator, anna, media, pass, hold, holdStatuses } = await nightTalkWithLaggingAnna("view");
+  const told = () => media.arriving("Clara", "Anna")?.told ?? [];
+  const toldBefore = told().length;
+  hold();
+  holdStatuses();
+
+  await act(moderator, { type: "nextPhase" });
+  expect(get(anna.talks).ownTalk).toBeUndefined();
+  await goOnSpeaking(media.microphones[0], pass, 300);
+
+  const since = told().slice(toldBefore);
+  expect(since.at(-1)).toMatchObject({ speaking: true });
+  expect(since.filter(({ camerasHidden }) => camerasHidden)).toEqual([]);
 });

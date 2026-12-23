@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  areInSameTalk, talkOf, theModerator, withoutLapsed, withoutMember, withoutRequestsFrom,
+  areInSameTalk, mayStartTalks, talkOf, theModerator, withoutLapsed, withoutMember,
+  withoutRequestsFrom,
   type PersonId, type TableCameras, type Talk, type TalkId, type TalkRequest, type Talks,
 } from "./talks";
 
@@ -30,6 +31,11 @@ export function applyTalkAction(
   before: Talks, by: PersonId, action: TalkAction, moment: TalkMoment,
 ): Talks {
   const talks = withoutLapsed(before, moment.now);
+  const applied = apply(talks, by, action, moment);
+  return settled(applied, moment.cameras);
+}
+
+function apply(talks: Talks, by: PersonId, action: TalkAction, moment: TalkMoment): Talks {
   switch (action.type) {
     case "ask": return ask(talks, by, action.to, moment);
     case "withdraw": return withoutRequest(talks, { from: by, to: action.to });
@@ -41,7 +47,8 @@ export function applyTalkAction(
 
 function ask(talks: Talks, from: PersonId, to: PersonId, { cameras, now }: TalkMoment): Talks {
   const request = { from, to, sentAt: now };
-  const isAllowed = cameras === "shown" && from !== to && !areInSameTalk(talks, from, to);
+  const isAllowed = mayStartTalks(from, cameras) && from !== to
+    && !areInSameTalk(talks, from, to);
   if (!isAllowed) return talks;
   const requests = withRequest(talks, request);
   const refusals = talks.refusals.filter((refusal) => !isSameRequest(refusal, request));
@@ -99,6 +106,13 @@ function leave(talks: Talks, person: PersonId): Talks {
   if (talkOf(talks, person) === undefined) return talks;
   const left = withoutMember(talks, person);
   return withoutRequestsFrom(left, person);
+}
+
+/** By night no Players stay behind together: a talk without the Moderator is over. */
+function settled(talks: Talks, cameras: TableCameras): Talks {
+  if (cameras === "shown") return talks;
+  const ofModerator = talks.talks.filter(({ people }) => people.includes(theModerator));
+  return { ...talks, talks: ofModerator };
 }
 
 function withoutRequestsWithinTalks(talks: Talks): Talks {

@@ -441,3 +441,41 @@ test("joining a talk closes the Moderator's open Snapshot, which can be opened a
   expect(await screen.findByText("Anna left the Private Talk")).toBeVisible();
   expect(screen.getByRole("dialog", { name: "Snapshot" })).toBeVisible();
 });
+
+const byNight = () => applyModeratorAction(byDay(), { type: "nextPhase" }, Math.random);
+
+test("by night the Moderator asks a Player and sees them in the overlay, the list and at the Seat", async () => {
+  const { user, anna } = await screenOfModerator(byNight());
+  await user.click(screen.getByRole("button", { name: "Turn Camera on" }));
+  await user.click(seatToken("Anna"));
+
+  await user.click(screen.getByRole("button", { name: "Ask for a Private Talk" }));
+  await acceptFrom(anna, theModerator);
+
+  const talk = within(await screen.findByRole("region", { name: "Private Talk" }));
+  await vi.waitFor(() => expect(table()).toEqual({
+    away: ["Anna"], pictures: ["Camera of the Moderator", "Camera of Anna"],
+  }));
+  const list = within(screen.getByRole("region", { name: "Private Talks" }));
+  expect(list.getAllByRole("listitem").map((item) => item.textContent?.trim()))
+    .toEqual([expect.any(String), "Moderator", "Anna"]);
+  expect(talk.getByRole("button", { name: "Ben" })).toBeEnabled();
+});
+
+test("by night a Player who accepts the Moderator sees them in the overlay, and no list of talks", async () => {
+  const { user, moderator, annasSeat } = await screenOfAnna();
+  moderator.act({ type: "chooseGame", ...islandPair() });
+  moderator.act({ type: "showRoles" });
+  moderator.mesh.turnCamera(true);
+  moderator.talk({ type: "ask", to: annasSeat });
+
+  await user.click(await screen.findByRole("button", { name: "Accept" }));
+
+  const talk = within(await screen.findByRole("region", { name: "Private Talk" }));
+  await vi.waitFor(() => expect(table()).toEqual({
+    away: [], pictures: ["Camera of the Moderator", "Camera of Anna"],
+  }));
+  expect(screen.queryByRole("region", { name: "Private Talks" })).toBeNull();
+  expect(talk.queryByRole("button", { name: "Ben" })).toBeNull();
+  expect(talk.queryByText("Night: nobody sees you")).toBeNull();
+});

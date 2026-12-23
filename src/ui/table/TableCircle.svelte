@@ -57,10 +57,12 @@
     const other = $others.find(({ presence }) => presence.seat === seat);
     const media = seat === ownSeat ? ownFrameMedia($own) : otherFrameMedia(other);
     const microphoneOff = showsMicrophones && media.microphoneOff;
+    // the mesh has pictures of a Private Talk by night, which the table does not show
+    const picture = $camerasHidden ? undefined : media.picture;
     const isAway = away.has(seat ?? theModerator);
     return isAway
       ? { ...media, microphoneOff, away: true, picture: undefined, speaking: false }
-      : { ...media, microphoneOff };
+      : { ...media, microphoneOff, picture };
   }
 </script>
 
