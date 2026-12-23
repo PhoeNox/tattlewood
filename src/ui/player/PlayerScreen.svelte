@@ -84,7 +84,7 @@
         <PlayerSnapshot snapshot={view.snapshot} talkId={talks.ownTalk?.id} />
       {/if}
       {#if isModeratorSelected}
-        <ModeratorPanel seats={view.seats} {talks} {ontalk} />
+        <ModeratorPanel seats={view.seats} {talks} {mesh} {ontalk} />
       {:else if view.seats.length > 1}
         <SeatNotes
           seat={selectedSeat}
@@ -92,6 +92,7 @@
           roleSet={view.roleSet}
           {notes}
           {talks}
+          {mesh}
           {onnote}
           {ontalk}
         />
@@ -147,7 +148,7 @@
       </TalkCover>
     {/snippet}
     {#snippet right()}
-      <TalkList ownPerson={view.ownSeat} seats={view.seats} {talks} {ontalk} />
+      <TalkList ownPerson={view.ownSeat} seats={view.seats} {talks} {mesh} {ontalk} />
       {#if view.roleSet}
         <RoleList roleSet={view.roleSet} />
       {/if}

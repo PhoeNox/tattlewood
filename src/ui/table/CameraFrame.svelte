@@ -16,8 +16,8 @@
   }
 
   const {
-    label, symbolCorner, away = false, disconnected, microphoneOff, speaking, picture, mirrored,
-    unseen,
+    label, symbolCorner, away = false, disconnected, connecting = false, microphoneOff, speaking,
+    picture, mirrored, unseen,
   }: Props = $props();
 
   /** Setting the same picture again would load it anew and leave the frame blank meanwhile. */
@@ -36,6 +36,9 @@
     <p role="status" title={texts.unseenAtNightExplained[currentLanguage.value]}>
       {texts.unseenAtNight[currentLanguage.value]}
     </p>
+  {/if}
+  {#if connecting}
+    <p role="status">{texts.connecting[currentLanguage.value]}</p>
   {/if}
   {#if speaking}
     <span class="lit">{texts.speaking[currentLanguage.value]}</span>

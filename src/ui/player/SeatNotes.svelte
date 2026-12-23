@@ -3,6 +3,7 @@
 
 <script lang="ts">
   import { textIn } from "../../content/text";
+  import type { MediaMesh } from "../../media/mesh";
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import type { PublicRoleSet } from "../../table/roleView";
@@ -19,11 +20,12 @@
     roleSet: PublicRoleSet | undefined;
     notes: PrivateNotes;
     talks: TalksView;
+    mesh: MediaMesh;
     onnote: (change: NoteChange) => void;
     ontalk: (action: TalkAction) => void;
   }
 
-  const { seat, seats, roleSet, notes, talks, onnote, ontalk }: Props = $props();
+  const { seat, seats, roleSet, notes, talks, mesh, onnote, ontalk }: Props = $props();
   const fieldId = $props.id();
 </script>
 
@@ -32,7 +34,7 @@
 {:else}
   <section aria-labelledby="{fieldId}-title">
     <h2 id="{fieldId}-title">{seat.playerName}</h2>
-    <PersonTalk person={seat.id} {seats} {talks} {ontalk} />
+    <PersonTalk person={seat.id} {seats} {talks} {mesh} {ontalk} />
     {#if roleSet}
       <label for="{fieldId}-guess">{texts.guess[currentLanguage.value]}</label>
       <select

@@ -16,6 +16,7 @@ import { theModerator, type PersonId } from "../../talk/talks";
 import {
   emptyGameStorage, emptyPlayerStorage, fakeClock, moderatorOf, playerOf, seatEveryone,
 } from "../../session/sessions.fixtures";
+import { withheld } from "../../session/talkTable.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import JoinScreen from "../join/JoinScreen.svelte";
 import { byDay, renderModerator } from "../moderator/moderatorScreen.fixtures";
@@ -65,7 +66,7 @@ async function screenOfAnna() {
   await user.click(await screen.findByRole("button", { name: "Turn Camera on" }));
   [ben, clara].forEach((player) => player.mesh.turnCamera(true));
   await vi.waitFor(() => expect(document.querySelectorAll("video")).toHaveLength(3));
-  return { user, media, clock, moderator, join, ben, clara, annasSeat };
+  return { user, room, media, clock, moderator, join, ben, clara, annasSeat };
 }
 
 test("a Player selects the Moderator at their Camera frame, also with the keyboard, and asks there", async () => {
@@ -305,6 +306,50 @@ test("whoever is separated from this person in a talk keeps the symbol for it, a
   expect(symbolOfBen()).toBeVisible();
   expect(bens.querySelector("video")).toBeNull();
   expect(claras.querySelector("video")).not.toBeNull();
+});
+
+test("whoever joins a talk while the first attempt to connect runs is not shown as separated", async () => {
+  const { room, media, clock, moderator, ben, talk } = await screenOfAnnaInTalk();
+  const { room: line, hold, letThrough } = withheld(room.join(), "signal");
+  hold();
+  const dora = playerOf(line, "Dora", emptyPlayerStorage(), clock, media);
+  await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
+  seatEveryone(moderator);
+  await vi.waitFor(() => expect(get(dora.mesh.own).takesPart).toBe(true));
+
+  await beginTalk(ben, dora);
+
+  const doras = within(await talk.findByRole("group", { name: "Camera of Dora" }));
+  expect(doras.getByText("Connecting")).toBeVisible();
+  expect(doras.queryByRole("img", { name: "Not connected" })).toBeNull();
+  const circle = screen.getAllByRole("group", { name: "Camera of Dora" })
+    .filter((frame) => overlay()?.contains(frame) === false);
+  expect(within(circle[0]).getByRole("img", { name: "Not connected" })).toBeInTheDocument();
+
+  await letThrough();
+
+  await vi.waitFor(() => expect(doras.queryByText("Connecting")).toBeNull());
+  expect(doras.queryByRole("img", { name: "Not connected" })).toBeNull();
+});
+
+test("a Player is told at the Seat and in the list whom they have no connection to, and can ask them", async () => {
+  const { user, media, ben, clara, annasSeat } = await screenOfAnna();
+  const hint = /^No direct connection/;
+  await beginTalk(ben, clara);
+  await user.click(seatToken("Ben"));
+  const panel = within(screen.getByRole("region", { name: "Ben" }));
+  const list = within(await screen.findByRole("region", { name: "Private Talks" }));
+  expect(screen.queryByText(hint)).toBeNull();
+
+  media.breakLinksBetween("Anna", "Ben");
+
+  expect(await panel.findByText(hint)).toBeVisible();
+  expect(list.getByText(hint).closest("li")).toHaveTextContent(/^Ben/);
+
+  await user.click(panel.getByRole("button", { name: "Ask for a Private Talk" }));
+
+  await vi.waitFor(() => expect(get(ben.talks).askedBy).toEqual([annasSeat]));
+  expect(screen.queryByText(hint)).toBeNull();
 });
 
 test.each(["deleted", "given away"])("whoever left because their Seat is %s is told by name", async (event) => {

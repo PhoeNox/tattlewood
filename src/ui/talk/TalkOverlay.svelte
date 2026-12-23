@@ -9,7 +9,7 @@
   import type { OwnTalk, TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
-  import { otherFrameMedia, ownFrameMedia, separatedFrameMedia } from "../table/frameMedia";
+  import { ownFrameMedia, separatedFrameMedia, talkFrameMedia } from "../table/frameMedia";
   import { tableTexts } from "../table/tableTexts";
   import PeopleList from "./PeopleList.svelte";
   import { personName, type NamedSeat } from "./personName";
@@ -38,7 +38,7 @@
     if (person === ownPerson) return ownFrameMedia($own);
     if (talk.separatedFrom.includes(person)) return separatedFrameMedia;
     const other = $others.find(({ presence }) => personOf(presence) === person);
-    return otherFrameMedia(other);
+    return talkFrameMedia(other);
   }
 
   function cameraLabel(person: PersonId, name: string): string {
@@ -67,7 +67,7 @@
   {#if talks.mayAsk && outside.length > 0}
     <div class="ask-more">
       <h3>{texts.askMore[currentLanguage.value]}</h3>
-      <PeopleList people={outside} {ownPerson} {seats} {talks} {ontalk} />
+      <PeopleList people={outside} {ownPerson} {seats} {talks} {mesh} {ontalk} />
     </div>
   {/if}
   <button type="button" class="main" onclick={() => ontalk({ type: "leave" })}>

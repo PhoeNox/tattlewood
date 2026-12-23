@@ -17,6 +17,7 @@ export const tableTexts = {
     en: "It is night: nobody sees your Camera. It stays on, and your picture returns by itself in the morning.",
   },
   disconnected: { de: "Nicht verbunden", en: "Not connected" },
+  connecting: { de: "Verbindung wird aufgebaut", en: "Connecting" },
   speaking: { de: "Spricht", en: "Speaking" },
   microphoneOff: { de: "Mikrofon aus", en: "Microphone off" },
   believes: {

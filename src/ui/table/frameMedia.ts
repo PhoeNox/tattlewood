@@ -11,6 +11,8 @@ export interface FrameMedia {
   readonly mirrored: boolean;
   /** This person takes part, but is neither heard nor seen here for want of a direct connection. */
   readonly disconnected: boolean;
+  /** Told in a Private Talk only: the first attempt to connect with this person still runs. */
+  readonly connecting?: boolean;
   /** As far as it is known. */
   readonly microphoneOff: boolean;
   /** The frame lights up, by day and by night, with or without a picture. */
@@ -42,7 +44,17 @@ export function otherFrameMedia(other: OtherMedia | undefined): FrameMedia {
   };
 }
 
-/** Of someone in the same Private Talk, for the rest of it, also once the connection is back. */
+/**
+ * Of someone in the same Private Talk. There "disconnected" means that the two do not hear each
+ * other for the rest of it, which is still open while the first attempt runs.
+ */
+export function talkFrameMedia(other: OtherMedia | undefined): FrameMedia {
+  const media = otherFrameMedia(other);
+  const connecting = other?.connection === "connecting" && other.isRetry !== true;
+  return connecting ? { ...media, disconnected: false, connecting } : media;
+}
+
+/** Of someone separated from this person in a Private Talk, also once the connection is back. */
 export const separatedFrameMedia: FrameMedia = {
   mirrored: false, disconnected: true, microphoneOff: false, speaking: false, unseen: false,
 };

@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { MediaMesh } from "../../media/mesh";
   import type { TalkAction } from "../../talk/talkAction";
   import { theModerator, type PersonId } from "../../talk/talks";
   import type { TalksView } from "../../talk/talksView";
@@ -14,10 +15,11 @@
     ownPerson: PersonId;
     seats: readonly NamedSeat[];
     talks: TalksView;
+    mesh: MediaMesh;
     ontalk: (action: TalkAction) => void;
   }
 
-  const { ownPerson, seats, talks, ontalk }: Props = $props();
+  const { ownPerson, seats, talks, mesh, ontalk }: Props = $props();
   const titleId = $props.id();
 
   const running = $derived(talks.running ?? []);
@@ -29,7 +31,7 @@
     <ul>
       {#each running as { id, people } (id)}
         <li>
-          <PeopleList {people} {ownPerson} {seats} {talks} {ontalk} />
+          <PeopleList {people} {ownPerson} {seats} {talks} {mesh} {ontalk} />
           {#if ownPerson === theModerator && id !== talks.ownTalk?.id}
             <button type="button" onclick={() => ontalk({ type: "join", talk: id })}>
               {texts.join[currentLanguage.value]}

@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { MediaMesh } from "../../media/mesh";
   import type { Game, Seat } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
   import type { MoveSeat } from "../../table/seats";
@@ -23,12 +24,13 @@
     seat: Seat | undefined;
     game: Game;
     talks: TalksView;
+    mesh: MediaMesh;
     connected: boolean;
     onact: (action: ModeratorAction) => void;
     ontalk: (action: TalkAction) => void;
   }
 
-  const { seat, game, talks, connected, onact, ontalk }: Props = $props();
+  const { seat, game, talks, mesh, connected, onact, ontalk }: Props = $props();
 
   const stage = $derived(stageOf(game));
 
@@ -46,7 +48,7 @@
   <section>
     <h2>{seat.playerName}</h2>
     <p class="soft">{texts[connected ? "connected" : "notConnected"][currentLanguage.value]}</p>
-    <PersonTalk person={seat.id} seats={game.seats} {talks} {ontalk} />
+    <PersonTalk person={seat.id} seats={game.seats} {talks} {mesh} {ontalk} />
     <div class="moves">
       <button type="button" onclick={moveCounterclockwise}>
         {texts.moveCounterclockwise[currentLanguage.value]}

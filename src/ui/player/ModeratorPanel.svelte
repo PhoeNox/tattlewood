@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { MediaMesh } from "../../media/mesh";
   import type { PublicSeat } from "../../table/playerView";
   import type { TalkAction } from "../../talk/talkAction";
   import { theModerator } from "../../talk/talks";
@@ -13,16 +14,17 @@
   interface Props {
     seats: readonly PublicSeat[];
     talks: TalksView;
+    mesh: MediaMesh;
     ontalk: (action: TalkAction) => void;
   }
 
-  const { seats, talks, ontalk }: Props = $props();
+  const { seats, talks, mesh, ontalk }: Props = $props();
   const titleId = $props.id();
 </script>
 
 <section aria-labelledby={titleId}>
   <h2 id={titleId}>{tableTexts.moderator[currentLanguage.value]}</h2>
-  <PersonTalk person={theModerator} {seats} {talks} {ontalk} />
+  <PersonTalk person={theModerator} {seats} {talks} {mesh} {ontalk} />
 </section>
 
 <style>

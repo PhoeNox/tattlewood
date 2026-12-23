@@ -211,6 +211,7 @@
         ownPerson={theModerator}
         seats={$game.seats}
         talks={$talks}
+        {mesh}
         ontalk={session.talk}
       />
       {#key selectedSeat?.id}
@@ -218,6 +219,7 @@
           seat={selectedSeat}
           game={$game}
           talks={$talks}
+          {mesh}
           connected={selectedSeat !== undefined && $connectedSeats.has(selectedSeat.id)}
           onact={session.act}
           ontalk={session.talk}

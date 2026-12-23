@@ -16,6 +16,10 @@ export const talkTexts = {
   returnToTable: { de: "Zurück zum Tisch", en: "Back to the table" },
   ask: { de: "Um ein Privatgespräch bitten", en: "Ask for a Private Talk" },
   asked: { de: "Gesprächsanfrage gesendet", en: "Talk Request sent" },
+  noConnection: {
+    de: "Keine direkte Verbindung: Ihr könntet euch nicht hören und sehen",
+    en: "No direct connection: you could not hear or see each other",
+  },
   withdraw: { de: "Zurückziehen", en: "Withdraw" },
   requests: { de: "Gesprächsanfragen", en: "Talk Requests" },
   beginsTalk: {

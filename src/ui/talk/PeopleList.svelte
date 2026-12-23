@@ -2,11 +2,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { MediaMesh } from "../../media/mesh";
   import type { TalkAction } from "../../talk/talkAction";
   import type { PersonId } from "../../talk/talks";
   import { mayBeAsked, isConnected, type TalksView } from "../../talk/talksView";
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import NoConnectionHint from "./NoConnectionHint.svelte";
   import OpenRequest from "./OpenRequest.svelte";
   import { personName, type NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
@@ -17,10 +19,11 @@
     ownPerson: PersonId;
     seats: readonly NamedSeat[];
     talks: TalksView;
+    mesh: MediaMesh;
     ontalk: (action: TalkAction) => void;
   }
 
-  const { people, ownPerson, seats, talks, ontalk }: Props = $props();
+  const { people, ownPerson, seats, talks, mesh, ontalk }: Props = $props();
 </script>
 
 <ul>
@@ -39,6 +42,8 @@
         </button>
         {#if talks.asked.includes(person)}
           <OpenRequest {person} {ontalk} />
+        {:else if isConnected(talks, person)}
+          <NoConnectionHint {person} {mesh} />
         {/if}
       {:else}
         <span>{playerName}</span>
