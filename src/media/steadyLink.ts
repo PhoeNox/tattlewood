@@ -14,6 +14,8 @@ import {
 /** What this page has of the other side. */
 export interface LinkMedia {
   readonly connection: LinkState;
+  /** Only while connecting again, after an attempt has failed or a connection was lost. */
+  readonly isRetry?: boolean;
   /** Only while the other side is connected and sends one. */
   readonly picture?: MediaStream;
   /** Only while the other side is connected; it is silent while their microphone is off. */
@@ -63,6 +65,8 @@ interface AttemptSignal {
 
 interface Attempt {
   readonly number: number;
+  /** Not the first one of this link; a vain wait for the first offer is no attempt. */
+  readonly isRetry: boolean;
   deliver: (signal: string) => void;
   link?: MediaLink;
   connection: LinkState;
@@ -86,7 +90,7 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
   function start(number: number) {
     end();
     const attempt: Attempt = {
-      number, deliver: () => {}, connection: "connecting", received: {},
+      number, isRetry: lastNumber > 0, deliver: () => {}, connection: "connecting", received: {},
     };
     current = attempt;
     lastNumber = number;
@@ -130,11 +134,12 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
 
   function show(attempt: Attempt) {
     if (attempt !== current) return;
-    const { connection, received, status } = attempt;
+    const { connection, isRetry, received, status } = attempt;
     const hasStatus = connection === "connected" && status !== undefined;
     const isSeen = hasStatus && status.sendsPicture;
     media.set({
       connection,
+      ...(connection === "connecting" && isRetry && { isRetry }),
       sound: received.sound,
       ...(isSeen && { picture: received.picture }),
       ...(hasStatus && { status }),
@@ -184,6 +189,8 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
 
   if (role === "offering") {
     startNext();
+  } else {
+    cancelTimer = clock.after(ATTEMPT_LIMIT_MS, fail);
   }
 
   return { media, share, receive, close: end };

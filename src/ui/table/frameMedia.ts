@@ -9,7 +9,7 @@ export interface FrameMedia {
   readonly picture?: MediaStream;
   /** As people know themselves from a mirror. */
   readonly mirrored: boolean;
-  /** This person takes part, but has no direct connection with this browser. */
+  /** This person takes part, but is neither heard nor seen here for want of a direct connection. */
   readonly disconnected: boolean;
   /** As far as it is known. */
   readonly microphoneOff: boolean;
@@ -41,3 +41,8 @@ export function otherFrameMedia(other: OtherMedia | undefined): FrameMedia {
     unseen: false,
   };
 }
+
+/** Of someone in the same Private Talk, for the rest of it, also once the connection is back. */
+export const separatedFrameMedia: FrameMedia = {
+  mirrored: false, disconnected: true, microphoneOff: false, speaking: false, unseen: false,
+};

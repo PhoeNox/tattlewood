@@ -7,6 +7,7 @@ import {
   inMemoryMedia, type InMemoryMicrophone, type InMemoryNetwork,
 } from "../media/inMemoryMedia.fixtures";
 import type { ConnectMedia, MediaLink } from "../media/mediaLink";
+import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
@@ -904,6 +905,15 @@ async function nightAsSentToClara(withTalks: boolean) {
     await beginTalk(moderator, anna);
     sayAWord();
   });
+  media.breakLinksBetween("Moderator", "Anna");
+  await everythingDelivered();
+  await inTalks(async () => {
+    expect(peopleTalking(moderator)).toEqual([]);
+    await beginTalk(moderator, ben);
+    await beginTalk(moderator, anna);
+    expect(get(anna.talks).ownTalk?.separatedFrom).toEqual([theModerator]);
+  });
+  await pass(RETRY_PAUSE_MS);
   await act(moderator, { type: "nextPhase" });
   await pass(1_000);
   return recorded();

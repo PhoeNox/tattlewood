@@ -9,10 +9,22 @@ export const theModerator: PersonId = "moderator";
 /** Random, because counting up would tell by day that there was a Private Talk by night. */
 export type TalkId = string;
 
-/** A Private Talk; it lasts as long as someone is in it. */
-export interface Talk {
+/** What others may know of a Private Talk. */
+export interface RunningTalk {
   readonly id: TalkId;
   readonly people: readonly PersonId[];
+}
+
+/** Two people, in no particular order. */
+export type Pair = readonly [PersonId, PersonId];
+
+/** A Private Talk; it lasts as long as someone is in it. */
+export interface Talk extends RunningTalk {
+  /**
+   * Those in it whose direct connection was missing at some time since both were in it. They
+   * neither hear nor see each other until one of them has left and joined again.
+   */
+  readonly separated: readonly Pair[];
 }
 
 export interface TalkRequest {
@@ -82,10 +94,21 @@ export function areInSameTalk(talks: Talks, person: PersonId, other: PersonId): 
   return talkOf(talks, person)?.people.includes(other) === true;
 }
 
+/** The people in this talk whom this one neither hears nor sees. */
+export function separatedFrom({ separated }: Talk, person: PersonId): PersonId[] {
+  return separated
+    .filter((pair) => pair.includes(person))
+    .map(([one, other]) => one === person ? other : one);
+}
+
 /** The others in the talk of this person stay in it. */
 export function withoutMember(talks: Talks, person: PersonId): Talks {
   const remaining = talks.talks
-    .map((talk) => ({ ...talk, people: talk.people.filter((other) => other !== person) }))
+    .map((talk) => ({
+      ...talk,
+      people: talk.people.filter((other) => other !== person),
+      separated: talk.separated.filter((pair) => !pair.includes(person)),
+    }))
     .filter(({ people }) => people.length > 0);
   return { ...talks, talks: remaining };
 }

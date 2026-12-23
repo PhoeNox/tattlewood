@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  areInSameTalk, mayStartTalks, talkOf, theModerator, withoutLapsed, withoutMember,
+  areInSameTalk, mayStartTalks, separatedFrom, talkOf, theModerator, withoutLapsed, withoutMember,
   withoutRequestsFrom,
   type PersonId, type TableCameras, type Talk, type TalkId, type TalkRequest, type Talks,
 } from "./talks";
@@ -14,7 +14,9 @@ export type TalkAction =
   | { readonly type: "answer"; readonly from: PersonId; readonly accepted: boolean }
   /** A running talk, without asking anyone. */
   | { readonly type: "join"; readonly talk: TalkId }
-  | { readonly type: "leave" };
+  | { readonly type: "leave" }
+  /** Of this person from another one in the same talk, because no direct connection is there. */
+  | { readonly type: "reportSeparation"; readonly talk: TalkId; readonly from: PersonId };
 
 export interface TalkMoment {
   readonly cameras: TableCameras;
@@ -31,17 +33,13 @@ export function applyTalkAction(
   before: Talks, by: PersonId, action: TalkAction, moment: TalkMoment,
 ): Talks {
   const talks = withoutLapsed(before, moment.now);
-  const applied = apply(talks, by, action, moment);
-  return settled(applied, moment.cameras);
-}
-
-function apply(talks: Talks, by: PersonId, action: TalkAction, moment: TalkMoment): Talks {
   switch (action.type) {
     case "ask": return ask(talks, by, action.to, moment);
     case "withdraw": return withoutRequest(talks, { from: by, to: action.to });
     case "answer": return answer(talks, { from: action.from, to: by }, action.accepted, moment);
     case "join": return join(talks, by, action.talk, moment);
     case "leave": return leave(talks, by);
+    case "reportSeparation": return separate(talks, by, action.from, action.talk);
   }
 }
 
@@ -82,7 +80,7 @@ function bringTogether(talks: Talks, { from, to }: Addressed, newId: () => TalkI
   if (talkOfAsked !== undefined) return moveInto(talks, from, talkOfAsked);
   const talkOfAsking = talkOf(talks, from);
   if (talkOfAsking !== undefined) return moveInto(talks, to, talkOfAsking);
-  const talk = { id: newId(), people: [from, to] };
+  const talk = { id: newId(), people: [from, to], separated: [] };
   return { ...talks, talks: [...talks.talks, talk] };
 }
 
@@ -108,11 +106,13 @@ function leave(talks: Talks, person: PersonId): Talks {
   return withoutRequestsFrom(left, person);
 }
 
-/** By night no Players stay behind together: a talk without the Moderator is over. */
-function settled(talks: Talks, cameras: TableCameras): Talks {
-  if (cameras === "shown") return talks;
-  const ofModerator = talks.talks.filter(({ people }) => people.includes(theModerator));
-  return { ...talks, talks: ofModerator };
+/** A report may be late and be about a talk that is over, or about someone who has left. */
+function separate(talks: Talks, by: PersonId, from: PersonId, id: TalkId): Talks {
+  const talk = talkOf(talks, by);
+  if (talk?.id !== id || !talk.people.includes(from) || by === from) return talks;
+  if (separatedFrom(talk, by).includes(from)) return talks;
+  const next: Talk = { ...talk, separated: [...talk.separated, [by, from]] };
+  return { ...talks, talks: talks.talks.map((other) => other === talk ? next : other) };
 }
 
 function withoutRequestsWithinTalks(talks: Talks): Talks {

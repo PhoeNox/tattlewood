@@ -25,7 +25,7 @@ import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
 import { openRoomTalks } from "./roomTalks";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
-import { meshTalkOf, type TalkControls } from "./talkControls";
+import { meshTalkOf, reportSeparations, type TalkControls } from "./talkControls";
 
 /** The session itself sets the time at which a vote starts. */
 export type TableAction = Exclude<ModeratorAction, StartVote> | Omit<StartVote, "start">;
@@ -158,7 +158,12 @@ export function openModeratorSession(
     mesh.followTalk(ownTalk);
   }
 
+  function talk(action: TalkAction) {
+    talks.act(theModerator, action);
+  }
+
   talks.own.subscribe(followOwnTalk);
+  reportSeparations({ talks: talks.own, talk }, mesh);
   talks.followGame(current);
   tellMesh();
 
@@ -170,7 +175,7 @@ export function openModeratorSession(
     connectedSeats: links.connectedSeats,
     mesh,
     talks: talks.own,
-    talk: (action: TalkAction) => talks.act(theModerator, action),
+    talk,
     turnRelayChanged: links.turnRelayChanged,
     admit,
     act: (action) => change((game, now) => {

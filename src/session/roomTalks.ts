@@ -4,6 +4,7 @@
 import { gameFacts } from "../media/gameFacts";
 import { emptyGame, type Game } from "../table/game";
 import { endsTalks } from "../talk/endsTalks";
+import { settled } from "../talk/settled";
 import { applyTalkAction, type TalkAction } from "../talk/talkAction";
 import {
   nextLapse, noTalks, theModerator, withoutLapsed, withoutPerson,
@@ -73,7 +74,8 @@ export function openRoomTalks(clock: Clock): RoomTalks {
   }
 
   function change(next: Talks) {
-    talks = next;
+    const cameras = camerasNow();
+    talks = settled(next, cameras);
     awaitLapse();
     tellEveryone();
   }

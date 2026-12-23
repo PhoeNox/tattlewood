@@ -140,6 +140,9 @@ function readTalkAction(action: Record<string, unknown>): TalkAction | undefined
     return { type, from, accepted };
   }
   if (type === "join" && typeof talk === "string") return { type, talk };
+  if (type === "reportSeparation" && typeof talk === "string" && typeof from === "string") {
+    return { type, talk, from };
+  }
   return type === "leave" ? { type } : undefined;
 }
 

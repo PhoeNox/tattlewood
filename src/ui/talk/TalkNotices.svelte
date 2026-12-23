@@ -4,7 +4,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { TalkAction } from "../../talk/talkAction";
-  import type { PersonId, Talk } from "../../talk/talks";
+  import type { PersonId, RunningTalk } from "../../talk/talks";
   import { acceptanceOf, talkChanges, type TalkChange, type TalksView } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -23,7 +23,7 @@
   const NEWS_MS = 5_000;
 
   let news = $state.raw<readonly TalkChange[]>([]);
-  let seenTalk: Talk | undefined;
+  let seenTalk: RunningTalk | undefined;
 
   $effect(() => {
     const talk = talks.ownTalk;
@@ -31,7 +31,7 @@
   });
 
   /** News of a talk that this person has left is of no use any more. */
-  function followOwnTalk(talk?: Talk) {
+  function followOwnTalk(talk?: RunningTalk) {
     const changes = talkChanges(seenTalk, talk);
     news = talk?.id === seenTalk?.id ? [...news, ...changes] : [];
     seenTalk = talk;

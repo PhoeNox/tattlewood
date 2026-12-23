@@ -6,6 +6,7 @@ By estimate, not by measurement, 20 Seats and the Moderator need at most about 2
 
 A Private Talk uses the same direct connections: whoever is in it sends their Camera and voice only to the others in it.
 Nobody outside can listen in, not even with a changed browser, because nothing is sent to them.
+Two people in it whose direct connection broke stay apart for the rest of that talk, also once the connection is back, so that nobody returns unnoticed; a talk of only these two ends.
 Its pictures are larger the fewer people are in it, up to 640 × 480 for at most four, which by estimate takes about 2.4 Mbit/s of upload per person, no more than a full table.
 
 ## Considered Options

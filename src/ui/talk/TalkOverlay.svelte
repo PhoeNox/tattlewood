@@ -5,18 +5,18 @@
   import type { MediaMesh } from "../../media/mesh";
   import { personOf } from "../../media/presence";
   import type { TalkAction } from "../../talk/talkAction";
-  import { theModerator, type PersonId, type Talk } from "../../talk/talks";
-  import type { TalksView } from "../../talk/talksView";
+  import { theModerator, type PersonId } from "../../talk/talks";
+  import type { OwnTalk, TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
-  import { otherFrameMedia, ownFrameMedia } from "../table/frameMedia";
+  import { otherFrameMedia, ownFrameMedia, separatedFrameMedia } from "../table/frameMedia";
   import { tableTexts } from "../table/tableTexts";
   import PeopleList from "./PeopleList.svelte";
   import { personName, type NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
   interface Props {
-    talk: Talk;
+    talk: OwnTalk;
     talks: TalksView;
     /** Who looks at it, as one of those in the talk. */
     ownPerson: PersonId;
@@ -35,8 +35,10 @@
   );
 
   function mediaOf(person: PersonId) {
+    if (person === ownPerson) return ownFrameMedia($own);
+    if (talk.separatedFrom.includes(person)) return separatedFrameMedia;
     const other = $others.find(({ presence }) => personOf(presence) === person);
-    return person === ownPerson ? ownFrameMedia($own) : otherFrameMedia(other);
+    return otherFrameMedia(other);
   }
 
   function cameraLabel(person: PersonId, name: string): string {

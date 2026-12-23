@@ -21,7 +21,7 @@ import { openOwnNotes } from "./ownNotes";
 import type { PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 import { openSeenTable } from "./seenTable";
-import { meshTalkOf, type TalkControls } from "./talkControls";
+import { meshTalkOf, reportSeparations, type TalkControls } from "./talkControls";
 
 /**
  * After a ConnectionFailure the attempts to connect go on; after "seatDeleted" and "roomClosed"
@@ -189,6 +189,7 @@ export function openPlayerSession(
     link?.send(text);
   }
 
+  reportSeparations({ talks, talk }, mesh);
   void stayConnected();
 
   return {

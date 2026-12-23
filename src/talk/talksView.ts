@@ -2,14 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  mayStartTalks, talkOf, type PersonId, type TableCameras, type Talk, type Talks,
+  mayStartTalks, separatedFrom, talkOf,
+  type PersonId, type RunningTalk, type TableCameras, type Talk, type Talks,
 } from "./talks";
+
+export interface OwnTalk extends RunningTalk {
+  /** Whom this person neither hears nor sees, although both are in the talk. */
+  readonly separatedFrom: readonly PersonId[];
+}
 
 /** Everything one person may know of the Private Talks, as the Moderator's browser sends it. */
 export interface TalksView {
-  readonly ownTalk?: Talk;
+  readonly ownTalk?: OwnTalk;
   /** By day everyone may know who talks with whom, by night only the Moderator. */
-  readonly running?: readonly Talk[];
+  readonly running?: readonly RunningTalk[];
   /**
    * The people whom a Talk Request would reach, because they have a game connection. Told only to
    * whoever can send one now.
@@ -31,17 +37,22 @@ export const nothingOfTalks: TalksView = {
 export function talksViewFor(
   talks: Talks, person: PersonId, cameras: TableCameras, connected: readonly PersonId[],
 ): TalksView {
-  const ownTalk = talkOf(talks, person);
+  const talk = talkOf(talks, person);
   const mayAsk = mayStartTalks(person, cameras);
   return {
-    ownTalk,
-    running: mayAsk ? talks.talks : undefined,
+    ownTalk: talk && ownTalkOf(talk, person),
+    running: mayAsk ? talks.talks.map(({ id, people }) => ({ id, people })) : undefined,
     connected: mayAsk ? connected : undefined,
     mayAsk,
     askedBy: talks.requests.filter(({ to }) => to === person).map(({ from }) => from),
     asked: talks.requests.filter(({ from }) => from === person).map(({ to }) => to),
     declinedBy: talks.refusals.filter(({ from }) => from === person).map(({ to }) => to),
   };
+}
+
+function ownTalkOf(talk: Talk, person: PersonId): OwnTalk {
+  const { id, people } = talk;
+  return { id, people, separatedFrom: separatedFrom(talk, person) };
 }
 
 /** Whether this person may send that one a Talk Request now, connected or not. */
@@ -53,7 +64,9 @@ export function isConnected({ connected = [] }: TalksView, person: PersonId): bo
   return connected.includes(person);
 }
 
-export function runningTalkOf({ running = [] }: TalksView, person: PersonId): Talk | undefined {
+export function runningTalkOf(
+  { running = [] }: TalksView, person: PersonId,
+): RunningTalk | undefined {
   return running.find(({ people }) => people.includes(person));
 }
 
@@ -74,7 +87,7 @@ export interface TalkChange {
 }
 
 /** Who came into the own talk or went from it; nothing when the own talk is another one. */
-export function talkChanges(before?: Talk, after?: Talk): readonly TalkChange[] {
+export function talkChanges(before?: RunningTalk, after?: RunningTalk): readonly TalkChange[] {
   if (before === undefined || after === undefined || before.id !== after.id) return [];
   const joined = after.people.filter((person) => !before.people.includes(person));
   const left = before.people.filter((person) => !after.people.includes(person));

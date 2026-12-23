@@ -23,6 +23,8 @@ export interface InMemoryMedia extends InMemoryNetwork {
   readonly block: (blocked: boolean) => void;
   /** Every open link fails at both ends. */
   readonly breakLinks: () => void;
+  /** Every open link between these two people fails at both ends. */
+  readonly breakLinksBetween: (person: string, other: string) => void;
   /** Of each attempt so far. */
   readonly turnRelays: readonly (TurnRelay | undefined)[];
   /** From now on no Camera can be opened, until it is called with undefined. */
@@ -212,6 +214,9 @@ export function inMemoryMedia(): InMemoryMedia {
       isBlocked = blocked;
     },
     breakLinks: () => ends.forEach(fail),
+    breakLinksBetween: (person, other) => ends
+      .filter((end) => end.person === person && end.partner?.person === other)
+      .forEach(fail),
     turnRelays,
     failCameras: (reason) => {
       cameraProblem = reason;

@@ -8,6 +8,7 @@ import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../content/testing/islandContent";
 import { inMemoryMedia } from "../../media/inMemoryMedia.fixtures";
+import { RETRY_PAUSE_MS } from "../../media/steadyLink";
 import type { PlayerSession } from "../../session/playerSession";
 import { emptyGame } from "../../table/game";
 import { applyModeratorAction } from "../../table/moderatorAction";
@@ -49,9 +50,10 @@ async function screenOfAnna() {
   const user = userEvent.setup();
   const room = inMemoryRoom();
   const media = inMemoryMedia();
-  const moderator = moderatorOf(room.host(), emptyGameStorage(), fakeClock(), media);
+  const clock = fakeClock();
+  const moderator = moderatorOf(room.host(), emptyGameStorage(), clock, media);
   const join = (name: string) =>
-    playerOf(room.join(), name, emptyPlayerStorage(), fakeClock(), media);
+    playerOf(room.join(), name, emptyPlayerStorage(), clock, media);
   const [ben, clara] = [join("Ben"), join("Clara")];
   const annasMedia = media.adaptersOf("Anna");
   render(JoinScreen, {
@@ -63,7 +65,7 @@ async function screenOfAnna() {
   await user.click(await screen.findByRole("button", { name: "Turn Camera on" }));
   [ben, clara].forEach((player) => player.mesh.turnCamera(true));
   await vi.waitFor(() => expect(document.querySelectorAll("video")).toHaveLength(3));
-  return { user, media, moderator, ben, clara, annasSeat };
+  return { user, media, clock, moderator, ben, clara, annasSeat };
 }
 
 test("a Player selects the Moderator at their Camera frame, also with the keyboard, and asks there", async () => {
@@ -272,6 +274,37 @@ test("whoever is in a talk asks more people from the overlay and is told who joi
   vi.advanceTimersByTime(5_000);
   await vi.waitFor(() => expect(screen.queryByText(/the Private Talk$/)).toBeNull());
   expect(get(ben.talks).ownTalk?.people).toHaveLength(2);
+});
+
+/** The screen of Anna, who is in a talk with Ben and Clara. */
+async function screenOfAnnaInTalk() {
+  const table = await screenOfAnna();
+  const { user, ben, clara, annasSeat } = table;
+  await beginTalk(ben, clara);
+  ben.talk({ type: "ask", to: annasSeat });
+  await user.click(await screen.findByRole("button", { name: "Accept" }));
+  const talk = within(await screen.findByRole("region", { name: "Private Talk" }));
+  return { ...table, talk };
+}
+
+test("whoever is separated from this person in a talk keeps the symbol for it, also once the connection is back", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
+  const { media, clock, talk } = await screenOfAnnaInTalk();
+  const [bens, claras] = ["Ben", "Clara"].map((name) =>
+    talk.getByRole("group", { name: `Camera of ${name}` }));
+  await vi.waitFor(() => expect(bens.querySelector("video")).not.toBeNull());
+
+  media.breakLinksBetween("Anna", "Ben");
+
+  const symbolOfBen = () => within(bens).queryByRole("img", { name: "Not connected" });
+  await vi.waitFor(() => expect(symbolOfBen()).toBeVisible());
+  await vi.advanceTimersByTimeAsync(RETRY_PAUSE_MS);
+  clock.advance(RETRY_PAUSE_MS);
+  await vi.waitFor(() => expect(media.arriving("Anna", "Ben")).toBeDefined());
+  expect(symbolOfBen()).toBeVisible();
+  expect(bens.querySelector("video")).toBeNull();
+  expect(claras.querySelector("video")).not.toBeNull();
 });
 
 test("a Talk Request says what accepting would do, also once one of the two has moved", async () => {
