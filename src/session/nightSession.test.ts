@@ -5,7 +5,7 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
-import type { JoinedRoom, PeerLink } from "../connection/room";
+import type { JoinedRoom } from "../connection/room";
 import { inMemoryMedia, type InMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import {
@@ -14,7 +14,8 @@ import {
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, intercepted, moderatorOf,
+  playerOf,
 } from "./sessions.fixtures";
 
 type Person = ModeratorSession | PlayerSession;
@@ -115,22 +116,18 @@ test("a Camera turned on at night sends nothing until the morning, one turned of
 function viewsHeldBack(room: JoinedRoom) {
   let isHeld = true;
   const held: (() => void)[] = [];
-  const connect = async () => {
-    const link = await room.connect();
-    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
-      if (isHeld && text.includes('"type":"view"')) {
-        held.push(() => listener(text));
-      } else {
-        listener(text);
-      }
-    });
-    return { ...link, onMessage };
-  };
+  const line = intercepted(room, (message, passOn) => {
+    if (isHeld && message?.type === "view") {
+      held.push(passOn);
+    } else {
+      passOn();
+    }
+  });
   const letThrough = () => {
     isHeld = false;
     held.splice(0).forEach((deliver) => deliver());
   };
-  return { room: { ...room, connect }, letThrough };
+  return { room: line, letThrough };
 }
 
 test("a Player admitted at night neither sends nor receives a picture before the first view, and asks for no device", async () => {

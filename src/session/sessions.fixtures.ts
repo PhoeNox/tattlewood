@@ -11,7 +11,7 @@ import type { PresenceClaim } from "../media/presence";
 import type { SeatId } from "../table/game";
 import type { Clock } from "./clock";
 import { gameStorage, type GameStorage } from "./gameStorage";
-import { readModeratorMessage, writeMessage } from "./messages";
+import { readModeratorMessage, writeMessage, type ModeratorMessage } from "./messages";
 import { openModeratorSession, type ModeratorSession } from "./moderatorSession";
 import { openPlayerSession, type PlayerSession } from "./playerSession";
 import { playerStorage, type PlayerStorage } from "./playerStorage";
@@ -162,18 +162,32 @@ export function handOf(player: PlayerSession) {
   return view?.nomination?.hands.includes(view.ownSeat);
 }
 
-/** Counts the views that reach the pages that join by it. */
-export function countingViews(room: JoinedRoom) {
-  let count = 0;
+/**
+ * A game connection over which the test takes every message first; the page gets those that are
+ * passed on.
+ */
+export function intercepted(
+  room: JoinedRoom, take: (message: ModeratorMessage | undefined, passOn: () => void) => void,
+): JoinedRoom {
   const connect = async () => {
     const link = await room.connect();
     const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
-      if (readModeratorMessage(text)?.type === "view") count += 1;
-      listener(text);
+      const message = readModeratorMessage(text);
+      take(message, () => listener(text));
     });
     return { ...link, onMessage };
   };
-  return { room: { ...room, connect }, views: () => count };
+  return { ...room, connect };
+}
+
+/** Counts the views that reach the pages that join by it. */
+export function countingViews(room: JoinedRoom) {
+  let count = 0;
+  const line = intercepted(room, (message, passOn) => {
+    if (message?.type === "view") count += 1;
+    passOn();
+  });
+  return { room: line, views: () => count };
 }
 
 /** Counts how often the game is stored. */

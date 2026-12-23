@@ -66,19 +66,28 @@ export function nameAt(seat: SeatId | undefined, moderator: ModeratorSession): s
     : seats.find((other) => other.id === seat)?.playerName ?? seat;
 }
 
-/** Hands the links of whoever uses the network to the test, which can say anything over them. */
-export function withLinksOf(media: InMemoryNetwork) {
-  const links: MediaLink[] = [];
+/** A network that gives whoever uses it what the test makes of each of their links. */
+export function withEachLink(
+  media: InMemoryNetwork, wrap: (link: MediaLink) => MediaLink,
+): InMemoryNetwork {
   const adaptersOf: InMemoryNetwork["adaptersOf"] = (person) => {
     const adapters = media.adaptersOf(person);
     const connect: ConnectMedia = (...options) => {
       const link = adapters.connect(...options);
-      links.push(link);
-      return link;
+      return wrap(link);
     };
     return { ...adapters, connect };
   };
-  const network: InMemoryNetwork = { adaptersOf };
+  return { adaptersOf };
+}
+
+/** Hands the links of whoever uses the network to the test, which can say anything over them. */
+export function withLinksOf(media: InMemoryNetwork) {
+  const links: MediaLink[] = [];
+  const network = withEachLink(media, (link) => {
+    links.push(link);
+    return link;
+  });
   return { links, network };
 }
 

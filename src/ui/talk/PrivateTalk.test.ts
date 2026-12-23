@@ -16,16 +16,12 @@ import { theModerator, type PersonId } from "../../table/person";
 import {
   emptyGameStorage, emptyPlayerStorage, fakeClock, moderatorOf, playerOf, seatEveryone,
 } from "../../session/sessions.fixtures";
-import { withheld } from "../../session/talkTable.fixtures";
+import { seatOf, withheld } from "../../session/talkTable.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import JoinScreen from "../join/JoinScreen.svelte";
 import { byDay, renderModerator } from "../moderator/moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
-
-function seatOf(player: PlayerSession): string {
-  return get(player.view)?.ownSeat ?? "";
-}
 
 function seatToken(playerName: string): HTMLElement {
   const circle = within(screen.getByRole("list", { name: "Seats" }));
@@ -557,23 +553,11 @@ test("by night the panel of a Seat offers no Private Talk", async () => {
 });
 
 test("the Moderator sees both Seats greyed out without a picture", async () => {
-  const user = userEvent.setup();
-  const room = inMemoryRoom();
-  const media = inMemoryMedia();
-  renderModerator(room.host(), emptyGameStorage(), media);
-  const [anna, ben] = ["Anna", "Ben"].map((name) =>
-    playerOf(room.join(), name, emptyPlayerStorage(), fakeClock(), media));
-  for (const [name, player] of [["Anna", anna], ["Ben", ben]] as const) {
-    await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
-    await vi.waitFor(() => expect(get(player.mesh.own).takesPart).toBe(true));
-    player.mesh.turnCamera(true);
-  }
+  const { user, anna, ben } = await screenOfModerator();
   await vi.waitFor(() =>
     expect(table()).toEqual({ away: [], pictures: ["Camera of Anna", "Camera of Ben"] }));
 
-  anna.talk({ type: "ask", to: seatOf(ben) });
-  await vi.waitFor(() => expect(get(ben.talks).askedBy).toEqual([seatOf(anna)]));
-  ben.talk({ type: "answer", from: seatOf(anna), accepted: true });
+  await beginTalk(anna, ben);
 
   await vi.waitFor(() => expect(table()).toEqual({ away: ["Anna", "Ben"], pictures: [] }));
   const list = within(screen.getByRole("region", { name: "Private Talks" }));

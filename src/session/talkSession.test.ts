@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import {
   inMemoryMedia, type InMemoryMicrophone, type InMemoryNetwork,
 } from "../media/inMemoryMedia.fixtures";
-import type { ConnectMedia, MediaLink } from "../media/mediaLink";
+import type { MediaLink } from "../media/mediaLink";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
@@ -15,15 +15,15 @@ import { theModerator } from "../table/person";
 import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
 import {
-  act, admitEveryone, cuttable, showRoles, tableOf, turnOn,
+  act, admitEveryone, cuttable, showRoles, tableOf, turnOn, withEachLink,
 } from "./mediaTable.fixtures";
-import { readModeratorMessage, type ModeratorMessage } from "./messages";
+import type { ModeratorMessage } from "./messages";
 import type { ModeratorSession, TableAction } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
   clockWithLateTimers, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock,
-  moderatorOf, playerOf,
+  intercepted, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 import {
   answer, arrivingAt, ask, beginTalk, nothing, peopleTalking, seatOf, speakersFor,
@@ -336,16 +336,11 @@ test("by night no Player can send a Talk Request, not even with a changed browse
 /** Every message that reaches the pages that join by it. */
 function recorded(room: JoinedRoom) {
   const received: ModeratorMessage[] = [];
-  const connect = async () => {
-    const link = await room.connect();
-    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
-      const message = readModeratorMessage(text);
-      if (message !== undefined) received.push(message);
-      listener(text);
-    });
-    return { ...link, onMessage };
-  };
-  return { room: { ...room, connect }, received };
+  const line = intercepted(room, (message, passOn) => {
+    if (message !== undefined) received.push(message);
+    passOn();
+  });
+  return { room: line, received };
 }
 
 /** Clara's messages are recorded from the moment on at which everyone sits. */
@@ -1055,25 +1050,20 @@ test("a voice that goes on after a talk is soon told to the table, without a pau
 /** A network in which the direct statuses that arrive wait while the test holds them back. */
 function statusesHeldBack(media: InMemoryNetwork) {
   let held: (() => void)[] | undefined;
-  const adaptersOf: InMemoryNetwork["adaptersOf"] = (person) => {
-    const adapters = media.adaptersOf(person);
-    const connect: ConnectMedia = (...options) => {
-      const link = adapters.connect(...options);
-      const onStatus: MediaLink["onStatus"] = (listener) => link.onStatus((status) => {
-        if (held === undefined) {
-          listener(status);
-        } else {
-          held.push(() => listener(status));
-        }
-      });
-      return { ...link, onStatus };
-    };
-    return { ...adapters, connect };
-  };
+  const network = withEachLink(media, (link) => {
+    const onStatus: MediaLink["onStatus"] = (listener) => link.onStatus((status) => {
+      if (held === undefined) {
+        listener(status);
+      } else {
+        held.push(() => listener(status));
+      }
+    });
+    return { ...link, onStatus };
+  });
   const hold = () => {
     held = [];
   };
-  return { network: { adaptersOf }, hold };
+  return { network, hold };
 }
 
 /**

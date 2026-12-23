@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { get } from "svelte/store";
-import type { JoinedRoom, PeerLink } from "../connection/room";
+import type { JoinedRoom } from "../connection/room";
 import { silence, type InMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import { theModerator } from "../table/person";
 import type { TalkAction } from "../talk/talkAction";
 import { tableOf, turnOn, type Person } from "./mediaTable.fixtures";
-import { readModeratorMessage, type ModeratorMessage } from "./messages";
-import { everythingDelivered } from "./sessions.fixtures";
+import type { ModeratorMessage } from "./messages";
+import { everythingDelivered, intercepted } from "./sessions.fixtures";
 
 /** The Seat of a Player, or the id of the Moderator. */
 export function seatOf(person: Person) {
@@ -55,7 +55,9 @@ export function arrivingAt(media: InMemoryMedia, at: string, from: string) {
   return { sound: arriving?.sound, picture: arriving?.picture };
 }
 
-/** Where the others sit whom this person hears, and whose frame is lit; the Moderator has no Seat. */
+/**
+ * Where the others sit whom this person hears, and whose frame is lit; the Moderator has no Seat.
+ */
 export function speakersFor(person: Person) {
   const others = get(person.mesh.others);
   const seats = (chosen: typeof others) => chosen.map(({ presence }) => presence.seat);
@@ -73,18 +75,13 @@ export function peopleTalking(person: Person) {
 /** A game connection over which the test can keep messages of these kinds back for a while. */
 export function withheld(room: JoinedRoom, ...types: ModeratorMessage["type"][]) {
   let held: (() => void)[] | undefined;
-  const connect = async () => {
-    const link = await room.connect();
-    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
-      const type = readModeratorMessage(text)?.type;
-      if (held !== undefined && type !== undefined && types.includes(type)) {
-        held.push(() => listener(text));
-      } else {
-        listener(text);
-      }
-    });
-    return { ...link, onMessage };
-  };
+  const line = intercepted(room, (message, passOn) => {
+    if (held !== undefined && message !== undefined && types.includes(message.type)) {
+      held.push(passOn);
+    } else {
+      passOn();
+    }
+  });
   const hold = () => {
     held = [];
   };
@@ -93,5 +90,5 @@ export function withheld(room: JoinedRoom, ...types: ModeratorMessage["type"][])
     held = undefined;
     await everythingDelivered();
   };
-  return { room: { ...room, connect }, hold, letThrough };
+  return { room: line, hold, letThrough };
 }
