@@ -52,9 +52,12 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   expect(screen.getByRole("heading", { name: "Whom does Anna nominate?" })).toBeVisible();
   await user.click(seatButton("Ben"));
 
-  expect(screen.getByText("Anna nominates Ben")).toBeVisible();
-  expect(screen.getByRole("heading", { name: "0 of 2" })).toBeVisible();
+  expect(screen.getAllByText("Anna nominates Ben")).toHaveLength(2);
+  expect(screen.getByRole("heading", { name: "2 votes needed" })).toBeVisible();
+  expect(screen.queryByText(/0 of 2/)).toBeNull();
+  expect(nominations().getByRole("listitem").textContent?.trim()).toBe("Anna nominates Ben");
   await user.click(nominations().getByRole("button", { name: "Start the vote" }));
+  expect(screen.getByRole("heading", { name: "0 of 2" })).toBeVisible();
 
   await user.click(seatButton("Clara"));
   const votes = within(screen.getByRole("group", { name: "Day 1: Anna nominates Ben" }));
@@ -133,12 +136,12 @@ test("the winner stays in the centre while a nomination is current or being ente
   storage.keepGame(nominated);
   const host = inMemoryRoom().host();
   renderModerator(host, storage);
-  expect(screen.getByRole("heading", { name: "0 of 2" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "2 votes needed" })).toBeVisible();
 
   await user.selectOptions(screen.getByLabelText("Winning Team"), "Islanders");
 
   expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "0 of 2" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "2 votes needed" })).toBeNull();
 
   await user.click(nominations().getByRole("button", { name: "Start the vote" }));
   await user.click(nominations().getByRole("button", { name: "Close the vote" }));

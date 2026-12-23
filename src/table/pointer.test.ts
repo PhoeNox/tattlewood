@@ -105,6 +105,32 @@ test("ending the pointer early aborts the vote, and the nomination stands", () =
   expect(viewFor(moved(restarted, 1), "s1").nomination?.pointer).toEqual({ at: "s3" });
 });
 
+test("the count grows as the pointer reaches the raised hands, also those raised before", () => {
+  const entered = actions(dayOne(), { type: "nominate", nominator: "s1", nominee: "s2" });
+  const started = actions(hands(entered, true, "s3", "s1"), { type: "startVote", pace: 2000 });
+
+  const nominations = [0, 1, 2, 3].map(
+    (times) => viewFor(moved(started, times), "s1").nomination!,
+  );
+
+  expect(nominations.map(({ hands }) => hands)).toEqual(Array(4).fill(["s3", "s1"]));
+  expect(nominations.map(({ votes }) => votes)).toEqual([0, 1, 1, 2]);
+});
+
+test("a Seat admitted during the vote cannot vote in it, but the Moderator can give it a vote", () => {
+  const started = voting();
+  const admitted = { ...started, seats: [...started.seats, { id: "s5", playerName: "Emil" }] };
+
+  const tried = hands(admitted, true, "s5");
+  const given = actions(tried, { type: "changeVote", nomination: 0, seat: "s5", raised: true });
+  const lowered = hands(given, false, "s5");
+
+  expect(viewFor(admitted, "s5").ownHand).toBe("cannotVote");
+  expect(viewFor(tried, "s1").nomination?.hands).toEqual([]);
+  expect(viewFor(lowered, "s5").ownHand).toBe("standsRaised");
+  expect(viewFor(lowered, "s1").nomination).toMatchObject({ hands: ["s5"], votes: 1 });
+});
+
 test("a Seat admitted during the vote is left out, and a deleted one is skipped", () => {
   const started = moved(voting(), 1);
   const admitted = { ...started, seats: [...started.seats, { id: "s5", playerName: "Emil" }] };

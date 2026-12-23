@@ -40,20 +40,21 @@ function nominated(game: Game, nominator: SeatId, nominee: SeatId): Game {
   return actions(game, { type: "nominate", nominator, nominee }, { type: "startVote", pace: 1000 });
 }
 
-test("Players raise and lower their hands until the Moderator closes the vote", () => {
+test("Players raise and lower their hands from the Nomination until the vote closes", () => {
   const entered = actions(dayOne(), { type: "nominate", nominator: "s1", nominee: "s2" });
-  const tooEarly = hands(entered, true, "s3");
-  expect(viewFor(tooEarly, "s3").nomination).toEqual({
+  const early = hands(hands(entered, true, "s3", "s4"), false, "s4");
+  expect(viewFor(early, "s3").nomination).toEqual({
     nominatorName: "Anna",
     nomineeName: "Ben",
     state: "entered",
-    hands: [],
+    hands: ["s3"],
     votes: 0,
     needed: 3,
   });
 
-  const voting = actions(tooEarly, { type: "startVote", pace: 1000 });
-  const raised = hands(voting, true, "s3", "s4", "s5");
+  const voting = actions(early, { type: "startVote", pace: 1000 });
+  expect(viewFor(voting, "s1").nomination).toMatchObject({ hands: ["s3"], votes: 1 });
+  const raised = hands(voting, true, "s4", "s5");
   const changedMind = hands(raised, false, "s4");
   const closed = actions(changedMind, { type: "closeVote" });
   const tooLate = hands(closed, true, "s1");
@@ -68,6 +69,15 @@ test("Players raise and lower their hands until the Moderator closes the vote", 
     hands: ["s3", "s5"],
     votes: 2,
   });
+});
+
+test("a new nomination begins without hands", () => {
+  const entered = actions(dayOne(), { type: "nominate", nominator: "s1", nominee: "s2" });
+  const raised = hands(entered, true, "s3");
+
+  const replaced = actions(raised, { type: "nominate", nominator: "s2", nominee: "s3" });
+
+  expect(viewFor(replaced, "s1").nomination?.hands).toEqual([]);
 });
 
 test("a nomination entered before the Roles are shown counts only once the first day does", () => {
@@ -147,10 +157,10 @@ test("the Moderator changes any vote and its weight, also of an earlier day", ()
       day: 1,
       votes: [
         { seat: "s3", raised: true, weight: 3 },
-        { seat: "s4", raised: true, weight: 1 },
+        { seat: "s4", raised: true, weight: 1, byModerator: true },
       ],
     },
-    { day: 2, votes: [{ seat: "s5", raised: true, weight: 2 }] },
+    { day: 2, votes: [{ seat: "s5", raised: true, weight: 2, byModerator: true }] },
   ]);
   expect(viewFor(changed, "s1").nomination).toMatchObject({ hands: ["s5"], votes: 2 });
 });

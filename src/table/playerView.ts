@@ -31,7 +31,7 @@ export interface PlayerView extends RoleView, EndView {
   /** Only ever the Player's own. */
   readonly snapshot?: Snapshot;
   readonly nomination?: PublicNomination;
-  /** Only while a vote runs. */
+  /** Only while a nomination is open. */
   readonly ownHand?: OwnHand;
 }
 

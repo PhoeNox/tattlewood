@@ -5,7 +5,7 @@ import { changeSeat, playerNameAt, type Game, type Seat, type SeatId } from "./g
 import { isAliveForPlayers } from "./life";
 import { dayNumber, phaseThatCounts } from "./stage";
 
-/** Players raise and lower their hands only while it is "voting". */
+/** Hands count only from the start of the vote, which is "voting". */
 export type NominationState = "entered" | "voting" | "closed";
 
 /** Index into the nominations of the whole game, oldest first. */
@@ -27,6 +27,8 @@ interface Vote {
   readonly raised: boolean;
   /** How many votes the raised hand counts as. */
   readonly weight: number;
+  /** The Moderator set the hand, which then stands also for a Seat that cannot vote. */
+  readonly byModerator?: boolean;
 }
 
 interface StoredNomination {
@@ -73,7 +75,7 @@ export interface Nomination {
   readonly nominee: NamedSeat;
   readonly state: NominationState;
   readonly hands: readonly RaisedHand[];
-  /** The sum of the weights. */
+  /** The sum of the weights of the hands that count; none before the vote. */
   readonly votes: number;
   /**
    * Of an open vote by the living now, of a closed one by the living when it closed; missing when
@@ -94,7 +96,7 @@ export interface SeatVote {
   readonly weight: number;
 }
 
-/** What a Player can do with their hand in the running vote, or why they can do nothing. */
+/** What a Player can do with their hand in the open nomination, or why they can do nothing. */
 export type OwnHand =
   | "canRaise" | "canLower"
   /** Locked by the Pointer. */
@@ -175,7 +177,8 @@ export function startVote(game: Game, { pace }: StartVote): Game {
   const pointer: Pointer | undefined = isInTurn
     ? { pace, order: turnOrder(game, current.nominee), reached: [] }
     : undefined;
-  return changeCurrent(game, "entered", { state: "voting", pointer });
+  const votes = current && votesAtStart(game, current);
+  return changeCurrent(game, "entered", { state: "voting", votes, pointer });
 }
 
 /** Reaches the next Seat still at the table, and closes the vote one step after the last one. */
@@ -208,22 +211,28 @@ export function closeVote(game: Game): Game {
 
 export function changeVote(game: Game, { nomination, seat, raised, weight }: ChangeVote): Game {
   const nominations = game.nominations.map((other, index) =>
-    index === nomination ? withVote(withNewNames(game, other), seat, { raised, weight }) : other,
+    index === nomination
+      ? withVote(withNewNames(game, other), seat, { raised, weight, byModerator: true })
+      : other,
   );
   return { ...game, nominations };
 }
 
 /**
- * Undefined while no vote runs. Lowering needs no vote, because a hand raised before the vote was
- * taken away would be stuck otherwise.
+ * Undefined without an open nomination. Lowering needs no vote, because a hand raised before the
+ * vote was taken away would be stuck otherwise.
  */
 export function ownHand(game: Game, seatId: SeatId): OwnHand | undefined {
   const seat = game.seats.find((other) => other.id === seatId);
   const nomination = storedCurrent(game);
-  if (seat === undefined || nomination?.state !== "voting") return undefined;
+  if (seat === undefined || nomination === undefined) return undefined;
+  if (nomination.state === "closed") return undefined;
   const { raised } = voteOf(nomination, seatId);
-  if (!raised && !canVote(game, seat)) return "cannotVote";
-  const isLocked = nomination.pointer?.reached.includes(seatId) ?? false;
+  const { pointer } = nomination;
+  /** Admitted during the vote in turn, so only the Moderator can give it a vote. */
+  const isLeftOut = pointer !== undefined && !pointer.order.includes(seatId);
+  if (!raised && (isLeftOut || !canVote(game, seat))) return "cannotVote";
+  const isLocked = isLeftOut || (pointer?.reached.includes(seatId) ?? false);
   if (isLocked) return raised ? "standsRaised" : "standsLowered";
   return raised ? "canLower" : "canRaise";
 }
@@ -234,7 +243,7 @@ export function raiseHand(game: Game, seat: SeatId, { raised }: RaiseHand): Game
   const needed: OwnHand = raised ? "canRaise" : "canLower";
   if (nomination === undefined || ownHand(game, seat) !== needed) return game;
   const changed = withVote(nomination, seat, { raised });
-  return changeCurrent(game, "voting", changed);
+  return changeCurrent(game, nomination.state, changed);
 }
 
 export function canVote(game: Game, seat: Seat): boolean {
@@ -287,10 +296,19 @@ function readNomination(game: Game, nomination: StoredNomination): Nomination {
     nominee: named(nomination.nominee),
     state,
     hands,
-    votes: hands.reduce((sum, hand) => sum + hand.weight, 0),
+    votes: hands
+        .filter((hand) => isCounted(nomination, hand.seat))
+        .reduce((sum, hand) => sum + hand.weight, 0),
     needed: votesNeeded(game, nomination),
     pointer: state === "voting" ? pointer : undefined,
   };
+}
+
+/** In a vote in turn, the hand of a Seat counts only once the Pointer has reached it. */
+function isCounted({ state, pointer }: StoredNomination, seat: SeatId): boolean {
+  if (state === "entered") return false;
+  if (state === "closed" || pointer === undefined) return true;
+  return pointer.reached.includes(seat) || !pointer.order.includes(seat);
 }
 
 function votesNeeded(game: Game, { livingAtClose }: StoredNomination): number | undefined {
@@ -348,6 +366,14 @@ function withNewNames(game: Game, nomination: StoredNomination): StoredNominatio
   return { ...nomination, names };
 }
 
+/** A Seat may have lost its vote since its Player raised the hand. */
+function votesAtStart(game: Game, { votes }: StoredNomination): Vote[] {
+  return votes.map((vote) => {
+    const mayVote = game.seats.some((seat) => seat.id === vote.seat && canVote(game, seat));
+    return vote.byModerator || mayVote ? vote : { ...vote, raised: false };
+  });
+}
+
 /** Clockwise from the Seat after the nominated one, ending at it. */
 function turnOrder(game: Game, nominee: SeatId): SeatId[] {
   const seats = game.seats.map((seat) => seat.id);
@@ -362,13 +388,14 @@ function voteOf({ votes }: StoredNomination, seat: SeatId): Vote {
 function withVote(
   nomination: StoredNomination,
   seat: SeatId,
-  change: Partial<Pick<Vote, "raised" | "weight">>,
+  change: Partial<Omit<Vote, "seat">>,
 ): StoredNomination {
   const before = voteOf(nomination, seat);
   const vote: Vote = {
     seat,
     raised: change.raised ?? before.raised,
     weight: change.weight ?? before.weight,
+    byModerator: change.raised === undefined ? before.byModerator : change.byModerator,
   };
   const isKnown = nomination.votes.some((other) => other.seat === seat);
   const votes = isKnown

@@ -16,7 +16,7 @@ import PlayerScreen from "./PlayerScreen.svelte";
 
 beforeEach(() => currentLanguage.choose("en"));
 
-function votingGame(): Game {
+function nominatedGame(): Game {
   const seats = [
     { id: "s1", playerName: "Anna" },
     { id: "s2", playerName: "Ben" },
@@ -29,12 +29,16 @@ function votingGame(): Game {
     { type: "showRoles" },
     { type: "nextPhase" },
     { type: "nominate", nominator: "s1", nominee: "s2" },
-    { type: "startVote", pace: 1000 },
   ];
   return actions.reduce(
     (game, action) => applyModeratorAction(game, action, Math.random),
     { ...emptyGame, seats } as Game,
   );
+}
+
+function votingGame(): Game {
+  const start: ModeratorAction = { type: "startVote", pace: 1000 };
+  return applyModeratorAction(nominatedGame(), start, Math.random);
 }
 
 test("a Player raises their hand and sees the hands, the count and the votes needed", async () => {
@@ -59,6 +63,23 @@ test("a Player raises their hand and sees the hands, the count and the votes nee
   expect(seats[0]).toHaveTextContent("hand raised");
   expect(seats[1]).not.toHaveTextContent("hand raised");
   expect(screen.getByRole("button", { name: "Lower hand" })).toBeVisible();
+});
+
+test("before the vote a Player raises their hand and sees the votes needed, but no count", async () => {
+  const user = userEvent.setup();
+  let game = nominatedGame();
+  const onact = (action: PlayerAction) => (game = applyPlayerAction(game, "s1", action));
+  const props = { ...besidesView, onact };
+  const { rerender } = render(PlayerScreen, { view: viewFor(game, "s1"), ...props });
+
+  await user.click(screen.getByRole("button", { name: "Raise hand" }));
+  await rerender({ view: viewFor(game, "s1"), ...props });
+
+  const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
+  expect(seats[0]).toHaveTextContent("hand raised");
+  expect(screen.getByRole("button", { name: "Lower hand" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "1 vote needed" })).toBeVisible();
+  expect(screen.queryByText(/ of 1/)).toBeNull();
 });
 
 test("a dead Player raises a hand only with a last vote left, which everyone sees", async () => {

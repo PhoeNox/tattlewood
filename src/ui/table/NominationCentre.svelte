@@ -24,7 +24,13 @@
 </script>
 
 <div>
-  {#if nomination.needed === undefined}
+  {#if nomination.state === "entered"}
+    {#if nomination.needed === undefined}
+      <p class="soft">{texts.noMinimum[language]}</p>
+    {:else}
+      <h2>{texts.needed[language](nomination.needed)}</h2>
+    {/if}
+  {:else if nomination.needed === undefined}
     <h2>{texts.votes[language](nomination.votes)}</h2>
     <p class="soft">{texts.noMinimum[language]}</p>
   {:else}

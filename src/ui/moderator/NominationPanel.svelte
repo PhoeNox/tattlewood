@@ -111,8 +111,9 @@
         {nominationTexts.nominates[language](
           nomination.nominator.playerName,
           nomination.nominee.playerName,
-        )}:
-        {nominationTexts.votes[language](nomination.votes)}
+        )}{#if nomination.state !== "entered"}:
+          {nominationTexts.votes[language](nomination.votes)}
+        {/if}
       </li>
     {/each}
   </ol>

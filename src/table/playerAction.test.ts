@@ -56,7 +56,9 @@ test.each<[string, Game, OwnHand | undefined]>([
   ["reached, last vote taken from the raised hand", movePointer(raisedWithoutVote), "standsRaised"],
   ["reached by the pointer, dead without a last vote", movePointer(deadWithoutVote), "cannotVote"],
   ["no nomination", dayOne, undefined],
-  ["vote not started", entered, undefined],
+  ["vote not started", entered, "canRaise"],
+  ["vote not started, hand raised", clarasHand(entered, true), "canLower"],
+  ["vote not started, dead without a last vote", actions(entered, kill, takeLastVote), "cannotVote"],
   ["vote closed", actions(raised, { type: "closeVote" }), undefined],
 ])("%s: the view tells the Player what their hand can do, and only that is accepted", (_, game, ownHand) => {
   const before = isRaised(game);
