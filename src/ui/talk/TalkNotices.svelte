@@ -43,7 +43,7 @@
   }
 
   function requestText(from: PersonId): string {
-    const playerName = personName(seats, from);
+    const playerName = personName(seats, from, currentLanguage.value);
     const acceptance = acceptanceOf(talks, from);
     return texts[acceptance][currentLanguage.value](playerName);
   }
@@ -82,13 +82,13 @@
     </li>
   {/each}
   {#each talks.declinedBy as to (to)}
-    {@const playerName = personName(seats, to)}
+    {@const playerName = personName(seats, to, currentLanguage.value)}
     <li>
       <span>{texts.declined[currentLanguage.value](playerName)}</span>
     </li>
   {/each}
   {#each news as item (item)}
-    {@const playerName = personName(seats, item.person)}
+    {@const playerName = personName(seats, item.person, currentLanguage.value)}
     <li {@attach () => forgetLater(item)}>
       <span>{texts[item.change][currentLanguage.value](playerName)}</span>
     </li>

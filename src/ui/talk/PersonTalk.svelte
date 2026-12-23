@@ -14,8 +14,7 @@
     person: PersonId;
     seats: readonly NamedSeat[];
     talks: TalksView;
-    /** Without it nothing can be asked. */
-    ontalk?: (action: TalkAction) => void;
+    ontalk: (action: TalkAction) => void;
   }
 
   const { person, seats, talks, ontalk }: Props = $props();
@@ -24,7 +23,7 @@
   const companions = $derived(
     talk?.people
       .filter((other) => other !== person)
-      .map((other) => personName(seats, other))
+      .map((other) => personName(seats, other, currentLanguage.value))
       .join(", "),
   );
 </script>
@@ -34,18 +33,16 @@
 {:else if companions !== undefined}
   <p>{texts.talkingWith[currentLanguage.value](companions)}</p>
 {/if}
-{#if ontalk}
-  {#if talks.asked.includes(person)}
-    <OpenRequest {person} {ontalk} />
-  {:else if mayBeAsked(talks, person)}
-    <button
-      type="button"
-      disabled={!isConnected(talks, person)}
-      onclick={() => ontalk({ type: "ask", to: person })}
-    >
-      {texts.ask[currentLanguage.value]}
-    </button>
-  {/if}
+{#if talks.asked.includes(person)}
+  <OpenRequest {person} {ontalk} />
+{:else if mayBeAsked(talks, person)}
+  <button
+    type="button"
+    disabled={!isConnected(talks, person)}
+    onclick={() => ontalk({ type: "ask", to: person })}
+  >
+    {texts.ask[currentLanguage.value]}
+  </button>
 {/if}
 
 <style>

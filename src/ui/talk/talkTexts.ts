@@ -12,6 +12,7 @@ export const talkTexts = {
     en: (names: string) => `In a Private Talk with ${names}`,
   },
   talkingAlone: { de: "Allein im Privatgespräch", en: "Alone in a Private Talk" },
+  join: { de: "Dazukommen", en: "Join" },
   returnToTable: { de: "Zurück zum Tisch", en: "Back to the table" },
   ask: { de: "Um ein Privatgespräch bitten", en: "Ask for a Private Talk" },
   asked: { de: "Gesprächsanfrage gesendet", en: "Talk Request sent" },

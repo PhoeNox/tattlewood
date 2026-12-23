@@ -6,6 +6,7 @@
   import type { ModeratorAction } from "../../table/moderatorAction";
   import type { MoveSeat } from "../../table/seats";
   import { stageOf } from "../../table/stage";
+  import type { TalkAction } from "../../talk/talkAction";
   import type { TalksView } from "../../talk/talksView";
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -24,9 +25,10 @@
     talks: TalksView;
     connected: boolean;
     onact: (action: ModeratorAction) => void;
+    ontalk: (action: TalkAction) => void;
   }
 
-  const { seat, game, talks, connected, onact }: Props = $props();
+  const { seat, game, talks, connected, onact, ontalk }: Props = $props();
 
   const stage = $derived(stageOf(game));
 
@@ -44,7 +46,7 @@
   <section>
     <h2>{seat.playerName}</h2>
     <p class="soft">{texts[connected ? "connected" : "notConnected"][currentLanguage.value]}</p>
-    <PersonTalk person={seat.id} seats={game.seats} {talks} />
+    <PersonTalk person={seat.id} seats={game.seats} {talks} {ontalk} />
     <div class="moves">
       <button type="button" onclick={moveCounterclockwise}>
         {texts.moveCounterclockwise[currentLanguage.value]}

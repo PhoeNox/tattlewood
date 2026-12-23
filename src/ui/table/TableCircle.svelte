@@ -8,6 +8,7 @@
   import type { Timetable } from "../../table/timetable";
   import { theModerator, type PersonId } from "../../talk/talks";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { talkTexts } from "../talk/talkTexts";
   import CameraFrame from "./CameraFrame.svelte";
   import {
     centreInset, moderatorCamera, seatPlace, type CameraPlace, type SeatSpace,
@@ -30,14 +31,26 @@
     pointer?: SeatId;
     /** By the steady clock of this page. */
     timetable?: Timetable;
+    moderatorSelected?: boolean;
+    /** Makes the Moderator's frame a button, as a Seat is one. */
+    onselectModerator?: () => void;
   }
 
-  const { seats, seat, centre, ownSeat, mesh, away, pointer, timetable }: Props = $props();
+  const {
+    seats, seat, centre, ownSeat, mesh, away, pointer, timetable, moderatorSelected = false,
+    onselectModerator,
+  }: Props = $props();
 
   const { own, others, camerasHidden } = $derived(mesh);
 
   /** By night a microphone would tell Players whom the Moderator speaks with in private. */
   const showsMicrophones = $derived(ownSeat === undefined || !$camerasHidden);
+
+  /** Names the Moderator's button, and tells as a Seat does that they are away. */
+  const moderatorLabel = $derived.by(() => {
+    const name = texts.moderator[currentLanguage.value];
+    return away.has(theModerator) ? `${name} ${talkTexts.away[currentLanguage.value]}` : name;
+  });
 
   /** What the frame of a Seat shows, or that of the Moderator, who is the one without a Seat. */
   function mediaAt(seat?: SeatId) {
@@ -59,6 +72,15 @@
     style:width="{place.width}%"
   >
     <CameraFrame {label} symbolCorner={place.symbolCorner} {...mediaAt(seat)} />
+    {#if seat === undefined && onselectModerator}
+      <button
+        type="button"
+        class="select"
+        aria-label={moderatorLabel}
+        aria-pressed={moderatorSelected}
+        onclick={onselectModerator}
+      ></button>
+    {/if}
   </div>
 {/snippet}
 
@@ -111,6 +133,26 @@
   /* Outside the Seat, so that the frame is no part of the button. */
   .camera-place {
     position: absolute;
+  }
+
+  /* Over the frame, which keeps its own name and what it tells. */
+  .select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: none;
+  }
+
+  .select:hover {
+    border-color: var(--ink);
+  }
+
+  .select[aria-pressed="true"] {
+    border-color: var(--lantern);
+    box-shadow: 0 0 0 4px var(--lantern);
   }
 
   ol {

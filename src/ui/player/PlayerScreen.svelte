@@ -4,12 +4,12 @@
 <script lang="ts">
   import { textIn } from "../../content/text";
   import type { MediaMesh } from "../../media/mesh";
-  import type { SeatId } from "../../table/game";
   import type { PlayerAction } from "../../table/playerAction";
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import type { SeenView } from "../../table/viewAt";
   import type { TalkAction } from "../../talk/talkAction";
+  import { theModerator, type PersonId } from "../../talk/talks";
   import { awayFromTable, type TalksView } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -21,10 +21,11 @@
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
+  import TalkCover from "../talk/TalkCover.svelte";
   import TalkList from "../talk/TalkList.svelte";
-  import TalkOverlay from "../talk/TalkOverlay.svelte";
   import HandButton from "./HandButton.svelte";
   import ModeratorAway from "./ModeratorAway.svelte";
+  import ModeratorPanel from "./ModeratorPanel.svelte";
   import OwnRole from "./OwnRole.svelte";
   import OwnSeatPanel from "./OwnSeatPanel.svelte";
   import { playerScreenTexts as texts } from "./playerScreenTexts";
@@ -49,11 +50,16 @@
     view, moderatorAway, clickCameTooLate, notes, mesh, talks, onnote, onact, ontalk,
   }: Props = $props();
 
-  let selectedSeatId = $state<SeatId>();
+  let selectedPerson = $state<PersonId>();
 
   const ownSeat = $derived(view.seats.find((seat) => seat.id === view.ownSeat));
   const selectedSeat = $derived(
-    view.seats.find((seat) => seat.id === selectedSeatId && seat.id !== view.ownSeat),
+    view.seats.find((seat) => seat.id === selectedPerson && seat.id !== view.ownSeat),
+  );
+  const isModeratorSelected = $derived(selectedPerson === theModerator);
+  /** The own Seat while nobody else is selected. */
+  const highlighted = $derived(
+    isModeratorSelected ? theModerator : selectedSeat?.id ?? view.ownSeat,
   );
   const away = $derived(awayFromTable(talks));
 </script>
@@ -75,9 +81,11 @@
         <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} />
       {/if}
       {#if view.snapshot}
-        <PlayerSnapshot snapshot={view.snapshot} />
+        <PlayerSnapshot snapshot={view.snapshot} talkId={talks.ownTalk?.id} />
       {/if}
-      {#if view.seats.length > 1}
+      {#if isModeratorSelected}
+        <ModeratorPanel seats={view.seats} {talks} {ontalk} />
+      {:else if view.seats.length > 1}
         <SeatNotes
           seat={selectedSeat}
           seats={view.seats}
@@ -90,7 +98,7 @@
       {/if}
     {/snippet}
     {#snippet table()}
-      <div class="table" inert={talks.ownTalk !== undefined}>
+      <TalkCover {talks} ownPerson={view.ownSeat} seats={view.seats} {mesh} {ontalk}>
         <TableCircle
           seats={view.seats}
           ownSeat={view.ownSeat}
@@ -98,6 +106,8 @@
           {away}
           pointer={view.nomination?.pointer?.at}
           timetable={view.nomination?.timetable}
+          moderatorSelected={isModeratorSelected}
+          onselectModerator={() => (selectedPerson = theModerator)}
         >
           {#snippet centre()}
             {#if view.winner !== undefined}
@@ -129,22 +139,12 @@
               labels={playerSeatLabels(view, notes, id, currentLanguage.value)}
               hand={view.nomination?.hands.includes(id)}
               away={away.has(id)}
-              selected={id === (selectedSeat?.id ?? view.ownSeat)}
-              onselect={() => (selectedSeatId = id)}
+              selected={id === highlighted}
+              onselect={() => (selectedPerson = id)}
             />
           {/snippet}
         </TableCircle>
-      </div>
-      {#if talks.ownTalk}
-        <TalkOverlay
-          talk={talks.ownTalk}
-          {talks}
-          ownPerson={view.ownSeat}
-          seats={view.seats}
-          {mesh}
-          {ontalk}
-        />
-      {/if}
+      </TalkCover>
     {/snippet}
     {#snippet right()}
       <TalkList ownPerson={view.ownSeat} seats={view.seats} {talks} {ontalk} />
@@ -156,11 +156,6 @@
 </div>
 
 <style>
-  /* The circle itself takes its place in the layout. */
-  .table {
-    display: contents;
-  }
-
   p {
     font-size: clamp(14px, 2.5cqi, 18px);
   }

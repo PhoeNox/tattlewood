@@ -6,6 +6,7 @@ import type { Texts } from "../texts";
 export const tableTexts = {
   seats: { de: "Plätze", en: "Seats" },
   camera: { de: (name: string) => `Kamera von ${name}`, en: (name: string) => `Camera of ${name}` },
+  moderator: { de: "Spielleitung", en: "Moderator" },
   moderatorCamera: { de: "Kamera der Spielleitung", en: "Camera of the Moderator" },
   unseenAtNight: {
     de: "Nacht: Niemand sieht dich",

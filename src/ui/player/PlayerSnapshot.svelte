@@ -3,16 +3,17 @@
 
 <script lang="ts">
   import type { Snapshot } from "../../table/snapshot";
+  import type { TalkId } from "../../talk/talks";
   import { currentLanguage } from "../currentLanguage.svelte";
   import SnapshotButton from "../table/SnapshotButton.svelte";
   import { playerSnapshotTexts as texts } from "./playerSnapshotTexts";
 
-  const { snapshot }: { snapshot: Snapshot } = $props();
+  const { snapshot, talkId }: { snapshot: Snapshot; talkId?: TalkId } = $props();
 </script>
 
 <section>
   <p>{texts.received[currentLanguage.value]}</p>
-  <SnapshotButton {snapshot} class="main" />
+  <SnapshotButton {snapshot} {talkId} class="main" />
 </section>
 
 <style>

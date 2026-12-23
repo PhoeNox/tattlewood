@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import type { TalkAction } from "../../talk/talkAction";
-  import type { PersonId } from "../../talk/talks";
+  import { theModerator, type PersonId } from "../../talk/talks";
   import type { TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PeopleList from "./PeopleList.svelte";
@@ -14,7 +14,7 @@
     ownPerson: PersonId;
     seats: readonly NamedSeat[];
     talks: TalksView;
-    ontalk?: (action: TalkAction) => void;
+    ontalk: (action: TalkAction) => void;
   }
 
   const { ownPerson, seats, talks, ontalk }: Props = $props();
@@ -28,7 +28,14 @@
     <h2 id={titleId}>{texts.privateTalks[currentLanguage.value]}</h2>
     <ul>
       {#each running as { id, people } (id)}
-        <li><PeopleList {people} {ownPerson} {seats} {talks} {ontalk} /></li>
+        <li>
+          <PeopleList {people} {ownPerson} {seats} {talks} {ontalk} />
+          {#if ownPerson === theModerator && id !== talks.ownTalk?.id}
+            <button type="button" onclick={() => ontalk({ type: "join", talk: id })}>
+              {texts.join[currentLanguage.value]}
+            </button>
+          {/if}
+        </li>
       {/each}
     </ul>
   </section>
@@ -48,6 +55,9 @@
   }
 
   ul > li {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
     padding: 8px 0;
     border-top: 1px solid var(--line);
   }

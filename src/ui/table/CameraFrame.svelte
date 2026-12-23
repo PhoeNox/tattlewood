@@ -61,6 +61,9 @@
   /* As wide as whatever it stands in. */
   .camera {
     position: relative;
+
+    /* what lies over the frame covers its symbols as well */
+    isolation: isolate;
     display: grid;
     place-items: center;
     aspect-ratio: 4 / 3;

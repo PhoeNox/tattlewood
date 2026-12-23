@@ -17,8 +17,7 @@
     ownPerson: PersonId;
     seats: readonly NamedSeat[];
     talks: TalksView;
-    /** Without it the names only stand there. */
-    ontalk?: (action: TalkAction) => void;
+    ontalk: (action: TalkAction) => void;
   }
 
   const { people, ownPerson, seats, talks, ontalk }: Props = $props();
@@ -26,9 +25,9 @@
 
 <ul>
   {#each people as person (person)}
-    {@const playerName = personName(seats, person)}
+    {@const playerName = personName(seats, person, currentLanguage.value)}
     <li>
-      {#if ontalk && person !== ownPerson && mayBeAsked(talks, person)}
+      {#if person !== ownPerson && mayBeAsked(talks, person)}
         <button
           type="button"
           title={texts.ask[currentLanguage.value]}

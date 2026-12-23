@@ -5,7 +5,7 @@
   import type { MediaMesh } from "../../media/mesh";
   import { personOf } from "../../media/presence";
   import type { TalkAction } from "../../talk/talkAction";
-  import type { PersonId, Talk } from "../../talk/talks";
+  import { theModerator, type PersonId, type Talk } from "../../talk/talks";
   import type { TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
@@ -29,14 +29,21 @@
   const { own, others } = $derived(mesh);
   const titleId = $props.id();
 
+  const everyone = $derived([theModerator, ...seats.map((seat) => seat.id)]);
   const outside = $derived(
-    seats.map((seat) => seat.id)
-      .filter((person) => person !== ownPerson && !talk.people.includes(person)),
+    everyone.filter((person) => person !== ownPerson && !talk.people.includes(person)),
   );
 
   function mediaOf(person: PersonId) {
     const other = $others.find(({ presence }) => personOf(presence) === person);
     return person === ownPerson ? ownFrameMedia($own) : otherFrameMedia(other);
+  }
+
+  function cameraLabel(person: PersonId, name: string): string {
+    const language = currentLanguage.value;
+    return person === theModerator
+      ? tableTexts.moderatorCamera[language]
+      : tableTexts.camera[language](name);
   }
 </script>
 
@@ -44,14 +51,14 @@
   <h2 id={titleId}>{texts.privateTalk[currentLanguage.value]}</h2>
   <div class="people">
     {#each talk.people as person (person)}
-      {@const playerName = personName(seats, person)}
+      {@const name = personName(seats, person, currentLanguage.value)}
       <figure>
         <CameraFrame
-          label={tableTexts.camera[currentLanguage.value](playerName)}
+          label={cameraLabel(person, name)}
           symbolCorner="bottom left"
           {...mediaOf(person)}
         />
-        <figcaption>{playerName}</figcaption>
+        <figcaption>{name}</figcaption>
       </figure>
     {/each}
   </div>

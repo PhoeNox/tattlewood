@@ -29,7 +29,9 @@
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
+  import TalkCover from "../talk/TalkCover.svelte";
   import TalkList from "../talk/TalkList.svelte";
+  import TalkNotices from "../talk/TalkNotices.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
   import TopBar from "../TopBar.svelte";
   import ArrivalList from "./ArrivalList.svelte";
@@ -80,6 +82,11 @@
   const nomination = $derived(publicNomination($game, $tableTime));
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
+  /** The choice would hide a talk that begins meanwhile; hidden, it keeps what was chosen. */
+  $effect(() => {
+    if ($talks.ownTalk !== undefined) isChoosingGame = false;
+  });
+
   /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
   function clickSeat(seat: SeatId) {
     if (picking === undefined) {
@@ -104,6 +111,7 @@
 
 <PhaseGround {phase} />
 <TopBar>
+  <TalkNotices talks={$talks} seats={$game.seats} ontalk={session.talk} />
   <MediaControls {mesh} />
 </TopBar>
 <div hidden={isChoosingGame} {@attach droppingDoubleClicks}>
@@ -120,7 +128,7 @@
         <NominationPanel game={$game} now={$tableTime} {entry} onact={session.act} />
       {/if}
       {#if stage.kind === "running"}
-        <HistoryPanel game={$game} />
+        <HistoryPanel game={$game} talkId={$talks.ownTalk?.id} />
       {/if}
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />
@@ -143,55 +151,68 @@
       <LeaveRoom onleave={leave} />
     {/snippet}
     {#snippet table()}
-      <TableCircle
+      <TalkCover
+        talks={$talks}
+        ownPerson={theModerator}
         seats={$game.seats}
         {mesh}
-        {away}
-        pointer={nomination?.pointer?.at}
-        timetable={nomination?.timetable}
+        ontalk={session.talk}
       >
-        {#snippet centre()}
-          {#if stage.kind !== "noGame" && $game.winner !== undefined}
-            <WinnerLine teams={stage.rulebook.teams} winner={$game.winner} />
-          {:else if picking !== undefined}
-            <h2><PickingQuestion {picking} seats={$game.seats} /></h2>
-          {:else if nomination !== undefined}
-            <NominationCentre {nomination} seats={$game.seats} />
-          {:else if phase}
-            <h2>{phaseName(phase, currentLanguage.value)}</h2>
-          {:else if $game.seats.length === 0}
-            <h2>{texts.noSeats[currentLanguage.value]}</h2>
-          {:else}
-            <h2>{texts.seatCount[currentLanguage.value]($game.seats.length)}</h2>
-          {/if}
-          {#if stage.kind !== "noGame" && nomination === undefined && picking === undefined}
-            <p>{textIn(stage.roleSet.name, currentLanguage.value)}</p>
-          {/if}
-          {#if stage.kind !== "running"}
-            <button type="button" class="main" onclick={() => (isChoosingGame = true)}>
-              {texts.chooseGame[currentLanguage.value]}
-            </button>
-          {/if}
-        {/snippet}
-        {#snippet seat(tableSeat: Seat, space: SeatSpace)}
-          {@const connected = $connectedSeats.has(tableSeat.id)}
-          <SeatToken
-            {space}
-            playerName={tableSeat.playerName}
-            labels={moderatorSeatLabels($game.roleSet, tableSeat, connected, currentLanguage.value)}
-            life={lifeOf(tableSeat)}
-            canVote={canVote($game, tableSeat)}
-            hand={nomination?.hands.includes(tableSeat.id)}
-            faded={!connected}
-            away={away.has(tableSeat.id)}
-            selected={tableSeat.id === selectedSeatId}
-            onselect={() => clickSeat(tableSeat.id)}
-          />
-        {/snippet}
-      </TableCircle>
+        <TableCircle
+          seats={$game.seats}
+          {mesh}
+          {away}
+          pointer={nomination?.pointer?.at}
+          timetable={nomination?.timetable}
+        >
+          {#snippet centre()}
+            {#if stage.kind !== "noGame" && $game.winner !== undefined}
+              <WinnerLine teams={stage.rulebook.teams} winner={$game.winner} />
+            {:else if picking !== undefined}
+              <h2><PickingQuestion {picking} seats={$game.seats} /></h2>
+            {:else if nomination !== undefined}
+              <NominationCentre {nomination} seats={$game.seats} />
+            {:else if phase}
+              <h2>{phaseName(phase, currentLanguage.value)}</h2>
+            {:else if $game.seats.length === 0}
+              <h2>{texts.noSeats[currentLanguage.value]}</h2>
+            {:else}
+              <h2>{texts.seatCount[currentLanguage.value]($game.seats.length)}</h2>
+            {/if}
+            {#if stage.kind !== "noGame" && nomination === undefined && picking === undefined}
+              <p>{textIn(stage.roleSet.name, currentLanguage.value)}</p>
+            {/if}
+            {#if stage.kind !== "running"}
+              <button type="button" class="main" onclick={() => (isChoosingGame = true)}>
+                {texts.chooseGame[currentLanguage.value]}
+              </button>
+            {/if}
+          {/snippet}
+          {#snippet seat(tableSeat: Seat, space: SeatSpace)}
+            {@const connected = $connectedSeats.has(tableSeat.id)}
+            <SeatToken
+              {space}
+              playerName={tableSeat.playerName}
+              labels={moderatorSeatLabels($game.roleSet, tableSeat, connected, currentLanguage.value)}
+              life={lifeOf(tableSeat)}
+              canVote={canVote($game, tableSeat)}
+              hand={nomination?.hands.includes(tableSeat.id)}
+              faded={!connected}
+              away={away.has(tableSeat.id)}
+              selected={tableSeat.id === selectedSeatId}
+              onselect={() => clickSeat(tableSeat.id)}
+            />
+          {/snippet}
+        </TableCircle>
+      </TalkCover>
     {/snippet}
     {#snippet right()}
-      <TalkList ownPerson={theModerator} seats={$game.seats} talks={$talks} />
+      <TalkList
+        ownPerson={theModerator}
+        seats={$game.seats}
+        talks={$talks}
+        ontalk={session.talk}
+      />
       {#key selectedSeat?.id}
         <SeatPanel
           seat={selectedSeat}
@@ -199,6 +220,7 @@
           talks={$talks}
           connected={selectedSeat !== undefined && $connectedSeats.has(selectedSeat.id)}
           onact={session.act}
+          ontalk={session.talk}
         />
       {/key}
       {#if selectedSeat !== undefined && !$connectedSeats.has(selectedSeat.id)}
