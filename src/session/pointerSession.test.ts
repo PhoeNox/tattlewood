@@ -193,7 +193,8 @@ test("a clock that drifts after connecting is measured again when a Nomination i
   });
   moderator.act({ type: "cancelNomination" });
   await pass(10);
-  ahead = 9_000;
+  const tooLittleToBeSuspicious = 900;
+  ahead += tooLittleToBeSuspicious;
 
   moderator.act({ type: "nominate", nominator: annaSeat, nominee: annaSeat });
   await pass(10);
