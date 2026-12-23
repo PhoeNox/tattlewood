@@ -10,6 +10,7 @@ import type { ModeratorAction } from "../table/moderatorAction";
 import { cuttable } from "./mediaTable.fixtures";
 import type { TableAction } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
+import { ACTION_LIMIT } from "./seatActions";
 import { LATE_NOTE_MS } from "./seenTable";
 import {
   beginFirstDay, everythingDelivered, fakeClock, handOf, moderatorOf, passing, playerOf,
@@ -156,6 +157,25 @@ test.each<{ change: string; actions: (seat: SeatId) => ModeratorAction[] }>([
   await pass(DELAY_MS);
 
   expect(get(anna.view)?.ownHand).toBe("canRaise");
+  expect(get(anna.clickCameTooLate)).toBe(false);
+});
+
+test("the note goes with a view sent before the lock, also when it arrives after the lock", async () => {
+  const { moderator, anna, ben, pass } = await tableWithSlowAnna();
+  moderator.act({ type: "startVote", pace: 1000 });
+  await pass(DELAY_MS);
+  for (let click = 0; click < ACTION_LIMIT.uses; click += 1) raise(anna, click % 2 === 0);
+  raise(anna, true);
+  await pass(DELAY_MS);
+  await pass(ACTION_LIMIT.milliseconds + DELAY_MS);
+  expect(get(anna.clickCameTooLate)).toBe(true);
+
+  await pass(600);
+  expect(get(anna.view)?.ownHand).toBe("canRaise");
+  raise(ben, true);
+  await pass(DELAY_MS);
+
+  expect(get(anna.view)?.ownHand).toBe("standsLowered");
   expect(get(anna.clickCameTooLate)).toBe(false);
 });
 
