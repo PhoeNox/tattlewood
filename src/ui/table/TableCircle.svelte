@@ -8,7 +8,10 @@
   import type { Timetable } from "../../table/timetable";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "./CameraFrame.svelte";
-  import { centreInset, moderatorCamera, seatPlace, type SeatSpace } from "./circleLayout";
+  import {
+    centreInset, moderatorCamera, seatPlace, type CameraPlace, type SeatSpace,
+  } from "./circleLayout";
+  import { otherFrameMedia, ownFrameMedia } from "./frameMedia";
   import { tableTexts as texts } from "./tableTexts";
   import TickingPointer from "./TickingPointer.svelte";
 
@@ -35,44 +38,30 @@
 
   /** What the frame of a Seat shows, or that of the Moderator, who is the one without a Seat. */
   function mediaAt(seat?: SeatId) {
-    if (seat === ownSeat) {
-      const microphoneOff = showsMicrophones && $own.takesPart && $own.microphone !== "on";
-      return {
-        picture: $own.picture,
-        mirrored: true,
-        disconnected: false,
-        microphoneOff,
-        speaking: $own.speaking,
-        unseen: $own.unseen,
-      };
-    }
     const other = $others.find(({ presence }) => presence.seat === seat);
-    const disconnected = other !== undefined && other.connection !== "connected";
-    const microphoneOff = showsMicrophones && other?.status?.microphoneOn === false;
-    return {
-      picture: other?.picture,
-      mirrored: false,
-      disconnected,
-      microphoneOff,
-      speaking: other?.status?.speaking === true,
-      unseen: false,
-    };
+    const media = seat === ownSeat ? ownFrameMedia($own) : otherFrameMedia(other);
+    return { ...media, microphoneOff: showsMicrophones && media.microphoneOff };
   }
 </script>
 
+{#snippet camera(place: CameraPlace, label: string, seat?: SeatId)}
+  <div
+    class="camera-place"
+    style:left="{place.left}%"
+    style:top="{place.top}%"
+    style:width="{place.width}%"
+  >
+    <CameraFrame {label} symbolCorner={place.symbolCorner} {...mediaAt(seat)} />
+  </div>
+{/snippet}
+
 <div class="table">
   <div class="centre" style:inset="{centreInset}%">{@render centre()}</div>
-  <CameraFrame
-    place={moderatorCamera}
-    label={texts.moderatorCamera[currentLanguage.value]}
-    {...mediaAt()}
-  />
+  {@render camera(moderatorCamera, texts.moderatorCamera[currentLanguage.value])}
   {#each seats as tableSeat, index (tableSeat.id)}
-    <CameraFrame
-      place={seatPlace(index, seats.length).camera}
-      label={texts.camera[currentLanguage.value](tableSeat.playerName)}
-      {...mediaAt(tableSeat.id)}
-    />
+    {@const { camera: place } = seatPlace(index, seats.length)}
+    {@const label = texts.camera[currentLanguage.value](tableSeat.playerName)}
+    {@render camera(place, label, tableSeat.id)}
   {/each}
   <ol aria-label={texts.seats[currentLanguage.value]}>
     {#each seats as tableSeat, index (tableSeat.id)}
@@ -112,6 +101,11 @@
     font-size: clamp(22px, 6cqi, 40px);
   }
 
+  /* Outside the Seat, so that the frame is no part of the button. */
+  .camera-place {
+    position: absolute;
+  }
+
   ol {
     margin: 0;
     padding: 0;
@@ -124,6 +118,13 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .camera-place {
+      transition:
+        left 0.4s ease-in-out,
+        top 0.4s ease-in-out,
+        width 0.4s ease-in-out;
+    }
+
     li {
       transition:
         left 0.4s ease-in-out,

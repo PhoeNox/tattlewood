@@ -3,29 +3,18 @@
 
 <script lang="ts">
   import { currentLanguage } from "../currentLanguage.svelte";
-  import type { CameraPlace } from "./circleLayout";
+  import type { SymbolCorner } from "./circleLayout";
+  import type { FrameMedia } from "./frameMedia";
   import { tableTexts as texts } from "./tableTexts";
 
-  interface Props {
-    place: CameraPlace;
+  interface Props extends FrameMedia {
     /** Whose Camera this is. */
     label: string;
-    /** This person takes part, but has no direct connection with this browser. */
-    disconnected: boolean;
-    /** As far as it is known. */
-    microphoneOff: boolean;
-    /** The frame lights up, by day and by night, with or without a picture. */
-    speaking: boolean;
-    /** Without one the frame is empty. */
-    picture?: MediaStream;
-    /** As people know themselves from a mirror. */
-    mirrored: boolean;
-    /** Only the owner is told, and only while the Camera is on but nobody sees it. */
-    unseen: boolean;
+    symbolCorner: SymbolCorner;
   }
 
   const {
-    place, label, disconnected, microphoneOff, speaking, picture, mirrored, unseen,
+    label, symbolCorner, disconnected, microphoneOff, speaking, picture, mirrored, unseen,
   }: Props = $props();
 
   /** Setting the same picture again would load it anew and leave the frame blank meanwhile. */
@@ -36,15 +25,7 @@
   }
 </script>
 
-<div
-  class="camera"
-  class:speaking
-  role="group"
-  aria-label={label}
-  style:left="{place.left}%"
-  style:top="{place.top}%"
-  style:width="{place.width}%"
->
+<div class="camera" class:speaking role="group" aria-label={label}>
   {#if picture}
     <video class:mirrored autoplay muted playsinline {@attach show}></video>
   {/if}
@@ -63,7 +44,7 @@
     </svg>
   {/if}
   {#if microphoneOff}
-    <svg class="microphone-off {place.symbolCorner}" viewBox="0 0 24 24" role="img">
+    <svg class="microphone-off {symbolCorner}" viewBox="0 0 24 24" role="img">
       <title>{texts.microphoneOff[currentLanguage.value]}</title>
       <path
         d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z
@@ -74,9 +55,9 @@
 </div>
 
 <style>
-  /* Outside the Seat, so that it is no part of the button. */
+  /* As wide as whatever it stands in. */
   .camera {
-    position: absolute;
+    position: relative;
     display: grid;
     place-items: center;
     aspect-ratio: 4 / 3;
@@ -173,14 +154,5 @@
 
   .right {
     right: 5px;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .camera {
-      transition:
-        left 0.4s ease-in-out,
-        top 0.4s ease-in-out,
-        width 0.4s ease-in-out;
-    }
   }
 </style>
