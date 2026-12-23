@@ -101,6 +101,36 @@ test.each([
   expect(get(ben.talks).asked).toEqual([]);
 });
 
+test("a Player withdraws a Talk Request, and learns at the next one that it was declined", async () => {
+  const { user, ben, annasSeat } = await screenOfAnna();
+  await user.click(seatToken("Ben"));
+  await user.click(screen.getByRole("button", { name: "Ask for a Private Talk" }));
+
+  await user.click(await screen.findByRole("button", { name: "Withdraw" }));
+
+  const ask = await screen.findByRole("button", { name: "Ask for a Private Talk" });
+  await vi.waitFor(() => expect(get(ben.talks).askedBy).toEqual([]));
+
+  await user.click(ask);
+  await vi.waitFor(() => expect(get(ben.talks).askedBy).toEqual([annasSeat]));
+  ben.talk({ type: "answer", from: annasSeat, accepted: false });
+
+  expect(await screen.findByText("Ben declined your Talk Request")).toBeVisible();
+});
+
+test("the title of the tab names an open Talk Request until it is gone", async () => {
+  document.title = "Tattlewood";
+  const { ben, annasSeat } = await screenOfAnna();
+
+  ben.talk({ type: "ask", to: annasSeat });
+
+  await vi.waitFor(() => expect(document.title).toBe("Ben would like to talk with you"));
+
+  ben.talk({ type: "withdraw", to: annasSeat });
+
+  await vi.waitFor(() => expect(document.title).toBe("Tattlewood"));
+});
+
 /** Whose Seat is greyed out, and whose Camera frame shows a picture. */
 function table() {
   const circle = within(screen.getByRole("list", { name: "Seats" }));

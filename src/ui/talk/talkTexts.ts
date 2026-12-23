@@ -8,6 +8,7 @@ export const talkTexts = {
   returnToTable: { de: "Zurück zum Tisch", en: "Back to the table" },
   ask: { de: "Um ein Privatgespräch bitten", en: "Ask for a Private Talk" },
   asked: { de: "Gesprächsanfrage gesendet", en: "Talk Request sent" },
+  withdraw: { de: "Zurückziehen", en: "Withdraw" },
   requests: { de: "Gesprächsanfragen", en: "Talk Requests" },
   wantsToTalk: {
     de: (playerName: string) => `${playerName} möchte mit dir sprechen`,
@@ -15,5 +16,9 @@ export const talkTexts = {
   },
   accept: { de: "Annehmen", en: "Accept" },
   decline: { de: "Ablehnen", en: "Decline" },
+  declined: {
+    de: (playerName: string) => `${playerName} hat deine Gesprächsanfrage abgelehnt`,
+    en: (playerName: string) => `${playerName} declined your Talk Request`,
+  },
   away: { de: "Im Privatgespräch", en: "In a Private Talk" },
 } satisfies Texts;

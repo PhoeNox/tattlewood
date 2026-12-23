@@ -25,7 +25,12 @@
 
 <TopBar>
   {#if seenTable !== undefined}
-    <TalkNotices askedBy={$talks.askedBy} seats={seenTable.seats} ontalk={session.talk} />
+    <TalkNotices
+      askedBy={$talks.askedBy}
+      declinedBy={$talks.declinedBy}
+      seats={seenTable.seats}
+      ontalk={session.talk}
+    />
     <MediaControls {mesh} />
   {/if}
 </TopBar>

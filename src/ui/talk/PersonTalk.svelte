@@ -22,6 +22,9 @@
 
 {#if talks.asked.includes(person)}
   <p role="status">{texts.asked[currentLanguage.value]}</p>
+  <button type="button" onclick={() => ontalk({ type: "withdraw", to: person })}>
+    {texts.withdraw[currentLanguage.value]}
+  </button>
 {:else if talks.mayAsk}
   <button
     type="button"

@@ -12,11 +12,31 @@
 
   interface Props {
     askedBy: readonly PersonId[];
+    declinedBy: readonly PersonId[];
     seats: readonly PublicSeat[];
     ontalk: (action: TalkAction) => void;
   }
 
-  const { askedBy, seats, ontalk }: Props = $props();
+  const { askedBy, declinedBy, seats, ontalk }: Props = $props();
+
+  function nameOf(person: PersonId): string {
+    return playerNameAt(seats, person) ?? "";
+  }
+
+  function requestText(from: PersonId): string {
+    const playerName = nameOf(from);
+    return texts.wantsToTalk[currentLanguage.value](playerName);
+  }
+
+  const openRequest = $derived(askedBy.length === 0 ? undefined : requestText(askedBy[0]));
+
+  /** So that a Talk Request is noticed in another tab as well. */
+  $effect(() => {
+    if (openRequest === undefined) return;
+    const usualTitle = document.title;
+    document.title = openRequest;
+    return () => (document.title = usualTitle);
+  });
 </script>
 
 <ul
@@ -25,9 +45,8 @@
   {@attach droppingDoubleClicks}
 >
   {#each askedBy as from (from)}
-    {@const playerName = playerNameAt(seats, from) ?? ""}
     <li>
-      <span>{texts.wantsToTalk[currentLanguage.value](playerName)}</span>
+      <span>{requestText(from)}</span>
       <button
         type="button"
         class="main"
@@ -38,6 +57,12 @@
       <button type="button" onclick={() => ontalk({ type: "answer", from, accepted: false })}>
         {texts.decline[currentLanguage.value]}
       </button>
+    </li>
+  {/each}
+  {#each declinedBy as to (to)}
+    {@const playerName = nameOf(to)}
+    <li>
+      <span>{texts.declined[currentLanguage.value](playerName)}</span>
     </li>
   {/each}
 </ul>
@@ -71,5 +96,9 @@
   span {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  span:only-child {
+    padding: 6px 6px 6px 0;
   }
 </style>
