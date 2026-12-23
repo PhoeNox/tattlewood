@@ -7,9 +7,10 @@ import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
-import type { ConnectMedia, MediaLink } from "../media/mediaLink";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
-import { act, admitEveryone, cuttable, nameAt, showRoles, tableOf } from "./mediaTable.fixtures";
+import {
+  act, admitEveryone, cuttable, nameAt, showRoles, tableOf, withLinksOf,
+} from "./mediaTable.fixtures";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import {
@@ -230,13 +231,8 @@ async function tellingModerator() {
   const room = inMemoryRoom();
   const media = inMemoryMedia();
   const clock = fakeClock();
-  const links: MediaLink[] = [];
-  const connect: ConnectMedia = (...options) => {
-    const link = media.connect(...options);
-    links.push(link);
-    return link;
-  };
-  const moderator = moderatorOf(room.host(), emptyGameStorage(), clock, { ...media, connect });
+  const { links, network } = withLinksOf(media);
+  const moderator = moderatorOf(room.host(), emptyGameStorage(), clock, network);
   const clara = playerOf(room.join(), "Clara", emptyPlayerStorage(), clock, media);
   await everythingDelivered();
   await admitEveryone(moderator);

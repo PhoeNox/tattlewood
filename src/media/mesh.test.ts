@@ -22,7 +22,8 @@ function moderatorAndPlayer() {
       sendSignal: (to, signal) => queueMicrotask(() => listeners.get(to)?.(self, signal)),
       onSignal: (listener) => listeners.set(self, listener),
     };
-    return openMediaMesh(self, transport, media, clock);
+    const adapters = media.adaptersOf(self);
+    return openMediaMesh(self, transport, adapters, clock);
   });
   return { moderator, anna };
 }

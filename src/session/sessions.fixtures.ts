@@ -6,7 +6,7 @@ import { BrowserStorage } from "../browserStorage";
 import type { HostedRoom, JoinedRoom, PeerLink } from "../connection/room";
 import type { TurnRelay } from "../connection/turnRelay";
 import { islandPair } from "../content/testing/islandContent";
-import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import { inMemoryMedia, type InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
 import type { PresenceClaim } from "../media/presence";
 import type { SeatId } from "../table/game";
 import type { Clock } from "./clock";
@@ -107,6 +107,8 @@ export function passing(clock: FakeClock) {
   };
 }
 
+export const moderatorName = "Moderator";
+
 /** Shared, so that everyone finds each other unless a test sets up its own. */
 export const sharedMedia = inMemoryMedia();
 
@@ -114,9 +116,10 @@ export function moderatorOf(
   room: HostedRoom,
   storage = emptyGameStorage(),
   clock: Clock = fakeClock(),
-  media = sharedMedia,
+  network: InMemoryNetwork = sharedMedia,
   currentTurnRelay: () => TurnRelay | undefined = () => undefined,
 ) {
+  const media = network.adaptersOf(moderatorName);
   return openModeratorSession(room, storage, clock, () => 0, media, currentTurnRelay);
 }
 
@@ -125,8 +128,9 @@ export function playerOf(
   playerName: string,
   storage = emptyPlayerStorage(),
   clock: Clock = fakeClock(),
-  media = sharedMedia,
+  network: InMemoryNetwork = sharedMedia,
 ) {
+  const media = network.adaptersOf(playerName);
   return openPlayerSession(room, storage, playerName, clock, media);
 }
 

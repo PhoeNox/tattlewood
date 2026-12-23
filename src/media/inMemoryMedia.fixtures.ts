@@ -9,10 +9,16 @@ import {
 } from "./captureDevices";
 import type { PictureSize } from "./pictureSize";
 import type {
-  LinkState, MediaAdapters, MediaStatus, SentMedia, SignalPath,
+  ConnectMedia, LinkState, MediaAdapters, MediaStatus, SentMedia, SignalPath,
 } from "./mediaLink";
 
-export interface InMemoryMedia extends MediaAdapters {
+/** The browsers of several people, connected with each other. */
+export interface InMemoryNetwork {
+  /** What the browser of this person offers; they may open several pages. */
+  readonly adaptersOf: (person: string) => MediaAdapters;
+}
+
+export interface InMemoryMedia extends InMemoryNetwork {
   /** While blocked, offers and answers are exchanged, but no link opens. */
   readonly block: (blocked: boolean) => void;
   /** Every open link fails at both ends. */
@@ -28,8 +34,19 @@ export interface InMemoryMedia extends MediaAdapters {
   /** What now arrives over all links, whether or not it is shown. */
   readonly picturesReceived: () => MediaStream[];
   readonly voicesReceived: () => MediaStream[];
+  /**
+   * What this person now gets of the other one over their open link, whatever their page makes of
+   * it; nothing without an open link.
+   */
+  readonly arriving: (at: string, from: string) => Arriving | undefined;
   /** Of each open link that sends a picture. */
   readonly pictureSizesSent: () => PictureSize[];
+}
+
+/** Without the blank picture and the silence of a link that is sent none. */
+export interface Arriving extends SentMedia {
+  /** Everything told since the link opened; the last one holds. */
+  readonly told: readonly MediaStatus[];
 }
 
 export interface InMemoryDevice extends CaptureDevice {
@@ -48,9 +65,11 @@ export interface InMemoryMicrophone extends InMemoryDevice {
 }
 
 interface End {
+  readonly person: string;
   readonly state: Writable<LinkState>;
   readonly received: Writable<SentMedia>;
   hear: (status: MediaStatus) => void;
+  readonly told: MediaStatus[];
   partner?: End;
   sentPictureSize?: PictureSize;
 }
@@ -147,29 +166,48 @@ export function inMemoryMedia(): InMemoryMedia {
     return openedOrRefused(microphone, microphones, microphoneProblem);
   }
 
+  const connectAs = (person: string): ConnectMedia => (role, signals, turnRelay) => {
+    const end: End = {
+      person,
+      state: writable<LinkState>("connecting"),
+      received: writable<SentMedia>({}),
+      hear: () => {},
+      told: [],
+    };
+    ends.push(end);
+    turnRelays.push(turnRelay);
+    (role === "offering" ? offer : answer)(end, signals);
+    return {
+      state: end.state,
+      received: end.received,
+      send: ({ sound = silence, picture = blank }, size) => {
+        end.sentPictureSize = picture === blank ? undefined : size;
+        end.partner?.received.set({ sound, picture });
+      },
+      tell: (status) => {
+        end.partner?.told.push(status);
+        end.partner?.hear(status);
+      },
+      onStatus: (listener) => (end.hear = listener),
+      close: () => fail(end),
+    };
+  };
+
+  function arriving(at: string, from: string): Arriving | undefined {
+    const end = ends.findLast(({ person, partner }) => person === at && partner?.person === from);
+    if (end === undefined) return undefined;
+    const { sound, picture } = get(end.received);
+    return {
+      sound: sound === silence ? undefined : sound,
+      picture: picture === blank ? undefined : picture,
+      told: end.told,
+    };
+  }
+
   return {
-    connect: (role, signals, turnRelay) => {
-      const end: End = {
-        state: writable<LinkState>("connecting"),
-        received: writable<SentMedia>({}),
-        hear: () => {},
-      };
-      ends.push(end);
-      turnRelays.push(turnRelay);
-      (role === "offering" ? offer : answer)(end, signals);
-      return {
-        state: end.state,
-        received: end.received,
-        send: ({ sound = silence, picture = blank }, size) => {
-          end.sentPictureSize = picture === blank ? undefined : size;
-          end.partner?.received.set({ sound, picture });
-        },
-        tell: (status) => end.partner?.hear(status),
-        onStatus: (listener) => (end.hear = listener),
-        close: () => fail(end),
-      };
-    },
-    devices: { openMicrophone, openCamera },
+    adaptersOf: (person) => ({
+      connect: connectAs(person), devices: { openMicrophone, openCamera },
+    }),
     block: (blocked) => {
       isBlocked = blocked;
     },
@@ -190,5 +228,6 @@ export function inMemoryMedia(): InMemoryMedia {
     voicesReceived: () => ends
       .flatMap(({ received }) => get(received).sound ?? [])
       .filter((sound) => sound !== silence),
+    arriving,
   };
 }

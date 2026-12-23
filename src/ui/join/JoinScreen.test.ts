@@ -18,11 +18,13 @@ import {
 } from "../../session/sessions.fixtures";
 import JoinScreen from "./JoinScreen.svelte";
 
+const annasMedia = sharedMedia.adaptersOf("Anna");
+
 test("a Player is told who sees what before anything is connected, then joins by name", async () => {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
   const openRoom = vi.fn(room.join);
-  render(JoinScreen, { openRoom, storage: emptyPlayerStorage(), media: sharedMedia });
+  render(JoinScreen, { openRoom, storage: emptyPlayerStorage(), media: annasMedia });
 
   expect(screen.getByText(/everyone at the table can see your IP address/)).toBeVisible();
   expect(screen.getByText(/Public relays .* encrypted/)).toBeVisible();
@@ -41,7 +43,7 @@ test("a Player is told who sees what before anything is connected, then joins by
 test("an admitted Player sees the circle with their own Seat, until the Seat is deleted", async () => {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
-  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: sharedMedia });
+  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: annasMedia });
   playerOf(room.join(), "Ben");
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(2));
@@ -79,13 +81,13 @@ test("a tab that a later one of the same Seat has replaced is silent, with disab
   const moderator = moderatorOf(room.host());
   moderator.mesh.turnMicrophone(true);
   const storage = emptyPlayerStorage();
-  render(JoinScreen, { openRoom: room.join, storage, media: sharedMedia });
+  render(JoinScreen, { openRoom: room.join, storage, media: annasMedia });
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
   moderator.admit(get(moderator.arrivals)[0].id);
   await vi.waitFor(() => expect(document.querySelector("audio")).toBeInTheDocument());
 
-  const laterTab = openPlayerSession(room.join(), storage, "Anna", systemClock, sharedMedia);
+  const laterTab = openPlayerSession(room.join(), storage, "Anna", systemClock, annasMedia);
 
   expect(await screen.findByRole("status")).toHaveTextContent(/Another tab of this Seat takes part/);
   expect(screen.getByRole("button", { name: "Turn microphone on" })).toBeDisabled();
@@ -102,7 +104,7 @@ test("a seated Player hears the others without a click, or is offered to turn on
   moderator.mesh.turnMicrophone(true);
   const blocked = new DOMException("no", "NotAllowedError");
   const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValueOnce(blocked);
-  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: sharedMedia });
+  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: annasMedia });
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
   moderator.admit(get(moderator.arrivals)[0].id);
@@ -120,7 +122,7 @@ test("a seated Player hears the others without a click, or is offered to turn on
 test("a seated Player is told when the Moderator has closed the Room", async () => {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
-  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: sharedMedia });
+  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: annasMedia });
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
   moderator.admit(get(moderator.arrivals)[0].id);
@@ -143,7 +145,7 @@ test.each([
   const failure = new ConnectionFailed(reason);
   const connect = vi.fn(joined.connect).mockRejectedValueOnce(failure);
   const storage = emptyPlayerStorage();
-  render(JoinScreen, { openRoom: () => ({ ...joined, connect }), storage, media: sharedMedia });
+  render(JoinScreen, { openRoom: () => ({ ...joined, connect }), storage, media: annasMedia });
 
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
 
@@ -158,14 +160,14 @@ test("a reloaded Player returns unasked and sees when the Moderator is away", as
   const gameStorage = emptyGameStorage();
   const moderator = moderatorOf(room.host(), gameStorage);
   const storage = emptyPlayerStorage();
-  render(JoinScreen, { openRoom: room.join, storage, media: sharedMedia });
+  render(JoinScreen, { openRoom: room.join, storage, media: annasMedia });
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
   moderator.admit(get(moderator.arrivals)[0].id);
   await screen.findByRole("list", { name: "Seats" });
 
   cleanup();
-  render(JoinScreen, { openRoom: room.join, storage, media: sharedMedia });
+  render(JoinScreen, { openRoom: room.join, storage, media: annasMedia });
 
   expect(await screen.findByRole("list", { name: "Seats" })).toBeVisible();
   expect(get(moderator.arrivals)).toEqual([]);
@@ -184,7 +186,7 @@ test("a reloaded Player returns unasked and sees when the Moderator is away", as
 test("a seated Player with the Moderator offline still uses the buttons and sees pictures and symbols of the others", async () => {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
-  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: sharedMedia });
+  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: annasMedia });
   const ben = playerOf(room.join(), "Ben");
   await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(2));

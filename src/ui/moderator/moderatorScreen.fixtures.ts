@@ -4,14 +4,15 @@
 import { render } from "@testing-library/svelte";
 import type { HostedRoom } from "../../connection/room";
 import { islandPair } from "../../content/testing/islandContent";
-import { emptyGameStorage, sharedMedia } from "../../session/sessions.fixtures";
+import { emptyGameStorage, moderatorName, sharedMedia } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import ModeratorScreen from "./ModeratorScreen.svelte";
 
 export function renderModerator(
-  room: HostedRoom, storage = emptyGameStorage(), media = sharedMedia,
+  room: HostedRoom, storage = emptyGameStorage(), network = sharedMedia,
 ) {
+  const media = network.adaptersOf(moderatorName);
   return render(ModeratorScreen, { room, storage, media, onleave: () => {} });
 }
 

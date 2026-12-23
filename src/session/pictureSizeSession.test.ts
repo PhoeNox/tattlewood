@@ -4,7 +4,7 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import type { PictureSize } from "../media/pictureSize";
-import type { InMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import type { InMemoryMedia, InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
 import { admitEveryone, tableOf } from "./mediaTable.fixtures";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
@@ -79,14 +79,15 @@ test("a Seat that comes while the browser still asks for the Camera is sent at t
   const { moderator, room, clock, media, join } = await tableOf(...names);
   let opened = () => {};
   const asked = new Promise<void>((resolve) => (opened = resolve));
-  const slowDevices = {
-    ...media.devices,
-    openCamera: async (size: PictureSize) => {
+  const adaptersOf: InMemoryNetwork["adaptersOf"] = (person) => {
+    const { connect, devices } = media.adaptersOf(person);
+    const openCamera = async (size: PictureSize) => {
       await asked;
-      return media.devices.openCamera(size);
-    },
+      return devices.openCamera(size);
+    };
+    return { connect, devices: { ...devices, openCamera } };
   };
-  const anna = playerOf(room.join(), "Anna", emptyPlayerStorage(), clock, { ...media, devices: slowDevices });
+  const anna = playerOf(room.join(), "Anna", emptyPlayerStorage(), clock, { adaptersOf });
   await everythingDelivered();
   await admitEveryone(moderator);
   anna.mesh.turnCamera(true);

@@ -4,9 +4,8 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { STATUS_LIMIT } from "../media/calmStatus";
-import type { ConnectMedia, MediaLink } from "../media/mediaLink";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
-import { admitEveryone, nameAt, neverDismissed, tableOf } from "./mediaTable.fixtures";
+import { admitEveryone, nameAt, neverDismissed, tableOf, withLinksOf } from "./mediaTable.fixtures";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import { emptyPlayerStorage, everythingDelivered, playerOf } from "./sessions.fixtures";
@@ -180,13 +179,8 @@ test("whoever leaves the screen or a closed Room has their Camera released, also
 async function tellingAnything() {
   const table = await tableOf();
   const { room, media, clock, moderator } = table;
-  const links: MediaLink[] = [];
-  const connect: ConnectMedia = (...options) => {
-    const link = media.connect(...options);
-    links.push(link);
-    return link;
-  };
-  const anna = playerOf(room.join(), "Anna", emptyPlayerStorage(), clock, { ...media, connect });
+  const { links, network } = withLinksOf(media);
+  const anna = playerOf(room.join(), "Anna", emptyPlayerStorage(), clock, network);
   await everythingDelivered();
   await admitEveryone(moderator);
   await turnCamera(anna, true);

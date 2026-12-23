@@ -5,13 +5,15 @@ import { get } from "svelte/store";
 import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
-import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import { inMemoryMedia, type InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
+import type { ConnectMedia, MediaLink } from "../media/mediaLink";
 import type { OtherMedia } from "../media/mesh";
 import type { SeatId } from "../table/game";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorName, moderatorOf,
+  playerOf,
 } from "./sessions.fixtures";
 
 export type Person = ModeratorSession | PlayerSession;
@@ -60,8 +62,24 @@ export async function showRoles(moderator: ModeratorSession) {
 export function nameAt(seat: SeatId | undefined, moderator: ModeratorSession): string {
   const { seats } = get(moderator.game);
   return seat === undefined
-    ? "Moderator"
+    ? moderatorName
     : seats.find((other) => other.id === seat)?.playerName ?? seat;
+}
+
+/** Hands the links of whoever uses the network to the test, which can say anything over them. */
+export function withLinksOf(media: InMemoryNetwork) {
+  const links: MediaLink[] = [];
+  const adaptersOf: InMemoryNetwork["adaptersOf"] = (person) => {
+    const adapters = media.adaptersOf(person);
+    const connect: ConnectMedia = (...options) => {
+      const link = adapters.connect(...options);
+      links.push(link);
+      return link;
+    };
+    return { ...adapters, connect };
+  };
+  const network: InMemoryNetwork = { adaptersOf };
+  return { links, network };
 }
 
 /** The browser of a Player that was changed to go on after its Seat is gone. */
