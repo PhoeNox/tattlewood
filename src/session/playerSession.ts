@@ -10,11 +10,12 @@ import { openMediaMesh, type MediaMesh, type MeshTransport } from "../media/mesh
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
-import { changeNotes, noNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
+import type { NoteChange, PrivateNotes } from "../table/privateNotes";
 import type { SeenView } from "../table/viewAt";
 import type { Clock } from "./clock";
 import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
-import type { KeptNotes, PlayerStorage } from "./playerStorage";
+import { openOwnNotes } from "./ownNotes";
+import type { PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 import { openSeenTable } from "./seenTable";
 
@@ -55,9 +56,7 @@ export function openPlayerSession(
   const table = openSeenTable(clock, (askedAt) => say({ type: "askTime", askedAt }));
   /** Shown with the next view, so that the page never has a Role without its text. */
   let roleSet: PlayerView["roleSet"];
-  let kept: KeptNotes = storage.notes() ?? { notes: noNotes };
-  const notes = writable(kept.notes);
-  const stopFollowingNotes = storage.onNotesChangedElsewhere(takeOverNotes);
+  const ownNotes = openOwnNotes(storage);
   let link: PeerLink | undefined;
   let open = true;
   const presence: PresenceClaim = { id: crypto.randomUUID(), openedAt: clock.now() };
@@ -74,7 +73,7 @@ export function openPlayerSession(
   function close() {
     open = false;
     mesh.close();
-    stopFollowingNotes();
+    ownNotes.close();
     room.close();
     link?.close();
   }
@@ -120,10 +119,7 @@ export function openPlayerSession(
     if (message?.type === "seatProof") {
       storage.keepSeat({ playerName, proof: message.proof });
     } else if (message?.type === "view") {
-      takeOverNotes();
-      if (message.view.gameNumber !== kept.gameNumber) {
-        keepNotes({ gameNumber: message.view.gameNumber, notes: noNotes });
-      }
+      ownNotes.followGame(message.view.gameNumber);
       const view = { ...message.view, ...(roleSet && { roleSet }) };
       table.show(view, message.lastAction, message.moderatorTime);
       const facts = gameFacts(message.view);
@@ -137,43 +133,12 @@ export function openPlayerSession(
       roster.set(message.roster);
     } else if (message?.type === "signal") {
       takeSignal(message.from, message.signal);
-    } else if (message?.type === "seatDeleted") {
+    } else if (message?.type === "seatDeleted" || message?.type === "roomClosed") {
       storage.forgetSeat();
-      storage.forgetNotes();
-      notes.set(noNotes);
-      state.set("seatDeleted");
-      close();
-    } else if (message?.type === "roomClosed") {
-      storage.forgetRoom();
-      notes.set(noNotes);
-      state.set("roomClosed");
+      ownNotes.forget();
+      state.set(message.type);
       close();
     }
-  }
-
-  /**
-   * Notes of an earlier game are cleared with the first view of a new one, and all notes when
-   * the Seat is deleted or handed to someone else; both also after a return.
-   */
-  function keepNotes(next: KeptNotes) {
-    kept = next;
-    storage.keepNotes(next);
-    notes.set(next.notes);
-  }
-
-  /**
-   * Another tab forgets the notes when its own Seat is deleted; this one may have another Seat, and
-   * otherwise hears of it itself.
-   */
-  function takeOverNotes() {
-    kept = storage.notes() ?? kept;
-    notes.set(kept.notes);
-  }
-
-  /** Starts from the stored notes, because another tab may have changed them. */
-  function note(change: NoteChange) {
-    takeOverNotes();
-    keepNotes({ ...kept, notes: changeNotes(kept.notes, change) });
   }
 
   function act(action: PlayerAction) {
@@ -194,10 +159,10 @@ export function openPlayerSession(
     state,
     view: table.view,
     clickCameTooLate: table.clickCameTooLate,
-    notes,
+    notes: ownNotes.notes,
     mesh,
     act,
-    note,
+    note: ownNotes.note,
     close,
   };
 }

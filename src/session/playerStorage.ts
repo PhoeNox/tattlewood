@@ -27,7 +27,6 @@ export interface PlayerStorage {
   readonly forgetNotes: () => void;
   /** Tells of notes changed in another tab; the result ends that. */
   readonly onNotesChangedElsewhere: (listener: () => void) => () => void;
-  readonly forgetRoom: () => void;
 }
 
 export function playerStorage(storage: BrowserStorage, roomSecret: string): PlayerStorage {
@@ -41,6 +40,5 @@ export function playerStorage(storage: BrowserStorage, roomSecret: string): Play
     keepNotes: (notes) => storage.write(notesKey, JSON.stringify(notes)),
     forgetNotes: () => storage.remove(notesKey),
     onNotesChangedElsewhere: (listener) => storage.onChangeElsewhere(notesKey, listener),
-    forgetRoom: () => [seatKey, notesKey].forEach((key) => storage.remove(key)),
   };
 }
