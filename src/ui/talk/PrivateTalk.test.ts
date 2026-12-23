@@ -663,6 +663,19 @@ test("a talk that begins while the Moderator chooses a game closes that choice, 
     expect(screen.getByRole("region", { name: "Private Talk" })).toHaveFocus());
 });
 
+test("news of talks leave the choice of a game open that the Moderator opened in a talk", async () => {
+  const { user, anna, ben } = await screenOfModerator(emptyGame);
+  anna.talk({ type: "ask", to: theModerator });
+  await user.click(await screen.findByRole("button", { name: "Accept" }));
+  await user.click(await screen.findByRole("button", { name: "Make small" }));
+  await user.click(screen.getByRole("button", { name: "Choose a game" }));
+
+  ben.talk({ type: "ask", to: theModerator });
+  expect(await screen.findByText("Ben would like to join you")).toBeVisible();
+
+  expect(screen.getByRole("heading", { name: "Choose a game" })).toBeVisible();
+});
+
 test("joining a talk closes the Moderator's open Snapshot, which can be opened again in it", async () => {
   const day = byDay([{ id: "s1", playerName: "Clara" }]);
   const sent = applyModeratorAction(day, { type: "sendSnapshot", seat: "s1", madeAt: 0 }, Math.random);

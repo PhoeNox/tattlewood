@@ -82,9 +82,12 @@
   const nomination = $derived(publicNomination($game, $tableTime));
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
+  /** Changes only with the talk itself, not with whatever else is told about talks. */
+  const joinedTalkId = $derived($talks.ownTalk?.id);
+
   /** The choice would hide a talk that begins meanwhile; hidden, it keeps what was chosen. */
   $effect(() => {
-    if ($talks.ownTalk !== undefined) isChoosingGame = false;
+    if (joinedTalkId !== undefined) isChoosingGame = false;
   });
 
   /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
