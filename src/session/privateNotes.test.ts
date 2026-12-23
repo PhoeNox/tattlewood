@@ -109,6 +109,40 @@ test("two tabs of one Player keep the Guesses and notes of both", () => {
   expect(get(later.notes)).toEqual(both);
 });
 
+test("a tab adds to what another tab has stored, even before it is told of the change", () => {
+  const withoutEvents = emptyPlayerStorage();
+  const room = inMemoryRoom();
+  const first = playerOf(room.join(), "Anna", withoutEvents);
+  const second = playerOf(room.join(), "Anna", withoutEvents);
+
+  first.note({ seat: "s2", guess: "lantern-thief" });
+  second.note({ seat: "s3", note: "Watches the harbour" });
+
+  const both = { guesses: { s2: "lantern-thief" }, notes: { s3: "Watches the harbour" } };
+  expect(get(second.notes)).toEqual(both);
+  expect(withoutEvents.notes()?.notes).toEqual(both);
+});
+
+test("a tab that hears late of a new game keeps what another tab has noted in it", async () => {
+  const { room, moderator, storage, anna, own } = await annaTakingNotes();
+  const joined = room.join();
+  let reach = () => {};
+  const reached = new Promise<void>((resolve) => (reach = resolve));
+  const connect = () => reached.then(joined.connect);
+  const lateTab = playerOf({ ...joined, connect }, "Anna", storage);
+  moderator.act({ type: "newGame" });
+  await everythingDelivered();
+  anna.note({ seat: own, note: "Begins anew" });
+
+  reach();
+  await everythingDelivered();
+
+  const ofNewGame = { guesses: {}, notes: { [own]: "Begins anew" } };
+  expect(get(lateTab.state)).toBe("seated");
+  expect(get(lateTab.notes)).toEqual(ofNewGame);
+  expect(storage.notes()?.notes).toEqual(ofNewGame);
+});
+
 test("a tab keeps its notes when the Seat of another tab is deleted", async () => {
   const openTab = tabsOfOneBrowser();
   const room = inMemoryRoom();
@@ -123,6 +157,7 @@ test("a tab keeps its notes when the Seat of another tab is deleted", async () =
 
   moderator.act({ type: "deleteSeat", seat: duplicate });
   await everythingDelivered();
+  expect(get(first.notes).guesses).toEqual({ s2: "lantern-thief" });
   first.note({ seat: "s3", note: "Watches the harbour" });
 
   expect(get(second.notes)).toEqual(noNotes);
