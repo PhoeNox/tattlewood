@@ -81,7 +81,7 @@
         <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} />
       {/if}
       {#if view.snapshot}
-        <PlayerSnapshot snapshot={view.snapshot} talkId={talks.ownTalk?.id} />
+        <PlayerSnapshot snapshot={view.snapshot} ownTalk={talks.ownTalk} />
       {/if}
       {#if isModeratorSelected}
         <ModeratorPanel seats={view.seats} {talks} {mesh} {ontalk} />

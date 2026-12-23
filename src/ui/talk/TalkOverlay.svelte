@@ -14,6 +14,7 @@
   import { ownFrameMedia, separatedFrameMedia, talkFrameMedia } from "../table/frameMedia";
   import { tableTexts } from "../table/tableTexts";
   import { largestPictureWidth } from "./largestPictureWidth";
+  import { onNewcomer } from "./onNewcomer.svelte";
   import PeopleList from "./PeopleList.svelte";
   import { personName, type NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
@@ -45,16 +46,13 @@
   const resizeText = $derived(texts[isSmall ? "makeLarge" : "makeSmall"][currentLanguage.value]);
 
   let overlay = $state<HTMLElement>();
-  /** Changes only with the talk itself, not with who is in it. */
-  const talkId = $derived(talk.id);
 
   /**
-   * A beginning talk closes what would hide it and covers the table. Only once that is done can it
-   * be told whether the keyboard focus went with it; a field someone types in elsewhere keeps it.
+   * A newcomer closes what would hide the talk, and one that begins covers the table. Only once
+   * that is done can it be told whether the keyboard focus went with it; a field someone types in
+   * elsewhere keeps it.
    */
-  $effect(() => {
-    if (talkId !== undefined) void tick().then(takeLostFocus);
-  });
+  onNewcomer(() => talk, () => void tick().then(takeLostFocus));
 
   function takeLostFocus() {
     const focused = document.activeElement;

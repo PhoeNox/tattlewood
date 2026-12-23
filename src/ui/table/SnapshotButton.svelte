@@ -3,8 +3,9 @@
 
 <script lang="ts">
   import type { Snapshot } from "../../table/snapshot";
-  import type { TalkId } from "../../talk/talks";
+  import type { RunningTalk } from "../../talk/talks";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { onNewcomer } from "../talk/onNewcomer.svelte";
   import { snapshotButtonTexts as texts } from "./snapshotButtonTexts";
   import SnapshotSheet from "./SnapshotSheet.svelte";
 
@@ -12,21 +13,16 @@
     snapshot: Snapshot;
     class?: string;
     /** The Private Talk of whoever looks. */
-    talkId?: TalkId;
+    ownTalk?: RunningTalk;
   }
 
-  const { snapshot, class: className, talkId }: Props = $props();
+  const { snapshot, class: className, ownTalk }: Props = $props();
 
   let isOpen = $state(false);
   let openButton = $state<HTMLButtonElement>();
 
-  /** Changes only with the talk itself, not with whatever else is told about talks. */
-  const joinedTalkId = $derived(talkId);
-
-  /** The sheet would hide a talk that begins while it is open. */
-  $effect(() => {
-    if (joinedTalkId !== undefined) isOpen = false;
-  });
+  // the sheet would hide who hears this person now
+  onNewcomer(() => ownTalk, () => (isOpen = false));
 
   function close() {
     isOpen = false;

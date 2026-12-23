@@ -4,14 +4,14 @@
 <script lang="ts">
   import type { Game } from "../../table/game";
   import { historyOf, type NominationEvent } from "../../table/history";
-  import type { TalkId } from "../../talk/talks";
+  import type { RunningTalk } from "../../talk/talks";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts } from "../table/nominationTexts";
   import { phaseName } from "../table/phaseName";
   import SnapshotButton from "../table/SnapshotButton.svelte";
   import { historyPanelTexts as texts } from "./historyPanelTexts";
 
-  const { game, talkId }: { game: Game; talkId?: TalkId } = $props();
+  const { game, ownTalk }: { game: Game; ownTalk?: RunningTalk } = $props();
 
   const summaryId = $props.id();
   const language = $derived(currentLanguage.value);
@@ -42,7 +42,7 @@
           {:else}
             {texts[event.type][language](event.playerName)}
             {#if event.type === "snapshotSent"}
-              <SnapshotButton snapshot={event.snapshot} {talkId} />
+              <SnapshotButton snapshot={event.snapshot} {ownTalk} />
             {/if}
           {/if}
         </li>

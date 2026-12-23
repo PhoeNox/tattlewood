@@ -29,6 +29,7 @@
   import SeatToken from "../table/SeatToken.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
+  import { onNewcomer } from "../talk/onNewcomer.svelte";
   import TalkCover from "../talk/TalkCover.svelte";
   import TalkList from "../talk/TalkList.svelte";
   import TalkNotices from "../talk/TalkNotices.svelte";
@@ -82,13 +83,8 @@
   const nomination = $derived(publicNomination($game, $tableTime));
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
-  /** Changes only with the talk itself, not with whatever else is told about talks. */
-  const joinedTalkId = $derived($talks.ownTalk?.id);
-
-  /** The choice would hide a talk that begins meanwhile; hidden, it keeps what was chosen. */
-  $effect(() => {
-    if (joinedTalkId !== undefined) isChoosingGame = false;
-  });
+  // the choice would hide who hears the Moderator now; hidden, it keeps what was chosen
+  onNewcomer(() => $talks.ownTalk, () => (isChoosingGame = false));
 
   /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
   function clickSeat(seat: SeatId) {
@@ -131,7 +127,7 @@
         <NominationPanel game={$game} now={$tableTime} {entry} onact={session.act} />
       {/if}
       {#if stage.kind === "running"}
-        <HistoryPanel game={$game} talkId={$talks.ownTalk?.id} />
+        <HistoryPanel game={$game} ownTalk={$talks.ownTalk} />
       {/if}
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />

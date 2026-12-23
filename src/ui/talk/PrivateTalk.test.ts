@@ -663,7 +663,7 @@ test("a talk that begins while the Moderator chooses a game closes that choice, 
     expect(screen.getByRole("region", { name: "Private Talk" })).toHaveFocus());
 });
 
-test("news of talks leave the choice of a game open that the Moderator opened in a talk", async () => {
+test("in a talk only a newcomer closes the choice of a game that the Moderator opened, no other news", async () => {
   const { user, anna, ben } = await screenOfModerator(emptyGame);
   anna.talk({ type: "ask", to: theModerator });
   await user.click(await screen.findByRole("button", { name: "Accept" }));
@@ -674,9 +674,14 @@ test("news of talks leave the choice of a game open that the Moderator opened in
   expect(await screen.findByText("Ben would like to join you")).toBeVisible();
 
   expect(screen.getByRole("heading", { name: "Choose a game" })).toBeVisible();
+
+  await beginTalk(ben, anna);
+
+  expect(await screen.findByText("Ben joined the Private Talk")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Choose a game" })).toBeNull();
 });
 
-test("joining a talk closes the Moderator's open Snapshot, which can be opened again in it", async () => {
+test("joining a talk closes the Moderator's open Snapshot, and one opened again in it closes with a newcomer", async () => {
   const day = byDay([{ id: "s1", playerName: "Clara" }]);
   const sent = applyModeratorAction(day, { type: "sendSnapshot", seat: "s1", madeAt: 0 }, Math.random);
   const { user, anna, ben } = await screenOfModerator(sent);
@@ -695,6 +700,13 @@ test("joining a talk closes the Moderator's open Snapshot, which can be opened a
 
   expect(await screen.findByText("Anna left the Private Talk")).toBeVisible();
   expect(screen.getByRole("dialog", { name: "Snapshot" })).toBeVisible();
+
+  await beginTalk(anna, ben);
+
+  expect(await screen.findByText("Anna joined the Private Talk")).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await vi.waitFor(() =>
+    expect(screen.getByRole("region", { name: "Private Talk" })).toHaveFocus());
 });
 
 const byNight = () => applyModeratorAction(byDay(), { type: "nextPhase" }, Math.random);
