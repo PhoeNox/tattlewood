@@ -13,12 +13,12 @@ function emptyStorage() {
   });
 }
 
-function openLibrary(storage: BrowserStorage, shipped: string[] = []) {
-  return new Library("rulebook", readRulebook, shipped, storage);
+function openLibrary(storage: BrowserStorage) {
+  return new Library("rulebook", readRulebook, storage);
 }
 
 const names = (library: ReturnType<typeof openLibrary>) =>
-  library.entries().map(({ content, imported }) => [content.name, imported]);
+  library.contents().map(({ name }) => name);
 
 const named = (name: string) => islandRulebook.replace(/name:\n.*\n.*\n/, `name: ${name}\n`);
 
@@ -28,22 +28,23 @@ test("an imported file stays available until it is removed", async () => {
   await openLibrary(storage).import(file);
 
   const later = openLibrary(storage);
-  expect(names(later)).toEqual([["First", true]]);
+  expect(names(later)).toEqual(["First"]);
   later.remove("island-rules");
 
   expect(names(openLibrary(storage))).toEqual([]);
 });
 
-test("an imported file takes the place of a shipped one with its id", async () => {
-  const other = named("Other").replace("id: island-rules", "id: other-rules");
-  const library = openLibrary(emptyStorage(), [named("Shipped"), other]);
-  const file = new Blob([named("Adapted")]);
+test("an imported file takes the place of an earlier one with its id", async () => {
+  const library = openLibrary(emptyStorage());
+  const other = new Blob([named("Other").replace("id: island-rules", "id: other-rules")]);
+  const earlier = new Blob([named("Earlier")]);
+  const adapted = new Blob([named("Adapted")]);
+  await library.import(other);
+  await library.import(earlier);
 
-  await library.import(file);
-  expect(names(library)).toEqual([["Other", false], ["Adapted", true]]);
+  await library.import(adapted);
 
-  library.remove("island-rules");
-  expect(names(library)).toEqual([["Shipped", false], ["Other", false]]);
+  expect(names(library)).toEqual(["Adapted", "Other"]);
 });
 
 test("a faulty or too large file leaves the earlier one untouched", async () => {
@@ -64,7 +65,7 @@ test("a faulty or too large file leaves the earlier one untouched", async () => 
       },
     }],
   });
-  expect(names(library)).toEqual([["Good", true]]);
+  expect(names(library)).toEqual(["Good"]);
 });
 
 test("a file the browser cannot read is an error", async () => {

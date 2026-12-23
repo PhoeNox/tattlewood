@@ -11,39 +11,28 @@ export interface LibraryContent {
   name: Text;
 }
 
-export interface LibraryEntry<T> {
-  content: T;
-  imported: boolean;
-}
-
 const largestKilobytes = 256;
 
-/** The shipped and imported files of one kind. */
+/** The imported files of one kind. */
 export class Library<T extends LibraryContent> {
   readonly #keyPrefix: string;
   readonly #read: (yaml: string) => ReadResult<T>;
-  readonly #shipped: T[];
   readonly #storage: BrowserStorage;
 
   constructor(
-    kind: "rulebook" | "roleSet", read: (yaml: string) => ReadResult<T>, shipped: string[],
-    storage: BrowserStorage,
+    kind: "rulebook" | "roleSet", read: (yaml: string) => ReadResult<T>, storage: BrowserStorage,
   ) {
     this.#keyPrefix = `tattlewood.${kind}.`;
     this.#read = read;
-    this.#shipped = this.#readAll(shipped);
     this.#storage = storage;
   }
 
-  entries(): LibraryEntry<T>[] {
+  contents(): T[] {
     const keys = this.#storage.keys().filter((key) => key.startsWith(this.#keyPrefix)).sort();
-    const imported = this.#readAll(keys.map((key) => this.#storage.read(key) ?? ""));
-    const importedIds = new Set(imported.map((content) => content.id));
-    const shipped = this.#shipped.filter((content) => !importedIds.has(content.id));
-    return [
-      ...shipped.map((content) => ({ content, imported: false })),
-      ...imported.map((content) => ({ content, imported: true })),
-    ];
+    return keys.flatMap((key) => {
+      const result = this.#read(this.#storage.read(key) ?? "");
+      return result.accepted ? [result.content] : [];
+    });
   }
 
   async import(file: Blob): Promise<ReadResult<T>> {
@@ -63,13 +52,6 @@ export class Library<T extends LibraryContent> {
 
   remove(id: string) {
     this.#storage.remove(this.#keyPrefix + id);
-  }
-
-  #readAll(files: string[]): T[] {
-    return files.flatMap((yaml) => {
-      const result = this.#read(yaml);
-      return result.accepted ? [result.content] : [];
-    });
   }
 }
 

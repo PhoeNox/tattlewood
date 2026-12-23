@@ -1,7 +1,7 @@
 # Tattlewood
 
 A browser-based virtual table for social deduction games, played peer-to-peer without a server.
-One person opens a Room as the Moderator, sends the Invitation to the others and runs the game; the games are imported as files.
+One person opens a Room as the Moderator, sends the Invitation to the others and runs the game; the games are imported as files, none ships with it.
 The language is in [GLOSSARY.md](GLOSSARY.md), the founding decisions are in [docs/adr](docs/adr).
 
 ## Development
@@ -25,7 +25,7 @@ The page is deployed to GitHub Pages only by starting the workflow "Deploy to Gi
 
 [docs/file-formats.md](docs/file-formats.md) explains how to write both files.
 Its examples are read by a test.
-The files that ship with Tattlewood are registered in `src/content/shippedFiles.ts`; those in `src/content/testing/` exist only for tests.
+The files in `src/content/testing/` exist only for tests.
 
 ### Texts
 

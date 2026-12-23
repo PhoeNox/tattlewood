@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts" generics="T extends LibraryContent">
-  import type { Library, LibraryContent, LibraryEntry } from "../../content/library";
+  import type { Library, LibraryContent } from "../../content/library";
   import { textIn, type Text } from "../../content/text";
   import type { FileError } from "../../content/yamlFile";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -11,7 +11,7 @@
   interface Props {
     title: string;
     library: Library<T>;
-    entries: LibraryEntry<T>[];
+    contents: T[];
     selectedId: string | undefined;
     onselect: (id: string) => void;
     onlibrarychange: () => void;
@@ -21,7 +21,7 @@
     | { kind: "imported" | "replaced" | "removed"; name: Text }
     | { kind: "rejected"; fileName: string; errors: FileError[] };
 
-  const { title, library, entries, selectedId, onselect, onlibrarychange }: Props = $props();
+  const { title, library, contents, selectedId, onselect, onlibrarychange }: Props = $props();
   const groupName = $props.id();
 
   let outcome = $state.raw<Outcome>();
@@ -38,7 +38,7 @@
       return;
     }
     const { id, name } = result.content;
-    const isKnown = entries.some((entry) => entry.content.id === id);
+    const isKnown = contents.some((content) => content.id === id);
     outcome = { kind: isKnown ? "replaced" : "imported", name };
     onlibrarychange();
   }
@@ -52,11 +52,11 @@
 
 <fieldset>
   <legend>{title}</legend>
-  {#if entries.length === 0}
+  {#if contents.length === 0}
     <p class="soft">{texts.none[currentLanguage.value]}</p>
   {/if}
   <ul>
-    {#each entries as { content, imported } (content.id)}
+    {#each contents as content (content.id)}
       {@const name = textIn(content.name, currentLanguage.value)}
       <li>
         <label>
@@ -68,15 +68,13 @@
           />
           {name}
         </label>
-        {#if imported}
-          <button
-            type="button"
-            aria-label={texts.removeNamed[currentLanguage.value](name)}
-            onclick={() => remove(content)}
-          >
-            {texts.remove[currentLanguage.value]}
-          </button>
-        {/if}
+        <button
+          type="button"
+          aria-label={texts.removeNamed[currentLanguage.value](name)}
+          onclick={() => remove(content)}
+        >
+          {texts.remove[currentLanguage.value]}
+        </button>
       </li>
     {/each}
   </ul>

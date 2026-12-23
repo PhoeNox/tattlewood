@@ -49,7 +49,7 @@ _Avoid_: Ruleset, Game mode, Base game
 **Role Set**:
 A collection of Roles, including their texts, that a group plays with under a Rulebook.
 It fits every Rulebook that defines its Role Types.
-It is either shipped with Tattlewood or imported by the Moderator.
+The Moderator imports it.
 _Avoid_: Script, Edition, Scenario
 
 **Role**:

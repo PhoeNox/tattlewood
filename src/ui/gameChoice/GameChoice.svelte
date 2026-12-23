@@ -7,7 +7,6 @@
   import { missingNames } from "../../content/missingNames";
   import { readRoleSet, type RoleSet } from "../../content/roleSet";
   import { readRulebook, type Rulebook } from "../../content/rulebook";
-  import { shippedRoleSets, shippedRulebooks } from "../../content/shippedFiles";
   import { textIn } from "../../content/text";
   import { currentLanguage } from "../currentLanguage.svelte";
   import FileChoice from "./FileChoice.svelte";
@@ -20,16 +19,16 @@
 
   const { onchoice }: Props = $props();
 
-  const roleSetLibrary = new Library("roleSet", readRoleSet, shippedRoleSets, browserStorage);
-  const rulebookLibrary = new Library("rulebook", readRulebook, shippedRulebooks, browserStorage);
+  const roleSetLibrary = new Library("roleSet", readRoleSet, browserStorage);
+  const rulebookLibrary = new Library("rulebook", readRulebook, browserStorage);
 
-  let roleSets = $state.raw(roleSetLibrary.entries());
-  let rulebooks = $state.raw(rulebookLibrary.entries());
+  let roleSets = $state.raw(roleSetLibrary.contents());
+  let rulebooks = $state.raw(rulebookLibrary.contents());
   let roleSetId = $state<string>();
   let ownRulebookId = $state<string>();
   let previousRulebookId = $state<string>();
 
-  const roleSet = $derived(roleSets.find(({ content }) => content.id === roleSetId)?.content);
+  const roleSet = $derived(roleSets.find(({ id }) => id === roleSetId));
   const rulebook = $derived(
     findRulebook(ownRulebookId)
       ?? findRulebook(roleSet?.recommendedRulebook)
@@ -42,14 +41,14 @@
 
   $effect(() => onchoice(pair));
 
-  function findRulebook(id: string | undefined) {
-    return rulebooks.find(({ content }) => content.id === id)?.content;
+  function findRulebook(wantedId: string | undefined) {
+    return rulebooks.find(({ id }) => id === wantedId);
   }
 
   function refresh() {
     previousRulebookId = rulebook?.id;
-    roleSets = roleSetLibrary.entries();
-    rulebooks = rulebookLibrary.entries();
+    roleSets = roleSetLibrary.contents();
+    rulebooks = rulebookLibrary.contents();
   }
 
   function selectRoleSet(id: string) {
@@ -74,7 +73,7 @@
     <FileChoice
       title={texts.roleSets[currentLanguage.value]}
       library={roleSetLibrary}
-      entries={roleSets}
+      contents={roleSets}
       selectedId={roleSet?.id}
       onselect={selectRoleSet}
       onlibrarychange={refresh}
@@ -82,7 +81,7 @@
     <FileChoice
       title={texts.rulebooks[currentLanguage.value]}
       library={rulebookLibrary}
-      entries={rulebooks}
+      contents={rulebooks}
       selectedId={rulebook?.id}
       onselect={selectRulebook}
       onlibrarychange={refresh}
