@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import { tick } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import { personOf } from "../../media/presence";
   import type { TalkAction } from "../../talk/talkAction";
@@ -42,6 +43,25 @@
   const inGrid = $derived(talk.people.filter((person) => person !== cornered));
 
   const resizeText = $derived(texts[isSmall ? "makeLarge" : "makeSmall"][currentLanguage.value]);
+
+  let overlay = $state<HTMLElement>();
+  /** Changes only with the talk itself, not with who is in it. */
+  const talkId = $derived(talk.id);
+
+  /**
+   * A beginning talk closes what would hide it and covers the table. Only once that is done can it
+   * be told whether the keyboard focus went with it; a field someone types in elsewhere keeps it.
+   */
+  $effect(() => {
+    if (talkId !== undefined) void tick().then(takeLostFocus);
+  });
+
+  function takeLostFocus() {
+    const focused = document.activeElement;
+    const isLost = focused === null || focused === document.body
+      || focused.closest("[hidden], [inert]") !== null;
+    if (isLost) overlay?.focus();
+  }
 
   const everyone = $derived([theModerator, ...seats.map((seat) => seat.id)]);
   const outside = $derived(
@@ -85,7 +105,7 @@
   </figure>
 {/snippet}
 
-<section class:small={isSmall} aria-labelledby={titleId}>
+<section bind:this={overlay} class:small={isSmall} tabindex="-1" aria-labelledby={titleId}>
   <h2 id={titleId}>{texts.privateTalk[currentLanguage.value]}</h2>
   <div class="people" style:--picture-width={largestPictureWidth(inGrid.length)}>
     {#each inGrid as person (person)}

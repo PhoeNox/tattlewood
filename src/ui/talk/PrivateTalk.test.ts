@@ -462,6 +462,41 @@ test("from 5 people on the own picture is the small one in a corner", async () =
   expect(inCorner()).toEqual(["Anna"]);
 });
 
+/** Anna has asked Ben, who has not answered yet, and has Ben's panel open. */
+async function screenOfAnnaWhoAsked() {
+  const table = await screenOfAnna();
+  const { user, ben, annasSeat } = table;
+  await user.click(seatToken("Ben"));
+  await user.click(screen.getByRole("button", { name: "Ask for a Private Talk" }));
+  await vi.waitFor(() => expect(get(ben.talks).askedBy).toEqual([annasSeat]));
+  return table;
+}
+
+test("the keyboard focus goes into the overlay when a talk closes the Snapshot that had it", async () => {
+  const { user, moderator, ben, annasSeat } = await screenOfAnnaWhoAsked();
+  moderator.act({ type: "sendSnapshot", seat: annasSeat, madeAt: 0 });
+  await user.click(await screen.findByRole("button", { name: "View Snapshot" }));
+  expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+
+  ben.talk({ type: "answer", from: annasSeat, accepted: true });
+
+  const talk = await screen.findByRole("region", { name: "Private Talk" });
+  await vi.waitFor(() => expect(talk).toHaveFocus());
+});
+
+test("whoever types beside the table keeps the keyboard focus when a talk begins", async () => {
+  const { user, ben, annasSeat } = await screenOfAnnaWhoAsked();
+  const note = screen.getByLabelText("Your note");
+  await user.type(note, "Has");
+
+  ben.talk({ type: "answer", from: annasSeat, accepted: true });
+  await screen.findByRole("region", { name: "Private Talk" });
+  await user.keyboard(" a plan");
+
+  expect(note).toHaveFocus();
+  expect(note).toHaveValue("Has a plan");
+});
+
 test.each(["deleted", "given away"])("whoever left because their Seat is %s is told by name", async (event) => {
   const { moderator, join, clara } = await screenOfAnnaInTalk();
   const seat = seatOf(clara);
@@ -624,6 +659,8 @@ test("a talk that begins while the Moderator chooses a game closes that choice, 
   expect(talk.getByRole("group", { name: "Camera of Anna" })).toBeVisible();
   expect(talk.getByRole("button", { name: "Back to the table" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Choose a game" })).toBeNull();
+  await vi.waitFor(() =>
+    expect(screen.getByRole("region", { name: "Private Talk" })).toHaveFocus());
 });
 
 test("joining a talk closes the Moderator's open Snapshot, which can be opened again in it", async () => {
