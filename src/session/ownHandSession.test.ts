@@ -8,9 +8,13 @@ import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import type { SeatId } from "../table/game";
 import type { ModeratorAction } from "../table/moderatorAction";
 import { cuttable } from "./mediaTable.fixtures";
+import type { TableAction } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import { LATE_NOTE_MS } from "./seenTable";
-import { everythingDelivered, fakeClock, moderatorOf, playerOf } from "./sessions.fixtures";
+import {
+  beginFirstDay, everythingDelivered, fakeClock, handOf, moderatorOf, passing, playerOf,
+  raise, seatEveryone,
+} from "./sessions.fixtures";
 
 const DELAY_MS = 400;
 
@@ -22,33 +26,16 @@ async function tableWithSlowAnna() {
   const slowRoom = room.joinSlowly((deliver) => clock.after(DELAY_MS, deliver));
   const line = cuttable(slowRoom);
   const anna = playerOf(line.room, "Anna", undefined, clock);
-  const pass = async (milliseconds: number) => {
-    await everythingDelivered();
-    clock.advance(milliseconds);
-    await everythingDelivered();
-  };
+  const pass = passing(clock);
   await pass(DELAY_MS);
-  moderator.admit(get(moderator.arrivals)[0].id);
+  seatEveryone(moderator);
   const ben = playerOf(room.join(), "Ben", undefined, clock);
   await everythingDelivered();
-  moderator.admit(get(moderator.arrivals)[0].id);
-  const [annaSeat, benSeat] = get(moderator.game).seats.map((seat) => seat.id);
-  const { rulebook, roleSet } = islandPair();
-  moderator.act({ type: "chooseGame", rulebook, roleSet });
-  moderator.act({ type: "showRoles" });
-  moderator.act({ type: "nextPhase" });
+  const [annaSeat, benSeat] = seatEveryone(moderator);
+  beginFirstDay(moderator);
   moderator.act({ type: "nominate", nominator: benSeat, nominee: benSeat });
   await pass(DELAY_MS);
   return { moderator, line, anna, ben, annaSeat, benSeat, pass };
-}
-
-function raise(player: PlayerSession, raised: boolean) {
-  player.act({ type: "raiseHand", raised });
-}
-
-function handOf(player: PlayerSession) {
-  const view = get(player.view);
-  return view?.nomination?.hands.includes(view.ownSeat);
 }
 
 /** Every change of the own hand as the Player sees it, from now on. */
@@ -67,12 +54,9 @@ test("the own hand follows the click at once, and the count follows with the vie
   const moderator = moderatorOf(room.host(), undefined, clock);
   const anna = playerOf(room.join(), "Anna");
   await everythingDelivered();
-  moderator.admit(get(moderator.arrivals)[0].id);
-  const [seat] = get(moderator.game).seats.map(({ id }) => id);
-  const { rulebook, roleSet } = islandPair();
-  moderator.act({ type: "chooseGame", rulebook: votingAllAtOnce(rulebook), roleSet });
-  moderator.act({ type: "showRoles" });
-  moderator.act({ type: "nextPhase" });
+  const [seat] = seatEveryone(moderator);
+  const allAtOnce = votingAllAtOnce(islandPair().rulebook);
+  beginFirstDay(moderator, allAtOnce);
   moderator.act({ type: "nominate", nominator: seat, nominee: seat });
   moderator.act({ type: "startVote", pace: 1000 });
   await everythingDelivered();
@@ -173,6 +157,56 @@ test.each<{ change: string; actions: (seat: SeatId) => ModeratorAction[] }>([
 
   expect(get(anna.view)?.ownHand).toBe("canRaise");
   expect(get(anna.clickCameTooLate)).toBe(false);
+});
+
+test.each<{ change: string; actions: (seat: SeatId) => TableAction[] }>([
+  { change: "the vote is aborted", actions: () => [{ type: "abortVote" }] },
+  {
+    change: "the vote is aborted and started again",
+    actions: () => [{ type: "abortVote" }, { type: "startVote", pace: 1000 }],
+  },
+  {
+    change: "a new Nomination begins",
+    actions: (seat) => [{ type: "nominate", nominator: seat, nominee: seat }],
+  },
+  {
+    change: "the Nomination is cancelled and another one begins",
+    actions: (seat) => [
+      { type: "cancelNomination" }, { type: "nominate", nominator: seat, nominee: seat },
+    ],
+  },
+])("a click under way when $change does not raise the hand there", async ({ actions }) => {
+  const { moderator, anna, ben, annaSeat, benSeat, pass } = await tableWithSlowAnna();
+  moderator.act({ type: "startVote", pace: 1000 });
+  await pass(DELAY_MS);
+  const seen = handsSeenBy(anna);
+
+  raise(anna, true);
+  await pass(10);
+  actions(benSeat).forEach(moderator.act);
+  await pass(DELAY_MS);
+  expect(get(moderator.game).nominations[0].votes).toEqual([]);
+  expect(get(ben.view)?.nomination?.hands).toEqual([]);
+  expect(handOf(anna)).toBe(false);
+  await pass(2 * DELAY_MS);
+
+  const upAndDown = [false, true];
+  expect(seen.slice(0, 2)).toEqual(upAndDown);
+  expect(seen.slice(2)).not.toContain(true);
+  expect(get(anna.clickCameTooLate)).toBe(false);
+  raise(anna, true);
+  await pass(DELAY_MS);
+  expect(get(ben.view)?.nomination?.hands).toEqual([annaSeat]);
+});
+
+test("a click under way when the vote starts counts in it", async () => {
+  const { moderator, anna, ben, annaSeat, pass } = await tableWithSlowAnna();
+
+  raise(anna, true);
+  moderator.act({ type: "startVote", pace: 1000 });
+  await pass(DELAY_MS);
+
+  expect(get(ben.view)?.nomination).toMatchObject({ state: "voting", hands: [annaSeat] });
 });
 
 test("a click under way when the connection breaks is dropped, and after the return the hand is as the Moderator has it", async () => {

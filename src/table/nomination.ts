@@ -12,6 +12,12 @@ export type NominationState = "entered" | "voting" | "closed";
 /** Index into the nominations of the whole game, oldest first. */
 export type NominationIndex = number;
 
+/**
+ * Counts the attempts at a vote in the Room: every Nomination begins one, and so does aborting its
+ * vote. A hand belongs to the one its Player saw.
+ */
+export type VoteAttempt = number;
+
 /** A Seat without a Vote has not raised its hand and would count once. */
 interface Vote {
   readonly seat: SeatId;
@@ -43,6 +49,8 @@ interface StoredNomination {
 export interface NominationRecord {
   /** Earlier days stay, because their votes can still be corrected. */
   readonly nominations: readonly StoredNomination[];
+  /** The latest one, which an open nomination is always at. */
+  readonly voteAttempt: VoteAttempt;
 }
 
 export interface SeatLastVote {
@@ -110,7 +118,7 @@ export type ChangeVote = {
   weight?: number;
 };
 export type ChangeLastVote = { type: "changeLastVote"; seat: SeatId; spent: boolean };
-export type RaiseHand = { type: "raiseHand"; raised: boolean };
+export type RaiseHand = { type: "raiseHand"; raised: boolean; attempt: VoteAttempt };
 
 /** The latest nomination of the current day, whatever its state. */
 export function currentNomination(game: Game, now: number): Nomination | undefined {
@@ -154,7 +162,8 @@ export function nominate(game: Game, { nominator, nominee }: Nominate): Game {
   const nomination: StoredNomination = {
     day, nominator, nominee, state: "entered", votes: [], names,
   };
-  return { ...game, nominations: [...storedClosed(game), nomination] };
+  const nominations = [...storedClosed(game), nomination];
+  return { ...game, nominations, voteAttempt: game.voteAttempt + 1 };
 }
 
 /** A vote not closed does not count, so nothing of the open nomination stays. */
@@ -185,7 +194,9 @@ export function closeVoteInTime(game: Game, now: number): Game {
 }
 
 export function abortVote(game: Game): Game {
-  return changeCurrent(game, "voting", { state: "entered", votes: [], timetable: undefined });
+  const change = { state: "entered", votes: [], timetable: undefined } as const;
+  const aborted = changeCurrent(game, "voting", change);
+  return aborted === game ? game : { ...aborted, voteAttempt: game.voteAttempt + 1 };
 }
 
 /** For a page opened while one runs, because Seats have passed with nobody connected. */
@@ -234,11 +245,12 @@ export function ownHand(game: Game, seatId: SeatId): OwnHand | undefined {
 
 /** By the Player, arriving now; the same game when it is too late or the hand cannot do that. */
 export function raiseHand(
-  game: Game, seat: SeatId, { raised }: RaiseHand, now: number,
+  game: Game, seat: SeatId, { raised, attempt }: RaiseHand, now: number,
 ): Game {
   const nomination = storedCurrent(game);
   const needed: OwnHand = raised ? "canRaise" : "canLower";
-  if (nomination === undefined || ownHand(game, seat) !== needed) return game;
+  if (nomination === undefined || attempt !== game.voteAttempt) return game;
+  if (ownHand(game, seat) !== needed) return game;
   const { timetable } = nomination;
   const isTooLate = timetable !== undefined && now > lockTime(timetable, seat) + LATE_HAND_MS;
   if (isTooLate) return game;

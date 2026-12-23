@@ -6,10 +6,11 @@ import { emptyGame, emptySeat, type Game } from "./game";
 export type NewGame = { type: "newGame" };
 
 /**
- * Starts from an empty game, so that nothing but the Seats and their names is kept. Room and
- * Invitation live outside the Game.
+ * Starts from an empty game, so that nothing but the Seats, their names and the counters of the
+ * Room is kept. Room and Invitation live outside the Game.
  */
 export function newGame(game: Game): Game {
   const seats = game.seats.map(({ id, playerName }) => emptySeat(id, playerName));
-  return { ...emptyGame, gameNumber: game.gameNumber + 1, seats };
+  const { gameNumber, voteAttempt } = game;
+  return { ...emptyGame, gameNumber: gameNumber + 1, voteAttempt, seats };
 }

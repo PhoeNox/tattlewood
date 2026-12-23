@@ -19,7 +19,8 @@ export function ignoringRepeats(action: () => void): () => void {
 export const repeatable = { "data-repeatable": "" };
 
 /**
- * For the keydown of a `repeatable` button: a held Enter is one press, not a click with each repeat.
+ * For the keydown of a `repeatable` button: a held Enter is one press, not a click with each
+ * repeat.
  */
 export function droppingKeyRepeats(event: KeyboardEvent): void {
   // only Enter clicks on repeating, and a held Tab has to move on

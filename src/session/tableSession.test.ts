@@ -196,6 +196,7 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
     {
       type: "view",
       lastAction: 0,
+      moderatorTime: 0,
       view: {
         gameNumber: 1,
         ownSeat: seat.id,
@@ -370,6 +371,7 @@ test("a stored game opens on the day it had reached and goes on from there", () 
       day: 2, nominator: "s1", nominee: "s2", state: "entered", votes: [],
       names: { s1: "Anna", s2: "Ben" },
     }],
+    voteAttempt: 1,
     history: [],
   } as const;
   storage.keepGame(secondDay);

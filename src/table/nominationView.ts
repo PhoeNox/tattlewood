@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, SeatId } from "./game";
-import { currentNomination, type NominationState } from "./nomination";
+import { currentNomination, type NominationState, type VoteAttempt } from "./nomination";
 import { pointerOf, type Pointer, type Timetable } from "./timetable";
 
 /** The current nomination as everyone at the table sees it. */
@@ -10,6 +10,7 @@ export interface PublicNomination {
   readonly nominatorName: string;
   readonly nomineeName: string;
   readonly state: NominationState;
+  readonly attempt: VoteAttempt;
   /** The Seats whose hand is raised. */
   readonly hands: readonly SeatId[];
   readonly votes: number;
@@ -29,6 +30,7 @@ export function publicNomination(game: Game, now: number): PublicNomination | un
     nominatorName: nominator.playerName,
     nomineeName: nominee.playerName,
     state,
+    attempt: game.voteAttempt,
     hands: hands.map(({ seat }) => seat),
     votes,
     needed,

@@ -28,10 +28,8 @@ function actions(game: Game, ...steps: ModeratorAction[]): Game {
 }
 
 function hands(game: Game, raised: boolean, now: number, ...seats: SeatId[]): Game {
-  return seats.reduce(
-    (current, seat) => applyPlayerAction(current, seat, { type: "raiseHand", raised }, now),
-    game,
-  );
+  const action = { type: "raiseHand", raised, attempt: game.voteAttempt } as const;
+  return seats.reduce((current, seat) => applyPlayerAction(current, seat, action, now), game);
 }
 
 const nominate: ModeratorAction = { type: "nominate", nominator: "s1", nominee: "s2" };

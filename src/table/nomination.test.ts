@@ -40,10 +40,8 @@ function actions(game: Game, ...steps: ModeratorAction[]): Game {
 }
 
 function hands(game: Game, raised: boolean, ...seats: SeatId[]): Game {
-  return seats.reduce(
-    (current, seat) => applyPlayerAction(current, seat, { type: "raiseHand", raised }, 0),
-    game,
-  );
+  const action = { type: "raiseHand", raised, attempt: game.voteAttempt } as const;
+  return seats.reduce((current, seat) => applyPlayerAction(current, seat, action, 0), game);
 }
 
 function nominated(game: Game, nominator: SeatId, nominee: SeatId): Game {
@@ -61,6 +59,7 @@ test("Players raise and lower their hands from the Nomination until the vote clo
     nominatorName: "Anna",
     nomineeName: "Ben",
     state: "entered",
+    attempt: 1,
     hands: ["s3"],
     votes: 0,
     needed: 3,

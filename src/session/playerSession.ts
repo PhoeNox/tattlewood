@@ -132,7 +132,7 @@ export function openPlayerSession(
       const facts = gameFacts(message.view);
       mesh.followGame(facts);
       state.set("seated");
-      measureTimeAnew(message.view.nomination);
+      checkTime(message.view.nomination, message.moderatorTime);
     } else if (message?.type === "time") {
       commonTime.take(message);
       table.commonTimeChanged();
@@ -156,9 +156,10 @@ export function openPlayerSession(
     }
   }
 
-  function measureTimeAnew(nomination: PublicNomination | undefined) {
+  function checkTime(nomination: PublicNomination | undefined, moderatorTime: number) {
     const moment = measuringMoment(nomination);
     if (moment !== undefined && moment !== lastMoment) commonTime.measure();
+    else commonTime.check(moderatorTime);
     lastMoment = moment;
   }
 

@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { OwnHand } from "../../table/nomination";
+  import type { OwnHand, VoteAttempt } from "../../table/nomination";
   import type { PlayerAction } from "../../table/playerAction";
   import { droppingKeyRepeats, repeatable } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -10,10 +10,11 @@
 
   interface Props {
     hand: OwnHand;
+    attempt: VoteAttempt;
     onact: (action: PlayerAction) => void;
   }
 
-  const { hand, onact }: Props = $props();
+  const { hand, attempt, onact }: Props = $props();
 </script>
 
 {#if hand === "canRaise" || hand === "canLower"}
@@ -22,7 +23,7 @@
     class="main"
     {...repeatable}
     onkeydown={droppingKeyRepeats}
-    onclick={() => onact({ type: "raiseHand", raised: hand === "canRaise" })}
+    onclick={() => onact({ type: "raiseHand", raised: hand === "canRaise", attempt })}
   >
     {texts[hand === "canRaise" ? "raiseHand" : "lowerHand"][currentLanguage.value]}
   </button>

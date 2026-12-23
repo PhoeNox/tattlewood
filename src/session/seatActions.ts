@@ -23,7 +23,6 @@ export interface SeatActions {
 
 export function openSeatActions(
   clock: Clock,
-  /** Returns whether the action changed the game, which then everyone has been shown. */
   act: (seat: SeatId, action: PlayerAction) => boolean,
   /** Shows the game to the page of this link alone. */
   answer: (link: PeerLink) => void,

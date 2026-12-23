@@ -17,6 +17,10 @@ import PlayerScreen from "./PlayerScreen.svelte";
 
 beforeEach(() => currentLanguage.choose("en"));
 
+/** In the first Nomination. */
+const raising: PlayerAction = { type: "raiseHand", raised: true, attempt: 1 };
+const lowering: PlayerAction = { ...raising, raised: false };
+
 function nominatedGame(): Game {
   const seats = [
     { id: "s1", playerName: "Anna" },
@@ -58,7 +62,7 @@ test("a Player raises their hand and sees the hands, the count and the votes nee
   await user.click(screen.getByRole("button", { name: "Raise hand" }));
   await rerender({ view: viewFor(game, "s1", 0), ...props });
 
-  expect(acted).toEqual([{ type: "raiseHand", raised: true }]);
+  expect(acted).toEqual([raising]);
   expect(screen.getByRole("heading", { name: "1 of 1" })).toBeVisible();
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
   expect(seats[0]).toHaveTextContent("hand raised");
@@ -90,7 +94,7 @@ test("a dead Player raises a hand only with a last vote left, which everyone see
     { type: "changeLastVote", seat: "s3", spent: true },
     Math.random,
   );
-  const raised = applyPlayerAction(game, "s3", { type: "raiseHand", raised: true }, 0);
+  const raised = applyPlayerAction(game, "s3", raising, 0);
   const takenWhileRaised = { ...raised, seats: spent.seats };
   const { rerender } = render(PlayerScreen, { view: viewFor(game, "s3", 0), ...besidesView });
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
@@ -121,10 +125,7 @@ test("two quick clicks raise the hand and lower it again", async () => {
 
   await user.dblClick(screen.getByRole("button", { name: "Raise hand" }));
 
-  expect(acted).toEqual([
-    { type: "raiseHand", raised: true },
-    { type: "raiseHand", raised: false },
-  ]);
+  expect(acted).toEqual([raising, lowering]);
   expect(screen.getByRole("button", { name: "Raise hand" })).toBeVisible();
 });
 
@@ -142,13 +143,10 @@ test("a key held down on the hand button clicks once, and every separate key pre
   screen.getByRole("button", { name: "Raise hand" }).focus();
 
   await user.keyboard("{Enter>5/}");
-  expect(acted).toEqual([{ type: "raiseHand", raised: true }]);
+  expect(acted).toEqual([raising]);
   await user.keyboard("{Enter}{Enter}");
 
-  expect(acted.slice(1)).toEqual([
-    { type: "raiseHand", raised: false },
-    { type: "raiseHand", raised: true },
-  ]);
+  expect(acted.slice(1)).toEqual([lowering, raising]);
 });
 
 test("a double click elsewhere on the screen of a Player counts only once", async () => {
@@ -198,7 +196,7 @@ function votingInTurn(): Game {
 }
 
 test("in a vote in turn a Player sees where the pointer is and that their vote stands", () => {
-  const raised = applyPlayerAction(votingInTurn(), "s1", { type: "raiseHand", raised: true }, 0);
+  const raised = applyPlayerAction(votingInTurn(), "s1", raising, 0);
 
   render(PlayerScreen, { view: viewFor(raised, "s1", 4000), ...besidesView });
 

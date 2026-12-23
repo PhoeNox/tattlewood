@@ -4,40 +4,13 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
-import type { JoinedRoom, PeerLink } from "../connection/room";
-import { islandPair } from "../content/testing/islandContent";
-import type { GameStorage } from "./gameStorage";
-import { readModeratorMessage } from "./messages";
 import type { PlayerSession } from "./playerSession";
 import { ACTION_LIMIT } from "./seatActions";
 import {
-  clockWithLateTimers, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock,
-  moderatorOf, playerOf,
+  beginFirstDay, clockWithLateTimers, countingGames, countingViews, emptyGameStorage,
+  emptyPlayerStorage, everythingDelivered, fakeClock, handOf, moderatorOf, passing,
+  playerOf, raise, seatEveryone,
 } from "./sessions.fixtures";
-
-/** Counts the views that reach the pages that join by it. */
-function countingViews(room: JoinedRoom) {
-  let count = 0;
-  const connect = async () => {
-    const link = await room.connect();
-    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
-      if (readModeratorMessage(text)?.type === "view") count += 1;
-      listener(text);
-    });
-    return { ...link, onMessage };
-  };
-  return { room: { ...room, connect }, views: () => count };
-}
-
-/** Counts how often the game is stored. */
-function countingGames(storage: GameStorage) {
-  let count = 0;
-  const keepGame: GameStorage["keepGame"] = (game) => {
-    count += 1;
-    storage.keepGame(game);
-  };
-  return { storage: { ...storage, keepGame }, kept: () => count };
-}
 
 /** Anna and Ben are seated on the first day, with no Nomination yet. */
 async function tableOfTwo({ moderatorsTimersLateBy = 0 } = {}) {
@@ -52,27 +25,15 @@ async function tableOfTwo({ moderatorsTimersLateBy = 0 } = {}) {
   const anna = playerOf(annasRoom.room, "Anna", annasStorage, clock);
   const ben = playerOf(bensRoom.room, "Ben", undefined, clock);
   await everythingDelivered();
-  get(moderator.arrivals).forEach(({ id }) => moderator.admit(id));
-  const [annaSeat] = get(moderator.game).seats.map(({ id }) => id);
-  const { rulebook, roleSet } = islandPair();
-  moderator.act({ type: "chooseGame", rulebook, roleSet });
-  moderator.act({ type: "showRoles" });
-  moderator.act({ type: "nextPhase" });
-  const pass = async (milliseconds: number) => {
-    await everythingDelivered();
-    clock.advance(milliseconds);
-    await everythingDelivered();
-  };
+  const [annaSeat] = seatEveryone(moderator);
+  beginFirstDay(moderator);
+  const pass = passing(clock);
   /** Anna's Seat on another page of hers, such as after a reload. */
   const annasOtherPage = () => playerOf(annasRoom.room, "Anna", annasStorage, clock);
   await everythingDelivered();
   return {
     moderator, gameStorage, annasRoom, bensRoom, anna, annasOtherPage, ben, annaSeat, pass,
   };
-}
-
-function raise(player: PlayerSession, raised: boolean) {
-  player.act({ type: "raiseHand", raised });
 }
 
 /** Raises and lowers the hand in turn, each time with effect. */
@@ -86,7 +47,7 @@ test("an action that changes nothing is not stored, and only its Player is answe
   const annasViews = annasRoom.views();
   const bensViews = bensRoom.views();
 
-  anna.act({ type: "raiseHand", raised: true });
+  raise(anna, true);
   await everythingDelivered();
 
   expect(gameStorage.kept()).toBe(kept);
@@ -102,7 +63,7 @@ test("a vote whose time is over closes and is shown to everyone, although the ac
   await pass(5_250);
   const kept = gameStorage.kept();
 
-  anna.act({ type: "raiseHand", raised: true });
+  raise(anna, true);
   await everythingDelivered();
 
   expect(gameStorage.kept()).toBe(kept + 1);
@@ -135,11 +96,6 @@ test("a Seat may act only so often within a period, whichever page it uses", asy
   await everythingDelivered();
   expect(gameStorage.kept()).toBe(kept + ACTION_LIMIT.uses + 1);
 });
-
-function handOf(player: PlayerSession) {
-  const view = get(player.view);
-  return view?.nomination?.hands.includes(view.ownSeat);
-}
 
 test("after a burst beyond the limit the page shows the hand as the Moderator has it, told by one answer", async () => {
   const { moderator, annasRoom, anna, annaSeat, pass } = await tableOfTwo();

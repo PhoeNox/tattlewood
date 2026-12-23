@@ -15,7 +15,8 @@ import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
-import { isBeforeFirstLock, nextStep, type Timetable } from "../table/timetable";
+import { isBeforeFirstLock, type Timetable } from "../table/timetable";
+import { atNextStep } from "./atNextStep";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
@@ -67,15 +68,20 @@ export function openModeratorSession(
     return current.seats.some((other) => other.id === seat);
   }
 
-  function viewOf(seat: SeatId) {
+  /** A vote whose time is over is closed in it, because the timer that closes it may be late. */
+  function gameByNow() {
     const now = clock.steadyNow();
     const due = closeVoteInTime(current, now);
+    return { now, due };
+  }
+
+  function viewOf(seat: SeatId) {
+    const { now, due } = gameByNow();
     return hasSeat(seat) ? viewFor(due, seat, now) : undefined;
   }
 
   function actAsPlayer(seat: SeatId, action: PlayerAction) {
-    const now = clock.steadyNow();
-    const due = closeVoteInTime(current, now);
+    const { now, due } = gameByNow();
     const next = applyPlayerAction(due, seat, action, now);
     // against what is stored, so that the closing of a vote whose time is over is a change as well
     const isChanged = next !== current;
@@ -83,11 +89,10 @@ export function openModeratorSession(
     return isChanged;
   }
 
-  /** A vote whose time is over closes first, because the timer that closes it may be late. */
   function change(apply: (game: Game, now: number) => Game) {
-    const now = clock.steadyNow();
-    const due = closeVoteInTime(current, now);
-    takeOver(apply(due, now), now);
+    const { now, due } = gameByNow();
+    const next = apply(due, now);
+    takeOver(next, now);
   }
 
   function takeOver(next: Game, now: number) {
@@ -110,10 +115,8 @@ export function openModeratorSession(
     cancelStep();
     const timetable = runningTimetable(current);
     if (timetable === undefined) return;
-    const next = nextStep(timetable, since);
-    if (next !== undefined) {
-      cancelStep = clock.after(next - clock.steadyNow(), () => takeStep(timetable));
-    }
+    const step = () => takeStep(timetable);
+    cancelStep = atNextStep(timetable, since, clock.steadyNow, clock, step);
   }
 
   /** The Players' pages count down on their own and need a new view only for the votes. */

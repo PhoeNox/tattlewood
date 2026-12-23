@@ -15,14 +15,25 @@ export interface CommonTime {
   /** Starts anew with a few questions, each sent once the one before is answered. */
   readonly measure: () => void;
   readonly take: (answer: TimeAnswer) => void;
+  /**
+   * Compares with the time at which the Moderator sent something, and asks anew when they are far
+   * apart: one of the two computers may have slept, or the message was only held up.
+   */
+  readonly check: (moderatorTime: number) => void;
 }
 
 const QUESTIONS = 5;
 
+/** More than a message usually takes. */
+const SUSPICIOUS_GAP_MS = 1_000;
+
+/** More than two clocks drift apart during a vote, which begins with a measurement. */
+const LARGEST_DRIFT_MS = 50;
+
 /**
  * How many questions about the time the Moderator answers on one link in a period. An honest page
- * asks one round after connecting, with a Nomination and with a vote, so that even a Moderator who
- * changes their mind in quick succession stays below it.
+ * asks one round after connecting, with a Nomination, with a vote and with a view that shows
+ * another time, so that even a Moderator who changes their mind in quick succession stays below it.
  */
 export const QUESTION_LIMIT: Limit = { uses: 10 * QUESTIONS, milliseconds: 10_000 };
 
@@ -38,17 +49,41 @@ export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): Co
     ask(askedAt);
   }
 
-  function measure() {
-    fastest = Infinity;
+  function askRound() {
     asked = 0;
     askNext();
   }
 
+  function measure() {
+    fastest = Infinity;
+    askRound();
+  }
+
+  function now() {
+    return clock.steadyNow() + known;
+  }
+
+  function check(moderatorTime: number) {
+    const gap = Math.abs(now() - moderatorTime);
+    if (gap > SUSPICIOUS_GAP_MS) askRound();
+  }
+
+  /**
+   * The Moderator answered between question and arrival. By the known time it may have been outside
+   * of that by up to half the fastest round trip, if one way took longer than the other.
+   */
+  function hasClockChanged({ askedAt, moderatorTime }: TimeAnswer, receivedAt: number) {
+    const tooEarly = askedAt + known - moderatorTime;
+    const tooLate = moderatorTime - (receivedAt + known);
+    return Math.max(tooEarly, tooLate) > fastest / 2 + LARGEST_DRIFT_MS;
+  }
+
   /** The faster it returned, the less it matters that one way may take longer than the other. */
-  function take({ askedAt, moderatorTime }: TimeAnswer) {
+  function take(answer: TimeAnswer) {
+    const { askedAt, moderatorTime } = answer;
     const receivedAt = clock.steadyNow();
     const roundTrip = receivedAt - askedAt;
-    if (roundTrip < fastest) {
+    if (roundTrip < fastest || hasClockChanged(answer, receivedAt)) {
       fastest = roundTrip;
       known = moderatorTime - (askedAt + receivedAt) / 2;
       ahead.set(known);
@@ -56,5 +91,5 @@ export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): Co
     if (asked < QUESTIONS) askNext();
   }
 
-  return { now: () => clock.steadyNow() + known, ahead, measure, take };
+  return { now, ahead, measure, take, check };
 }

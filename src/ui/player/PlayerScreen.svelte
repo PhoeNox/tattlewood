@@ -89,7 +89,7 @@
           {:else if view.nomination}
             <NominationCentre nomination={view.nomination} seats={view.seats}>
               {#if view.ownHand}
-                <HandButton hand={view.ownHand} {onact} />
+                <HandButton hand={view.ownHand} attempt={view.nomination.attempt} {onact} />
               {/if}
               <p role="status">
                 {#if clickCameTooLate}{texts.clickCameTooLate[currentLanguage.value]}{/if}

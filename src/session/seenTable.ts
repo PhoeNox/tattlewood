@@ -4,8 +4,8 @@
 import { isHandRefused, withHandUnderWay } from "../table/handUnderWay";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
-import { nextStep } from "../table/timetable";
 import { viewAt } from "../table/viewAt";
+import { atNextStep } from "./atNextStep";
 import type { Clock } from "./clock";
 import type { CommonTime } from "./commonTime";
 import type { ActionNumber } from "./messages";
@@ -58,10 +58,8 @@ export function openSeenTable(clock: Clock, commonTime: Pick<CommonTime, "now">)
   function followTimetable(since: number) {
     cancelStep();
     const timetable = told?.nomination?.timetable;
-    const next = timetable && nextStep(timetable, since);
-    if (next !== undefined) {
-      cancelStep = clock.after(next - commonTime.now(), refresh);
-    }
+    if (timetable === undefined) return;
+    cancelStep = atNextStep(timetable, since, commonTime.now, clock, refresh);
   }
 
   function clearNote() {

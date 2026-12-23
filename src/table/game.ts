@@ -38,6 +38,7 @@ export const emptyGame: Game = {
   everythingRevealed: false,
   nightProgress: [],
   nominations: [],
+  voteAttempt: 0,
   history: [],
 };
 

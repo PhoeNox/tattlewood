@@ -1,16 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { get } from "svelte/store";
 import { BrowserStorage } from "../browserStorage";
-import type { HostedRoom, JoinedRoom } from "../connection/room";
+import type { HostedRoom, JoinedRoom, PeerLink } from "../connection/room";
 import type { TurnRelay } from "../connection/turnRelay";
+import { islandPair } from "../content/testing/islandContent";
 import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import type { PresenceClaim } from "../media/presence";
+import type { SeatId } from "../table/game";
 import type { Clock } from "./clock";
 import { gameStorage, type GameStorage } from "./gameStorage";
-import { writeMessage } from "./messages";
-import { openModeratorSession } from "./moderatorSession";
-import { openPlayerSession } from "./playerSession";
+import { readModeratorMessage, writeMessage } from "./messages";
+import { openModeratorSession, type ModeratorSession } from "./moderatorSession";
+import { openPlayerSession, type PlayerSession } from "./playerSession";
 import { playerStorage, type PlayerStorage } from "./playerStorage";
 
 export function memoryStorage(): BrowserStorage {
@@ -87,6 +90,23 @@ export function everythingDelivered(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/** The clock of a page whose timers cut fractions and fire 1 ms early on top, as in a browser. */
+export function clockWithEarlyTimers(clock: Clock): Clock {
+  return {
+    ...clock,
+    after: (delay, callback) => clock.after(Math.max(1, Math.floor(delay) - 1), callback),
+  };
+}
+
+/** Lets time pass, and delivers what is under way before and after it. */
+export function passing(clock: FakeClock) {
+  return async (milliseconds: number) => {
+    await everythingDelivered();
+    clock.advance(milliseconds);
+    await everythingDelivered();
+  };
+}
+
 /** Shared, so that everyone finds each other unless a test sets up its own. */
 export const sharedMedia = inMemoryMedia();
 
@@ -108,6 +128,58 @@ export function playerOf(
   media = sharedMedia,
 ) {
   return openPlayerSession(room, storage, playerName, clock, media);
+}
+
+/** Gives a Seat to everyone who waits for one, and returns all Seats. */
+export function seatEveryone(moderator: ModeratorSession): SeatId[] {
+  get(moderator.arrivals).forEach(({ id }) => moderator.admit(id));
+  return get(moderator.game).seats.map(({ id }) => id);
+}
+
+/** From then on Players can be nominated. */
+export function beginFirstDay(
+  moderator: ModeratorSession, rulebook = islandPair().rulebook,
+) {
+  const { roleSet } = islandPair();
+  moderator.act({ type: "chooseGame", rulebook, roleSet });
+  moderator.act({ type: "showRoles" });
+  moderator.act({ type: "nextPhase" });
+}
+
+/** Clicks in the Nomination as the Player sees it. */
+export function raise(player: PlayerSession, raised: boolean) {
+  const attempt = get(player.view)?.nomination?.attempt ?? 0;
+  player.act({ type: "raiseHand", raised, attempt });
+}
+
+/** Whether the Player sees their own hand raised. */
+export function handOf(player: PlayerSession) {
+  const view = get(player.view);
+  return view?.nomination?.hands.includes(view.ownSeat);
+}
+
+/** Counts the views that reach the pages that join by it. */
+export function countingViews(room: JoinedRoom) {
+  let count = 0;
+  const connect = async () => {
+    const link = await room.connect();
+    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
+      if (readModeratorMessage(text)?.type === "view") count += 1;
+      listener(text);
+    });
+    return { ...link, onMessage };
+  };
+  return { room: { ...room, connect }, views: () => count };
+}
+
+/** Counts how often the game is stored. */
+export function countingGames(storage: GameStorage) {
+  let count = 0;
+  const keepGame: GameStorage["keepGame"] = (game) => {
+    count += 1;
+    storage.keepGame(game);
+  };
+  return { storage: { ...storage, keepGame }, kept: () => count };
 }
 
 /** For tests that speak for the browser of a Player. By default nobody waits for its signals. */

@@ -15,11 +15,10 @@ import { QUESTION_LIMIT } from "./commonTime";
 import { readModeratorMessage, readPlayerMessage, writeMessage } from "./messages";
 import type { PlayerSession } from "./playerSession";
 import {
-  clockCorrectedBy, clockOffBy, clockWithLateTimers, emptyGameStorage, emptyPlayerStorage,
-  everythingDelivered, fakeClock, moderatorOf, playerOf,
+  beginFirstDay, clockCorrectedBy, clockOffBy, clockWithEarlyTimers, clockWithLateTimers,
+  countingGames, countingViews, emptyGameStorage, emptyPlayerStorage, everythingDelivered,
+  fakeClock, moderatorOf, passing, playerOf, raise, seatEveryone,
 } from "./sessions.fixtures";
-
-const { rulebook, roleSet } = islandPair();
 
 /** Longer than any page needs to measure how far its clock is off. */
 const SETTLE_MS = 5_000;
@@ -54,11 +53,7 @@ async function tableOfThree({
   const annasClock = clockOffBy(correctedClock, annaAhead);
   const moderatorsClock = clockWithLateTimers(correctedClock, moderatorsTimersLateBy);
   const moderator = moderatorOf(room.host(), storage, moderatorsClock);
-  const pass = async (milliseconds: number) => {
-    await everythingDelivered();
-    clock.advance(milliseconds);
-    await everythingDelivered();
-  };
+  const pass = passing(clock);
   /** How long Anna's next messages take, in either direction; none overtakes another. */
   const annasNextDelays: number[] = [];
   let annasLastArrival = 0;
@@ -74,15 +69,13 @@ async function tableOfThree({
   const ben = playerOf(bensRoom, "Ben", undefined, correctedClock);
   const clara = playerOf(clarasRoom, "Clara", undefined, correctedClock);
   await pass(SETTLE_MS);
-  get(moderator.arrivals).forEach(({ id }) => moderator.admit(id));
-  const [annaSeat, benSeat, claraSeat] = get(moderator.game).seats.map(({ id }) => id);
+  const [annaSeat, benSeat, claraSeat] = seatEveryone(moderator);
   const names: Record<SeatId, string> = {
     [annaSeat]: "Anna", [benSeat]: "Ben", [claraSeat]: "Clara",
   };
+  const { rulebook } = islandPair();
   const chosen = votesAllAtOnce ? votingAllAtOnce(rulebook) : rulebook;
-  moderator.act({ type: "chooseGame", rulebook: chosen, roleSet });
-  moderator.act({ type: "showRoles" });
-  moderator.act({ type: "nextPhase" });
+  beginFirstDay(moderator, chosen);
   moderator.act({ type: "nominate", nominator: annaSeat, nominee: benSeat });
   await pass(SETTLE_MS);
   moderator.act({ type: "startVote", pace: 1000 });
@@ -101,10 +94,6 @@ async function tableOfThree({
     room, join, storage, clock, moderator, anna, annasStorage, annasClock, ben, clara, pass,
     pointers, pointerSeenBy, countdowns, annaSeat, claraSeat, annasNextDelays,
   };
-}
-
-function raise(player: PlayerSession, raised: boolean) {
-  player.act({ type: "raiseHand", raised });
 }
 
 test("everyone sees the Pointer at the same Seat however wrong their clock is, and it locks their button at once", async () => {
@@ -161,6 +150,42 @@ test("the countdown alone neither changes the game nor sends it to anyone", asyn
   stop();
 });
 
+test("each lock stores the game and sends every Player a view exactly once, also when all timers fire a bit early", async () => {
+  const room = inMemoryRoom();
+  const clock = fakeClock();
+  const earlyClock = clockWithEarlyTimers(clock);
+  const { storage, kept } = countingGames(emptyGameStorage());
+  const moderator = moderatorOf(room.host(), storage, earlyClock);
+  const annasRoom = countingViews(room.join());
+  const bensRoom = countingViews(room.join());
+  const anna = playerOf(annasRoom.room, "Anna", undefined, earlyClock);
+  playerOf(bensRoom.room, "Ben", undefined, earlyClock);
+  const pass = passing(clock);
+  await everythingDelivered();
+  const [annaSeat, benSeat] = seatEveryone(moderator);
+  beginFirstDay(moderator);
+  moderator.act({ type: "nominate", nominator: annaSeat, nominee: benSeat });
+  moderator.act({ type: "startVote", pace: 1000 });
+  await pass(100.4);
+  raise(anna, true);
+  await everythingDelivered();
+  const counts = () => [kept(), annasRoom.views(), bensRoom.views()];
+  const before = counts();
+  const since = () => counts().map((count, index) => count - before[index]);
+
+  await pass(3_899.5);
+  expect(since()).toEqual([0, 0, 0]);
+  await pass(2);
+  expect(since()).toEqual([1, 1, 1]);
+  expect(get(anna.view)?.nomination?.votes).toBe(1);
+  await pass(1_000);
+  expect(since()).toEqual([2, 2, 2]);
+  await pass(5_000);
+
+  expect(since()).toEqual([3, 3, 3]);
+  expect(get(anna.view)?.nomination?.state).toBe("closed");
+});
+
 test("a clock that drifts after connecting is measured again when a Nomination is entered", async () => {
   let ahead = 7_000;
   const { moderator, clock, pass, pointers, annaSeat, annasNextDelays } = await tableOfThree({
@@ -198,6 +223,79 @@ test("a clock that stood still between Nomination and vote is measured again dur
   expect(pointers()).toEqual(["Ben", "Ben", "Ben"]);
   clock.advance(10);
   expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
+});
+
+test.each([
+  { sleeper: "the Player's device", annaAheadAfterwards: -20_000 },
+  { sleeper: "the Moderator's computer", annaAheadAfterwards: 20_000 },
+])("after $sleeper slept during the vote, the Pointer is right again as soon as a view arrives", async ({
+  annaAheadAfterwards,
+}) => {
+  let ahead = 0;
+  const { clock, anna, pass, pointers, pointerSeenBy } = await tableOfThree({
+    annaAhead: () => ahead,
+  });
+  await pass(3_500);
+  ahead = annaAheadAfterwards;
+  await pass(400);
+  expect(pointerSeenBy(anna)).toBe("Ben");
+
+  await pass(100);
+  expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
+  expect(get(anna.moderatorAhead)).toBe(-annaAheadAfterwards);
+  clock.advance(1_000);
+
+  expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
+  expect(get(anna.view)?.ownHand).toBe("standsLowered");
+});
+
+test.each([
+  { sleeper: "the Player's device", annaAheadAfterwards: -1_150 },
+  { sleeper: "the Moderator's computer", annaAheadAfterwards: 1_050 },
+])("after $sleeper slept for just over a second, the Pointer is right again, also with a slow connection", async ({
+  annaAheadAfterwards,
+}) => {
+  let ahead = 0;
+  const { clock, pass, pointers, annasNextDelays } = await tableOfThree({
+    annaAhead: () => ahead,
+  });
+  const everyMessage = Array<number>(100).fill(100);
+  annasNextDelays.push(...everyMessage);
+  await pass(3_500);
+  ahead = annaAheadAfterwards;
+
+  await pass(1_490);
+  expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
+  clock.advance(10);
+  expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
+});
+
+test("a held-up answer that contradicts a fast one by a few milliseconds does not move the Pointer", async () => {
+  const { anna, pass, pointerSeenBy, annasNextDelays } = await tableOfThree();
+  const uneven = [30, 10];
+  const heldUp = [5, 1_500];
+  annasNextDelays.push(...uneven, ...uneven, ...uneven, ...uneven, ...heldUp);
+
+  await pass(3_950);
+  expect(annasNextDelays).toEqual([]);
+  expect(pointerSeenBy(anna)).toBe("Ben");
+  await pass(100);
+  expect(pointerSeenBy(anna)).toBe("Clara");
+});
+
+test("messages held up for a while during the vote do not move the Pointer", async () => {
+  const { anna, ben, pass, pointerSeenBy, annasNextDelays } = await tableOfThree();
+  await pass(100);
+  const view = 1_500;
+  const slowAnswer = [0, 1_500];
+  annasNextDelays.push(view, ...slowAnswer, ...slowAnswer);
+  raise(ben, true);
+  await pass(3_100);
+
+  expect(annasNextDelays).toEqual([]);
+  expect(get(anna.moderatorAhead)).toBe(0);
+  await pass(800);
+  expect(pointerSeenBy(anna)).toBe("Clara");
 });
 
 test("a correction of the system clocks moves neither the Pointer nor the locks", async () => {
@@ -437,11 +535,8 @@ test("a page whose questions about the time stayed unanswered measures it with i
   const annasClock = clockOffBy(clock, () => 7_000);
   const anna = playerOf(line.room, "Anna", undefined, annasClock);
   await everythingDelivered();
-  moderator.admit(get(moderator.arrivals)[0].id);
-  const [seat] = get(moderator.game).seats.map(({ id }) => id);
-  moderator.act({ type: "chooseGame", rulebook, roleSet });
-  moderator.act({ type: "showRoles" });
-  moderator.act({ type: "nextPhase" });
+  const [seat] = seatEveryone(moderator);
+  beginFirstDay(moderator);
   await everythingDelivered();
   expect(get(anna.moderatorAhead)).toBe(0);
 

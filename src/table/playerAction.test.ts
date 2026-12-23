@@ -19,7 +19,8 @@ function actions(game: Game, ...steps: ModeratorAction[]): Game {
 }
 
 function clarasHand(game: Game, raised: boolean, now = 0): Game {
-  return applyPlayerAction(game, clara, { type: "raiseHand", raised }, now);
+  const action = { type: "raiseHand", raised, attempt: game.voteAttempt } as const;
+  return applyPlayerAction(game, clara, action, now);
 }
 
 function isRaised(game: Game): boolean {

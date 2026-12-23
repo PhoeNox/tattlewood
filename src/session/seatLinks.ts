@@ -212,7 +212,8 @@ export function openSeatLinks(
     const { roleSet, ...view } = playerView;
     tellRoleSet(link, roleSet);
     const lastAction = actions.lastOn(link);
-    send(link, { type: "view", view, lastAction });
+    const moderatorTime = clock.steadyNow();
+    send(link, { type: "view", view, lastAction, moderatorTime });
   }
 
   function tellRoleSet(link: PeerLink, roleSet: PlayerView["roleSet"]) {

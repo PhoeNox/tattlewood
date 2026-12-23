@@ -83,7 +83,8 @@ test("the Moderator sees a hand raised before the vote, and no count", () => {
   const storage = emptyGameStorage();
   const nominate: ModeratorAction = { type: "nominate", nominator: "s1", nominee: "s2" };
   const nominated = applyModeratorAction(dayOne(), nominate, Math.random);
-  const raised = applyPlayerAction(nominated, "s3", { type: "raiseHand", raised: true }, 0);
+  const raising = { type: "raiseHand", raised: true, attempt: nominated.voteAttempt } as const;
+  const raised = applyPlayerAction(nominated, "s3", raising, 0);
   storage.keepGame(raised);
 
   const host = inMemoryRoom().host();

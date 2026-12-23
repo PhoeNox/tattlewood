@@ -10,8 +10,9 @@ import type { RaiseHand } from "./nomination";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
 
-const raising: RaiseHand = { type: "raiseHand", raised: true };
-const lowering: RaiseHand = { type: "raiseHand", raised: false };
+/** In the first Nomination. */
+const raising: RaiseHand = { type: "raiseHand", raised: true, attempt: 1 };
+const lowering: RaiseHand = { ...raising, raised: false };
 
 function after(game: Game, ...actions: ModeratorAction[]): Game {
   return actions.reduce((next, action) => applyModeratorAction(next, action, Math.random), game);
@@ -80,4 +81,14 @@ test("a click changes nothing in a closed vote, where it is refused, and nothing
   expect(isHandRefused(closedView, lowering)).toBe(false);
   expect(withHandUnderWay(cancelledView, raising)).toEqual(cancelledView);
   expect(isHandRefused(cancelledView, raising)).toBe(false);
+});
+
+test("a click meant for an earlier Nomination neither shows in a new one nor counts as refused", () => {
+  const renominated = after(
+    nominatedGame(), { type: "nominate", nominator: "s2", nominee: "s1" },
+  );
+  const view = viewFor(renominated, "s1", 0);
+
+  expect(withHandUnderWay(view, raising)).toEqual(view);
+  expect(isHandRefused(view, raising)).toBe(false);
 });

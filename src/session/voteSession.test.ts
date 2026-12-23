@@ -5,32 +5,32 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
-import { everythingDelivered, moderatorOf, playerOf } from "./sessions.fixtures";
+import {
+  beginFirstDay, everythingDelivered, moderatorOf, playerOf, raise, seatEveryone,
+} from "./sessions.fixtures";
 
 test("each Player raises only their own hand, and everyone sees the hands, the count and a spent last vote", async () => {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
   const players = ["Anna", "Ben", "Clara"].map((name) => playerOf(room.join(), name));
   await everythingDelivered();
-  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
-  const [anna, ben, clara] = get(moderator.game).seats.map((seat) => seat.id);
-  const { rulebook, roleSet } = islandPair();
-  moderator.act({ type: "chooseGame", rulebook: votingAllAtOnce(rulebook), roleSet });
-  moderator.act({ type: "showRoles" });
-  moderator.act({ type: "nextPhase" });
+  const [anna, ben, clara] = seatEveryone(moderator);
+  const allAtOnce = votingAllAtOnce(islandPair().rulebook);
+  beginFirstDay(moderator, allAtOnce);
   moderator.act({ type: "changeLife", seat: clara, life: "dead" });
   moderator.act({ type: "nominate", nominator: anna, nominee: ben });
   moderator.act({ type: "startVote", pace: 1000 });
   await everythingDelivered();
 
-  players[1].act({ type: "raiseHand", raised: true });
-  players[2].act({ type: "raiseHand", raised: true });
+  raise(players[1], true);
+  raise(players[2], true);
   await everythingDelivered();
 
   const expected = {
     nominatorName: "Anna",
     nomineeName: "Ben",
     state: "voting",
+    attempt: 1,
     hands: [ben, clara],
     votes: 2,
     needed: 1,

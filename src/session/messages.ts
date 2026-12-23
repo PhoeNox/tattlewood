@@ -30,8 +30,8 @@ export interface TimeAnswer {
 
 export type ModeratorMessage =
   | { type: "seatProof"; proof: SeatProof }
-  /** Contains the actions received on this link up to the given one, also those that were refused. */
-  | { type: "view"; view: ChangingView; lastAction: ActionNumber }
+  /** Contains the actions received on this link up to the given one, also those refused. */
+  | { type: "view"; view: ChangingView; lastAction: ActionNumber; moderatorTime: number }
   /** Goes ahead of the view that needs it; it names none while no game is chosen. */
   | { type: "roleSet"; roleSet?: PlayerView["roleSet"] }
   | ({ type: "time" } & TimeAnswer)
@@ -95,10 +95,12 @@ function readAct({ number, action }: Record<string, unknown>): PlayerMessage | u
     || !isRecord(action)
     || action.type !== "raiseHand"
     || typeof action.raised !== "boolean"
+    || typeof action.attempt !== "number"
   ) {
     return undefined;
   }
-  return { type: "act", number, action: { type: "raiseHand", raised: action.raised } };
+  const { raised, attempt } = action;
+  return { type: "act", number, action: { type: "raiseHand", raised, attempt } };
 }
 
 function readAskTime({ askedAt }: Record<string, unknown>): PlayerMessage | undefined {

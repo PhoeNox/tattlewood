@@ -47,7 +47,7 @@ test("a raised hand, a step of the Pointer or a death sends no Player the texts 
   moderator.act({ type: "nextPhase" });
   moderator.act({ type: "nominate", nominator: anna, nominee: anna });
   moderator.act({ type: "startVote", pace: 1000 });
-  const action = { type: "raiseHand", raised: true };
+  const action = { type: "raiseHand", raised: true, attempt: 1 };
   link.send(JSON.stringify({ type: "act", number: 1, action }));
   await everythingDelivered();
   clock.advance(4000);

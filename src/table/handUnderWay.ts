@@ -6,21 +6,26 @@ import type { PlayerView } from "./playerView";
 
 /**
  * The view as the Player's click changes it before the Moderator has answered. The count stays,
- * because the weight of a vote is secret. The hand stays also when it is locked meanwhile: the click
- * may still have been in time.
+ * because the weight of a vote is secret. The hand stays also when it is locked meanwhile: the
+ * click may still have been in time.
  */
-export function withHandUnderWay(view: PlayerView, { raised }: RaiseHand): PlayerView {
+export function withHandUnderWay(view: PlayerView, { raised, attempt }: RaiseHand): PlayerView {
   const { nomination, ownSeat } = view;
   const ownHand = ownHandAfter(view, raised);
-  if (nomination === undefined || ownHand === undefined) return view;
+  if (nomination?.attempt !== attempt || ownHand === undefined) return view;
   const others = nomination.hands.filter((seat) => seat !== ownSeat);
   const hands = raised ? [...others, ownSeat] : others;
   return { ...view, ownHand, nomination: { ...nomination, hands } };
 }
 
-/** Whether the Moderator's answer leaves the hand otherwise than the click wanted it. */
-export function isHandRefused({ nomination, ownSeat }: PlayerView, { raised }: RaiseHand): boolean {
-  return nomination !== undefined && nomination.hands.includes(ownSeat) !== raised;
+/**
+ * Whether the Moderator's answer leaves the hand otherwise than the click wanted it, in the same
+ * attempt at the vote: a new one begins without hands anyway.
+ */
+export function isHandRefused(
+  { nomination, ownSeat }: PlayerView, { raised, attempt }: RaiseHand,
+): boolean {
+  return nomination?.attempt === attempt && nomination.hands.includes(ownSeat) !== raised;
 }
 
 /** Undefined when the click changes nothing. */

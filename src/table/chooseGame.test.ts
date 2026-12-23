@@ -35,6 +35,7 @@ test("choosing another game starts a new one that keeps only the Seats and their
     ...emptyGame,
     ...islandPair(),
     gameNumber: 4,
+    voteAttempt: 7,
     seats: [seat],
     rolesShown: true,
     everythingRevealed: true,
@@ -51,6 +52,7 @@ test("choosing another game starts a new one that keeps only the Seats and their
   expect(chosen).toEqual({
     ...other,
     gameNumber: 5,
+    voteAttempt: 7,
     seats: [{ id: "s1", playerName: "Anna" }],
     rolesShown: false,
     everythingRevealed: false,

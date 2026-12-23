@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { readPlayerMessage } from "./messages";
 
 const presence = { id: "page", openedAt: 7 };
+const raising = { type: "raiseHand", raised: true, attempt: 1 };
 
 test.each([
   "not json",
@@ -22,8 +23,9 @@ test.each([
   JSON.stringify({ type: "hello", playerName: "Anna", presence: { id: "page" } }),
   JSON.stringify({ type: "act", number: 1 }),
   JSON.stringify({ type: "act", number: 1, action: { type: "deleteSeat", seat: "s1" } }),
-  JSON.stringify({ type: "act", number: 1, action: { type: "raiseHand", raised: "yes" } }),
-  JSON.stringify({ type: "act", number: "1", action: { type: "raiseHand", raised: true } }),
+  JSON.stringify({ type: "act", number: 1, action: { ...raising, raised: "yes" } }),
+  JSON.stringify({ type: "act", number: 1, action: { ...raising, attempt: undefined } }),
+  JSON.stringify({ type: "act", number: "1", action: raising }),
   JSON.stringify({ type: "askTime", askedAt: "now" }),
   JSON.stringify({ type: "signal", signal: "offer" }),
   JSON.stringify({ type: "signal", to: "page", signal: 7 }),
@@ -39,8 +41,7 @@ test("the name in a hello is taken without the spaces around it", () => {
 });
 
 test("an action passes with nothing but its own fields", () => {
-  const action = { type: "raiseHand", raised: true };
-  const text = JSON.stringify({ type: "act", number: 1, action: { ...action, seat: "s2" } });
+  const text = JSON.stringify({ type: "act", number: 1, action: { ...raising, seat: "s2" } });
 
-  expect(readPlayerMessage(text)).toEqual({ type: "act", number: 1, action });
+  expect(readPlayerMessage(text)).toEqual({ type: "act", number: 1, action: raising });
 });
