@@ -9,7 +9,7 @@ The language is in [GLOSSARY.md](GLOSSARY.md), the founding decisions are in [do
 Needs Node.js 24.15 or later.
 
 ```sh
-npm install       # also sets up the git hook that runs all checks before a commit
+npm install       # also sets up the git hook that checks commits
 npm run dev       # local dev server
 npm run check     # all checks, side by side: types, ESLint and stylelint, tests
 npm run build     # static build into dist/
@@ -17,6 +17,9 @@ npm run preview   # serve the build locally
 ```
 
 `npm run typecheck`, `npm run lint` and `npm test` run the checks one by one.
+
+The git hook runs `npm run check` when a commit is made and refuses the commit if it fails.
+A commit whose subject starts with `fixup! ` is made without the check.
 
 CI runs the checks and the build for `main` and for pull requests.
 The page is deployed to GitHub Pages only by starting the workflow "Deploy to GitHub Pages" by hand.
