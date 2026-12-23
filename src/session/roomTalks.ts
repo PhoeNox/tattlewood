@@ -25,7 +25,8 @@ export interface RoomTalks {
   readonly followGame: (game: Game) => void;
   /**
    * Takes all pages that take part now. Whoever has none any more, or another one than before, is
-   * out of their talk. A page that takes part again is told everything anew.
+   * out of their talk. Without any page left all talks end, that of the Moderator included, as when
+   * their browser is offline. A page that takes part again is told everything anew.
    */
   readonly followPages: (pages: readonly SeatedPage[]) => void;
   /**
@@ -126,7 +127,7 @@ export function openRoomTalks(clock: Clock): RoomTalks {
     gone.forEach((page) => told.delete(page));
     pages = next;
     const remaining = gone.map(({ seat }) => seat).reduce(withoutPerson, talks);
-    change(remaining);
+    change(next.length === 0 ? noTalks : remaining);
   }
 
   function followMissingConnections(people: readonly PersonId[]) {

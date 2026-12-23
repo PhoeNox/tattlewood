@@ -5,7 +5,7 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
 import { theModerator } from "../talk/talks";
-import { act, admitEveryone, showRoles, tableOf, turnOn } from "./mediaTable.fixtures";
+import { act, admitEveryone, cuttable, showRoles, tableOf, turnOn } from "./mediaTable.fixtures";
 import { emptyPlayerStorage, everythingDelivered, playerOf } from "./sessions.fixtures";
 import {
   answer, arrivingAt, ask, beginTalk, nothing, peopleTalking, seatOf, speakersFor,
@@ -352,4 +352,24 @@ test("the Moderator stays alone in the talk when the only other one opens a late
   await everythingDelivered();
 
   expect(peopleTalking(moderator)).toEqual([[theModerator]]);
+});
+
+test("the Moderator stays alone in the talk when the only other one drops out, until no page is left", async () => {
+  const { moderator, players: [ben], room, media, clock } = await tableOf("Ben");
+  const { room: line, cut } = cuttable(room.join());
+  const anna = playerOf(line, "Anna", emptyPlayerStorage(), clock, media);
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  await beginTalk(moderator, anna);
+
+  cut();
+  await everythingDelivered();
+
+  expect(peopleTalking(moderator)).toEqual([[theModerator]]);
+
+  ben.close();
+  await everythingDelivered();
+
+  expect(peopleTalking(moderator)).toEqual([]);
+  expect(get(moderator.talks).ownTalk).toBeUndefined();
 });
