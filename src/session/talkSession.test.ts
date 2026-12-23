@@ -4,7 +4,7 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import {
-  inMemoryMedia, silence, type InMemoryMedia, type InMemoryMicrophone, type InMemoryNetwork,
+  inMemoryMedia, type InMemoryMicrophone, type InMemoryNetwork,
 } from "../media/inMemoryMedia.fixtures";
 import type { ConnectMedia, MediaLink } from "../media/mediaLink";
 import { islandPair } from "../content/testing/islandContent";
@@ -14,7 +14,7 @@ import type { TalkAction } from "../talk/talkAction";
 import { theModerator } from "../talk/talks";
 import { nothingOfTalks } from "../talk/talksView";
 import {
-  act, admitEveryone, cuttable, showRoles, tableOf, turnOn, type Person,
+  act, admitEveryone, cuttable, showRoles, tableOf, turnOn,
 } from "./mediaTable.fixtures";
 import { readModeratorMessage, type ModeratorMessage } from "./messages";
 import type { ModeratorSession, TableAction } from "./moderatorSession";
@@ -24,66 +24,10 @@ import {
   clockWithLateTimers, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock,
   moderatorOf, playerOf,
 } from "./sessions.fixtures";
-
-/** The Seat of a Player, or the id of the Moderator. */
-function seatOf(person: Person) {
-  if (!("view" in person)) return theModerator;
-  const view = get(person.view);
-  if (view === undefined) throw new Error("no Seat yet");
-  return view.ownSeat;
-}
-
-async function talk(person: Person, action: TalkAction) {
-  person.talk(action);
-  await everythingDelivered();
-}
-
-function ask(asking: Person, asked: Person) {
-  return talk(asking, { type: "ask", to: seatOf(asked) });
-}
-
-function answer(asked: Person, asking: Person, accepted: boolean) {
-  return talk(asked, { type: "answer", from: seatOf(asking), accepted });
-}
-
-async function beginTalk(asking: Person, asked: Person) {
-  await ask(asking, asked);
-  await answer(asked, asking, true);
-}
-
-/** Everyone has microphone and Camera on, in the order Moderator, Anna, Ben, Clara. */
-async function tableWithEverythingOn() {
-  const table = await tableOf("Anna", "Ben", "Clara");
-  const { moderator, players, media } = table;
-  for (const person of [moderator, ...players]) await turnOn(person, "camera", "microphone");
-  const [anna, ben, clara] = players;
-  const [moderators, annas, bens, claras] = media.cameras.map(({ picture }, index) =>
-    ({ sound: media.microphones[index].sound, picture }));
-  return { ...table, anna, ben, clara, sent: { moderators, annas, bens, claras } };
-}
-
-const nothing = { sound: undefined, picture: undefined };
-
-/** Sound and picture that arrive at this person, whatever their page makes of it. */
-function arrivingAt(media: InMemoryMedia, at: string, from: string) {
-  const arriving = media.arriving(at, from);
-  return { sound: arriving?.sound, picture: arriving?.picture };
-}
-
-/** Where the others sit whom this person hears, and whose frame is lit; the Moderator has no Seat. */
-function speakersFor(person: ModeratorSession | PlayerSession) {
-  const others = get(person.mesh.others);
-  const seats = (chosen: typeof others) => chosen.map(({ presence }) => presence.seat);
-  return {
-    heard: seats(others.filter(({ sound }) => sound !== undefined && sound !== silence)),
-    lit: seats(others.filter(({ status }) => status?.speaking === true)),
-  };
-}
-
-/** The talks that this person may know of. */
-function peopleTalking(person: ModeratorSession | PlayerSession) {
-  return get(person.talks).running?.map(({ people }) => people);
-}
+import {
+  answer, arrivingAt, ask, beginTalk, nothing, peopleTalking, seatOf, speakersFor,
+  tableWithEverythingOn, talk, withheld,
+} from "./talkTable.fixtures";
 
 test("once a Talk Request is accepted, only the two get sound and picture of each other", async () => {
   const { anna, ben, media, sent } = await tableWithEverythingOn();
@@ -268,32 +212,6 @@ test("Talk Requests between two people in the same talk lapse, and none can be s
 
   expect(get(anna.talks).askedBy).toEqual([]);
 });
-
-/** A game connection over which the test can keep messages of these kinds back for a while. */
-function withheld(room: JoinedRoom, ...types: ModeratorMessage["type"][]) {
-  let held: (() => void)[] | undefined;
-  const connect = async () => {
-    const link = await room.connect();
-    const onMessage: PeerLink["onMessage"] = (listener) => link.onMessage((text) => {
-      const type = readModeratorMessage(text)?.type;
-      if (held !== undefined && type !== undefined && types.includes(type)) {
-        held.push(() => listener(text));
-      } else {
-        listener(text);
-      }
-    });
-    return { ...link, onMessage };
-  };
-  const hold = () => {
-    held = [];
-  };
-  const letThrough = async () => {
-    held?.forEach((deliver) => deliver());
-    held = undefined;
-    await everythingDelivered();
-  };
-  return { room: { ...room, connect }, hold, letThrough };
-}
 
 test("those in a talk send to a newcomer only once their own page shows the newcomer in it", async () => {
   const { players: [ben, clara], moderator, room, media, clock } = await tableOf("Ben", "Clara");
