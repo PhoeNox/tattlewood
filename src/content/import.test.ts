@@ -4,10 +4,11 @@
 import { expect, test } from "vitest";
 import guide from "../../docs/file-formats.md?raw";
 import { missingNames } from "./missingNames";
-import { readRoleSet } from "./roleSet";
+import { completeRoleSet, readRoleSet, type RoleSet } from "./roleSet";
 import { readRulebook } from "./rulebook";
 import { contentOf } from "./testing/contentOf";
 import islandRoleSet from "./testing/islandRoleSet.yaml?raw";
+import { islandRulebookWithRoles } from "./testing/islandContent";
 import islandRulebook from "./testing/islandRulebook.yaml?raw";
 import type { ReadResult } from "./yamlFile";
 
@@ -46,7 +47,7 @@ test("a Rulebook is read with all its values", () => {
 });
 
 test("a Role Set is read with its Roles and its Night Order", () => {
-  const roleSet = contentOf(readRoleSet(islandRoleSet));
+  const roleSet = contentOf(readRoleSet(islandRoleSet, "file")) as RoleSet;
 
   expect(roleSet.recommendedRulebook).toBe("island-rules");
   expect(roleSet.roles.find((role) => role.id === "muddled-cooper")).toEqual({
@@ -73,13 +74,15 @@ test("a Role Set is read with its Roles and its Night Order", () => {
 });
 
 test("the examples in the guide are accepted and fit each other", () => {
-  const [rulebookExample = "", roleSetExample = ""] = [...guide.matchAll(/```yaml\n(.*?)```/gs)]
-    .map((match) => match[1]);
+  const [rulebookExample = "", roleSetExample = "", ownRoles = "", listExample = ""] =
+    [...guide.matchAll(/```(?:yaml|json)\n(.*?)```/gs)].map((match) => match[1]);
 
-  const rulebook = contentOf(readRulebook(rulebookExample));
-  const roleSet = contentOf(readRoleSet(roleSetExample));
+  const rulebook = contentOf(readRulebook(rulebookExample + ownRoles));
+  const roleSet = contentOf(readRoleSet(roleSetExample, "file"));
+  const roleList = contentOf(readRoleSet(listExample, "file"));
 
   expect(missingNames(roleSet, rulebook)).toEqual([]);
+  expect(missingNames(roleList, rulebook)).toEqual([]);
 });
 
 const faultyRulebook = `formatVersion: 1
@@ -155,10 +158,10 @@ firstNight:
 laterNights: none
 `;
 
-  expect(errorsOf(readRoleSet(yaml))).toEqual([
+  expect(errorsOf(readRoleSet(yaml, "file"))).toEqual([
     "6: The Role “potter” is already defined in line 5.",
     "8: The Role “poter” is not defined in this file.",
-    "9: Name either one role or one team.",
+    "9: Name either one role, one roleType or one team.",
     "10: Expected several keys with values, one per line.",
     "11: “hint” is missing.",
     "12: Expected a list whose entries start with a hyphen.",
@@ -186,7 +189,7 @@ test("mistakes in the YAML itself are reported together with the others", () => 
     .replace("roleType: oddity", "roletype: oddity")
     .replace("en: You have no Ability.", "en: @nothing");
 
-  expect(errorsOf(readRoleSet(yaml))).toEqual([
+  expect(errorsOf(readRoleSet(yaml, "file"))).toEqual([
     `${lineOf(yaml, "Each night: choose")}: A text that contains a colon followed by a space needs quotation marks around it.`,
     `${lineOf(yaml, "en: @nothing")}: A text that starts with a special character needs quotation marks around it.`,
     `${lineOf(yaml, "roletype")}: Unknown key “roletype”. Possible here: id, name, roleType, ability, markers, hint.`,
@@ -212,7 +215,7 @@ __proto__: { roles: [] }
 constructor: x
 `.replace("id: goat-keeper", "id: __proto__").replace("id: kelp-farmer", "id: constructor");
 
-  expect(errorsOf(readRoleSet(yaml)).map((error) => error.replace(/^\d+: /, ""))).toEqual([
+  expect(errorsOf(readRoleSet(yaml, "file")).map((error) => error.replace(/^\d+: /, ""))).toEqual([
     "“__proto__” cannot be used as an id, because it has a meaning of its own in the program.",
     "“constructor” cannot be used as an id, because it has a meaning of its own in the program.",
     expect.stringContaining("Unknown key “__proto__”."),
@@ -271,12 +274,97 @@ test.each([
 
 test("a Role Set names the Role Types and Teams that a Rulebook lacks, each once", () => {
   const rulebook = contentOf(readRulebook(islandRulebook));
-  const roleSet = contentOf(readRoleSet(islandRoleSet
+  const yaml = islandRoleSet
     .replaceAll("roleType: resident", "roleType: guest")
-    .replace("team: wreckers", "team: smugglers")));
+    .replace("team: wreckers", "team: smugglers")
+    .replace("wakes: { role: false-pilot }", "wakes: { roleType: smuggler }");
+  const roleSet = contentOf(readRoleSet(yaml, "file"));
 
   expect(missingNames(roleSet, rulebook)).toEqual([
     { kind: "roleType", id: "guest" },
+    { kind: "roleType", id: "smuggler" },
     { kind: "team", id: "smugglers" },
+  ]);
+});
+
+test("a list of ids takes its Roles and their Night Order from the Rulebook", () => {
+  const rulebook = contentOf(readRulebook(islandRulebookWithRoles));
+  const file = JSON.stringify([
+    { id: "_meta", name: "Calm Sea", author: "Anna", recommendedRulebook: "island-rules" },
+    "lantern-thief",
+    { id: "net-mender" },
+  ], null, "\t");
+
+  const result = readRoleSet(file, "file");
+  const roleSet = completeRoleSet(contentOf(result), rulebook);
+
+  expect(result).toMatchObject({ notice: undefined });
+  expect(roleSet).toMatchObject({
+    id: "Calm Sea", name: "Calm Sea", recommendedRulebook: "island-rules",
+  });
+  expect(roleSet.roles).toEqual([
+    rulebook.roles.find((role) => role.id === "lantern-thief"),
+    rulebook.roles.find((role) => role.id === "net-mender"),
+  ]);
+  expect(roleSet.firstNight.map((entry) => entry.wakes)).toEqual([
+    { team: "wreckers" },
+    undefined,
+  ]);
+  expect(roleSet.laterNights.map((entry) => entry.wakes)).toEqual([
+    { role: "net-mender" },
+    { role: "lantern-thief" },
+  ]);
+});
+
+test.each([
+  { heading: "no heading", file: '["net-mender"]' },
+  { heading: "a blank name", file: '[{ "id": "_meta", "name": " " }, "net-mender"]' },
+])("a list of ids with $heading is named after its file", ({ file }) => {
+  expect(contentOf(readRoleSet(file, "Calm Sea"))).toMatchObject({
+    id: "Calm Sea", name: "Calm Sea", picks: ["net-mender"],
+  });
+});
+
+test("a list of ids names the Roles that the Rulebook lacks", () => {
+  const rulebook = contentOf(readRulebook(islandRulebookWithRoles));
+  const picks = contentOf(readRoleSet('["net-mender", "cloud-counter"]', "file"));
+
+  expect(missingNames(picks, rulebook)).toEqual([{ kind: "role", id: "cloud-counter" }]);
+});
+
+test("a Night Order in a list of ids is accepted with a notice", () => {
+  const file = '[{ "id": "_meta", "name": "Calm Sea", "otherNight": ["net-mender"] }, "net-mender"]';
+
+  expect(readRoleSet(file, "file")).toMatchObject({
+    accepted: true,
+    notice: { en: "The Night Order in the file is not used; that of the Rulebook is." },
+  });
+});
+
+test("described Roles, repeated Roles and faulty ids in a list are errors", () => {
+  const file = `[
+"net-mender",
+"net-mender",
+{ "id": "cloud-counter", "name": "Cloud Counter" },
+"cloud counter",
+7
+]`;
+
+  expect(errorsOf(readRoleSet(file, "file"))).toEqual([
+    "3: The Role “net-mender” is already defined in line 2.",
+    "4: This Role is described here. A list can only name Roles of the Rulebook.",
+    "5: “cloud counter” cannot be used as an id. Use only letters, digits, hyphens and underscores.",
+    "6: Expected a text. Put numbers and words such as true in quotation marks.",
+  ]);
+});
+
+test("the Roles of a Rulebook may use only its own Role Types and Teams", () => {
+  const yaml = islandRulebookWithRoles
+    .replace("roleType: oddity\n    ability", "roleType: guest\n    ability")
+    .replace("wakes: { team: wreckers }", "wakes: { team: smugglers }");
+
+  expect(errorsOf(readRulebook(yaml))).toEqual([
+    `${lineOf(yaml, "roleType: guest")}: The Role Type “guest” is not defined in this file.`,
+    `${lineOf(yaml, "team: smugglers")}: The Team “smugglers” is not defined in this file.`,
   ]);
 });

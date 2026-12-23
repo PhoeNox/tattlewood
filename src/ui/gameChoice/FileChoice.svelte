@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts" generics="T extends LibraryContent">
+  import type { Message } from "../../content/importMessages";
   import type { Library, LibraryContent } from "../../content/library";
   import { textIn, type Text } from "../../content/text";
   import type { FileError } from "../../content/yamlFile";
@@ -18,7 +19,7 @@
   }
 
   type Outcome =
-    | { kind: "imported" | "replaced" | "removed"; name: Text }
+    | { kind: "imported" | "replaced" | "removed"; name: Text; notice?: Message }
     | { kind: "rejected"; fileName: string; errors: FileError[] };
 
   const { title, library, contents, selectedId, onselect, onlibrarychange }: Props = $props();
@@ -39,7 +40,7 @@
     }
     const { id, name } = result.content;
     const isKnown = contents.some((content) => content.id === id);
-    outcome = { kind: isKnown ? "replaced" : "imported", name };
+    outcome = { kind: isKnown ? "replaced" : "imported", name, notice: result.notice };
     onlibrarychange();
   }
 
@@ -80,7 +81,7 @@
   </ul>
 
   <label class="import">
-    <input type="file" accept=".yaml,.yml" onchange={importFile} />
+    <input type="file" accept=".yaml,.yml,.json" onchange={importFile} />
     {texts.importFile[currentLanguage.value]}
   </label>
 
@@ -99,6 +100,9 @@
       <p>
         {texts[outcome.kind][currentLanguage.value](textIn(outcome.name, currentLanguage.value))}
       </p>
+      {#if outcome.notice}
+        <p>{outcome.notice[currentLanguage.value]}</p>
+      {/if}
     {/if}
   </div>
 </fieldset>

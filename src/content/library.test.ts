@@ -17,6 +17,8 @@ function openLibrary(storage: BrowserStorage) {
   return new Library("rulebook", readRulebook, storage);
 }
 
+const rulesFile = (parts: BlobPart[]) => new File(parts, "rules.yaml");
+
 const names = (library: ReturnType<typeof openLibrary>) =>
   library.contents().map(({ name }) => name);
 
@@ -24,7 +26,7 @@ const named = (name: string) => islandRulebook.replace(/name:\n.*\n.*\n/, `name:
 
 test("an imported file stays available until it is removed", async () => {
   const storage = emptyStorage();
-  const file = new Blob([named("First")]);
+  const file = rulesFile([named("First")]);
   await openLibrary(storage).import(file);
 
   const later = openLibrary(storage);
@@ -36,9 +38,9 @@ test("an imported file stays available until it is removed", async () => {
 
 test("an imported file takes the place of an earlier one with its id", async () => {
   const library = openLibrary(emptyStorage());
-  const other = new Blob([named("Other").replace("id: island-rules", "id: other-rules")]);
-  const earlier = new Blob([named("Earlier")]);
-  const adapted = new Blob([named("Adapted")]);
+  const other = rulesFile([named("Other").replace("id: island-rules", "id: other-rules")]);
+  const earlier = rulesFile([named("Earlier")]);
+  const adapted = rulesFile([named("Adapted")]);
   await library.import(other);
   await library.import(earlier);
 
@@ -49,9 +51,9 @@ test("an imported file takes the place of an earlier one with its id", async () 
 
 test("a faulty or too large file leaves the earlier one untouched", async () => {
   const library = openLibrary(emptyStorage());
-  const good = new Blob([named("Good")]);
-  const faulty = new Blob([named("Faulty").replace("startsWith: night\n", "")]);
-  const tooLarge = new Blob([named("Large"), "#".repeat(256 * 1024)]);
+  const good = rulesFile([named("Good")]);
+  const faulty = rulesFile([named("Faulty").replace("startsWith: night\n", "")]);
+  const tooLarge = rulesFile([named("Large"), "#".repeat(256 * 1024)]);
   await library.import(good);
 
   expect(await library.import(faulty)).toMatchObject({ accepted: false });
@@ -69,7 +71,7 @@ test("a faulty or too large file leaves the earlier one untouched", async () => 
 });
 
 test("a file the browser cannot read is an error", async () => {
-  const file = new Blob(["x"]);
+  const file = rulesFile(["x"]);
   file.arrayBuffer = () => Promise.reject(new DOMException("gone", "NotReadableError"));
 
   expect(await openLibrary(emptyStorage()).import(file)).toMatchObject({
@@ -80,7 +82,7 @@ test("a file the browser cannot read is an error", async () => {
 test("a file in another encoding than UTF-8 is an error", async () => {
   const latin1 = Uint8Array.from(named("Äpfel"), (character) => character.charCodeAt(0));
 
-  expect(await openLibrary(emptyStorage()).import(new Blob([latin1]))).toMatchObject({
+  expect(await openLibrary(emptyStorage()).import(rulesFile([latin1]))).toMatchObject({
     errors: [{ message: { en: expect.stringContaining("not saved as UTF-8") as unknown } }],
   });
 });

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { RoleId } from "../content/roleSet";
+import type { RoleId } from "../content/roles";
 import type { TeamId } from "../content/rulebook";
 import type { Game, Seat } from "./game";
 import type { Random } from "./random";

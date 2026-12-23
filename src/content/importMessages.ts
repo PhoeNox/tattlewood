@@ -97,9 +97,17 @@ export const importMessages = {
     de: "Hier muss eine Liste stehen, deren Einträge mit einem Bindestrich beginnen.",
     en: "Expected a list whose entries start with a hyphen.",
   },
-  expectedRoleOrTeam: {
-    de: "Nenne entweder eine Rolle (role) oder ein Team (team).",
-    en: "Name either one role or one team.",
+  expectedOneToWake: {
+    de: "Nenne entweder eine Rolle (role), einen Rollentyp (roleType) oder ein Team (team).",
+    en: "Name either one role, one roleType or one team.",
+  },
+  describedRole: {
+    de: "Diese Rolle bringt eigene Angaben mit. Eine Liste kann nur Rollen des Regelwerks nennen.",
+    en: "This Role is described here. A list can only name Roles of the Rulebook.",
+  },
+  ownNightOrder: {
+    de: "Die Nachtreihenfolge aus der Datei wird nicht verwendet, sondern die des Regelwerks.",
+    en: "The Night Order in the file is not used; that of the Rulebook is.",
   },
   alias: {
     de: "Verweise mit * werden nicht unterstützt. Ein Text, der mit * beginnt, braucht Anführungszeichen.",

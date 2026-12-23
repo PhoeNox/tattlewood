@@ -5,7 +5,7 @@
   import { browserStorage } from "../../browserStorage";
   import { Library } from "../../content/library";
   import { missingNames } from "../../content/missingNames";
-  import { readRoleSet, type RoleSet } from "../../content/roleSet";
+  import { completeRoleSet, readRoleSet, type RoleSet } from "../../content/roleSet";
   import { readRulebook, type Rulebook } from "../../content/rulebook";
   import { textIn } from "../../content/text";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -32,17 +32,28 @@
   const rulebook = $derived(
     findRulebook(ownRulebookId)
       ?? findRulebook(roleSet?.recommendedRulebook)
+      ?? findFittingRulebook()
       ?? findRulebook(previousRulebookId),
   );
   const missing = $derived(roleSet && rulebook ? missingNames(roleSet, rulebook) : []);
   const pair = $derived(
-    roleSet && rulebook && missing.length === 0 ? { roleSet, rulebook } : undefined,
+    roleSet && rulebook && missing.length === 0
+      ? { roleSet: completeRoleSet(roleSet, rulebook), rulebook }
+      : undefined,
   );
 
   $effect(() => onchoice(pair));
 
   function findRulebook(wantedId: string | undefined) {
     return rulebooks.find(({ id }) => id === wantedId);
+  }
+
+  /** The previous one is tried first. */
+  function findFittingRulebook() {
+    if (!roleSet) return undefined;
+    const previous = rulebooks.filter(({ id }) => id === previousRulebookId);
+    return [...previous, ...rulebooks]
+      .find((candidate) => missingNames(roleSet, candidate).length === 0);
   }
 
   function refresh() {

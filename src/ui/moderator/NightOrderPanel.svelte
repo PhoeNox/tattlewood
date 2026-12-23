@@ -19,7 +19,8 @@
   function wokenName({ entry: { wakes } }: NightStep): string | undefined {
     if (wakes === undefined) return undefined;
     if ("role" in wakes) return nameOf(game.roleSet?.roles, wakes.role, currentLanguage.value);
-    return nameOf(game.rulebook?.teams, wakes.team, currentLanguage.value);
+    if ("team" in wakes) return nameOf(game.rulebook?.teams, wakes.team, currentLanguage.value);
+    return nameOf(game.rulebook?.roleTypes, wakes.roleType, currentLanguage.value);
   }
 
   function seatNames({ entry, seats }: NightStep): string | undefined {

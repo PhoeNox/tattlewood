@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { RoleId } from "../content/roleSet";
+import type { RoleId } from "../content/roles";
 import type { SeatId } from "./game";
 
 /** What a Player notes about the other Seats; it never leaves their browser. */

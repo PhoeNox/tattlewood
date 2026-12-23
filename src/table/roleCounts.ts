@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { RoleId, RoleSet } from "../content/roleSet";
+import type { RoleId } from "../content/roles";
+import type { RoleSet } from "../content/roleSet";
 import type { RoleType, Rulebook } from "../content/rulebook";
 
 export interface RoleTypeCount {

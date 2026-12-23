@@ -11,16 +11,19 @@ export interface LibraryContent {
   name: Text;
 }
 
+/** Content without a name of its own takes `nameIfNone`, also as its id. */
+type ReadContent<T> = (file: string, nameIfNone: string) => ReadResult<T>;
+
 const largestKilobytes = 256;
 
 /** The imported files of one kind. */
 export class Library<T extends LibraryContent> {
   readonly #keyPrefix: string;
-  readonly #read: (yaml: string) => ReadResult<T>;
+  readonly #read: ReadContent<T>;
   readonly #storage: BrowserStorage;
 
   constructor(
-    kind: "rulebook" | "roleSet", read: (yaml: string) => ReadResult<T>, storage: BrowserStorage,
+    kind: "rulebook" | "roleSet", read: ReadContent<T>, storage: BrowserStorage,
   ) {
     this.#keyPrefix = `tattlewood.${kind}.`;
     this.#read = read;
@@ -30,12 +33,14 @@ export class Library<T extends LibraryContent> {
   contents(): T[] {
     const keys = this.#storage.keys().filter((key) => key.startsWith(this.#keyPrefix)).sort();
     return keys.flatMap((key) => {
-      const result = this.#read(this.#storage.read(key) ?? "");
+      const file = this.#storage.read(key) ?? "";
+      const id = key.slice(this.#keyPrefix.length);
+      const result = this.#read(file, id);
       return result.accepted ? [result.content] : [];
     });
   }
 
-  async import(file: Blob): Promise<ReadResult<T>> {
+  async import(file: File): Promise<ReadResult<T>> {
     if (file.size > largestKilobytes * 1024) return refused(messages.tooLarge(largestKilobytes));
     let bytes: ArrayBuffer;
     try {
@@ -45,7 +50,8 @@ export class Library<T extends LibraryContent> {
     }
     const yaml = decodeUtf8(bytes);
     if (yaml === undefined) return refused(messages.notUtf8);
-    const result = this.#read(yaml);
+    const nameIfNone = file.name.replace(/\.[^.]*$/, "");
+    const result = this.#read(yaml, nameIfNone);
     if (result.accepted) this.#storage.write(this.#keyPrefix + result.content.id, yaml);
     return result;
   }

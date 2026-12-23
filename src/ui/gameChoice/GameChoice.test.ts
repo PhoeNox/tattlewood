@@ -4,6 +4,7 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { islandRulebookWithRoles } from "../../content/testing/islandContent";
 import islandRoleSet from "../../content/testing/islandRoleSet.yaml?raw";
 import islandRulebook from "../../content/testing/islandRulebook.yaml?raw";
 import { currentLanguage } from "../currentLanguage.svelte";
@@ -63,6 +64,28 @@ test("a recommended Rulebook is preselected even if it is imported last", async 
 
   await userEvent.click(screen.getByRole("button", { name: "Remove Fog over the Island" }));
   expect(radio("Island rules")).toBeChecked();
+});
+
+test("a list of Role ids is played with the Rulebook that knows its Roles", async () => {
+  render(GameChoice, { onchoice });
+  await importInto("Rulebook", otherRulebook);
+  await importInto("Rulebook", islandRulebookWithRoles);
+  await importInto(
+    "Role Set", '[{ "id": "_meta", "name": "Calm Sea", "firstNight": [] }, "net-mender"]');
+  expect(screen.getByText(/^The Night Order in the file is not used/)).toBeVisible();
+
+  await userEvent.click(radio("Calm Sea"));
+
+  expect(radio("Island rules")).toBeChecked();
+  expect(onchoice).toHaveBeenLastCalledWith({
+    roleSet: expect.objectContaining({
+      roles: [expect.objectContaining({ id: "net-mender", roleType: "resident" })],
+    }) as unknown,
+    rulebook: expect.objectContaining({ id: "island-rules" }) as unknown,
+  });
+
+  await userEvent.click(radio("Other rules"));
+  expect(screen.getByText("Role “net-mender”")).toBeVisible();
 });
 
 test("a file imported in another tab appears", async () => {

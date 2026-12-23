@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { NightEntry } from "../content/roleSet";
+import type { NightEntry, Role } from "../content/roles";
 import type { Game, Seat, SeatId } from "./game";
 import type { NightEntryIndex } from "./phase";
 import { stageOf } from "./stage";
@@ -26,18 +26,20 @@ export function tickNightEntry(game: Game, { entry, ticked }: TickNightEntry): G
 export function tonightsOrder(game: Game): NightStep[] {
   const stage = stageOf(game);
   if (stage.kind !== "running" || stage.phase?.kind !== "night") return [];
-  const { firstNight, laterNights } = stage.roleSet;
+  const { roles, firstNight, laterNights } = stage.roleSet;
   const entries = stage.phase.number === 1 ? firstNight : laterNights;
   return entries.map((entry, index) => ({
     entry,
-    seats: game.seats.filter((seat) => isWokenFor(entry, seat)).map((seat) => seat.id),
+    seats: game.seats.filter((seat) => isWokenFor(entry, seat, roles)).map((seat) => seat.id),
     ticked: game.nightProgress.includes(index),
   }));
 }
 
 /** By what a Seat believes, because the Moderator wakes it for that. */
-function isWokenFor({ wakes }: NightEntry, seat: Seat): boolean {
+function isWokenFor({ wakes }: NightEntry, seat: Seat, roles: readonly Role[]): boolean {
   if (wakes === undefined) return false;
   if ("role" in wakes) return seat.believedRole === wakes.role;
-  return seat.believedTeam === wakes.team;
+  if ("team" in wakes) return seat.believedTeam === wakes.team;
+  const believed = roles.find((role) => role.id === seat.believedRole);
+  return believed?.roleType === wakes.roleType;
 }

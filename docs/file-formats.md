@@ -4,6 +4,7 @@ Every game at the table comes from two files that you write in a text editor:
 
 - A **Rulebook** holds the rules of the whole game: Teams, Role Types, how many Roles of each Role Type a game needs, and how votes work.
 - A **Role Set** holds the Roles with their texts, and the Night Order.
+  It can also be [a mere list of Roles](#a-list-of-roles) that the Rulebook brings.
 
 The Moderator imports both and chooses them separately.
 A Role Set works with every Rulebook that defines the Role Types and Teams it uses, so several Role Sets can share one Rulebook.
@@ -48,7 +49,8 @@ voting:
     asNominee: 1
 ```
 
-Every key is required; nothing has a default value.
+Every key shown here is required; nothing has a default value.
+The Rulebook can also bring [Roles of its own](#a-list-of-roles).
 
 | Key | Meaning |
 | --- | --- |
@@ -129,8 +131,71 @@ laterNights:
 | `roles.markers` | Optional: names of the Markers this Role needs |
 | `roles.hint` | Optional: a hint that only the Moderator sees |
 | `firstNight`, `laterNights` | The Night Order; write `[]` for a night without entries |
-| `wakes` | Optional: whom to wake, either `{ role: … }` with a Role of this file or `{ team: … }` with a Team of the Rulebook |
+| `wakes` | Optional: whom to wake, either `{ role: … }` with a Role of this file, `{ roleType: … }` with a Role Type or `{ team: … }` with a Team of the Rulebook; what counts is the Role and the Team a Player believes in |
 | `hint` | What the Moderator does at this point of the Night Order |
+
+## A list of Roles
+
+If many Role Sets share the same Roles, the Rulebook can bring them once.
+It then has the optional keys `roles`, `firstNight` and `laterNights`, written as in a Role Set:
+
+```yaml
+roles:
+  - id: ladder-holder
+    name: { de: Leiterhalter, en: Ladder Holder }
+    roleType: honest
+    ability:
+      de: "Wähle jede Nacht eine Person: Du erfährst, ob sie wach war."
+      en: "Each night, choose a person: you learn whether they were awake."
+  - id: apple-thief
+    name: { de: Apfeldieb, en: Apple Thief }
+    roleType: sly
+    ability:
+      de: "Wähle jede Nacht eine Person: Sie scheidet aus."
+      en: "Each night, choose a person: they are out of the game."
+
+firstNight:
+  - wakes: { roleType: sly }
+    hint:
+      de: Sie sehen einander.
+      en: They see each other.
+
+laterNights:
+  - wakes: { role: apple-thief }
+    hint:
+      de: Wählt eine Person.
+      en: Chooses a person.
+```
+
+A Role Set for it only names the ids of its Roles, as a JSON list:
+
+```json
+[
+  { "id": "_meta", "name": "A Quiet Harvest", "recommendedRulebook": "orchard-rules" },
+  "ladder-holder",
+  "apple-thief"
+]
+```
+
+- The entry with the id `_meta` is optional, and so are its `name` and `recommendedRulebook`.
+  Without a name, the list is called like its file.
+- The name also serves as the id, so a list replaces an earlier one with the same name.
+- `{ "id": "apple-thief" }` means the same as `"apple-thief"`.
+- The Night Order is that of the Rulebook, without the entries that wake a Role missing from the list.
+  An order given as `firstNight` or `otherNight` in `_meta` is not used; the import says so.
+- Every other key in `_meta` is ignored.
+- Roles described in the list itself are not supported.
+- If the Rulebook lacks a Role of the list, Tattlewood names it, and the two cannot be played together.
+
+A Role Set with Roles of its own never uses those of the Rulebook.
+
+## Which Rulebook is preselected
+
+1. The recommended one, if it has been imported.
+2. Otherwise one that defines everything the Role Set uses, preferably the one chosen before.
+3. Otherwise the one chosen before.
+
+The Moderator can always choose another.
 
 ## Ids
 

@@ -44,11 +44,13 @@ _Avoid_: Participant, Peer, Connection
 **Rulebook**:
 The rules that hold for a whole game whatever its Roles, such as phases, voting, Teams, Role Types and how many Roles of each Role Type a game needs.
 Many Role Sets can share one Rulebook.
+It may also bring Roles and a Night Order for them, from which Role Sets pick.
 _Avoid_: Ruleset, Game mode, Base game
 
 **Role Set**:
-A collection of Roles, including their texts, that a group plays with under a Rulebook.
-It fits every Rulebook that defines its Role Types.
+The Roles that a group plays with under a Rulebook.
+It either brings them itself, with their texts, or only names Roles of the Rulebook.
+It fits every Rulebook that defines its Role Types, or the Roles it names.
 The Moderator imports it.
 _Avoid_: Script, Edition, Scenario
 
@@ -65,7 +67,7 @@ The category of a Role that a Rulebook counts when it says how many Roles a game
 _Avoid_: Role class, Category, Kind
 
 **Night Order**:
-The sequence in which a Role Set suggests waking Roles, one for the first night and one for all later nights; the Moderator may depart from it.
+The sequence in which a Role Set, or the Rulebook it picks its Roles from, suggests waking Roles, one for the first night and one for all later nights; the Moderator may depart from it.
 _Avoid_: Turn order, Wake list, Initiative
 
 **Team**:

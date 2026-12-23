@@ -1,19 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { importMessages } from "./importMessages";
-import type { RoleTypeId, RulebookId, TeamId } from "./rulebook";
+import { isSeq } from "yaml";
+import { roleList, rolePicksFrom, type Heading, type RolePicks } from "./rolePicks";
+import { nightEntries, roles, type NightEntry, type Role, type RoleId } from "./roles";
+import type { Rulebook, RulebookId } from "./rulebook";
 import type { Text } from "./text";
 import {
-  defining, formatVersion, id, list, readYamlFile, record, reference, text, type Read,
-  type ReadResult,
+  formatVersion, id, readYamlFile, record, text, type Read, type ReadResult,
 } from "./yamlFile";
-
-export type RoleId = string;
 
 export interface RoleSet {
   id: string;
-  formatVersion: 1;
   name: Text;
   recommendedRulebook?: RulebookId;
   roles: Role[];
@@ -21,54 +19,45 @@ export interface RoleSet {
   laterNights: NightEntry[];
 }
 
-export interface Role {
-  id: RoleId;
-  name: Text;
-  roleType: RoleTypeId;
-  ability: Text;
-  markers: Text[];
-  /** For the Moderator only. */
-  hint?: Text;
-}
-
-export interface NightEntry {
-  wakes?: { role: RoleId } | { team: TeamId };
-  hint: Text;
-}
-
-const roleOrTeam = record({}, { role: reference("role"), team: id });
-
-const wakes: Read<{ role: RoleId } | { team: TeamId }> = (node, report) => {
-  const named = roleOrTeam(node, report);
-  if (named === undefined) return undefined;
-  const { role, team } = named;
-  if ("role" in named === "team" in named) {
-    return report.error(node, importMessages.expectedRoleOrTeam);
-  }
-  if (role !== undefined) return { role };
-  return team === undefined ? undefined : { team };
-};
-
-const nightEntries = list(record({ hint: text }, { wakes }));
+const anyNightEntries = nightEntries(id, id);
 
 const roleSet = record(
   {
     formatVersion,
     id,
     name: text,
-    roles: list(record(
-      { id: defining("role", id), name: text, roleType: id, ability: text },
-      { markers: list(text), hint: text },
-    )),
-    firstNight: nightEntries,
-    laterNights: nightEntries,
+    roles: roles(id),
+    firstNight: anyNightEntries,
+    laterNights: anyNightEntries,
   },
   { recommendedRulebook: id },
 );
 
-export function readRoleSet(yaml: string): ReadResult<RoleSet> {
-  const result = readYamlFile(yaml, roleSet);
+const roleSetOrList: Read<RoleSet | (Heading | RoleId)[]> = (node, report) =>
+  isSeq(node) ? roleList(node, report) : roleSet(node, report);
+
+export function readRoleSet(file: string, nameIfNone: string): ReadResult<RoleSet | RolePicks> {
+  const result = readYamlFile(file, roleSetOrList);
   if (!result.accepted) return result;
-  const roles = result.content.roles.map((role) => ({ ...role, markers: role.markers ?? [] }));
-  return { accepted: true, content: { ...result.content, roles } };
+  const { content } = result;
+  return Array.isArray(content)
+    ? rolePicksFrom(content, nameIfNone)
+    : { accepted: true, content };
+}
+
+/** Everything the Rulebook adds to a Role Set that only names Roles. */
+export function completeRoleSet(chosen: RoleSet | RolePicks, rulebook: Rulebook): RoleSet {
+  if (!("picks" in chosen)) return chosen;
+  const { id, name, recommendedRulebook, picks } = chosen;
+  const picked = new Set(picks);
+  const isPicked = ({ wakes }: NightEntry) =>
+    wakes === undefined || !("role" in wakes) || picked.has(wakes.role);
+  return {
+    id,
+    name,
+    recommendedRulebook,
+    roles: picks.flatMap((pick) => rulebook.roles.filter((role) => role.id === pick)),
+    firstNight: rulebook.firstNight.filter(isPicked),
+    laterNights: rulebook.laterNights.filter(isPicked),
+  };
 }

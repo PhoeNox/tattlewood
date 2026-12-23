@@ -1,17 +1,23 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { RolePicks } from "./rolePicks";
 import type { RoleSet } from "./roleSet";
 import type { Rulebook } from "./rulebook";
 
 export interface MissingName {
-  kind: "roleType" | "team";
+  kind: "role" | "roleType" | "team";
   id: string;
 }
 
-export function missingNames(roleSet: RoleSet, rulebook: Rulebook): MissingName[] {
+export function missingNames(
+  roleSet: RoleSet | RolePicks, rulebook: Rulebook,
+): MissingName[] {
+  if ("picks" in roleSet) return missing("role", roleSet.picks, rulebook.roles);
   const nightEntries = [...roleSet.firstNight, ...roleSet.laterNights];
-  const usedRoleTypes = roleSet.roles.map((role) => role.roleType);
+  const wokenRoleTypes = nightEntries.flatMap(({ wakes }) =>
+    wakes && "roleType" in wakes ? [wakes.roleType] : []);
+  const usedRoleTypes = [...roleSet.roles.map((role) => role.roleType), ...wokenRoleTypes];
   const usedTeams = nightEntries.flatMap(({ wakes }) =>
     wakes && "team" in wakes ? [wakes.team] : []);
   return [

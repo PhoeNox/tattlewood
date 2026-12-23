@@ -3,7 +3,8 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { Role, RoleId, RoleSet } from "../../content/roleSet";
+  import type { Role, RoleId } from "../../content/roles";
+  import type { RoleSet } from "../../content/roleSet";
   import type { Rulebook } from "../../content/rulebook";
   import { textIn } from "../../content/text";
   import type { ModeratorAction } from "../../table/moderatorAction";

@@ -9,8 +9,8 @@ export const gameChoiceTexts = {
   roleSets: { de: "Rollenset", en: "Role Set" },
   rulebooks: { de: "Regelwerk", en: "Rulebook" },
   explanation: {
-    de: "Das Rollenset bringt die Rollen mit, das Regelwerk die Regeln für das ganze Spiel. Du wählst beide getrennt.",
-    en: "The Role Set brings the Roles, the Rulebook the rules of the whole game. You choose them separately.",
+    de: "Das Rollenset bestimmt die Rollen, das Regelwerk die Regeln für das ganze Spiel. Du wählst beide getrennt.",
+    en: "The Role Set decides the Roles, the Rulebook the rules of the whole game. You choose them separately.",
   },
   chooseBoth: {
     de: "Wähle ein Rollenset und ein Regelwerk.",
@@ -29,6 +29,10 @@ export const gameChoiceTexts = {
 } satisfies Texts;
 
 export const missingNameTexts = {
+  role: {
+    de: (id: string) => `Rolle „${id}“`,
+    en: (id: string) => `Role “${id}”`,
+  },
   roleType: {
     de: (id: string) => `Rollentyp „${id}“`,
     en: (id: string) => `Role Type “${id}”`,

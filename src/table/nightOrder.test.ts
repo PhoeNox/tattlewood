@@ -53,6 +53,16 @@ test("on the first night each entry lists the Seats that believe its Role or Tea
   });
 });
 
+test("an entry for a Role Type lists the Seats that believe a Role of it", () => {
+  const { rulebook, roleSet } = islandPair();
+  const firstNightEntries = [{ wakes: { roleType: "resident" }, hint: "Wake." }];
+  const adapted = { ...roleSet, firstNight: firstNightEntries };
+  const chosen = act(emptyGame, { type: "chooseGame", rulebook, roleSet: adapted });
+  const game = act({ ...chosen, seats: dealtGame().seats }, { type: "showRoles" });
+
+  expect(tonightsOrder(game).map((step) => step.seats)).toEqual([["s1", "s3", "s4"]]);
+});
+
 test("later nights follow their own Night Order", () => {
   const secondNight = act(firstNight(), { type: "nextPhase" }, { type: "nextPhase" });
 

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { nightEntries, roles, type NightEntry, type Role } from "./roles";
 import type { Text } from "./text";
 import {
   defining, formatVersion, id, list, oneOf, readYamlFile, record, recordPerName, reference, text,
@@ -20,6 +21,10 @@ export interface Rulebook {
   roleTypes: RoleType[];
   roleCounts: RoleCount[];
   voting: VotingRules;
+  /** For Role Sets that only name Roles. */
+  roles: Role[];
+  firstNight: NightEntry[];
+  laterNights: NightEntry[];
 }
 
 export interface Team {
@@ -45,6 +50,10 @@ export interface VotingRules {
   nominationsPerDay: { asNominator: number; asNominee: number };
 }
 
+const ownRoleType = reference("roleType");
+const ownTeam = reference("team");
+const ownNightEntries = nightEntries(ownRoleType, ownTeam);
+
 const rulebook = record({
   formatVersion,
   id,
@@ -66,8 +75,15 @@ const rulebook = record({
     deadVotes: oneOf("none", "onePerDeath", "onePerGame", "unlimited"),
     nominationsPerDay: record({ asNominator: wholeNumber(0), asNominee: wholeNumber(0) }),
   }),
+}, {
+  roles: roles(ownRoleType),
+  firstNight: ownNightEntries,
+  laterNights: ownNightEntries,
 });
 
 export function readRulebook(yaml: string): ReadResult<Rulebook> {
-  return readYamlFile(yaml, rulebook);
+  const result = readYamlFile(yaml, rulebook);
+  if (!result.accepted) return result;
+  const content = { roles: [], firstNight: [], laterNights: [], ...result.content };
+  return { accepted: true, content };
 }

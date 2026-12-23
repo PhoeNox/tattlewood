@@ -16,7 +16,7 @@ export interface FileError {
 }
 
 export type ReadResult<T> =
-  | { accepted: true; content: T }
+  | { accepted: true; content: T; notice?: Message }
   | { accepted: false; errors: FileError[] };
 
 /** Reads one value of a file; what is wrong with it goes into the report. */
@@ -211,6 +211,22 @@ function entriesOf(map: YAMLMap, report: Report): Map<string, Entry> {
 export function record<R extends Fields, O extends Fields = Record<never, never>>(
   required: R, optional?: O,
 ): Read<ContentOf<R> & Partial<ContentOf<O>>> {
+  return recordWith(required, optional, (key, name, possibleKeys, report) => {
+    const message = messages.unknownKey(name, possibleKeys);
+    report.error(key, message);
+  });
+}
+
+/** For a foreign format, whose other keys mean nothing here. */
+export function openRecord<O extends Fields>(optional: O): Read<Partial<ContentOf<O>>> {
+  return recordWith({}, optional, () => undefined);
+}
+
+function recordWith<R extends Fields, O extends Fields>(
+  required: R,
+  optional: O | undefined,
+  onUnknownKey: (key: Node, name: string, possibleKeys: string[], report: Report) => void,
+): Read<ContentOf<R> & Partial<ContentOf<O>>> {
   const fields = new Map<string, Read<unknown>>(Object.entries({ ...required, ...optional }));
   const possibleKeys = [...fields.keys()];
   return (node, report) => {
@@ -227,8 +243,7 @@ export function record<R extends Fields, O extends Fields = Record<never, never>
         const ifEmpty = messages.missingValue(name);
         content[name] = readValue(value, read, report, ifEmpty, key);
       } else {
-        const message = messages.unknownKey(name, possibleKeys);
-        report.error(key, message);
+        onUnknownKey(key, name, possibleKeys, report);
       }
     }
     return content as ContentOf<R> & Partial<ContentOf<O>>;
@@ -280,7 +295,7 @@ export function wholeNumber(smallest: number): Read<number> {
   };
 }
 
-const plainText: Read<string> = (node, report) => {
+export const plainText: Read<string> = (node, report) => {
   const value = isScalar(node) ? node.value : undefined;
   if (typeof value !== "string") return report.error(node, messages.expectedText);
   return value.trim() === "" ? report.error(node, messages.emptyText) : value;
