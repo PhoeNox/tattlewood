@@ -11,10 +11,13 @@
     /** Whose Camera this is. */
     label: string;
     symbolCorner: SymbolCorner;
+    /** This person is away from the table. */
+    away?: boolean;
   }
 
   const {
-    label, symbolCorner, disconnected, microphoneOff, speaking, picture, mirrored, unseen,
+    label, symbolCorner, away = false, disconnected, microphoneOff, speaking, picture, mirrored,
+    unseen,
   }: Props = $props();
 
   /** Setting the same picture again would load it anew and leave the frame blank meanwhile. */
@@ -25,7 +28,7 @@
   }
 </script>
 
-<div class="camera" class:speaking role="group" aria-label={label}>
+<div class="camera" class:speaking class:away role="group" aria-label={label}>
   {#if picture}
     <video class:mirrored autoplay muted playsinline {@attach show}></video>
   {/if}
@@ -66,6 +69,10 @@
     background: var(--panel);
     overflow: hidden;
     container-type: inline-size;
+  }
+
+  .away {
+    opacity: 0.5;
   }
 
   /* Told in words to assistive technology only; the ring tells everyone else. */

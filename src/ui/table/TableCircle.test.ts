@@ -15,10 +15,12 @@ beforeEach(() => currentLanguage.choose("en"));
 const seat = createRawSnippet(() => ({ render: () => "<button type=\"button\">Seat</button>" }));
 const centre = createRawSnippet(() => ({ render: () => "<p>Centre</p>" }));
 
+const nobody = new Set<string>();
+
 /** The circle as the first of these Players sees it, at the Seats s1, s2 and so on. */
 function renderCircle(names: readonly string[], mesh = fakeMesh()) {
   const seats = names.map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
-  return render(TableCircle, { seats, seat, centre, ownSeat: "s1", mesh });
+  return render(TableCircle, { seats, seat, centre, ownSeat: "s1", mesh, away: nobody });
 }
 
 test("there is a frame for the Camera of each Seat and of the Moderator, outside the buttons", () => {
@@ -145,7 +147,7 @@ test.each([
   const others = [{ ...other("connected", "s2"), status: told({ microphoneOn: false }) }];
   const mesh = fakeMesh({}, others);
   const seats = [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }];
-  render(TableCircle, { seats, seat, centre, ownSeat, mesh });
+  render(TableCircle, { seats, seat, centre, ownSeat, mesh, away: nobody });
   const byDay = framesWithMicrophoneOff();
   expect(byDay).toContain("Camera of Ben");
 

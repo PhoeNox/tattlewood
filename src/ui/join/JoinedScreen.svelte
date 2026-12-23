@@ -6,12 +6,13 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import PlayerScreen from "../player/PlayerScreen.svelte";
   import MediaControls from "../table/MediaControls.svelte";
+  import TalkNotices from "../talk/TalkNotices.svelte";
   import TopBar from "../TopBar.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
   import { joinScreenTexts as texts } from "./joinScreenTexts";
 
   const { session }: { session: PlayerSession } = $props();
-  const { state: playerState, view, clickCameTooLate, notes, mesh } = $derived(session);
+  const { state: playerState, view, clickCameTooLate, notes, mesh, talks } = $derived(session);
 
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
     seatDeleted: "seatDeletedHeading",
@@ -24,6 +25,7 @@
 
 <TopBar>
   {#if seenTable !== undefined}
+    <TalkNotices askedBy={$talks.askedBy} seats={seenTable.seats} ontalk={session.talk} />
     <MediaControls {mesh} />
   {/if}
 </TopBar>
@@ -34,8 +36,10 @@
     clickCameTooLate={$clickCameTooLate}
     notes={$notes}
     {mesh}
+    talks={$talks}
     onnote={session.note}
     onact={session.act}
+    ontalk={session.talk}
   />
 {:else}
   <main class="message-screen">

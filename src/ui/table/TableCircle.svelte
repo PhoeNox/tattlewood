@@ -6,6 +6,7 @@
   import type { MediaMesh } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
   import type { Timetable } from "../../table/timetable";
+  import { theModerator, type PersonId } from "../../talk/talks";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "./CameraFrame.svelte";
   import {
@@ -23,13 +24,15 @@
     /** The Seat of this browser's Player; the Moderator has none. */
     ownSeat?: SeatId;
     mesh: MediaMesh;
+    /** Whose frame is greyed out and shows neither a picture nor who speaks. */
+    away: ReadonlySet<PersonId>;
     /** The Seat the pointer of a vote in turn points at. */
     pointer?: SeatId;
     /** By the steady clock of this page. */
     timetable?: Timetable;
   }
 
-  const { seats, seat, centre, ownSeat, mesh, pointer, timetable }: Props = $props();
+  const { seats, seat, centre, ownSeat, mesh, away, pointer, timetable }: Props = $props();
 
   const { own, others, camerasHidden } = $derived(mesh);
 
@@ -40,7 +43,11 @@
   function mediaAt(seat?: SeatId) {
     const other = $others.find(({ presence }) => presence.seat === seat);
     const media = seat === ownSeat ? ownFrameMedia($own) : otherFrameMedia(other);
-    return { ...media, microphoneOff: showsMicrophones && media.microphoneOff };
+    const microphoneOff = showsMicrophones && media.microphoneOff;
+    const isAway = away.has(seat ?? theModerator);
+    return isAway
+      ? { ...media, microphoneOff, away: true, picture: undefined, speaking: false }
+      : { ...media, microphoneOff };
   }
 </script>
 

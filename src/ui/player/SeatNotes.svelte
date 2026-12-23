@@ -6,7 +6,10 @@
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import type { PublicRoleSet } from "../../table/roleView";
+  import type { TalkAction } from "../../talk/talkAction";
+  import type { TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import PersonTalk from "../talk/PersonTalk.svelte";
   import { seatNotesTexts as texts } from "./seatNotesTexts";
 
   interface Props {
@@ -14,10 +17,12 @@
     seat: PublicSeat | undefined;
     roleSet: PublicRoleSet | undefined;
     notes: PrivateNotes;
+    talks: TalksView;
     onnote: (change: NoteChange) => void;
+    ontalk: (action: TalkAction) => void;
   }
 
-  const { seat, roleSet, notes, onnote }: Props = $props();
+  const { seat, roleSet, notes, talks, onnote, ontalk }: Props = $props();
   const fieldId = $props.id();
 </script>
 
@@ -26,6 +31,7 @@
 {:else}
   <section aria-labelledby="{fieldId}-title">
     <h2 id="{fieldId}-title">{seat.playerName}</h2>
+    <PersonTalk person={seat.id} {talks} {ontalk} />
     {#if roleSet}
       <label for="{fieldId}-guess">{texts.guess[currentLanguage.value]}</label>
       <select

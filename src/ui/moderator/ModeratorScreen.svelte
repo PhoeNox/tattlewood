@@ -17,6 +17,7 @@
   import { canVote } from "../../table/nomination";
   import { publicNomination } from "../../table/nominationView";
   import { stageOf } from "../../table/stage";
+  import { awayFromTable } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
@@ -63,13 +64,14 @@
   const session = untrack(() => openModeratorSession(
     room, storage, systemClock, Math.random, media, rememberedTurnRelay,
   ));
-  const { game, tableTime, connectedSeats, mesh } = session;
+  const { game, tableTime, connectedSeats, mesh, talks } = session;
   const entry = new NominationEntry(game, session.act);
 
   let selectedSeatId = $state<SeatId>();
   let isChoosingGame = $state(false);
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
+  const away = $derived(awayFromTable($talks));
   const stage = $derived(stageOf($game));
   const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
   const picking = $derived(entry.picking);
@@ -142,6 +144,7 @@
       <TableCircle
         seats={$game.seats}
         {mesh}
+        {away}
         pointer={nomination?.pointer?.at}
         timetable={nomination?.timetable}
       >
@@ -178,6 +181,7 @@
             canVote={canVote($game, tableSeat)}
             hand={nomination?.hands.includes(tableSeat.id)}
             faded={!connected}
+            away={away.has(tableSeat.id)}
             selected={tableSeat.id === selectedSeatId}
             onselect={() => clickSeat(tableSeat.id)}
           />

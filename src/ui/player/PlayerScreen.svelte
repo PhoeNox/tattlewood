@@ -9,6 +9,8 @@
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import type { SeenView } from "../../table/viewAt";
+  import type { TalkAction } from "../../talk/talkAction";
+  import { awayFromTable, type TalksView } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
@@ -19,6 +21,7 @@
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
+  import TalkOverlay from "../talk/TalkOverlay.svelte";
   import HandButton from "./HandButton.svelte";
   import ModeratorAway from "./ModeratorAway.svelte";
   import OwnRole from "./OwnRole.svelte";
@@ -35,11 +38,15 @@
     clickCameTooLate: boolean;
     notes: PrivateNotes;
     mesh: MediaMesh;
+    talks: TalksView;
     onnote: (change: NoteChange) => void;
     onact: (action: PlayerAction) => void;
+    ontalk: (action: TalkAction) => void;
   }
 
-  const { view, moderatorAway, clickCameTooLate, notes, mesh, onnote, onact }: Props = $props();
+  const {
+    view, moderatorAway, clickCameTooLate, notes, mesh, talks, onnote, onact, ontalk,
+  }: Props = $props();
 
   let selectedSeatId = $state<SeatId>();
 
@@ -47,6 +54,7 @@
   const selectedSeat = $derived(
     view.seats.find((seat) => seat.id === selectedSeatId && seat.id !== view.ownSeat),
   );
+  const away = $derived(awayFromTable(talks));
 </script>
 
 <PhaseGround phase={view.phase} />
@@ -69,51 +77,71 @@
         <PlayerSnapshot snapshot={view.snapshot} />
       {/if}
       {#if view.seats.length > 1}
-        <SeatNotes seat={selectedSeat} roleSet={view.roleSet} {notes} {onnote} />
+        <SeatNotes
+          seat={selectedSeat}
+          roleSet={view.roleSet}
+          {notes}
+          {talks}
+          {onnote}
+          {ontalk}
+        />
       {/if}
     {/snippet}
     {#snippet table()}
-      <TableCircle
-        seats={view.seats}
-        ownSeat={view.ownSeat}
-        {mesh}
-        pointer={view.nomination?.pointer?.at}
-        timetable={view.nomination?.timetable}
-      >
-        {#snippet centre()}
-          {#if view.winner !== undefined}
-            <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
-          {:else if view.nomination}
-            <NominationCentre nomination={view.nomination} seats={view.seats}>
-              {#if view.ownHand}
-                <HandButton hand={view.ownHand} attempt={view.nomination.attempt} {onact} />
-              {/if}
-              <p role="status">
-                {#if clickCameTooLate}{texts.clickCameTooLate[currentLanguage.value]}{/if}
-              </p>
-            </NominationCentre>
-          {:else if view.phase}
-            <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
-          {:else if !view.rolesShown}
-            <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
-          {/if}
-          {#if view.roleSet && view.nomination === undefined}
-            <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
-          {/if}
-        {/snippet}
-        {#snippet seat({ id, playerName, alive, canVote }: PublicSeat, space: SeatSpace)}
-          <SeatToken
-            {space}
-            {playerName}
-            life={alive ? "alive" : "dead"}
-            {canVote}
-            labels={playerSeatLabels(view, notes, id, currentLanguage.value)}
-            hand={view.nomination?.hands.includes(id)}
-            selected={id === (selectedSeat?.id ?? view.ownSeat)}
-            onselect={() => (selectedSeatId = id)}
-          />
-        {/snippet}
-      </TableCircle>
+      <div class="table" inert={talks.ownTalk !== undefined}>
+        <TableCircle
+          seats={view.seats}
+          ownSeat={view.ownSeat}
+          {mesh}
+          {away}
+          pointer={view.nomination?.pointer?.at}
+          timetable={view.nomination?.timetable}
+        >
+          {#snippet centre()}
+            {#if view.winner !== undefined}
+              <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
+            {:else if view.nomination}
+              <NominationCentre nomination={view.nomination} seats={view.seats}>
+                {#if view.ownHand}
+                  <HandButton hand={view.ownHand} attempt={view.nomination.attempt} {onact} />
+                {/if}
+                <p role="status">
+                  {#if clickCameTooLate}{texts.clickCameTooLate[currentLanguage.value]}{/if}
+                </p>
+              </NominationCentre>
+            {:else if view.phase}
+              <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
+            {:else if !view.rolesShown}
+              <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
+            {/if}
+            {#if view.roleSet && view.nomination === undefined}
+              <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
+            {/if}
+          {/snippet}
+          {#snippet seat({ id, playerName, alive, canVote }: PublicSeat, space: SeatSpace)}
+            <SeatToken
+              {space}
+              {playerName}
+              life={alive ? "alive" : "dead"}
+              {canVote}
+              labels={playerSeatLabels(view, notes, id, currentLanguage.value)}
+              hand={view.nomination?.hands.includes(id)}
+              away={away.has(id)}
+              selected={id === (selectedSeat?.id ?? view.ownSeat)}
+              onselect={() => (selectedSeatId = id)}
+            />
+          {/snippet}
+        </TableCircle>
+      </div>
+      {#if talks.ownTalk}
+        <TalkOverlay
+          talk={talks.ownTalk}
+          ownPerson={view.ownSeat}
+          seats={view.seats}
+          {mesh}
+          {ontalk}
+        />
+      {/if}
     {/snippet}
     {#snippet right()}
       {#if view.roleSet}
@@ -124,6 +152,11 @@
 </div>
 
 <style>
+  /* The circle itself takes its place in the layout. */
+  .table {
+    display: contents;
+  }
+
   p {
     font-size: clamp(14px, 2.5cqi, 18px);
   }

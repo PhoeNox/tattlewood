@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { Life } from "../../table/life";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { talkTexts } from "../talk/talkTexts";
   import type { SeatSpace } from "./circleLayout";
   import { lifeTexts } from "./lifeTexts";
   import { nominationTexts } from "./nominationTexts";
@@ -21,13 +22,15 @@
     /** Raised in the current vote. */
     hand?: boolean;
     faded?: boolean;
+    /** Greyed out as a whole, because the Player is in a Private Talk. */
+    away?: boolean;
     selected?: boolean;
     onselect?: () => void;
   }
 
   const {
     space, playerName, labels, life = "alive", canVote = false, hand = false, faded = false,
-    selected = false, onselect,
+    away = false, selected = false, onselect,
   }: Props = $props();
 
   const markers = $derived(labels.markers ?? []);
@@ -76,6 +79,9 @@
     {#if hasVoteInDeath}
       <span class="hidden">{lifeTexts.hasVote[currentLanguage.value]}</span>
     {/if}
+    {#if away}
+      <span class="hidden">{talkTexts.away[currentLanguage.value]}</span>
+    {/if}
     {#if labels.notes.length > 0}
       <span class="notes">
         {#each labels.notes as note (note)}
@@ -94,11 +100,18 @@
 {/snippet}
 
 {#if onselect}
-  <button type="button" class="seat" class:selected aria-pressed={selected} onclick={onselect}>
+  <button
+    type="button"
+    class="seat"
+    class:away
+    class:selected
+    aria-pressed={selected}
+    onclick={onselect}
+  >
     {@render token()}
   </button>
 {:else}
-  <div class="seat" class:selected>{@render token()}</div>
+  <div class="seat" class:away class:selected>{@render token()}</div>
 {/if}
 
 <style>
@@ -112,6 +125,11 @@
     background: none;
     color: var(--ink);
     text-align: center;
+  }
+
+  .away {
+    filter: grayscale(1);
+    opacity: 0.5;
   }
 
   .disc {

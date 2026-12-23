@@ -47,7 +47,10 @@
     padding-top: 108px;
   }
 
+  /* What covers the table stays below the top bar. */
   main {
+    position: relative;
+    isolation: isolate;
     display: grid;
     place-items: center;
     min-width: 0;
