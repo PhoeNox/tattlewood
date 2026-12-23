@@ -15,7 +15,8 @@ export function writable<T>(initial: T): Writable<T> {
   const listeners = new Set<{ notify: (value: T) => void }>();
   const set = (value: T) => {
     current = value;
-    listeners.forEach((listener) => listener.notify(value));
+    // a listener may set the next value, and the ones after it must not end up with this one
+    listeners.forEach((listener) => listener.notify(current));
   };
   return {
     set,
