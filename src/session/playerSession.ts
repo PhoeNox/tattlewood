@@ -8,16 +8,20 @@ import { gameFacts } from "../media/gameFacts";
 import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh, type MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
+import { takesPart } from "../media/rosterChanges";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { NoteChange, PrivateNotes } from "../table/privateNotes";
 import type { SeenView } from "../table/viewAt";
+import type { TalkAction } from "../talk/talkAction";
+import { nothingOfTalks, type TalksView } from "../talk/talksView";
 import type { Clock } from "./clock";
 import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
 import { openOwnNotes } from "./ownNotes";
 import type { PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 import { openSeenTable } from "./seenTable";
+import type { TalkControls } from "./talkControls";
 
 /**
  * After a ConnectionFailure the attempts to connect go on; after "seatDeleted" and "roomClosed"
@@ -26,7 +30,7 @@ import { openSeenTable } from "./seenTable";
 export type PlayerState =
   | "connecting" | "waiting" | "seated" | ConnectionFailure | "seatDeleted" | "roomClosed";
 
-export interface PlayerSession {
+export interface PlayerSession extends TalkControls {
   readonly state: Readable<PlayerState>;
   /**
    * Shows the own hand as clicked, before the Moderator has answered. Its timetable goes by the
@@ -69,6 +73,7 @@ export function openPlayerSession(
     onSignal: (listener) => (takeSignal = listener),
   };
   const mesh = openMediaMesh(presence.id, transport, media, clock);
+  const talks = writable(nothingOfTalks);
 
   function close() {
     open = false;
@@ -112,6 +117,7 @@ export function openPlayerSession(
     say({ type: "hello", playerName, seatProof, presence });
     await link.closed;
     table.moderatorLeft();
+    followTalks(nothingOfTalks);
   }
 
   function receive(text: string) {
@@ -130,15 +136,34 @@ export function openPlayerSession(
     } else if (message?.type === "roleSet") {
       roleSet = message.roleSet;
     } else if (message?.type === "roster") {
-      roster.set(message.roster);
+      followRoster(message.roster);
     } else if (message?.type === "signal") {
       takeSignal(message.from, message.signal);
+    } else if (message?.type === "talks") {
+      followTalks(message.view);
     } else if (message?.type === "seatDeleted" || message?.type === "roomClosed") {
       storage.forgetSeat();
       ownNotes.forget();
       state.set(message.type);
       close();
     }
+  }
+
+  /** A page that a later one of its Seat has replaced is told nothing more of the talks. */
+  function followRoster(next: Roster) {
+    roster.set(next);
+    if (!takesPart(presence.id, next)) followTalks(nothingOfTalks);
+  }
+
+  function followTalks(view: TalksView) {
+    talks.set(view);
+    const { ownTalk } = view;
+    const reached = new Set(ownTalk?.people);
+    mesh.followTalk(ownTalk && { reached });
+  }
+
+  function talk(action: TalkAction) {
+    say({ type: "talk", action });
   }
 
   function act(action: PlayerAction) {
@@ -161,6 +186,8 @@ export function openPlayerSession(
     clickCameTooLate: table.clickCameTooLate,
     notes: ownNotes.notes,
     mesh,
+    talks,
+    talk,
     act,
     note: ownNotes.note,
     close,

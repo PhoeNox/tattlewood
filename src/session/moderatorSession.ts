@@ -16,10 +16,12 @@ import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
+import type { TalksView } from "../talk/talksView";
 import { atNextStep } from "./atNextStep";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
+import { openRoomTalks } from "./roomTalks";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
 
 /** The session itself sets the time at which a vote starts. */
@@ -33,6 +35,7 @@ export interface ModeratorSession {
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
   readonly mesh: MediaMesh;
+  readonly talks: Readable<TalksView>;
   /** The direct connections of the table that open from now on use the current TURN relay. */
   readonly turnRelayChanged: () => void;
   /** Gives the arrival a new Seat, or the whole Seat of someone else. */
@@ -61,7 +64,10 @@ export function openModeratorSession(
   let cancelStep = () => {};
   const presence = crypto.randomUUID();
   const seatedGame = { viewOf, act: actAsPlayer };
-  const links = openSeatLinks(room, storage, clock, seatedGame, presence, currentTurnRelay);
+  const talks = openRoomTalks();
+  const links = openSeatLinks(
+    room, storage, clock, seatedGame, talks, presence, currentTurnRelay,
+  );
   const mesh = openMediaMesh(presence, links.meshTransport, media, clock);
 
   function hasSeat(seat: SeatId) {
@@ -100,6 +106,7 @@ export function openModeratorSession(
     storage.keepGame(current);
     tableTime.set(now);
     game.set(current);
+    talks.followGame(current);
     tellMesh();
     links.showGame();
     followTimetable(now);
@@ -144,6 +151,7 @@ export function openModeratorSession(
       : giveSeat(game, seat, playerName));
   }
 
+  talks.followGame(current);
   tellMesh();
 
   return {
@@ -153,6 +161,7 @@ export function openModeratorSession(
     arrivals: links.arrivals,
     connectedSeats: links.connectedSeats,
     mesh,
+    talks: talks.own,
     turnRelayChanged: links.turnRelayChanged,
     admit,
     act: (action) => change((game, now) => {

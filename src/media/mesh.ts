@@ -11,10 +11,11 @@ import { openDeviceSwitch, type DeviceState, type SwitchState } from "./deviceSw
 import type { GameFacts } from "./gameFacts";
 import type { LinkRole, MediaAdapters } from "./mediaLink";
 import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSize";
-import type { Presence, PresenceId, Roster } from "./presence";
+import { personOf, type Presence, type PresenceId, type Roster } from "./presence";
 import { isReplaced, rosterChanges, takesPart } from "./rosterChanges";
 import type { SeatId } from "../table/game";
-import { sharedWith } from "./sharing";
+import { theModerator, type PersonId } from "../talk/talks";
+import { sharedWith, type Place } from "./sharing";
 import {
   openSteadyLink, RETRY_PAUSE_MS, type LinkMedia, type SharedMedia, type SteadyLink,
 } from "./steadyLink";
@@ -54,6 +55,12 @@ export interface MediaMesh {
   readonly turnCamera: (on: boolean) => void;
 }
 
+/** The Private Talk this page is in. */
+export interface MeshTalk {
+  /** Whom this page sends to and hears; whether it names this page's own person does not matter. */
+  readonly reached: ReadonlySet<PersonId>;
+}
+
 /** The mesh as the session holds it. */
 export interface OpenMediaMesh extends MediaMesh {
   /**
@@ -62,6 +69,8 @@ export interface OpenMediaMesh extends MediaMesh {
    * since the call before. Until the first call no Cameras are hidden and there are no Seats.
    */
   readonly followGame: (facts: GameFacts) => void;
+  /** Without a Private Talk this page is at the table. */
+  readonly followTalk: (talk?: MeshTalk) => void;
   readonly close: () => void;
 }
 
@@ -95,6 +104,7 @@ export function openMediaMesh(
   let ownSeat: SeatId | undefined;
   let lastRoster: Roster = { presences: [] };
   let isHidden = false;
+  let ownTalk: MeshTalk | undefined;
   let isSpeaking = false;
   let pictureSize = pictureSizeFor(0);
   let pictureSizeAsked: PictureSize = pictureSize;
@@ -168,6 +178,17 @@ export function openMediaMesh(
     update();
   }
 
+  function followTalk(talk?: MeshTalk) {
+    ownTalk = talk;
+    update();
+  }
+
+  function placeOf(presence: Presence): Place {
+    if (ownTalk === undefined) return "sameTable";
+    const person = personOf(presence);
+    return ownTalk.reached.has(person) ? "sameTalk" : "elsewhere";
+  }
+
   function resizePictures(next: PictureSize) {
     if (isSamePictureSize(next, pictureSize)) return;
     pictureSize = next;
@@ -188,7 +209,9 @@ export function openMediaMesh(
       speaking: isSpeaking,
       size: pictureSize,
     };
-    const receiver = { isModerator: isModerator(presence), camerasHidden: isHidden };
+    const receiver = {
+      place: placeOf(presence), isModerator: isModerator(presence), camerasHidden: isHidden,
+    };
     return sharedWith(own, receiver);
   }
 
@@ -249,6 +272,7 @@ export function openMediaMesh(
       ...media,
       presence,
       picture: isHidden ? undefined : media.picture,
+      sound: placeOf(presence) === "elsewhere" ? undefined : media.sound,
     }));
     others.set(shown);
   }
@@ -269,6 +293,7 @@ export function openMediaMesh(
       if (isPresent) camera.turn(on);
     },
     followGame,
+    followTalk,
     close: () => {
       stopFollowing();
       follow({ presences: [] });
@@ -276,7 +301,6 @@ export function openMediaMesh(
   };
 }
 
-/** The Moderator is the one without a Seat. */
-function isModerator({ seat }: Presence): boolean {
-  return seat === undefined;
+function isModerator(presence: Presence): boolean {
+  return personOf(presence) === theModerator;
 }

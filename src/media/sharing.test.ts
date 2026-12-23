@@ -11,29 +11,41 @@ const byDay = { camerasHidden: false };
 const byNight = { camerasHidden: true };
 const player = { isModerator: false };
 const moderator = { isModerator: true };
+const table = { place: "sameTable" } as const;
+const talk = { place: "sameTalk" } as const;
+const outside = { place: "elsewhere" } as const;
 
 test.each([
-  { to: "a Player", when: "by day", receiver: { ...player, ...byDay }, sent: { sound, picture }, microphoneOn: true },
-  { to: "the Moderator", when: "by day", receiver: { ...moderator, ...byDay }, sent: { sound, picture }, microphoneOn: true },
-  { to: "a Player", when: "by night", receiver: { ...player, ...byNight }, sent: { sound }, microphoneOn: undefined },
-  { to: "the Moderator", when: "by night", receiver: { ...moderator, ...byNight }, sent: { sound }, microphoneOn: true },
-])("at the table $when, $to gets of a speaking person only what they may", ({ receiver, sent, microphoneOn }) => {
+  { to: "a Player at the table", when: "by day", receiver: { ...table, ...player, ...byDay }, sent: { sound, picture }, speaking: true, microphoneOn: true },
+  { to: "the Moderator at the table", when: "by day", receiver: { ...table, ...moderator, ...byDay }, sent: { sound, picture }, speaking: true, microphoneOn: true },
+  { to: "a Player at the table", when: "by night", receiver: { ...table, ...player, ...byNight }, sent: { sound }, speaking: true, microphoneOn: undefined },
+  { to: "the Moderator at the table", when: "by night", receiver: { ...table, ...moderator, ...byNight }, sent: { sound }, speaking: true, microphoneOn: true },
+  { to: "a Player in the same talk", when: "by day", receiver: { ...talk, ...player, ...byDay }, sent: { sound, picture }, speaking: true, microphoneOn: true },
+  { to: "the Moderator in the same talk", when: "by day", receiver: { ...talk, ...moderator, ...byDay }, sent: { sound, picture }, speaking: true, microphoneOn: true },
+  { to: "a Player in the same talk", when: "by night", receiver: { ...talk, ...player, ...byNight }, sent: { sound, picture }, speaking: true, microphoneOn: true },
+  { to: "the Moderator in the same talk", when: "by night", receiver: { ...talk, ...moderator, ...byNight }, sent: { sound, picture }, speaking: true, microphoneOn: true },
+  { to: "a Player outside the talk", when: "by day", receiver: { ...outside, ...player, ...byDay }, sent: {}, speaking: false, microphoneOn: true },
+  { to: "the Moderator outside the talk", when: "by day", receiver: { ...outside, ...moderator, ...byDay }, sent: {}, speaking: false, microphoneOn: true },
+  { to: "a Player outside the talk", when: "by night", receiver: { ...outside, ...player, ...byNight }, sent: {}, speaking: false, microphoneOn: undefined },
+  { to: "the Moderator outside the talk", when: "by night", receiver: { ...outside, ...moderator, ...byNight }, sent: {}, speaking: false, microphoneOn: true },
+])("$when, $to gets of a speaking person only what they may", ({ receiver, sent, speaking, microphoneOn }) => {
   const own = { sound, picture, speaking: true, size };
 
   const shared = sharedWith(own, receiver);
 
   const sendsPicture = "picture" in sent;
   const { camerasHidden } = receiver;
-  const status = { microphoneOn, sendsPicture, speaking: true, camerasHidden };
+  const status = { microphoneOn, sendsPicture, speaking, camerasHidden };
   expect(shared).toEqual({ sent, size, status });
 });
 
 test.each([
-  { to: "a Player", when: "by day", receiver: { ...player, ...byDay }, microphoneOn: false },
-  { to: "the Moderator", when: "by day", receiver: { ...moderator, ...byDay }, microphoneOn: false },
-  { to: "a Player", when: "by night", receiver: { ...player, ...byNight }, microphoneOn: undefined },
-  { to: "the Moderator", when: "by night", receiver: { ...moderator, ...byNight }, microphoneOn: false },
-])("at the table $when, $to gets nothing of a person with everything off", ({ receiver, microphoneOn }) => {
+  { to: "a Player at the table", when: "by day", receiver: { ...table, ...player, ...byDay }, microphoneOn: false },
+  { to: "the Moderator at the table", when: "by day", receiver: { ...table, ...moderator, ...byDay }, microphoneOn: false },
+  { to: "a Player at the table", when: "by night", receiver: { ...table, ...player, ...byNight }, microphoneOn: undefined },
+  { to: "the Moderator at the table", when: "by night", receiver: { ...table, ...moderator, ...byNight }, microphoneOn: false },
+  { to: "a Player in the same talk", when: "by night", receiver: { ...talk, ...player, ...byNight }, microphoneOn: false },
+])("$when, $to gets nothing of a person with everything off", ({ receiver, microphoneOn }) => {
   const own = { speaking: false, size };
 
   const shared = sharedWith(own, receiver);

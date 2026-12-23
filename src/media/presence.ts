@@ -3,6 +3,7 @@
 
 import type { TurnRelay } from "../connection/turnRelay";
 import type { SeatId } from "../table/game";
+import { theModerator, type PersonId } from "../talk/talks";
 
 /** Random, made once for each page that is opened. */
 export type PresenceId = string;
@@ -18,6 +19,11 @@ export interface Presence {
   readonly id: PresenceId;
   /** The Moderator has none. */
   readonly seat?: SeatId;
+}
+
+/** The Presence of a person can change, by a reload for example, and the person stays the same. */
+export function personOf({ seat }: Presence): PersonId {
+  return seat ?? theModerator;
 }
 
 export function isSamePresence(presence: Presence, other: Presence): boolean {

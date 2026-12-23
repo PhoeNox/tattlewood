@@ -29,6 +29,11 @@ test.each([
   JSON.stringify({ type: "askTime", askedAt: "now" }),
   JSON.stringify({ type: "signal", signal: "offer" }),
   JSON.stringify({ type: "signal", to: "page", signal: 7 }),
+  JSON.stringify({ type: "talk" }),
+  JSON.stringify({ type: "talk", action: { type: "end" } }),
+  JSON.stringify({ type: "talk", action: { type: "ask", to: 7 } }),
+  JSON.stringify({ type: "talk", action: { type: "answer", from: "s1" } }),
+  JSON.stringify({ type: "talk", action: { type: "answer", accepted: true } }),
 ])("the message %j of a Player is not accepted", (text) => {
   expect(readPlayerMessage(text)).toBeUndefined();
 });

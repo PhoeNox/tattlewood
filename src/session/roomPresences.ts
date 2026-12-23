@@ -31,6 +31,12 @@ export interface RoomPresences {
    * held back for it.
    */
   readonly follow: (pages: readonly SeatedPage[]) => void;
+  /**
+   * True for one page of a Seat at most. False for one replaced by a later one, one whose claim is
+   * refused because it belongs to another Seat, and an old connection of a page that has returned
+   * before its loss was noticed.
+   */
+  readonly takesPart: (page: SeatedPage) => boolean;
   /** Names the sender, so that no Player can pose as someone else. */
   readonly passOn: (page: SeatedPage, to: PresenceId, signal: string) => void;
   /** For Seats that were deleted or given away; their pages get nothing more. */
@@ -92,7 +98,7 @@ export function openRoomPresences(
 
   function sendSignal(directSignal: DirectSignal) {
     const { to, from, signal } = directSignal;
-    const page = pages.findLast((other) => presenceAt(other) === to);
+    const page = latestPageOf(to);
     if (page !== undefined) {
       page.send({ type: "signal", from, signal });
     } else if (presences.includes(to)) {
@@ -108,12 +114,21 @@ export function openRoomPresences(
   }
 
   /**
-   * Undefined for a page that does not take part: one replaced by a later one, or one whose claim
-   * is refused because it belongs to another Seat.
+   * Undefined for a page replaced by a later one, or one whose claim is refused because it belongs
+   * to another Seat.
    */
   function presenceAt({ seat, claim }: SeatedPage): PresenceId | undefined {
     if (claim === undefined) return undefined;
     return presences.includesAt(claim.id, seat) ? claim.id : undefined;
+  }
+
+  function latestPageOf(id: PresenceId) {
+    return pages.findLast((page) => presenceAt(page) === id);
+  }
+
+  function takesPart(page: SeatedPage) {
+    const id = presenceAt(page);
+    return id !== undefined && latestPageOf(id) === page;
   }
 
   function follow(next: readonly SeatedPage[]) {
@@ -149,6 +164,7 @@ export function openRoomPresences(
       },
     },
     follow,
+    takesPart,
     passOn,
     end,
     turnRelayChanged: presences.turnRelayChanged,

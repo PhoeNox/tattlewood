@@ -211,6 +211,7 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
         presences: [{ id: expect.any(String) as string }, { id: "!Anna", seat: seat.id }],
       },
     },
+    { type: "talks", view: { running: [], connected: [seat.id], mayAsk: true, askedBy: [], asked: [] } },
     {
       type: "view",
       lastAction: 0,
@@ -326,7 +327,7 @@ test("the Moderator sends nothing more to a Player whose Seat went to someone el
   moderator.act({ type: "moveSeat", seat: seat.id, direction: "clockwise" });
   await everythingDelivered();
 
-  expect(received).toEqual(["seatProof", "roster", "view", "seatDeleted"]);
+  expect(received).toEqual(["seatProof", "roster", "talks", "view", "seatDeleted"]);
 });
 
 test("a Player whose Seat was deleted while away is told so on return", async () => {

@@ -5,6 +5,8 @@ import { isRecord, parseJson } from "../json";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
+import type { TalkAction } from "../talk/talkAction";
+import type { TalksView } from "../talk/talksView";
 import type { SeatProof } from "./gameStorage";
 
 /** Counts the actions of one page of a Player; 0 stands for none yet. */
@@ -17,7 +19,8 @@ export type PlayerMessage =
   /** Asks for the Moderator's time; the own one comes back with the answer. */
   | { type: "askTime"; askedAt: number }
   /** For another Presence, to connect with it directly. */
-  | { type: "signal"; to: PresenceId; signal: string };
+  | { type: "signal"; to: PresenceId; signal: string }
+  | { type: "talk"; action: TalkAction };
 
 /** The view without the Role Set, whose long texts seldom change. */
 type ChangingView = Omit<PlayerView, "roleSet">;
@@ -37,6 +40,8 @@ export type ModeratorMessage =
   | ({ type: "time" } & TimeAnswer)
   | { type: "roster"; roster: Roster }
   | { type: "signal"; from: PresenceId; signal: string }
+  /** Kept apart from the view, which goes to everyone and so would tell of a talk by night. */
+  | { type: "talks"; view: TalksView }
   | { type: "seatDeleted" }
   | { type: "roomClosed" };
 
@@ -61,6 +66,7 @@ export function readPlayerMessage(text: string): PlayerMessage | undefined {
     case "act": return readAct(message);
     case "askTime": return readAskTime(message);
     case "signal": return readSignal(message);
+    case "talk": return readTalk(message);
     default: return undefined;
   }
 }
@@ -120,6 +126,20 @@ function readSignal({ to, signal }: Record<string, unknown>): PlayerMessage | un
     return undefined;
   }
   return { type: "signal", to, signal };
+}
+
+function readTalk({ action }: Record<string, unknown>): PlayerMessage | undefined {
+  const talkAction = isRecord(action) ? readTalkAction(action) : undefined;
+  return talkAction && { type: "talk", action: talkAction };
+}
+
+function readTalkAction(action: Record<string, unknown>): TalkAction | undefined {
+  const { type, to, from, accepted } = action;
+  if (type === "ask" && typeof to === "string") return { type, to };
+  if (type === "answer" && typeof from === "string" && typeof accepted === "boolean") {
+    return { type, from, accepted };
+  }
+  return type === "leave" ? { type } : undefined;
 }
 
 /** Checks only the frame, because the Player accepts a link only from the Moderator's key. */

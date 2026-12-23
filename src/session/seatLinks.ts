@@ -15,6 +15,7 @@ import type { GameStorage, SeatProof } from "./gameStorage";
 import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messages";
 import { writable, type Readable } from "./readable";
 import { openRoomPresences, type SeatedPage } from "./roomPresences";
+import type { RoomTalks } from "./roomTalks";
 import { openSeatActions } from "./seatActions";
 
 export type ArrivalId = number;
@@ -77,6 +78,7 @@ export function openSeatLinks(
   storage: Pick<GameStorage, "seatProofs" | "keepSeatProofs" | "presences" | "keepPresences">,
   clock: Clock,
   game: SeatedGame,
+  talks: RoomTalks,
   moderator: PresenceId,
   currentTurnRelay: () => TurnRelay | undefined,
 ): SeatLinks {
@@ -129,6 +131,10 @@ export function openSeatLinks(
       presences.passOn(place, message.to, message.signal);
       return;
     }
+    if (message?.type === "talk" && place?.kind === "seated") {
+      if (presences.takesPart(place)) talks.act(place.seat, message.action);
+      return;
+    }
     if (place?.kind !== "arriving" || message?.type !== "hello" || place.claim !== undefined) {
       return;
     }
@@ -164,7 +170,13 @@ export function openSeatLinks(
   function followPlaces() {
     const pages = seatedPages();
     presences.follow(pages);
+    followTalkers();
     showConnectedSeats();
+  }
+
+  function followTalkers() {
+    const pages = seatedPages().filter(presences.takesPart);
+    talks.followPages(pages);
   }
 
   function forget(link: PeerLink) {
@@ -280,6 +292,8 @@ export function openSeatLinks(
     places.forEach((_, link) => link.close());
   }
 
+  // an older page of a Seat may take part again without any news of a link
+  presences.meshTransport.roster.subscribe(followTalkers);
   room.onArrival(welcome);
 
   return {
