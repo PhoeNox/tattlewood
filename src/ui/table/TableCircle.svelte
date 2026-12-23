@@ -60,9 +60,12 @@
     // the mesh has pictures of a Private Talk by night, which the table does not show
     const picture = $camerasHidden ? undefined : media.picture;
     const isAway = away.has(seat ?? theModerator);
-    return isAway
-      ? { ...media, microphoneOff, away: true, picture: undefined, speaking: false }
-      : { ...media, microphoneOff, picture };
+    if (isAway) {
+      return { ...media, microphoneOff, away: true, picture: undefined, speaking: false };
+    }
+    // in a Private Talk by night others see the own picture, but nobody does at the table
+    const isKeptFromTable = seat === ownSeat && $camerasHidden && media.picture !== undefined;
+    return { ...media, microphoneOff, picture, unseen: media.unseen || isKeptFromTable };
   }
 </script>
 

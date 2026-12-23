@@ -717,7 +717,7 @@ test("by night the Moderator asks a Player and sees them in the overlay, the lis
   expect(talk.getByRole("button", { name: "Ben" })).toBeEnabled();
 });
 
-test("by night a Player who accepts the Moderator sees them in the overlay, and no list of talks", async () => {
+test("by night a Player in the Moderator's talk sees no list of talks, and the table as at night", async () => {
   const { user, moderator, annasSeat } = await screenOfAnna();
   moderator.act({ type: "chooseGame", ...islandPair() });
   moderator.act({ type: "showRoles" });
@@ -733,4 +733,10 @@ test("by night a Player who accepts the Moderator sees them in the overlay, and 
   expect(screen.queryByRole("region", { name: "Private Talks" })).toBeNull();
   expect(talk.queryByRole("button", { name: "Ben" })).toBeNull();
   expect(talk.queryByText("Night: nobody sees you")).toBeNull();
+  await user.click(talk.getByRole("button", { name: "Make small" }));
+  const atTable = (name: string) => within(screen
+    .getAllByRole("group", { name })
+    .filter((frame) => overlay()?.contains(frame) === false)[0]);
+  expect(atTable("Camera of Anna").getByText("Night: nobody sees you")).toBeVisible();
+  expect(atTable("Camera of the Moderator").queryByText("Night: nobody sees you")).toBeNull();
 });
