@@ -12,6 +12,7 @@ import { currentNomination } from "../table/nomination";
 import type { PlayerView } from "../table/playerView";
 import { noNotes } from "../table/privateNotes";
 import { phaseThatCounts } from "../table/stage";
+import { writeMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS } from "./playerSession";
 import {
@@ -32,6 +33,23 @@ test("several Players who join at the same time wait at the Moderator by name", 
 
   expect(waitingNames(moderator)).toEqual(["Anna", "Ben", "Clara"]);
   expect(players.map((player) => get(player.state))).toEqual(["waiting", "waiting", "waiting"]);
+});
+
+test("only the first hello on a link counts", async () => {
+  const room = inMemoryRoom();
+  const moderator = moderatorOf(room.host());
+  const link = await room.join().connect();
+  link.send(helloOf("Anna"));
+  playerOf(room.join(), "Ben");
+  await everythingDelivered();
+  const seatProof = crypto.randomUUID();
+  const presence = { id: "page", openedAt: 0 };
+
+  link.send(helloOf("Clara"));
+  link.send(writeMessage({ type: "hello", playerName: "Clara", seatProof, presence }));
+  await everythingDelivered();
+
+  expect(waitingNames(moderator)).toEqual(["Anna", "Ben"]);
 });
 
 test("a Player who comes before the Moderator connects once the Room is open", async () => {

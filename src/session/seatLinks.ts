@@ -68,6 +68,7 @@ export const FAREWELL_LIMIT_MS = 5_000;
 
 /** What a link is to the Moderator; a dismissed one gets nothing more. */
 type Place =
+  /** The claim is there once the Player has introduced themselves. */
   | { kind: "arriving"; arrival: ArrivalId; claim?: PresenceClaim }
   | ({ kind: "seated" } & SeatedPage)
   | { kind: "dismissed" };
@@ -130,15 +131,14 @@ export function openSeatLinks(
       signals.passOn(place, message.to, message.signal);
       return;
     }
-    if (place?.kind !== "arriving" || message?.type !== "hello") {
+    if (place?.kind !== "arriving" || message?.type !== "hello" || place.claim !== undefined) {
       return;
     }
     if (message.seatProof === undefined) {
       const arrival = { id: place.arrival, playerName: message.playerName };
       places.set(link, { ...place, claim: message.presence });
-      setWaiting([...waiting.filter((other) => other.id !== arrival.id), arrival]);
+      setWaiting([...waiting, arrival]);
     } else {
-      setWaiting(waiting.filter((other) => other.id !== place.arrival));
       returnToSeat(link, message.seatProof, message.presence);
     }
   }
