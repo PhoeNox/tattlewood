@@ -644,6 +644,29 @@ test("more than 10 Talk Requests of a Player in 10 seconds are ignored, leaving 
   expect(get(clara.talks).askedBy).toEqual([seatOf(anna)]);
 });
 
+test("what changes nothing about the talks is no news, so that a changed page cannot cause any without limit", async () => {
+  const { moderator, players: [anna, ben, clara] } = await tableOf("Anna", "Ben", "Clara");
+  await beginTalk(anna, ben);
+  const { id } = get(anna.talks).ownTalk!;
+  let news = 0;
+  moderator.talks.subscribe(() => (news += 1));
+  news = 0;
+
+  await talk(clara, { type: "leave" });
+  await talk(clara, { type: "join", talk: id });
+  await talk(clara, { type: "withdraw", to: seatOf(anna) });
+  await answer(clara, anna, true);
+  await answer(clara, anna, false);
+  await ask(anna, ben);
+  await talk(anna, { type: "reportSeparation", talk: id, from: seatOf(clara) });
+
+  expect(news).toBe(0);
+
+  await talk(anna, { type: "leave" });
+
+  expect(news).toBe(1);
+});
+
 test("the Moderator is asked and asks like a Player, and hears only those in the talk", async () => {
   const { anna, ben, moderator, media, sent } = await tableWithEverythingOn();
 

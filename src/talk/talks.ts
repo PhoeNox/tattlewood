@@ -63,12 +63,14 @@ export const TALK_REQUEST_MS = 30_000;
 /** How long whoever asked is shown that they were declined. */
 export const REFUSAL_MS = 5_000;
 
-/** Drops the Talk Requests and the refusals whose time is over. */
-export function withoutLapsed({ talks, requests, refusals }: Talks, now: number): Talks {
+/** Drops the Talk Requests and refusals whose time is over; the same object if there are none. */
+export function withoutLapsed(talks: Talks, now: number): Talks {
+  const next = nextLapse(talks);
+  if (next === undefined || next > now) return talks;
   return {
-    talks,
-    requests: requests.filter((request) => lapseOfRequest(request) > now),
-    refusals: refusals.filter((refusal) => lapseOfRefusal(refusal) > now),
+    ...talks,
+    requests: talks.requests.filter((request) => lapseOfRequest(request) > now),
+    refusals: talks.refusals.filter((refusal) => lapseOfRefusal(refusal) > now),
   };
 }
 

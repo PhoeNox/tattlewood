@@ -20,7 +20,10 @@ import type { SeatedPage } from "./roomPresences";
 export interface RoomTalks {
   /** The Moderator's own. */
   readonly own: Readable<TalksView>;
-  /** Only whoever takes part can be asked, as the Moderator always does. */
+  /**
+   * Only whoever takes part can be asked, as the Moderator always does. An action that changes
+   * nothing makes no work, so that a changed page cannot cause any without limit.
+   */
   readonly act: (by: PersonId, action: TalkAction) => void;
   readonly followGame: (game: Game) => void;
   /**
@@ -113,7 +116,7 @@ export function openRoomTalks(clock: Clock): RoomTalks {
     const now = clock.steadyNow();
     const newId = () => crypto.randomUUID();
     const next = applyTalkAction(talks, by, action, { cameras, now, newId });
-    change(next);
+    if (next !== talks) change(next);
   }
 
   function followGame(next: Game) {

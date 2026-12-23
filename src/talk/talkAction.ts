@@ -26,8 +26,8 @@ export interface TalkMoment {
 }
 
 /**
- * What this person may not do changes nothing. What has lapsed by then is gone before, because the
- * timer that drops it may be late.
+ * Returns the same object when nothing has changed, as by what this person may not do. What has
+ * lapsed by then is gone before, because the timer that drops it may be late.
  */
 export function applyTalkAction(
   before: Talks, by: PersonId, action: TalkAction, moment: TalkMoment,
@@ -35,7 +35,7 @@ export function applyTalkAction(
   const talks = withoutLapsed(before, moment.now);
   switch (action.type) {
     case "ask": return ask(talks, by, action.to, moment);
-    case "withdraw": return withoutRequest(talks, { from: by, to: action.to });
+    case "withdraw": return withdraw(talks, { from: by, to: action.to });
     case "answer": return answer(talks, { from: action.from, to: by }, action.accepted, moment);
     case "join": return join(talks, by, action.talk, moment);
     case "leave": return leave(talks, by);
@@ -55,6 +55,10 @@ function ask(talks: Talks, from: PersonId, to: PersonId, { cameras, now }: TalkM
 
 /** Which of the Talk Requests is meant: a person has at most one open to each other one. */
 type Addressed = Pick<TalkRequest, "from" | "to">;
+
+function withdraw(talks: Talks, request: Addressed): Talks {
+  return isOpen(talks, request) ? withoutRequest(talks, request) : talks;
+}
 
 function answer(
   talks: Talks, request: Addressed, accepted: boolean, { now, newId }: TalkMoment,
