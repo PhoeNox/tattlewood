@@ -3,11 +3,14 @@
 
 import type { Clock } from "./clock";
 import type { TimeAnswer } from "./messages";
+import { writable, type Readable } from "./readable";
 
 /** The Moderator's steady time as a Player's page knows it, however wrong its own clock is. */
 export interface CommonTime {
   /** Taken from the own clock until the Moderator has answered for the first time. */
   readonly now: () => number;
+  /** How far the Moderator's clock is ahead of the own one, in milliseconds. */
+  readonly ahead: Readable<number>;
   /** Starts anew with a few questions, each sent once the one before is answered. */
   readonly measure: () => void;
   readonly take: (answer: TimeAnswer) => void;
@@ -16,8 +19,8 @@ export interface CommonTime {
 const QUESTIONS = 5;
 
 export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): CommonTime {
-  /** How far the Moderator's clock is ahead of the own one. */
-  let ahead = 0;
+  let known = 0;
+  const ahead = writable(known);
   let fastest = Infinity;
   let asked = 0;
 
@@ -39,10 +42,11 @@ export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): Co
     const roundTrip = receivedAt - askedAt;
     if (roundTrip < fastest) {
       fastest = roundTrip;
-      ahead = moderatorTime - (askedAt + receivedAt) / 2;
+      known = moderatorTime - (askedAt + receivedAt) / 2;
+      ahead.set(known);
     }
     if (asked < QUESTIONS) askNext();
   }
 
-  return { now: () => clock.steadyNow() + ahead, measure, take };
+  return { now: () => clock.steadyNow() + known, ahead, measure, take };
 }

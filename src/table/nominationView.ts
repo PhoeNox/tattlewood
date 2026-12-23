@@ -3,7 +3,7 @@
 
 import type { Game, SeatId } from "./game";
 import { currentNomination, type NominationState } from "./nomination";
-import { pointerAt, type Pointer, type Timetable } from "./timetable";
+import { pointerOf, type Pointer, type Timetable } from "./timetable";
 
 /** The current nomination as everyone at the table sees it. */
 export interface PublicNomination {
@@ -33,6 +33,6 @@ export function publicNomination(game: Game, now: number): PublicNomination | un
     votes,
     needed,
     timetable,
-    pointer: timetable && pointerAt(timetable, game.seats, now),
+    pointer: timetable && pointerOf(timetable, game.seats, now),
   };
 }

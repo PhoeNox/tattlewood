@@ -3,7 +3,7 @@
 
 import type { OwnHand } from "./nomination";
 import type { PlayerView } from "./playerView";
-import { lockTime, pointerAt } from "./timetable";
+import { lockTime, pointerOf } from "./timetable";
 
 /**
  * The view as it stands at another time of the same vote in turn. Only the count has to come from
@@ -13,7 +13,7 @@ export function viewAt(view: PlayerView, now: number): PlayerView {
   const { nomination, ownHand, ownSeat, seats } = view;
   if (nomination?.timetable === undefined) return view;
   const { timetable } = nomination;
-  const pointer = pointerAt(timetable, seats, now);
+  const pointer = pointerOf(timetable, seats, now);
   const isLocked = lockTime(timetable, ownSeat) <= now;
   return {
     ...view,

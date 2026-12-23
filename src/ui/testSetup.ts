@@ -6,5 +6,14 @@ import "@testing-library/jest-dom/vitest";
 // when node_modules lies outside the root, as in a nested worktree.
 import "@testing-library/svelte/vitest";
 
+/** jsdom animates nothing, so its pages behave like those of a system set to less motion. */
+window.matchMedia = (media) => Object.assign(new EventTarget(), {
+  media,
+  matches: media === "(prefers-reduced-motion: reduce)",
+  onchange: null,
+  addListener: () => {},
+  removeListener: () => {},
+});
+
 /** jsdom plays nothing; a browser that blocks the sound is a matter of single tests. */
 HTMLMediaElement.prototype.play = () => Promise.resolve();

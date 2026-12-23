@@ -32,6 +32,8 @@ export interface PlayerSession {
   readonly view: Readable<PlayerView | undefined>;
   /** For a while after the Moderator did not accept a hand, which has gone back. */
   readonly clickCameTooLate: Readable<boolean>;
+  /** How far the Moderator's steady clock is ahead of the own one, in milliseconds. */
+  readonly moderatorAhead: Readable<number>;
   readonly notes: Readable<PrivateNotes>;
   readonly mesh: MediaMesh;
   /** Lost while the Moderator is away, because a hand raised later could no longer be right. */
@@ -203,6 +205,7 @@ export function openPlayerSession(
     state,
     view: table.view,
     clickCameTooLate: table.clickCameTooLate,
+    moderatorAhead: commonTime.ahead,
     notes,
     mesh,
     act,

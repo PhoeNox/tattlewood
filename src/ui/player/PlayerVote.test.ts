@@ -3,13 +3,15 @@
 
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { islandPair, votingAllAtOnce } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
 import { viewFor } from "../../table/playerView";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { seatPlace } from "../table/circleLayout";
+import { nominationTexts } from "../table/nominationTexts";
 import { besidesView } from "./playerScreen.fixtures";
 import PlayerScreen from "./PlayerScreen.svelte";
 
@@ -153,7 +155,8 @@ test.each([
   expect(screen.getByText(text)).toBeVisible();
 });
 
-test("in a vote in turn a Player sees where the pointer is and that their vote stands", () => {
+/** Clara is nominated, so the Pointer reaches Anna 4 seconds after the start and then Ben. */
+function votingInTurn(): Game {
   const seats = ["Anna", "Ben", "Clara"].map((playerName, index) => ({
     id: `s${index + 1}`,
     playerName,
@@ -165,11 +168,14 @@ test("in a vote in turn a Player sees where the pointer is and that their vote s
     { type: "nominate", nominator: "s2", nominee: "s3" },
     { type: "startVote", pace: 1000, start: 0 },
   ];
-  const voting = actions.reduce(
+  return actions.reduce(
     (game, action) => applyModeratorAction(game, action, Math.random),
     { ...emptyGame, seats } as Game,
   );
-  const raised = applyPlayerAction(voting, "s1", { type: "raiseHand", raised: true }, 0);
+}
+
+test("in a vote in turn a Player sees where the pointer is and that their vote stands", () => {
+  const raised = applyPlayerAction(votingInTurn(), "s1", { type: "raiseHand", raised: true }, 0);
 
   render(PlayerScreen, { view: viewFor(raised, "s1", 4000), ...besidesView });
 
@@ -177,6 +183,49 @@ test("in a vote in turn a Player sees where the pointer is and that their vote s
   expect(screen.queryByRole("button", { name: "Lower hand" })).toBeNull();
   expect(screen.getByText("Your vote stands: hand raised.")).toBeVisible();
 });
+
+test("with reduced motion the Pointer jumps to the Seat it has reached, without an animation", async () => {
+  const animate = vi.fn<Element["animate"]>();
+  Element.prototype.animate = animate;
+  onTestFinished(() => void Reflect.deleteProperty(Element.prototype, "animate"));
+  const game = votingInTurn();
+  const { container, rerender } = render(PlayerScreen, {
+    view: viewFor(game, "s1", 3999), ...besidesView,
+  });
+  const pointer = container.querySelector<HTMLElement>(".table > div[aria-hidden]")!;
+  const standsAt = (seat: number) => {
+    const { left, top, angle } = seatPlace(seat, 3).pointer;
+    return { left: `${left}%`, top: `${top}%`, rotate: `${angle}deg` };
+  };
+  expect(pointer).toHaveStyle(standsAt(2));
+
+  await rerender({ view: viewFor(game, "s1", 4000) });
+
+  expect(pointer).toHaveStyle(standsAt(0));
+  expect(animate).not.toHaveBeenCalled();
+});
+
+test.each([["de", "Los"], ["en", "Go"]] as const)(
+  "in the language %s a Player sees 3, 2, 1 and %s before the first Seat is reached, and can raise the hand",
+  async (language, go) => {
+    currentLanguage.choose(language);
+    const game = votingInTurn();
+    const { rerender } = render(PlayerScreen, { view: viewFor(game, "s1", 0), ...besidesView });
+    const texts = nominationTexts;
+
+    for (const [now, countdown] of [[0, "3"], [1000, "2"], [2000, "1"], [3000, go]] as const) {
+      await rerender({ view: viewFor(game, "s1", now) });
+      expect(screen.getByRole("heading", { name: countdown })).toBeVisible();
+      expect(screen.queryByRole("heading", { name: texts.votesOfNeeded[language](0, 2) })).toBeNull();
+      expect(screen.getByRole("button", { name: texts.raiseHand[language] })).toBeVisible();
+      expect(screen.getByText(texts.pointerAt[language]("Clara"))).toBeVisible();
+    }
+
+    await rerender({ view: viewFor(game, "s1", 4000) });
+    expect(screen.queryByRole("heading", { name: go })).toBeNull();
+    expect(screen.getByRole("heading", { name: texts.votesOfNeeded[language](0, 2) })).toBeVisible();
+  },
+);
 
 test("a winner entered during a vote takes its place in the centre of the table", () => {
   const chooseWinner: ModeratorAction = { type: "chooseWinner", team: "islanders" };

@@ -15,7 +15,7 @@ import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
-import { nextStep } from "../table/timetable";
+import { isBeforeFirstLock, nextStep, type Timetable } from "../table/timetable";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
@@ -27,7 +27,7 @@ export type TableAction = Exclude<ModeratorAction, StartVote> | Omit<StartVote, 
 export interface ModeratorSession {
   readonly invitation: string;
   readonly game: Readable<Game>;
-  /** When the game last changed or the Pointer last reached a Seat, by the steady clock. */
+  /** When the game, the countdown or the Pointer last changed, by the steady clock. */
   readonly tableTime: Readable<number>;
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
@@ -99,9 +99,21 @@ export function openModeratorSession(
   function followTimetable(since: number) {
     cancelStep();
     const timetable = runningTimetable(current);
-    const next = timetable && nextStep(timetable, since);
+    if (timetable === undefined) return;
+    const next = nextStep(timetable, since);
     if (next !== undefined) {
-      cancelStep = clock.after(next - clock.steadyNow(), () => change((game) => game));
+      cancelStep = clock.after(next - clock.steadyNow(), () => takeStep(timetable));
+    }
+  }
+
+  /** The Players' pages count down on their own and need a new view only for the votes. */
+  function takeStep(timetable: Timetable) {
+    const now = clock.steadyNow();
+    if (isBeforeFirstLock(timetable, now)) {
+      tableTime.set(now);
+      followTimetable(now);
+    } else {
+      change((game) => game);
     }
   }
 

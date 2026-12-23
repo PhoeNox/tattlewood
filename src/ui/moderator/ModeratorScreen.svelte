@@ -143,6 +143,7 @@
         seats={$game.seats}
         {mesh}
         pointer={nomination?.pointer?.at}
+        timetable={nomination?.timetable}
       >
         {#snippet centre()}
           {#if stage.kind !== "noGame" && $game.winner !== undefined}

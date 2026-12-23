@@ -5,12 +5,12 @@
   import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
+  import type { Timetable } from "../../table/timetable";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "./CameraFrame.svelte";
-  import {
-    centreInset, moderatorCamera, pointerThickness, seatPlace, type SeatSpace,
-  } from "./circleLayout";
+  import { centreInset, moderatorCamera, seatPlace, type SeatSpace } from "./circleLayout";
   import { tableTexts as texts } from "./tableTexts";
+  import TickingPointer from "./TickingPointer.svelte";
 
   interface Props {
     /** Clockwise from the top. */
@@ -22,15 +22,15 @@
     mesh: MediaMesh;
     /** The Seat the pointer of a vote in turn points at. */
     pointer?: SeatId;
+    timetable?: Timetable;
+    moderatorAhead?: number;
   }
 
-  const { seats, seat, centre, ownSeat, mesh, pointer }: Props = $props();
+  const {
+    seats, seat, centre, ownSeat, mesh, pointer, timetable, moderatorAhead = 0,
+  }: Props = $props();
 
   const { own, others } = $derived(mesh);
-  const pointerIndex = $derived(seats.findIndex((other) => other.id === pointer));
-  const pointerPlace = $derived(
-    pointerIndex < 0 ? undefined : seatPlace(pointerIndex, seats.length).pointer,
-  );
 
   /** What the frame of a Seat shows, or that of the Moderator, who is the one without a Seat. */
   function mediaAt(seat?: SeatId) {
@@ -86,16 +86,8 @@
       </li>
     {/each}
   </ol>
-  {#if pointerPlace}
-    <div
-      class="pointer"
-      aria-hidden="true"
-      style:left="{pointerPlace.left}%"
-      style:top="{pointerPlace.top}%"
-      style:width="{pointerPlace.length}%"
-      style:height="{pointerThickness}%"
-      style:rotate="{pointerPlace.angle}deg"
-    ></div>
+  {#if pointer !== undefined}
+    <TickingPointer {seats} at={pointer} {timetable} {moderatorAhead} />
   {/if}
 </div>
 
@@ -119,14 +111,6 @@
     font-size: clamp(22px, 6cqi, 40px);
   }
 
-  .pointer {
-    position: absolute;
-    translate: -50% -50%;
-    background: var(--lantern);
-    clip-path: polygon(0 28%, 45% 28%, 45% 0, 100% 50%, 45% 100%, 45% 72%, 0 72%);
-    pointer-events: none;
-  }
-
   ol {
     margin: 0;
     padding: 0;
@@ -143,13 +127,6 @@
       transition:
         left 0.4s ease-in-out,
         top 0.4s ease-in-out;
-    }
-
-    .pointer {
-      transition:
-        left 0.4s ease-in-out,
-        top 0.4s ease-in-out,
-        rotate 0.4s ease-in-out;
     }
   }
 </style>

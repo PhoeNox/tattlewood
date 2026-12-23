@@ -18,23 +18,34 @@
   const { nomination, seats, children }: Props = $props();
 
   const language = $derived(currentLanguage.value);
+  const { needed, votes } = $derived(nomination);
+  const count = $derived(needed === undefined
+    ? { reached: texts.votes[language](votes), needed: texts.noMinimum[language] }
+    : {
+      reached: texts.votesOfNeeded[language](votes, needed),
+      needed: texts.needed[language](needed),
+    });
+  const countdown = $derived(nomination.pointer?.countdown);
   const pointerAt = $derived(nomination.pointer?.at);
   const pointedName = $derived(pointerAt && playerNameAt(seats, pointerAt));
 </script>
 
 <div>
   {#if nomination.state === "entered"}
-    {#if nomination.needed === undefined}
-      <p class="soft">{texts.noMinimum[language]}</p>
+    {#if needed === undefined}
+      <p class="soft">{count.needed}</p>
     {:else}
-      <h2>{texts.needed[language](nomination.needed)}</h2>
+      <h2>{count.needed}</h2>
     {/if}
-  {:else if nomination.needed === undefined}
-    <h2>{texts.votes[language](nomination.votes)}</h2>
-    <p class="soft">{texts.noMinimum[language]}</p>
   {:else}
-    <h2>{texts.votesOfNeeded[language](nomination.votes, nomination.needed)}</h2>
-    <p class="soft">{texts.needed[language](nomination.needed)}</p>
+    <h2>
+      {#if countdown !== undefined}
+        <span class="countdown">{countdown === "go" ? texts.go[language] : countdown}</span>
+      {:else}
+        {count.reached}
+      {/if}
+    </h2>
+    <p class="soft">{count.needed}</p>
   {/if}
   <p>{texts.nominates[language](nomination.nominatorName, nomination.nomineeName)}</p>
   {#if nomination.state !== "voting"}
@@ -43,8 +54,6 @@
   <p role="status" aria-label={texts.pointer[language]}>
     {#if pointedName !== undefined}
       <strong>{texts.pointerAt[language](pointedName)}</strong>
-    {:else if nomination.pointer !== undefined}
-      {texts.pointerStarts[language](nomination.nomineeName)}
     {/if}
   </p>
 </div>
@@ -54,6 +63,15 @@
   div {
     display: grid;
     gap: 4px;
+  }
+
+  /* as high as the count that follows, so that the button for the hand stays where it is */
+  .countdown {
+    display: block;
+    font-size: 2em;
+    font-variant-numeric: lining-nums;
+    line-height: 0.55;
+    translate: 0 -0.12em;
   }
 
   p {

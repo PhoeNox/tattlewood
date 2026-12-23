@@ -13,6 +13,11 @@ export interface Clock {
   readonly after: (milliseconds: number, callback: () => void) => () => void;
 }
 
+/** The same moment as the animations of this page count it, for a time by its own steady clock. */
+export function onPageTimeline(steadyTime: number): number {
+  return steadyTime - performance.timeOrigin;
+}
+
 export const systemClock: Clock = {
   now: () => Date.now(),
   steadyNow: () => performance.timeOrigin + performance.now(),

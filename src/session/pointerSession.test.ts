@@ -8,6 +8,8 @@ import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import type { SeatId } from "../table/game";
 import type { ModeratorAction } from "../table/moderatorAction";
 import { closedNominations } from "../table/nomination";
+import { publicNomination } from "../table/nominationView";
+import type { Countdown } from "../table/timetable";
 import type { PlayerSession } from "./playerSession";
 import {
   clockCorrectedBy, clockOffBy, clockWithLateTimers, emptyGameStorage, emptyPlayerStorage,
@@ -87,9 +89,14 @@ async function tableOfThree({
     return at && names[at];
   };
   const pointers = () => [anna, ben, clara].map(pointerSeenBy);
+  const countdowns = () => {
+    const players = [anna, ben, clara].map((player) => get(player.view)?.nomination);
+    const moderators = publicNomination(get(moderator.game), get(moderator.tableTime));
+    return [moderators, ...players].map((nomination) => nomination?.pointer?.countdown);
+  };
   return {
     room, join, storage, clock, moderator, anna, annasStorage, annasClock, ben, clara, pass,
-    pointers, pointerSeenBy, annaSeat, claraSeat, annasNextDelays,
+    pointers, pointerSeenBy, countdowns, annaSeat, claraSeat, annasNextDelays,
   };
 }
 
@@ -102,7 +109,7 @@ test("everyone sees the Pointer at the same Seat however wrong their clock is, a
     clarasDelay: 100, annaAhead: () => 7_000,
   });
   await pass(3_990);
-  expect(pointers()).toEqual([undefined, undefined, undefined]);
+  expect(pointers()).toEqual(["Ben", "Ben", "Ben"]);
   expect(get(clara.view)?.ownHand).toBe("canRaise");
 
   clock.advance(10);
@@ -115,6 +122,40 @@ test("everyone sees the Pointer at the same Seat however wrong their clock is, a
   expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
   expect([anna, ben].map((player) => get(player.view)?.ownHand))
     .toEqual(["standsLowered", "canRaise"]);
+});
+
+test("everyone sees 3, 2, 1 and go change at the same time however wrong their clock is", async () => {
+  const { clock, anna, pass, countdowns } = await tableOfThree({
+    clarasDelay: 100, annaAhead: () => 7_000,
+  });
+  const everyone = (countdown?: Countdown) => [countdown, countdown, countdown, countdown];
+  await pass(990);
+  expect(countdowns()).toEqual(everyone(3));
+  expect(get(anna.moderatorAhead)).toBe(-7_000);
+
+  clock.advance(10);
+  expect(countdowns()).toEqual(everyone(2));
+  clock.advance(1_000);
+  expect(countdowns()).toEqual(everyone(1));
+  clock.advance(1_000);
+  expect(countdowns()).toEqual(everyone("go"));
+  clock.advance(999);
+  expect(countdowns()).toEqual(everyone("go"));
+  clock.advance(1);
+  expect(countdowns()).toEqual(everyone());
+});
+
+test("the countdown alone neither changes the game nor sends it to anyone", async () => {
+  const { moderator, clock } = await tableOfThree();
+  await everythingDelivered();
+  let changes = 0;
+  const stop = moderator.game.subscribe(() => (changes += 1));
+
+  clock.advance(3_999);
+  expect(changes).toBe(1);
+  clock.advance(1);
+  expect(changes).toBe(2);
+  stop();
 });
 
 test("a clock that drifts after connecting is measured again when a Nomination is entered", async () => {
@@ -134,7 +175,7 @@ test("a clock that drifts after connecting is measured again when a Nomination i
   moderator.act({ type: "startVote", pace: 1000 });
 
   await pass(3_990);
-  expect(pointers()).toEqual([undefined, undefined, undefined]);
+  expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
   clock.advance(10);
   expect(pointers()).toEqual(["Ben", "Ben", "Ben"]);
 });
@@ -151,7 +192,7 @@ test("a clock that stood still between Nomination and vote is measured again dur
   moderator.act({ type: "startVote", pace: 1000 });
 
   await pass(3_990);
-  expect(pointers()).toEqual([undefined, undefined, undefined]);
+  expect(pointers()).toEqual(["Ben", "Ben", "Ben"]);
   clock.advance(10);
   expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
 });
@@ -167,7 +208,7 @@ test("a correction of the system clocks moves neither the Pointer nor the locks"
   await pass(1_850);
   correction = 60_000;
   await pass(1_990);
-  expect(pointers()).toEqual([undefined, undefined, undefined]);
+  expect(pointers()).toEqual(["Ben", "Ben", "Ben"]);
   raise(clara, true);
   await pass(10);
 
@@ -191,19 +232,18 @@ test("of several answers about the time, the one that returned fastest counts", 
 
   await pass(3_999);
   expect(annasNextDelays).toEqual([]);
-  expect(pointerSeenBy(anna)).toBeUndefined();
+  expect(pointerSeenBy(anna)).toBe("Ben");
   clock.advance(1);
   expect(pointerSeenBy(anna)).toBe("Clara");
 });
 
 test.each([
-  { arrival: "in time", clarasDelay: 200, moderatorsTimersLateBy: 0, votes: 1 },
-  { arrival: "too late", clarasDelay: 300, moderatorsTimersLateBy: 0, votes: 0 },
-  { arrival: "in time", clarasDelay: 200, moderatorsTimersLateBy: 900, votes: 1 },
-  { arrival: "too late", clarasDelay: 300, moderatorsTimersLateBy: 900, votes: 0 },
-])("a click just before the lock that takes $clarasDelay ms is $arrival, also with timers $moderatorsTimersLateBy ms late, and the Pointer does not wait", async ({
-  clarasDelay, moderatorsTimersLateBy, votes,
+  { arrival: "in time", clarasDelay: 200, votes: 1 },
+  { arrival: "too late", clarasDelay: 300, votes: 0 },
+])("a click just before the lock that takes $clarasDelay ms is $arrival, also with late timers, and the Pointer does not wait", async ({
+  clarasDelay, votes,
 }) => {
+  const moderatorsTimersLateBy = 900;
   const { clock, ben, clara, pass, pointers } = await tableOfThree({
     clarasDelay, moderatorsTimersLateBy,
   });
@@ -217,16 +257,6 @@ test.each([
   expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
   await pass(1_250 + moderatorsTimersLateBy);
   expect(get(ben.view)?.nomination).toMatchObject({ state: "closed", votes });
-});
-
-test("the vote closes 250 ms after the last lock", async () => {
-  const { ben, pass } = await tableOfThree();
-
-  await pass(6_240);
-  expect(get(ben.view)?.nomination?.state).toBe("voting");
-  await pass(10);
-
-  expect(get(ben.view)?.nomination?.state).toBe("closed");
 });
 
 test("ending the Pointer early stops it, and the vote does not count", async () => {

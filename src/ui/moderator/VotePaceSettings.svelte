@@ -3,16 +3,19 @@
 
 <script lang="ts">
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { rememberedVotePace, rememberVotePace } from "./votePaceSetting";
+  import {
+    longestVotePace, rememberedVotePace, rememberVotePace, shortestVotePace,
+  } from "./votePaceSetting";
   import { votePaceSettingsTexts as texts } from "./votePaceSettingsTexts";
 
   const remembered = rememberedVotePace() / 1000;
   let kept = $state(remembered);
   let seconds = $state(remembered);
 
-  function keep() {
-    if (Number.isFinite(seconds) && seconds >= 1 && seconds <= 30) {
-      rememberVotePace(seconds * 1000);
+  function keep(event: Event & { currentTarget: HTMLInputElement }) {
+    if (event.currentTarget.validity.valid) {
+      const pace = Math.round(seconds * 1000);
+      rememberVotePace(pace);
       kept = seconds;
     } else {
       seconds = kept;
@@ -28,7 +31,16 @@
   <p class="soft">{texts.purpose[currentLanguage.value]}</p>
   <label>
     {texts.label[currentLanguage.value]}
-    <input type="number" min="1" max="30" step="0.5" bind:value={seconds} onchange={keep} />
+    <input
+      type="number"
+      required
+      min={shortestVotePace / 1000}
+      max={longestVotePace / 1000}
+      step="0.1"
+      title={texts.shortPaces[currentLanguage.value]}
+      bind:value={seconds}
+      onchange={keep}
+    />
   </label>
 </details>
 

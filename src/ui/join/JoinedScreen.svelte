@@ -11,7 +11,9 @@
   import { joinScreenTexts as texts } from "./joinScreenTexts";
 
   const { session }: { session: PlayerSession } = $props();
-  const { state: playerState, view, clickCameTooLate, notes, mesh } = $derived(session);
+  const {
+    state: playerState, view, clickCameTooLate, moderatorAhead, notes, mesh,
+  } = $derived(session);
 
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
     seatDeleted: "seatDeletedHeading",
@@ -32,6 +34,7 @@
     view={seenTable}
     moderatorAway={$playerState !== "seated"}
     clickCameTooLate={$clickCameTooLate}
+    moderatorAhead={$moderatorAhead}
     notes={$notes}
     {mesh}
     onnote={session.note}

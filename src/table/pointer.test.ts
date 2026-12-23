@@ -50,12 +50,25 @@ function pointersAt(game: Game, ...times: number[]) {
   return times.map((now) => viewFor(game, "s1", now).nomination?.pointer);
 }
 
-test("the Pointer starts after the nominated Seat, goes clockwise at its pace and ends at it", () => {
-  const pointers = pointersAt(voting(), 10_000, 14_999, 15_000, 16_999, 17_000, 19_000, 21_000);
+test("the Pointer rests on the nominated Seat, then goes clockwise at its pace and ends at it", () => {
+  const pointers = pointersAt(voting(), 13_000, 14_999, 15_000, 16_999, 17_000, 19_000, 21_000);
 
   expect(pointers).toEqual([
-    {}, {}, { at: "s3" }, { at: "s3" }, { at: "s4" }, { at: "s1" }, { at: "s2" },
+    { at: "s2", countdown: "go" }, { at: "s2", countdown: "go" },
+    { at: "s3" }, { at: "s3" }, { at: "s4" }, { at: "s1" }, { at: "s2" },
   ]);
+});
+
+test("3, 2 and 1 last a second each, and a page whose clock is slightly behind begins with 3", () => {
+  const pointers = pointersAt(voting(), 9_990, 10_000, 10_999, 11_000, 12_000, 12_999, 13_000);
+
+  expect(pointers.map((pointer) => pointer?.countdown)).toEqual([3, 3, 3, 2, 1, 1, "go"]);
+});
+
+test("the nominated Seat is not locked while the Pointer rests on it before the first Seat", () => {
+  expect(viewFor(voting(), "s2", 14_999)).toMatchObject({
+    ownHand: "canRaise", nomination: { pointer: { at: "s2" } },
+  });
 });
 
 test("the vote closes and counts 250 ms after the nominated Seat is locked", () => {
@@ -99,7 +112,8 @@ test("ending the Pointer early aborts the vote, and the Nomination stands", () =
   const listed = historyOf(aborted).flatMap(({ events }) => events);
   expect(listed.filter((event) => event.type === "nominated")).toEqual([]);
   const restarted = actions(aborted, { type: "startVote", pace: 1000, start: 30_000 });
-  expect(pointersAt(restarted, 33_999, 34_000)).toEqual([{}, { at: "s3" }]);
+  expect(pointersAt(restarted, 33_999, 34_000))
+    .toEqual([{ at: "s2", countdown: "go" }, { at: "s3" }]);
 });
 
 test("the count grows as the Pointer reaches the raised hands, also those raised before", () => {
@@ -134,12 +148,16 @@ test("the time of a deleted Seat passes, while the Pointer rests on the Seat bef
 
   const deleted = actions(admitted, { type: "deleteSeat", seat: "s4" });
   const firstDeleted = actions(started, { type: "deleteSeat", seat: "s3" });
+  const nomineeDeleted = actions(started, { type: "deleteSeat", seat: "s2" });
 
   expect(pointersAt(deleted, 17_000, 18_999, 19_000, 21_000)).toEqual([
     { at: "s3" }, { at: "s3" }, { at: "s1" }, { at: "s2" },
   ]);
   expect(closeVoteInTime(deleted, 21_249)).toBe(deleted);
-  expect(pointersAt(firstDeleted, 16_999, 17_000)).toEqual([{}, { at: "s4" }]);
+  expect(pointersAt(firstDeleted, 16_999, 17_000))
+    .toEqual([{ at: "s2", countdown: "go" }, { at: "s4" }]);
+  expect(pointersAt(nomineeDeleted, 14_999, 21_000))
+    .toEqual([{ at: "s1", countdown: "go" }, { at: "s1" }]);
 });
 
 test("a vote all at once has no Pointer, does not end by itself and is not aborted with one in turn", () => {
