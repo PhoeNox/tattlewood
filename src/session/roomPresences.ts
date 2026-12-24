@@ -11,6 +11,7 @@ import { allowance, type Limit } from "./allowance";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
 import type { ModeratorMessage } from "./messages";
+import type { Readable } from "./readable";
 import { openSeatPresences } from "./seatPresences";
 
 /** A page with a game connection and a Seat; the same object for as long as it has both. */
@@ -42,7 +43,6 @@ export interface RoomPresences {
   readonly passOn: (page: SeatedPage, to: PresenceId, signal: string) => void;
   /** For Seats that were deleted or given away; their pages get nothing more. */
   readonly end: (isGone: (seat: SeatId) => boolean) => void;
-  readonly turnRelayChanged: () => void;
   readonly close: () => void;
 }
 
@@ -64,12 +64,12 @@ export function openRoomPresences(
   moderator: PresenceId,
   storage: Pick<GameStorage, "presences" | "keepPresences">,
   clock: Clock,
-  currentTurnRelay: () => TurnRelay | undefined,
+  turnRelaySetting: Readable<TurnRelay | undefined>,
   /** The game has to know the new person of a Seat before their page is followed. */
   currentOccupants: () => Occupants,
 ): RoomPresences {
   const presences = openSeatPresences(
-    moderator, storage, clock, currentTurnRelay, currentOccupants,
+    moderator, storage, clock, turnRelaySetting, currentOccupants,
   );
   let pages: readonly SeatedPage[] = [];
   const toldRosters = new WeakMap<SeatedPage, Roster>();
@@ -172,7 +172,6 @@ export function openRoomPresences(
     takesPart,
     passOn,
     end,
-    turnRelayChanged: presences.turnRelayChanged,
     close,
   };
 }

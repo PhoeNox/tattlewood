@@ -49,7 +49,6 @@ export interface SeatLinks {
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
   /** For the Moderator's own page. */
   readonly meshTransport: MeshTransport;
-  readonly turnRelayChanged: () => void;
   /**
    * Gives the Seat to the arrival, dismisses its Occupant so far and returns the name of its new
    * Player, or undefined if the arrival is gone. The Player sees the table with the next showGame,
@@ -91,7 +90,7 @@ export function openSeatLinks(
   talks: RoomTalks,
   chats: Omit<RoomChats, "own" | "followGame">,
   moderator: PresenceId,
-  currentTurnRelay: () => TurnRelay | undefined,
+  turnRelaySetting: Readable<TurnRelay | undefined>,
 ): SeatLinks {
   let seatProofs = storage.seatProofs();
   const arrivals = writable<readonly Arrival[]>([]);
@@ -104,7 +103,7 @@ export function openSeatLinks(
   const mayAskTime = allowance<PeerLink>(clock, QUESTION_LIMIT);
   const maySendTalkRequest = allowance<SeatId>(clock, TALK_REQUEST_LIMIT);
   const presences = openRoomPresences(
-    moderator, storage, clock, currentTurnRelay, game.occupants,
+    moderator, storage, clock, turnRelaySetting, game.occupants,
   );
   const actions = openSeatActions(clock, game.act, answer);
   let waiting: readonly Arrival[] = [];
@@ -326,7 +325,6 @@ export function openSeatLinks(
     arrivals,
     connectedSeats,
     meshTransport: presences.meshTransport,
-    turnRelayChanged: presences.turnRelayChanged,
     admit,
     showGame,
     sayFarewell,

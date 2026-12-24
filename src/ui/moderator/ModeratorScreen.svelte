@@ -57,7 +57,7 @@
   import RoomProblems from "./RoomProblems.svelte";
   import SeatHandOver from "./SeatHandOver.svelte";
   import SeatPanel from "./SeatPanel.svelte";
-  import { rememberedTurnRelay } from "./turnRelaySetting";
+  import { turnRelaySetting } from "./turnRelaySetting";
   import TurnRelaySettings from "./TurnRelaySettings.svelte";
   import VotePaceSettings from "./VotePaceSettings.svelte";
 
@@ -71,7 +71,7 @@
   const { room, storage, media, onleave }: Props = $props();
 
   const session = untrack(() => openModeratorSession(
-    room, storage, systemClock, Math.random, media, rememberedTurnRelay,
+    room, storage, systemClock, Math.random, media, turnRelaySetting,
   ));
   const { game, tableTime, connectedSeats, mesh, talks } = session;
   const entry = new NominationEntry(game, session.act);
@@ -156,7 +156,7 @@
       {/if}
       <ChatSettings settings={$game.chatSettings} onact={session.act} />
       <VotePaceSettings />
-      <TurnRelaySettings onchange={session.turnRelayChanged} />
+      <TurnRelaySettings />
       <LeaveRoom onleave={leave} />
     {/snippet}
     {#snippet table()}

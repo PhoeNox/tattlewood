@@ -16,7 +16,7 @@
   import JoinScreen from "./join/JoinScreen.svelte";
   import ModeratorScreen from "./moderator/ModeratorScreen.svelte";
   import RoomInOtherTab from "./moderator/RoomInOtherTab.svelte";
-  import { rememberedTurnRelay } from "./moderator/turnRelaySetting";
+  import { turnRelaySetting } from "./moderator/turnRelaySetting";
   import StartScreen from "./start/StartScreen.svelte";
   import StorageNotice from "./StorageNotice.svelte";
   import TopBar from "./TopBar.svelte";
@@ -71,7 +71,7 @@
       leaveForGood();
     } else {
       claim = undefined;
-      hostedRoom = hostRoom(identity, location.href, rememberedTurnRelay);
+      hostedRoom = hostRoom(identity, location.href, turnRelaySetting);
     }
   }
 

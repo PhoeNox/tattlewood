@@ -42,8 +42,6 @@ export interface ModeratorSession extends TalkControls, ChatControls {
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
   readonly mesh: MediaMesh;
-  /** The direct connections of the table that open from now on use the current TURN relay. */
-  readonly turnRelayChanged: () => void;
   /** Gives the arrival a new Seat, or the whole Seat of someone else. */
   readonly admit: (arrival: ArrivalId, seat?: SeatId) => void;
   readonly act: (action: TableAction) => void;
@@ -62,7 +60,8 @@ export function openModeratorSession(
   clock: Clock,
   random: Random,
   media: MediaAdapters,
-  currentTurnRelay: () => TurnRelay | undefined,
+  /** A change counts for every direct connection of the table that opens from then on. */
+  turnRelaySetting: Readable<TurnRelay | undefined>,
 ): ModeratorSession {
   let current: Game = abortVoteInTurn({ ...emptyGame, ...storage.game() });
   const game = writable<Game>(current);
@@ -73,7 +72,7 @@ export function openModeratorSession(
   const talks = openRoomTalks(clock);
   const chats = openRoomChats(storage, clock);
   const links = openSeatLinks(
-    room, storage, clock, seatedGame, talks, chats, presence, currentTurnRelay,
+    room, storage, clock, seatedGame, talks, chats, presence, turnRelaySetting,
   );
   const mesh = openMediaMesh(presence, links.meshTransport, media, clock);
   const place = openPagePlace(mesh);
@@ -185,7 +184,6 @@ export function openModeratorSession(
     talks: talks.own,
     talk,
     ...chats.own,
-    turnRelayChanged: links.turnRelayChanged,
     admit,
     act: (action) => change((game, now) => {
       const timed = action.type === "startVote" ? { ...action, start: now } : action;

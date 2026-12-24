@@ -14,6 +14,7 @@ import { admitEveryone, cuttable, nameAt, neverDismissed, tableOf } from "./medi
 import { LONGEST_SIGNAL, writeMessage, type ModeratorMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
+import { writable } from "./readable";
 import { SIGNAL_LIMIT } from "./roomPresences";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
@@ -495,15 +496,14 @@ test("the TURN relay of the Moderator serves every direct connection, a new one 
   const clock = fakeClock();
   const first: TurnRelay = { url: "turn:one.example", username: "table", credential: "one" };
   const second: TurnRelay = { ...first, url: "turn:two.example" };
-  let turnRelay = first;
-  const moderator = moderatorOf(room.host(), emptyGameStorage(), clock, media, () => turnRelay);
+  const setting = writable<TurnRelay | undefined>(first);
+  const moderator = moderatorOf(room.host(), emptyGameStorage(), clock, media, setting);
   ["Anna", "Ben"].forEach((name) => playerOf(room.join(), name, emptyPlayerStorage(), clock, media));
   await everythingDelivered();
   await admitEveryone(moderator);
   expect(media.turnRelays).toEqual(Array(6).fill(first));
 
-  turnRelay = second;
-  moderator.turnRelayChanged();
+  setting.set(second);
   await everythingDelivered();
   expect(media.turnRelays).toHaveLength(6);
   media.breakLinks();

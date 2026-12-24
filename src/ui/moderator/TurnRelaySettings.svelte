@@ -4,17 +4,18 @@
 <script lang="ts">
   import { isTurnAddress } from "../../connection/turnRelay";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { rememberedTurnRelay, rememberTurnRelay } from "./turnRelaySetting";
+  import { turnRelaySetting } from "./turnRelaySetting";
   import { turnRelaySettingsTexts as texts } from "./turnRelaySettingsTexts";
 
-  const { onchange }: { onchange: () => void } = $props();
-
-  const remembered = rememberedTurnRelay();
-  let url = $state(remembered?.url ?? "");
-  let username = $state(remembered?.username ?? "");
-  let credential = $state(remembered?.credential ?? "");
-  let isSet = $state(remembered !== undefined);
-  let outcome = $state<"saved" | "removed" | "notTurn">();
+  // what is entered here and its outcome give way to a relay set in another tab
+  let url = $derived($turnRelaySetting?.url ?? "");
+  let username = $derived($turnRelaySetting?.username ?? "");
+  let credential = $derived($turnRelaySetting?.credential ?? "");
+  const isSet = $derived($turnRelaySetting !== undefined);
+  let outcome = $derived.by<"saved" | "removed" | "notTurn" | undefined>(() => {
+    void $turnRelaySetting;
+    return undefined;
+  });
 
   function save(event: SubmitEvent) {
     event.preventDefault();
@@ -23,19 +24,12 @@
       outcome = "notTurn";
       return;
     }
-    rememberTurnRelay({ url: trimmedUrl, username, credential });
-    onchange();
-    isSet = true;
+    turnRelaySetting.set({ url: trimmedUrl, username, credential });
     outcome = "saved";
   }
 
   function remove() {
-    rememberTurnRelay(undefined);
-    onchange();
-    url = "";
-    username = "";
-    credential = "";
-    isSet = false;
+    turnRelaySetting.set(undefined);
     outcome = "removed";
   }
 </script>

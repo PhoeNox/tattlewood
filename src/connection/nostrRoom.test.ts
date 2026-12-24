@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { writable } from "../session/readable";
 import { fakeConnections } from "./fakeConnection.fixtures";
 import { fakeRelays } from "./fakeRelays.fixtures";
 import { watchForIdle } from "./idle.fixtures";
@@ -48,9 +49,9 @@ function fakeWorld(options?: { blocked: boolean }) {
   };
   /** Waits for the Moderator to join the relays: a knock before that is lost until its repeat. */
   const host = async (
-    identity: RoomIdentity, turnRelay = () => undefined as TurnRelay | undefined,
+    identity: RoomIdentity, turnRelaySetting = writable<TurnRelay | undefined>(undefined),
   ) => {
-    const room = hostRoom(identity, PAGE, turnRelay, network);
+    const room = hostRoom(identity, PAGE, turnRelaySetting, network);
     const links: PeerLink[] = [];
     room.onArrival((link) => links.push(link));
     await idle();
@@ -121,11 +122,11 @@ test("others with the Invitation cannot read the addresses in offer and answer",
 test("the TURN relay of the Moderator reaches the Player sealed, and the one set last counts", async () => {
   const { relays, connections, host, join } = fakeWorld();
   const identity = createRoomIdentity();
-  const setting: { turnRelay?: TurnRelay } = {};
-  const { room } = await host(identity, () => setting.turnRelay);
+  const setting = writable<TurnRelay | undefined>(undefined);
+  const { room } = await host(identity, setting);
   await join(room).connect();
   const turnRelay = { url: "turn:turn.example:3478", username: "table", credential: "hidden-word" };
-  setting.turnRelay = turnRelay;
+  setting.set(turnRelay);
 
   await join(room).connect();
 
@@ -268,13 +269,13 @@ test("the Moderator learns when the browser refuses their TURN relay, until it i
       return fakeConnections().create(turnRelay);
     },
   };
-  const setting: { turnRelay?: TurnRelay } = { turnRelay: refused };
-  const room = hostRoom(createRoomIdentity(), PAGE, () => setting.turnRelay, network);
+  const setting = writable<TurnRelay | undefined>(refused);
+  const room = hostRoom(createRoomIdentity(), PAGE, setting, network);
   const problems: (readonly RoomProblem[])[] = [];
   room.onProblems((current) => problems.push(current));
   expect(problems).toEqual([["turnRelayRefused"]]);
 
-  setting.turnRelay = undefined;
+  setting.set(undefined);
   await pass(PROBLEM_CHECK_MS);
 
   expect(problems).toEqual([["turnRelayRefused"], []]);
@@ -289,7 +290,8 @@ test("the Moderator learns at once when the browser cannot open direct connectio
       throw new ReferenceError("RTCPeerConnection is not defined");
     },
   };
-  const room = hostRoom(createRoomIdentity(), PAGE, () => undefined, network);
+  const setting = writable(undefined);
+  const room = hostRoom(createRoomIdentity(), PAGE, setting, network);
   const problems: (readonly RoomProblem[])[] = [];
 
   room.onProblems((current) => problems.push(current));
@@ -319,7 +321,8 @@ test("a Room closed while the Moderator still joins the relays leaves them", asy
     relayUrls: [ONE],
     createConnection: connections.create,
   };
-  const room = hostRoom(createRoomIdentity(), PAGE, () => undefined, network);
+  const setting = writable(undefined);
+  const room = hostRoom(createRoomIdentity(), PAGE, setting, network);
 
   room.close();
   await idle();

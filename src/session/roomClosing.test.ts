@@ -7,7 +7,9 @@ import { nothingOfChats } from "../chat/chatsView";
 import { createRoomIdentity } from "../connection/invitation";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { PeerLink } from "../connection/room";
+import type { TurnRelay } from "../connection/turnRelay";
 import { noNotes } from "../table/privateNotes";
+import { writable } from "./readable";
 import { FAREWELL_LIMIT_MS } from "./seatLinks";
 import {
   emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf,
@@ -79,7 +81,9 @@ test("a Player still hears that the Room is closed when the session is closed af
 
 test("a seated Player gets nothing more after the news of the closed Room", async () => {
   const room = inMemoryRoom();
-  const moderator = moderatorOf(room.host());
+  const relay: TurnRelay = { url: "turn:one.example", username: "table", credential: "one" };
+  const setting = writable<TurnRelay | undefined>(undefined);
+  const moderator = moderatorOf(room.host(), undefined, undefined, undefined, setting);
   const link = await room.join().connect();
   const received: string[] = [];
   link.onMessage((text) => received.push((JSON.parse(text) as { type: string }).type));
@@ -88,7 +92,7 @@ test("a seated Player gets nothing more after the news of the closed Room", asyn
   moderator.admit(get(moderator.arrivals)[0].id);
 
   moderator.leave();
-  moderator.turnRelayChanged();
+  setting.set(relay);
   await everythingDelivered();
 
   expect(received).toEqual(["seatProof", "view", "chats", "roster", "talks", "roomClosed"]);

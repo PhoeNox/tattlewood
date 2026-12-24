@@ -3,8 +3,11 @@
 
 import { cleanup, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
-import { rememberedTurnRelay } from "./turnRelaySetting";
+import { tick } from "svelte";
+import { get } from "svelte/store";
+import { beforeEach, expect, test } from "vitest";
+import type { TurnRelay } from "../../connection/turnRelay";
+import { turnRelaySetting } from "./turnRelaySetting";
 import TurnRelaySettings from "./TurnRelaySettings.svelte";
 
 beforeEach(() => {
@@ -22,33 +25,62 @@ async function enter(user: ReturnType<typeof userEvent.setup>, url: string, user
 
 test("the Moderator enters, changes and removes a TURN relay, which the browser remembers", async () => {
   const user = userEvent.setup();
-  const onchange = vi.fn();
-  render(TurnRelaySettings, { onchange });
+  const told: (TurnRelay | undefined)[] = [];
+  const listen = () => turnRelaySetting.subscribe((turnRelay) => told.push(turnRelay));
+  let stopListening = listen();
+  render(TurnRelaySettings);
   await user.click(screen.getByText("TURN relay"));
   expect(screen.getByText(/to connect directly with each other/)).toBeVisible();
   expect(screen.getByText(/every Player who joins receives its credentials/)).toBeVisible();
 
   await enter(user, "turn:turn.example:3478");
   await user.click(screen.getByRole("button", { name: "Save" }));
-  expect(rememberedTurnRelay()).toEqual({
-    url: "turn:turn.example:3478", username: "table", credential: "hidden-word",
-  });
+  const first = { url: "turn:turn.example:3478", username: "table", credential: "hidden-word" };
+  expect(told).toEqual([undefined, first]);
   expect(await screen.findByText(/counts for every connection that opens from now on/)).toBeVisible();
 
   cleanup();
-  render(TurnRelaySettings, { onchange });
+  stopListening();
+  stopListening = listen();
+  render(TurnRelaySettings);
   await user.click(screen.getByText("TURN relay"));
   expect(screen.getByLabelText("Address")).toHaveValue("turn:turn.example:3478");
 
   await enter(user, "turns:other.example:5349?transport=tcp", "group");
   await user.click(screen.getByRole("button", { name: "Save" }));
-  expect(rememberedTurnRelay()?.url).toBe("turns:other.example:5349?transport=tcp");
-  expect(rememberedTurnRelay()?.username).toBe("group");
+  const second = {
+    url: "turns:other.example:5349?transport=tcp", username: "group", credential: "hidden-word",
+  };
+  expect(told).toEqual([undefined, first, first, second]);
 
   await user.click(screen.getByRole("button", { name: "Remove" }));
-  expect(rememberedTurnRelay()).toBeUndefined();
+  stopListening();
+  expect(told).toEqual([undefined, first, first, second, undefined]);
   expect(screen.getByLabelText("Address")).toHaveValue("");
-  expect(onchange).toHaveBeenCalledTimes(3);
+});
+
+function changeInOtherTab(turnRelay: TurnRelay) {
+  const key = "tattlewood.turnRelay";
+  localStorage.setItem(key, JSON.stringify(turnRelay));
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+}
+
+test("the form shows a TURN relay entered in another tab instead of what was entered here", async () => {
+  const user = userEvent.setup();
+  render(TurnRelaySettings);
+  await user.click(screen.getByText("TURN relay"));
+  await enter(user, "turn:turn.example");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText(/counts for every connection that opens from now on/)).toBeVisible();
+  await enter(user, "turn:unsaved.example");
+
+  changeInOtherTab({ url: "turn:other.example", username: "group", credential: "other-word" });
+  await tick();
+
+  expect(screen.getByLabelText("Address")).toHaveValue("turn:other.example");
+  expect(screen.getByLabelText("User name")).toHaveValue("group");
+  expect(screen.getByLabelText("Password")).toHaveValue("other-word");
+  expect(screen.getByRole("status").textContent).toBe("");
 });
 
 test.each([
@@ -60,12 +92,12 @@ test.each([
   "turn:table@turn.example",
 ])("the address %s is not saved", async (url) => {
   const user = userEvent.setup();
-  render(TurnRelaySettings, { onchange: () => {} });
+  render(TurnRelaySettings);
   await user.click(screen.getByText("TURN relay"));
 
   await enter(user, url);
   await user.click(screen.getByRole("button", { name: "Save" }));
 
   expect(screen.getByText(/starts with turn: or turns:/)).toBeVisible();
-  expect(rememberedTurnRelay()).toBeUndefined();
+  expect(get(turnRelaySetting)).toBeUndefined();
 });

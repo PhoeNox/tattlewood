@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import type { PresenceId } from "../media/presence";
 import type { SeatId } from "../table/game";
 import type { ModeratorMessage } from "./messages";
+import { writable } from "./readable";
 import { openRoomPresences, SIGNAL_LIMIT, type SeatedPage } from "./roomPresences";
 import { emptyGameStorage, fakeClock } from "./sessions.fixtures";
 
@@ -17,9 +18,10 @@ function openTable() {
   const clock = fakeClock();
   const storage = emptyGameStorage();
   let pages: readonly SeatedPage[] = [];
+  const turnRelaySetting = writable(undefined);
   const occupants = { first: 0, second: 1, third: 0 };
   const presences = openRoomPresences(
-    "moderator", storage, clock, () => undefined, () => occupants,
+    "moderator", storage, clock, turnRelaySetting, () => occupants,
   );
   const heardByModerator: { from: PresenceId; signal: string }[] = [];
   presences.meshTransport.onSignal((from, signal) => heardByModerator.push({ from, signal }));

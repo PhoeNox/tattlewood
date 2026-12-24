@@ -15,6 +15,7 @@ import { readModeratorMessage, writeMessage, type ModeratorMessage } from "./mes
 import { openModeratorSession, type ModeratorSession } from "./moderatorSession";
 import { openPlayerSession, type PlayerSession } from "./playerSession";
 import { playerStorage, type PlayerStorage } from "./playerStorage";
+import { writable, type Readable } from "./readable";
 
 export function memoryStorage(): BrowserStorage {
   return new BrowserStorage(() => {
@@ -142,10 +143,10 @@ export function moderatorOf(
   storage = emptyGameStorage(),
   clock: Clock = fakeClock(),
   network: InMemoryNetwork = sharedMedia,
-  currentTurnRelay: () => TurnRelay | undefined = () => undefined,
+  turnRelaySetting: Readable<TurnRelay | undefined> = writable(undefined),
 ) {
   const media = network.adaptersOf(moderatorName);
-  return openModeratorSession(room, storage, clock, () => 0, media, currentTurnRelay);
+  return openModeratorSession(room, storage, clock, () => 0, media, turnRelaySetting);
 }
 
 export function playerOf(

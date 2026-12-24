@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { get } from "svelte/store";
+import type { Readable } from "../session/readable";
 import { writeInvitation, type InvitationContent, type RoomIdentity } from "./invitation";
 import { createSigningKey, publicKeyOf, sharedSecretOf } from "./nostrEvent";
 import {
@@ -45,11 +47,11 @@ export const ANSWER_LIMIT_MS = 20_000;
 export const PROBLEM_CHECK_MS = 10_000;
 const VISIT_LIMIT_MS = OFFER_LIMIT_MS + ANSWER_LIMIT_MS;
 
-/** The TURN relay is asked for anew for each Player, so that a change counts from the next one. */
+/** A change of the TURN relay counts from the next Player who connects. */
 export function hostRoom(
   identity: RoomIdentity,
   pageAddress: string,
-  currentTurnRelay: () => TurnRelay | undefined,
+  turnRelaySetting: Readable<TurnRelay | undefined>,
   network: ConnectionNetwork = browserNetwork,
 ): HostedRoom {
   const ownKey = publicKeyOf(identity.signingKey);
@@ -71,7 +73,7 @@ export function hostRoom(
 
   /** Probes it again only when the setting has changed. */
   function probeTurnRelay() {
-    const turnRelay = currentTurnRelay();
+    const turnRelay = get(turnRelaySetting);
     const key = writeTurnRelayKey(turnRelay);
     if (key === probedTurnRelay) return;
     probedTurnRelay = key;
@@ -101,7 +103,7 @@ export function hostRoom(
   }
 
   async function receiveVisitor(visitor: string) {
-    const turnRelay = currentTurnRelay();
+    const turnRelay = get(turnRelaySetting);
     const visit = offerPeerConnection(network.createConnection, turnRelay)
       .then((connection) => ({ connection, turnRelay }));
     visits.set(visitor, visit);
