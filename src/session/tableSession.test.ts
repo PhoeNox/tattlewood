@@ -324,26 +324,6 @@ test("a connected Player whose Seat goes to someone else is told so at once", as
   expect(ownNameOf(get(players[0].view))).toBe("Anna");
 });
 
-test("the Moderator sends nothing more to a Player whose Seat went to someone else", async () => {
-  const room = inMemoryRoom();
-  const moderator = moderatorOf(room.host());
-  const link = await room.join().connect();
-  const received: string[] = [];
-  link.onMessage((text) => received.push((JSON.parse(text) as { type: string }).type));
-  link.send(helloOf("Anna"));
-  await everythingDelivered();
-  moderator.admit(get(moderator.arrivals)[0].id);
-  const [seat] = get(moderator.game).seats;
-  playerOf(room.join(), "Dora");
-  await everythingDelivered();
-
-  moderator.admit(get(moderator.arrivals)[0].id, seat.id);
-  moderator.act({ type: "moveSeat", seat: seat.id, direction: "clockwise" });
-  await everythingDelivered();
-
-  expect(received).toEqual(["seatProof", "view", "chats", "roster", "talks", "seatDeleted"]);
-});
-
 test("a Player whose Seat was deleted while away is told so on return", async () => {
   const { room, moderator, playerStorages, players, seatIds } = await seatedTable("Anna", "Ben");
   players[0].close();

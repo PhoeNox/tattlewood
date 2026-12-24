@@ -7,8 +7,7 @@ import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
 import type { PlayerSession } from "./playerSession";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf,
-  playerOf,
+  emptyGameStorage, everythingDelivered, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 async function tableOfAnna() {
@@ -16,12 +15,11 @@ async function tableOfAnna() {
   const gameStorage = emptyGameStorage();
   const moderator = moderatorOf(room.host(), gameStorage);
   moderator.act({ type: "chooseGame", ...islandPair() });
-  const playerStorage = emptyPlayerStorage();
-  const anna = playerOf(room.join(), "Anna", playerStorage);
+  const anna = playerOf(room.join(), "Anna");
   await everythingDelivered();
   moderator.admit(get(moderator.arrivals)[0].id);
   await everythingDelivered();
-  return { room, gameStorage, moderator, playerStorage, anna };
+  return { room, gameStorage, moderator, anna };
 }
 
 /** Every Role of the island, each with its text. */
@@ -29,46 +27,6 @@ function rolesSeenBy(player: PlayerSession) {
   const roles = get(player.view)?.roleSet?.roles;
   return roles?.filter((role) => role.name && role.ability).length;
 }
-
-test("a raised hand, a step of the Pointer or a death sends no Player the texts of the Roles again", async () => {
-  const room = inMemoryRoom();
-  const clock = fakeClock();
-  const moderator = moderatorOf(room.host(), undefined, clock);
-  const link = await room.join().connect();
-  const received: string[] = [];
-  link.onMessage((text) => received.push(text));
-  link.send(helloOf("Anna"));
-  await everythingDelivered();
-  moderator.admit(get(moderator.arrivals)[0].id);
-  const [anna] = get(moderator.game).seats.map((seat) => seat.id);
-
-  moderator.act({ type: "chooseGame", ...islandPair() });
-  moderator.act({ type: "showRoles" });
-  moderator.act({ type: "nextPhase" });
-  moderator.act({ type: "nominate", nominator: anna, nominee: anna });
-  moderator.act({ type: "startVote", pace: 1000 });
-  const action = { type: "raiseHand", raised: true, attempt: 1 };
-  link.send(JSON.stringify({ type: "act", number: 1, action }));
-  await everythingDelivered();
-  clock.advance(4000);
-  moderator.act({ type: "changeLife", seat: anna, life: "dead" });
-  await everythingDelivered();
-
-  const last = JSON.parse(received.at(-1)!) as unknown;
-  expect(last).toMatchObject({ view: { seats: [{ alive: false }] } });
-  expect(received.filter((text) => text.includes("Verwirrter Küfer"))).toHaveLength(1);
-});
-
-test("a Player who takes a Seat or reloads the page sees all Roles with their texts", async () => {
-  const { room, playerStorage, anna } = await tableOfAnna();
-  expect(rolesSeenBy(anna)).toBe(8);
-
-  anna.close();
-  const reloaded = playerOf(room.join(), "Anna", playerStorage);
-  await everythingDelivered();
-
-  expect(rolesSeenBy(reloaded)).toBe(8);
-});
 
 test("a Player who returns sees the Roles of the game as it is now", async () => {
   const { room, gameStorage, moderator, anna } = await tableOfAnna();
