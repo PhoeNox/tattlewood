@@ -21,6 +21,10 @@ npm run preview   # serve the build locally
 The git hook runs `npm run check` when a commit is made and refuses the commit if it fails.
 A commit whose subject starts with `fixup! ` is made without the check.
 
+`npm run check:layout` is run by hand after a change to the overlay of a Private Talk.
+It opens the overlay in headless Chromium, at many window sizes and with 1 to 12 people, and says where something is cut off, cannot be reached or stands in a wrong row.
+It needs a program named `chromium` and takes less than a minute.
+
 CI runs the checks and the build for `main` and for pull requests.
 The page is deployed to GitHub Pages only by starting the workflow "Deploy to GitHub Pages" by hand.
 

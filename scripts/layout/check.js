@@ -1,0 +1,145 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { once } from "node:events";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer as createHttpServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { createServer } from "vite";
+import { openChromium } from "./chromium.js";
+import { report } from "./report.js";
+
+const rootUrl = new URL("../..", import.meta.url);
+const root = fileURLToPath(rootUrl);
+const pageFolder = "/scripts/layout";
+
+const tabsPerBrowser = 2;
+const windows = [
+  { width: 1920, height: 1080, scale: 1 },
+  { width: 1920, height: 600, scale: 1 },
+  { width: 1366, height: 768, scale: 1 },
+  { width: 1280, height: 720, scale: 1 },
+  { width: 1000, height: 900, scale: 1 },
+  { width: 1024, height: 768, scale: 1 },
+  // 1366x768 enlarged to 150%
+  { width: 911, height: 512, scale: 1.5 },
+];
+const scales = [...new Set(windows.map(({ scale }) => scale))];
+const peopleCounts = Array.from({ length: 12 }, (_, index) => index + 1);
+const overlaySizes = [{ isSmall: false }, { isSmall: true }];
+
+// Beside the table stand columns of fractional widths, which leave it one as well.
+const tableAreas = [500.3, 760, 1040.7].flatMap((height) =>
+  Array.from({ length: 126 }, (_, index) => ({ width: 300 + index * 6.37, height })));
+const sweeps = scales.map((scale) => ({
+  window: { width: 1920, height: 1080, scale }, tableAreas,
+}));
+
+const jobs = [...windows.map((window) => ({ window })), ...sweeps].flatMap((job) =>
+  peopleCounts.flatMap((people) => overlaySizes.map((size) => ({ ...job, people, ...size }))));
+
+/** A Vite server of its own, which stops with the check. */
+async function serve(cacheDir) {
+  const vite = await createServer({
+    root,
+    cacheDir,
+    configFile: false,
+    logLevel: "error",
+    plugins: [svelte({ configFile: false })],
+    optimizeDeps: { entries: [`.${pageFolder}/page.ts`] },
+    // Its own HTTP server would end this process at SIGTERM before Chromium has stopped.
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  });
+  const server = createHttpServer(vite.middlewares);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return {
+    address: `http://127.0.0.1:${server.address().port}`,
+    async [Symbol.asyncDispose]() {
+      server.close();
+      await vite.close();
+    },
+  };
+}
+
+async function openCheckPage(chromium, address) {
+  const tab = await chromium.openTab(`${address}${pageFolder}/page.html`);
+  return async (job) => {
+    await tab.resize(job.window);
+    const argument = JSON.stringify(job);
+    const findings = await tab.evaluate(
+      `import("${pageFolder}/page.ts").then(({ check }) => check(${argument}))`,
+    );
+    return { ...job, findings };
+  };
+}
+
+async function checkJobs(jobs, chromium, address) {
+  const upcoming = jobs.values();
+  const results = [];
+  const tabs = Array.from({ length: tabsPerBrowser }, async () => {
+    const checkJob = await openCheckPage(chromium, address);
+    for (const job of upcoming) {
+      const result = await checkJob(job);
+      results.push(result);
+    }
+  });
+  await Promise.all(tabs);
+  return results;
+}
+
+async function checkAll(folder, signal) {
+  await using open = new AsyncDisposableStack();
+  const browsers = [];
+  for (const scale of scales) {
+    const browserFolder = join(folder, `chromium-${scale}`);
+    mkdirSync(browserFolder);
+    const chromium = await openChromium(browserFolder, scale, signal);
+    open.use(chromium);
+    browsers.push({ scale, chromium });
+  }
+  const cacheDir = join(folder, "vite");
+  const server = await serve(cacheDir);
+  open.use(server);
+
+  const runs = browsers.map(({ scale, chromium }) => {
+    const jobsAtScale = jobs.filter(({ window }) => window.scale === scale);
+    return checkJobs(jobsAtScale, chromium, server.address);
+  });
+  const results = await Promise.all(runs);
+  return results.flat();
+}
+
+const temporaryFolder = tmpdir();
+const prefix = join(temporaryFolder, "layout-check-");
+const folder = mkdtempSync(prefix);
+// Only now does Vite write no more, which it goes on doing for a while after it is closed.
+process.on("exit", () => rmSync(folder, { recursive: true }));
+
+const interruption = new AbortController();
+for (const name of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(name, () => interruption.abort());
+}
+
+try {
+  const begin = performance.now();
+  const results = await checkAll(folder, interruption.signal);
+  const { layouts, faulty, lines } = report(results);
+  const seconds = Math.round((performance.now() - begin) / 1000);
+  lines.forEach((line) => console.log(line));
+  console.log(`${layouts} layouts checked in ${seconds} s, ${faulty} with faults`);
+  if (faulty > 0) process.exitCode = 1;
+} catch (error) {
+  const isChromiumMissing = error.code === "ENOENT" && error.syscall === "spawn chromium";
+  if (interruption.signal.aborted) {
+    process.exitCode = 130;
+  } else if (isChromiumMissing) {
+    console.error("The layout check needs Chromium, as a program named chromium in the PATH.");
+    process.exitCode = 1;
+  } else {
+    throw error;
+  }
+}
