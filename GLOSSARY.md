@@ -26,6 +26,12 @@ The circle is the order in which the Seats follow each other clockwise; on the s
 A new game, which also begins when the Moderator chooses a Rulebook and a Role Set, keeps only the Seat and the name of its Player.
 _Avoid_: Slot, Position, Chair
 
+**Occupant**:
+The Player on a Seat until the Moderator gives it to someone else or deletes it.
+A new game or an absence does not change who it is, but each hand-over makes a new one, even if the same person returns.
+What was meant for one Occupant never reaches or counts for the next.
+_Avoid_: Holder, Owner, Successor
+
 **Invitation**:
 The link the Moderator shares to let Players join the Room.
 _Avoid_: Invite code, Room code

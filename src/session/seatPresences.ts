@@ -6,6 +6,7 @@ import {
   isSamePresence, type Presence, type PresenceClaim, type PresenceId, type Roster,
 } from "../media/presence";
 import type { SeatId } from "../table/game";
+import type { Occupants } from "../table/occupant";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
@@ -45,7 +46,7 @@ export function openSeatPresences(
   storage: Pick<GameStorage, "presences" | "keepPresences">,
   clock: Clock,
   currentTurnRelay: () => TurnRelay | undefined,
-  handOversOf: (seat: SeatId) => number,
+  currentOccupants: () => Occupants,
 ): SeatPresences {
   const kept = storage.presences();
   let presences = kept.current;
@@ -61,7 +62,8 @@ export function openSeatPresences(
   const roster = writable(rosterNow());
 
   function rosterNow(): Roster {
-    const seated = named().map(({ id, seat }) => ({ id, seat, handOvers: handOversOf(seat) }));
+    const occupants = currentOccupants();
+    const seated = named().map(({ id, seat }) => ({ id, seat, handOvers: occupants[seat] }));
     return { presences: [{ id: moderator }, ...seated], turnRelay: currentTurnRelay() };
   }
 

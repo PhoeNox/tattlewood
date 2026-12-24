@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { TurnRelay } from "../connection/turnRelay";
-import type { SeatId } from "../table/game";
+import type { Occupant } from "../table/occupant";
 import { theModerator, type PersonId } from "../table/person";
 
 /** Random, made once for each page that is opened. */
@@ -15,15 +15,12 @@ export interface PresenceClaim {
   readonly openedAt: number;
 }
 
-export interface Presence {
+/**
+ * Names the Occupant, so that a page can tell whether it knows of this person already. The
+ * Moderator is none.
+ */
+export interface Presence extends Partial<Occupant> {
   readonly id: PresenceId;
-  /** The Moderator has none. */
-  readonly seat?: SeatId;
-  /**
-   * As the game counts them for the Seat, so that a page can tell whether it knows of this person
-   * already. The Moderator has none.
-   */
-  readonly handOvers?: number;
 }
 
 /** The Presence of a person can change, by a reload for example, and the person stays the same. */

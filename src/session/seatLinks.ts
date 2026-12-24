@@ -6,6 +6,7 @@ import type { TurnRelay } from "../connection/turnRelay";
 import type { MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId } from "../media/presence";
 import type { SeatId } from "../table/game";
+import type { Occupants } from "../table/occupant";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { TalkAction } from "../talk/talkAction";
@@ -39,8 +40,7 @@ export interface SeatedGame {
    * nobody has been.
    */
   readonly act: (seat: SeatId, action: PlayerAction) => boolean;
-  /** How often the Seat went to another person. */
-  readonly handOversOf: (seat: SeatId) => number;
+  readonly occupants: () => Occupants;
 }
 
 /** Knows which link belongs to which Seat, from the arrival of a Player to the farewell. */
@@ -51,7 +51,7 @@ export interface SeatLinks {
   readonly meshTransport: MeshTransport;
   readonly turnRelayChanged: () => void;
   /**
-   * Gives the Seat to the arrival, dismisses whoever held it and returns the name of its new
+   * Gives the Seat to the arrival, dismisses its Occupant so far and returns the name of its new
    * Player, or undefined if the arrival is gone. The Player sees the table with the next showGame,
    * and only then the others learn of their Presence, after the view that tells of the hand-over.
    */
@@ -104,7 +104,7 @@ export function openSeatLinks(
   const mayAskTime = allowance<PeerLink>(clock, QUESTION_LIMIT);
   const maySendTalkRequest = allowance<SeatId>(clock, TALK_REQUEST_LIMIT);
   const presences = openRoomPresences(
-    moderator, storage, clock, currentTurnRelay, game.handOversOf,
+    moderator, storage, clock, currentTurnRelay, game.occupants,
   );
   const actions = openSeatActions(clock, game.act, answer);
   let waiting: readonly Arrival[] = [];
@@ -276,7 +276,7 @@ export function openSeatLinks(
     if (arrival === undefined || link === undefined || place?.kind !== "arriving") {
       return undefined;
     }
-    dismissHoldersOf(seat);
+    dismissOccupantOf(seat);
     presences.end((other) => other === seat);
     const proof = crypto.randomUUID();
     seatProofs = { ...seatProofs, [seat]: proof };
@@ -287,7 +287,7 @@ export function openSeatLinks(
     return arrival.playerName;
   }
 
-  function dismissHoldersOf(seat: SeatId) {
+  function dismissOccupantOf(seat: SeatId) {
     for (const [link, place] of places) {
       if (place.kind === "seated" && place.seat === seat) {
         dismiss(link);

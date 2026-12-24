@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { SeatId } from "../table/game";
+import { isStillSeated, occupantsOf, type Occupants } from "../table/occupant";
 import { theModerator, type PersonId } from "../table/person";
 import type { Phase } from "../table/phase";
 import type { ChatTable } from "./chatRules";
@@ -66,8 +67,8 @@ export interface Chats {
   readonly gameNumber: number;
   /** Of the newest table seen, so that an older one can be told from it. */
   readonly seatingNumber: number;
-  /** Of each Seat the hand-overs seen last. */
-  readonly handOvers: Readonly<Record<SeatId, number>>;
+  /** Of the table seen last. */
+  readonly handOvers: Occupants;
   readonly messages: readonly ChatMessage[];
   /** For each Chat the newest message that was there when it was last looked at. */
   readonly lastRead: Partial<Record<ChatPartner, MessageId>>;
@@ -159,8 +160,8 @@ export function chatsAfter(before: Chats, event: ChatEvent): Chats {
 
 function atTable(before: Chats, { gameNumber, seatingNumber, seats }: ChatTable): Chats {
   const inGame = gameNumber === before.gameNumber ? before : { ...noChats, gameNumber };
-  const handOvers = Object.fromEntries(seats.map((seat) => [seat.id, seat.handOvers]));
-  const next = withHandOvers(inGame, handOvers);
+  const occupants = occupantsOf(seats);
+  const next = withOccupants(inGame, occupants);
   return next.seatingNumber === seatingNumber ? next : { ...next, seatingNumber };
 }
 
@@ -168,18 +169,20 @@ function atTable(before: Chats, { gameNumber, seatingNumber, seats }: ChatTable)
  * Drops what was private to whoever has left their Seat since it was seen last. The Public Chat
  * stays complete.
  */
-function withHandOvers(before: Chats, handOvers: Chats["handOvers"]): Chats {
-  const isUnchanged = Object.keys(before.handOvers).length === Object.keys(handOvers).length
-    && Object.entries(handOvers).every(([seat, count]) => before.handOvers[seat] === count);
-  if (isUnchanged) return before;
-  const hasLeft = (person: PersonId) =>
-    person in before.handOvers && before.handOvers[person] !== handOvers[person];
+function withOccupants(before: Chats, occupants: Occupants): Chats {
+  const seenBefore = Object.entries(before.handOvers);
+  const left = seenBefore
+    .filter(([seat, handOvers]) => !isStillSeated(occupants, { seat, handOvers }))
+    .map(([seat]) => seat);
+  const areSameSeats = seenBefore.length === Object.keys(occupants).length;
+  if (left.length === 0 && areSameSeats) return before;
+  const hasLeft = (person: PersonId) => left.includes(person);
   const messages = before.messages.filter(
     ({ from, to }) => to === "table" || !(hasLeft(from) || hasLeft(to)),
   );
   const keptLastRead = Object.entries(before.lastRead).filter(([partner]) => !hasLeft(partner));
   const lastRead = Object.fromEntries(keptLastRead);
-  return { ...before, handOvers, messages, lastRead };
+  return { ...before, handOvers: occupants, messages, lastRead };
 }
 
 /**

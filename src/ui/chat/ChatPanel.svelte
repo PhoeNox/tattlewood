@@ -4,7 +4,8 @@
 <script lang="ts">
   import type { ChatPartner } from "../../chat/chats";
   import type { ChatSettings } from "../../content/chatSettings";
-  import { handOversOf, playerNameAt } from "../../table/game";
+  import { playerNameAt } from "../../table/game";
+  import { occupantKey, occupantsOf } from "../../table/occupant";
   import { theModerator } from "../../table/person";
   import { currentLanguage } from "../currentLanguage.svelte";
   import ChatSection from "./ChatSection.svelte";
@@ -19,18 +20,13 @@
   const { rules }: { rules?: ChatSettings } = $props();
   const page = pageChats();
   const { chats, seats } = $derived(page);
+  const occupants = $derived(occupantsOf(seats));
   const titleId = $props.id();
 
   function titleOf(partner: ChatPartner) {
     if (partner === "table") return texts.publicChat[currentLanguage.value];
     if (partner === theModerator) return texts.moderatorChat[currentLanguage.value];
     return playerNameAt(seats, partner);
-  }
-
-  /** New when the Seat goes to someone else, so that nothing typed for the one before stays. */
-  function keyOf(partner: ChatPartner) {
-    const seat = seats.find(({ id }) => id === partner);
-    return `${partner} ${handOversOf(seat)}`;
   }
 </script>
 
@@ -48,7 +44,8 @@
       {/if}
     </div>
   {/if}
-  {#each chats.own as chat (keyOf(chat.partner))}
+  <!-- by the Occupant, so that nothing typed for the one before stays -->
+  {#each chats.own as chat (occupantKey(occupants, chat.partner))}
     <ChatSection {chat} title={titleOf(chat.partner)} />
   {/each}
   {#if chats.readAlong.length > 0}

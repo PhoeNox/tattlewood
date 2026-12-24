@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { changeSeat, handOversOf, type Game, type Seat, type SeatId } from "./game";
+import { changeSeat, type Game, type Seat, type SeatId } from "./game";
 import { withoutOpenVoteOf, withoutOpinionOf } from "./nomination";
+import { handOversOf } from "./occupant";
 import { seatAfter } from "./seatLifetimes";
 
 export type MoveSeat = {

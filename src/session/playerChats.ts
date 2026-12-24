@@ -15,6 +15,7 @@ import {
 import type { OpenMediaMesh, OtherMedia } from "../media/mesh";
 import { personOf, type Presence } from "../media/presence";
 import { playerNameAt, type SeatId } from "../table/game";
+import { isStillSeated, occupantsOf } from "../table/occupant";
 import type { PersonId } from "../table/person";
 import type { PlayerView } from "../table/playerView";
 import { allowance } from "./allowance";
@@ -113,14 +114,15 @@ export function openPlayerChats(
   }
 
   /**
-   * Whether the Seat belongs to the same person for that Presence as in the view and in the Chats.
+   * Whether that Presence is of the Occupant whom both the view and the Chats have at the Seat.
    * After a hand-over the direct connection to the new person may be there before the view that
    * tells of them, and another tab may have heard of them before this one.
    */
   function isKnownPerson(known: Chats, { seat, handOvers }: Presence) {
     if (seat === undefined || view === undefined) return false;
-    return known.handOvers[seat] === handOvers
-      && view.seats.some((other) => other.id === seat && other.handOvers === handOvers);
+    const occupant = { seat, handOvers };
+    const inView = occupantsOf(view.seats);
+    return isStillSeated(known.handOvers, occupant) && isStillSeated(inView, occupant);
   }
 
   /** The mesh tells of every word that someone speaks, which changes nothing here. */

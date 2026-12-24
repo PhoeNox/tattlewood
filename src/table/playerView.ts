@@ -3,10 +3,11 @@
 
 import type { ChatSettings } from "../content/chatSettings";
 import { endViewFor, type EndView } from "./endView";
-import { handOversOf, type Game, type Seat, type SeatId } from "./game";
+import type { Game, Seat, SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
 import { canVote } from "./nomination";
 import { publicNomination, type PublicNomination } from "./nominationView";
+import { handOversOf } from "./occupant";
 import type { Phase } from "./phase";
 import { roleViewFor, type RoleView } from "./roleView";
 import type { Snapshot } from "./snapshot";

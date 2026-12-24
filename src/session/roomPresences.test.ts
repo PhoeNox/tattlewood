@@ -17,8 +17,9 @@ function openTable() {
   const clock = fakeClock();
   const storage = emptyGameStorage();
   let pages: readonly SeatedPage[] = [];
+  const occupants = { first: 0, second: 1, third: 0 };
   const presences = openRoomPresences(
-    "moderator", storage, clock, () => undefined, (seat) => seat === seatOfBen.seat ? 1 : 0,
+    "moderator", storage, clock, () => undefined, () => occupants,
   );
   const heardByModerator: { from: PresenceId; signal: string }[] = [];
   presences.meshTransport.onSignal((from, signal) => heardByModerator.push({ from, signal }));

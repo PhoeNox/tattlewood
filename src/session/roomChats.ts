@@ -8,7 +8,8 @@ import {
 } from "../chat/chats";
 import { chatsViewOf, reachOfModerator } from "../chat/chatsView";
 import { chatText } from "../chat/chatText";
-import { emptyGame, handOversOf, playerNameAt, type Game, type SeatId } from "../table/game";
+import { emptyGame, playerNameAt, type Game, type SeatId } from "../table/game";
+import { isStillSeated, occupantsOf } from "../table/occupant";
 import { theModerator } from "../table/person";
 import { allowance } from "./allowance";
 import { CHAT_LIMIT, type ChatControls } from "./chatControls";
@@ -114,7 +115,9 @@ export function openRoomChats(
   ) {
     if (gameNumber !== game.gameNumber) return;
     const isSeen = game.chatSettings.players.noticedBy === "everyone";
-    const isAnotherPlayer = to !== page.seat && isStillHeld(to, handOvers);
+    const occupants = occupantsOf(game.seats);
+    const isAnotherPlayer =
+      to !== page.seat && isStillSeated(occupants, { seat: to, handOvers });
     if (!isSeen || !isAnotherPlayer) return;
     // only now, so that no count is kept for a receiver that is none
     if (!mayGiveNotice(`${page.seat} ${to}`)) return;
@@ -135,19 +138,15 @@ export function openRoomChats(
   ) {
     if (!maySendCopies(page.seat)) return;
     const senderName = playerNameAt(game.seats, page.seat);
+    const occupants = occupantsOf(game.seats);
     const current = messages.filter(({ to, handOvers }) =>
-      gameNumber === game.gameNumber && isStillHeld(to, handOvers));
+      gameNumber === game.gameNumber && isStillSeated(occupants, { seat: to, handOvers }));
     const now = clock.now();
     const copies = current.map(({ handOvers: _, age, ...copy }): ChatMessage =>
       ({ ...copy, confirmedAt: now - age, from: page.seat, senderName }));
     change({ type: "copies", messages: copies });
     const ids = messages.map(({ id }) => id);
     page.send({ type: "chatCopiesTaken", ids });
-  }
-
-  /** Whether the Seat is still there and belongs to the same person as with so many hand-overs. */
-  function isStillHeld(seat: SeatId, handOvers: number) {
-    return game.seats.some((other) => other.id === seat && handOversOf(other) === handOvers);
   }
 
   function takeChat(

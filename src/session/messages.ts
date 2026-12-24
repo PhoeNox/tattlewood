@@ -49,8 +49,7 @@ export type ChatPlayerMessage =
   }
   /**
    * That a message to another Player has arrived, so that everyone is shown an Envelope; nothing of
-   * the message goes along. The game and the hand-overs of the addressee stand for the same as in a
-   * copy.
+   * the message goes along. The game and the Occupant it was for stand for the same as in a copy.
    */
   | {
     readonly type: "chatNotice";
@@ -73,7 +72,7 @@ export function isChatPlayerMessage(message: PlayerMessage): message is ChatPlay
 export interface ChatCopy {
   readonly id: MessageId;
   readonly to: SeatId;
-  /** Of that Seat when the message was written, so that the copy counts for that person only. */
+  /** Name the Occupant it was written to, because the copy counts for that person only. */
   readonly handOvers: number;
   readonly text: string;
   /**

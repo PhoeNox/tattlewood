@@ -6,6 +6,7 @@ import type { MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import type { SeatId } from "../table/game";
+import type { Occupants } from "../table/occupant";
 import { allowance, type Limit } from "./allowance";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
@@ -65,10 +66,10 @@ export function openRoomPresences(
   clock: Clock,
   currentTurnRelay: () => TurnRelay | undefined,
   /** The game has to know the new person of a Seat before their page is followed. */
-  handOversOf: (seat: SeatId) => number,
+  currentOccupants: () => Occupants,
 ): RoomPresences {
   const presences = openSeatPresences(
-    moderator, storage, clock, currentTurnRelay, handOversOf,
+    moderator, storage, clock, currentTurnRelay, currentOccupants,
   );
   let pages: readonly SeatedPage[] = [];
   const toldRosters = new WeakMap<SeatedPage, Roster>();
