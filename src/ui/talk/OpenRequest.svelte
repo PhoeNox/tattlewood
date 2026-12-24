@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { PersonId } from "../../table/person";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { pageTalks } from "./pageTalks";
+  import { pageTalks } from "./pageTalks.svelte";
   import { talkTexts as texts } from "./talkTexts";
 
   /** The own Talk Request to this person while it is open. */
@@ -13,7 +13,7 @@
 </script>
 
 <p role="status">{texts.asked[currentLanguage.value]}</p>
-<button type="button" onclick={() => page.ontalk({ type: "withdraw", to: person })}>
+<button type="button" onclick={() => page.talk({ type: "withdraw", to: person })}>
   {texts.withdraw[currentLanguage.value]}
 </button>
 

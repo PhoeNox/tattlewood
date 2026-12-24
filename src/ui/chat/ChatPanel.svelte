@@ -13,7 +13,7 @@
     betweenRuleTexts, chatTexts as texts, moderatorRuleTexts, noticedByRuleTexts, openRuleTexts,
     publicRuleTexts, readByRuleTexts,
   } from "./chatTexts";
-  import { pageChats } from "./pageChats";
+  import { pageChats } from "./pageChats.svelte";
   import ReadAlongChats from "./ReadAlongChats.svelte";
 
   /** For a Player, who is told the rules; the Moderator has their own section. */

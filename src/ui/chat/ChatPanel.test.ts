@@ -164,13 +164,13 @@ test("a message that was not delivered says so and can be sent again, unless the
     own: [{ partner: "table" as const, messages: [failed, underWay], lock, unread: 0 }],
     readAlong: [],
   });
-  const onwriteagain = vi.fn();
-  const context = contextOfChats({ chats: chatWith(), onwriteagain });
+  const writeAgain = vi.fn();
+  const context = contextOfChats({ chats: chatWith(), writeAgain });
   const { unmount } = render(ChatPanel, { context });
 
   expect(messages()).toEqual(["Anna Hello? Not delivered Send again", "Anna Anyone?"]);
   await user.click(chat().getByRole("button", { name: "Send again" }));
-  expect(onwriteagain).toHaveBeenCalledExactlyOnceWith("a");
+  expect(writeAgain).toHaveBeenCalledExactlyOnceWith("a");
 
   unmount();
   const locked = contextOfChats({ chats: chatWith("moderatorOffline") });
@@ -225,8 +225,8 @@ test("the Moderator writes to the table at the same panel", async () => {
 });
 
 test("Enter that only confirms a word of an input method sends nothing", async () => {
-  const onwrite = vi.fn();
-  const context = contextOfChats({ onwrite });
+  const write = vi.fn();
+  const context = contextOfChats({ write });
   render(ChatPanel, { context });
   await userEvent.type(field(), "Konnichiwa");
 
@@ -234,7 +234,7 @@ test("Enter that only confirms a word of an input method sends nothing", async (
   // Safari ends the composition before this key, which only the old code still gives away
   await fireEvent.keyDown(field(), { key: "Enter", keyCode: 229 });
 
-  expect(onwrite).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
   expect(field()).toHaveValue("Konnichiwa");
 });
 

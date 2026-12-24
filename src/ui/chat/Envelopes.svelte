@@ -8,7 +8,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import { envelopeSize, seatPlace } from "../table/circleLayout";
   import { chatTexts as texts } from "./chatTexts";
-  import { pageChats } from "./pageChats";
+  import { pageChats } from "./pageChats.svelte";
 
   interface Props {
     /** Clockwise from the top. */

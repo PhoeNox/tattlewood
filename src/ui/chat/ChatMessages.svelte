@@ -2,13 +2,14 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { ChatMessage, MessageId } from "../../chat/chats";
+  import type { ChatMessage } from "../../chat/chats";
   import { theModerator } from "../../table/person";
   import type { Phase } from "../../table/phase";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { phaseName } from "../table/phaseName";
   import { tableTexts } from "../table/tableTexts";
   import { chatTexts as texts } from "./chatTexts";
+  import { pageChats } from "./pageChats.svelte";
 
   interface Props {
     messages: readonly ChatMessage[];
@@ -18,10 +19,10 @@
      */
     readAlong?: boolean;
     isLocked: boolean;
-    onwriteagain: (id: MessageId) => void;
   }
 
-  const { messages, readAlong, isLocked, onwriteagain }: Props = $props();
+  const { messages, readAlong, isLocked }: Props = $props();
+  const page = pageChats();
 
   /** Two senders may use the same id in the copies, which the Moderator sees side by side. */
   function keyOf({ from, id }: ChatMessage) {
@@ -79,7 +80,7 @@
         {#if message.delivery === "failed"}
           <p class="failed">
             {texts.notDelivered[currentLanguage.value]}
-            <button type="button" disabled={isLocked} onclick={() => onwriteagain(message.id)}>
+            <button type="button" disabled={isLocked} onclick={() => page.writeAgain(message.id)}>
               {texts.sendAgain[currentLanguage.value]}
             </button>
           </p>

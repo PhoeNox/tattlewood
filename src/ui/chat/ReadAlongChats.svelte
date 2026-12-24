@@ -7,7 +7,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import ChatMessages from "./ChatMessages.svelte";
   import { chatTexts as texts } from "./chatTexts";
-  import { pageChats } from "./pageChats";
+  import { pageChats } from "./pageChats.svelte";
 
   /** For the Moderator, who only reads them, so nothing here counts as unread. */
   const { chats }: { chats: readonly ReadAlongChat[] } = $props();
@@ -27,7 +27,7 @@
       {#each chats as { between, messages } (between.join(" "))}
         <details>
           <summary><h4>{titleOf(between)}</h4></summary>
-          <ChatMessages {messages} isLocked onwriteagain={page.onwriteagain} />
+          <ChatMessages {messages} isLocked />
         </details>
       {/each}
     </div>

@@ -7,7 +7,7 @@
   import ChatField from "./ChatField.svelte";
   import ChatMessages from "./ChatMessages.svelte";
   import { chatTexts as texts, lockTextOf } from "./chatTexts";
-  import { pageChats } from "./pageChats";
+  import { pageChats } from "./pageChats.svelte";
 
   const { chat, title }: { chat: OwnChat; title: string | undefined } = $props();
   const page = pageChats();
@@ -23,7 +23,7 @@
 
   // also whatever arrives while it is looked at
   $effect(() => {
-    if (isLookedAt && chat.unread > 0) page.onread(chat.partner);
+    if (isLookedAt && chat.unread > 0) page.markRead(chat.partner);
   });
 
   $effect(() => {
@@ -56,12 +56,11 @@
         messages={chat.messages}
         readAlong={chat.readAlong}
         isLocked={chat.lock !== undefined}
-        onwriteagain={page.onwriteagain}
       />
       <ChatField
         bind:textarea
         {lockReason}
-        onsend={(text: string) => page.onwrite(chat.partner, text)}
+        onsend={(text: string) => page.write(chat.partner, text)}
       />
     </div>
   </details>

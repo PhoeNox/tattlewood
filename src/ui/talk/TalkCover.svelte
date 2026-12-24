@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
-  import { pageTalks } from "./pageTalks";
+  import { pageTalks } from "./pageTalks.svelte";
   import TalkOverlay from "./TalkOverlay.svelte";
 
   interface Props {

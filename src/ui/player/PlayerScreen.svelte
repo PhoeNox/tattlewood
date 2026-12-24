@@ -21,7 +21,7 @@
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
-  import { pageTalks } from "../talk/pageTalks";
+  import { pageTalks } from "../talk/pageTalks.svelte";
   import TalkCover from "../talk/TalkCover.svelte";
   import TalkList from "../talk/TalkList.svelte";
   import HandButton from "./HandButton.svelte";

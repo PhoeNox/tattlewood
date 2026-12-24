@@ -8,12 +8,12 @@
   import { acceptanceOf, talkChanges, type TalkChange } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { pageTalks } from "./pageTalks";
+  import { pageTalks } from "./pageTalks.svelte";
   import { personName, type NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
   const page = pageTalks();
-  const { talks, seats, ontalk } = $derived(page);
+  const { talks, seats } = $derived(page);
 
   /** How long it is told that someone joined or left. */
   const NEWS_MS = 5_000;
@@ -76,11 +76,11 @@
       <button
         type="button"
         class="main"
-        onclick={() => ontalk({ type: "answer", from, accepted: true })}
+        onclick={() => page.talk({ type: "answer", from, accepted: true })}
       >
         {texts.accept[currentLanguage.value]}
       </button>
-      <button type="button" onclick={() => ontalk({ type: "answer", from, accepted: false })}>
+      <button type="button" onclick={() => page.talk({ type: "answer", from, accepted: false })}>
         {texts.decline[currentLanguage.value]}
       </button>
     </li>

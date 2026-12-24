@@ -13,7 +13,7 @@ beforeEach(() => currentLanguage.choose("en"));
 
 test("whoever talks with someone else can be asked, also without a direct connection", async () => {
   const user = userEvent.setup();
-  const ontalk = vi.fn();
+  const talk = vi.fn();
   const context = contextOfTalks({
     talks: {
       ...nothingOfTalks,
@@ -23,7 +23,7 @@ test("whoever talks with someone else can be asked, also without a direct connec
     },
     seats: [{ id: "s2", playerName: "Ben" }, { id: "s3", playerName: "Clara" }],
     withoutDirectConnection: ["s2"],
-    ontalk,
+    talk,
   });
   render(PersonTalk, { props: { person: "s2" }, context });
   expect(screen.getByText("In a Private Talk with Clara")).toBeVisible();
@@ -31,7 +31,7 @@ test("whoever talks with someone else can be asked, also without a direct connec
 
   await user.click(screen.getByRole("button", { name: "Ask for a Private Talk" }));
 
-  expect(ontalk).toHaveBeenCalledExactlyOnceWith({ type: "ask", to: "s2" });
+  expect(talk).toHaveBeenCalledExactlyOnceWith({ type: "ask", to: "s2" });
 });
 
 test("on a page that provides no Private Talks it says what is missing", () => {

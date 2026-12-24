@@ -6,7 +6,7 @@
   import { isListed } from "../../chat/chatsView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { chatTexts as texts } from "./chatTexts";
-  import { pageChats } from "./pageChats";
+  import { pageChats } from "./pageChats.svelte";
 
   const { partner }: { partner: ChatPartner } = $props();
   const page = pageChats();

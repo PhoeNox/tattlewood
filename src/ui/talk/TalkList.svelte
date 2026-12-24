@@ -4,12 +4,12 @@
 <script lang="ts">
   import { theModerator } from "../../table/person";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { pageTalks } from "./pageTalks";
+  import { pageTalks } from "./pageTalks.svelte";
   import PeopleList from "./PeopleList.svelte";
   import { talkTexts as texts } from "./talkTexts";
 
   const page = pageTalks();
-  const { talks, ownPerson, ontalk } = $derived(page);
+  const { talks, ownPerson } = $derived(page);
   const titleId = $props.id();
 
   const running = $derived(talks.running ?? []);
@@ -23,7 +23,7 @@
         <li>
           <PeopleList {people} />
           {#if ownPerson === theModerator && id !== talks.ownTalk?.id}
-            <button type="button" onclick={() => ontalk({ type: "join", talk: id })}>
+            <button type="button" onclick={() => page.talk({ type: "join", talk: id })}>
               {texts.join[currentLanguage.value]}
             </button>
           {/if}

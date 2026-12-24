@@ -3,7 +3,7 @@
 
 import type { ChatsView } from "../../chat/chatsView";
 import { OpenedChat } from "./openedChat.svelte";
-import { pageChatsKey, type PageChats } from "./pageChats";
+import { pageChatsKey, type PageChats } from "./pageChats.svelte";
 
 const emptyPublicChat: ChatsView = {
   own: [{ partner: "table", messages: [], unread: 0 }], readAlong: [],
@@ -17,9 +17,9 @@ export function contextOfChats(page: Partial<PageChats> = {}): Map<symbol, PageC
     seats: [],
     opened: new OpenedChat(),
     isHidden: false,
-    onwrite: () => {},
-    onwriteagain: () => {},
-    onread: () => {},
+    write: () => {},
+    writeAgain: () => {},
+    markRead: () => {},
     onEnvelope: () => () => {},
     ...page,
   };

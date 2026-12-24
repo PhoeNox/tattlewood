@@ -14,7 +14,7 @@
   import { tableTexts } from "../table/tableTexts";
   import { largestPictureWidth } from "./largestPictureWidth";
   import { onNewcomer } from "./onNewcomer.svelte";
-  import { pageTalks } from "./pageTalks";
+  import { pageTalks } from "./pageTalks.svelte";
   import PeopleList from "./PeopleList.svelte";
   import { personName } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
@@ -29,7 +29,7 @@
 
   const { talk, mesh, isSmall, onresize }: Props = $props();
   const page = pageTalks();
-  const { talks, ownPerson, seats, ontalk } = $derived(page);
+  const { talks, ownPerson, seats } = $derived(page);
   const { own, others } = $derived(mesh);
   const titleId = $props.id();
 
@@ -113,7 +113,7 @@
         <button type="button" onkeydown={droppingKeyRepeats} onclick={onresize}>
           {resizeText}
         </button>
-        <button type="button" class="main" onclick={() => ontalk({ type: "leave" })}>
+        <button type="button" class="main" onclick={() => page.talk({ type: "leave" })}>
           {texts.returnToTable[currentLanguage.value]}
         </button>
       </div>

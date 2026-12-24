@@ -4,7 +4,7 @@
 import { untrack } from "svelte";
 import type { RunningTalk } from "../../talk/talks";
 import { talkChanges } from "../../talk/talksView";
-import { pageTalks } from "./pageTalks";
+import { pageTalks } from "./pageTalks.svelte";
 
 /**
  * Reacts whenever someone can hear this person who could not before: a talk has begun for this

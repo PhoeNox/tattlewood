@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { PersonId } from "../../table/person";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { pageTalks } from "./pageTalks";
+  import { pageTalks } from "./pageTalks.svelte";
   import { talkTexts as texts } from "./talkTexts";
 
   /** For whoever is about to send this person a Talk Request; empty while they are connected. */

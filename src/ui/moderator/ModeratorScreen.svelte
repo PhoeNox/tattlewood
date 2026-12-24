@@ -18,10 +18,9 @@
   import { publicNomination } from "../../table/nominationView";
   import { theModerator } from "../../table/person";
   import { stageOf } from "../../table/stage";
-  import { withoutConnection } from "../../talk/directConnection";
   import { awayFromTable } from "../../talk/talksView";
   import ChatPanel from "../chat/ChatPanel.svelte";
-  import { providePageChats } from "../chat/pageChats";
+  import { providePageChats } from "../chat/pageChats.svelte";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
@@ -33,7 +32,7 @@
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import { onNewcomer } from "../talk/onNewcomer.svelte";
-  import { providePageTalks } from "../talk/pageTalks";
+  import { providePageTalks } from "../talk/pageTalks.svelte";
   import TalkCover from "../talk/TalkCover.svelte";
   import TalkList from "../talk/TalkList.svelte";
   import TalkNotices from "../talk/TalkNotices.svelte";
@@ -74,27 +73,13 @@
   const session = untrack(() => openModeratorSession(
     room, storage, systemClock, Math.random, media, rememberedTurnRelay,
   ));
-  const { game, tableTime, connectedSeats, mesh, talks, chats } = session;
-  const { others } = mesh;
+  const { game, tableTime, connectedSeats, mesh, talks } = session;
   const entry = new NominationEntry(game, session.act);
 
-  providePageTalks({
-    ownPerson: theModerator,
-    ontalk: session.talk,
-    get talks() { return $talks; },
-    get seats() { return $game.seats; },
-    get withoutDirectConnection() { return withoutConnection($others); },
-  });
-  providePageChats({
-    isModerator: true,
-    onwrite: session.write,
-    onwriteagain: session.writeAgain,
-    onread: session.markRead,
-    onEnvelope: session.onEnvelope,
-    get chats() { return $chats; },
-    get seats() { return $game.seats; },
-    get isHidden() { return isChoosingGame; },
-  });
+  providePageTalks(() => ({ session, ownPerson: theModerator, seats: $game.seats }));
+  providePageChats(() => ({
+    session, isModerator: true, seats: $game.seats, isHidden: isChoosingGame,
+  }));
 
   let selectedSeatId = $state<SeatId>();
   let isChoosingGame = $state(false);

@@ -8,13 +8,13 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import NoConnectionHint from "./NoConnectionHint.svelte";
   import OpenRequest from "./OpenRequest.svelte";
-  import { pageTalks } from "./pageTalks";
+  import { pageTalks } from "./pageTalks.svelte";
   import { personName } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
   const { people }: { people: readonly PersonId[] } = $props();
   const page = pageTalks();
-  const { talks, ownPerson, seats, ontalk } = $derived(page);
+  const { talks, ownPerson, seats } = $derived(page);
 </script>
 
 <ul>
@@ -27,7 +27,7 @@
           title={texts.ask[currentLanguage.value]}
           disabled={!isConnected(talks, person)}
           onkeydown={droppingKeyRepeats}
-          onclick={() => ontalk({ type: "ask", to: person })}
+          onclick={() => page.talk({ type: "ask", to: person })}
         >
           {playerName}
         </button>

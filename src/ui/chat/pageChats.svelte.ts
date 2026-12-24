@@ -2,40 +2,48 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { getContext, setContext } from "svelte";
-import type { ChatPartner, MessageId } from "../../chat/chats";
+import { fromStore } from "svelte/store";
 import type { ChatsView } from "../../chat/chatsView";
 import type { ChatControls } from "../../session/chatControls";
 import type { Seat } from "../../table/game";
 import { OpenedChat } from "./openedChat.svelte";
 
-/**
- * What the page of one person knows and does about Chats. The values change while the page is open,
- * so a screen provides them as getters.
- */
-export interface PageChats {
-  readonly chats: ChatsView;
+/** What a screen has to say about its page, because the session does not know it. */
+interface ChatsPage {
   /** Whether this is the Moderator's page, whose Chats with Players are all Moderator Chats. */
   readonly isModerator: boolean;
   /** Name the Chats with them. */
   readonly seats: readonly Pick<Seat, "id" | "playerName" | "handOvers">[];
-  readonly opened: OpenedChat;
   /** While the screen shows something else in their place, so that nobody sees them. */
   readonly isHidden: boolean;
-  readonly onwrite: (to: ChatPartner, text: string) => void;
-  readonly onwriteagain: (id: MessageId) => void;
-  readonly onread: (partner: ChatPartner) => void;
-  /** For the table, which shows each Envelope between two Seats. */
-  readonly onEnvelope: ChatControls["onEnvelope"];
+}
+
+/**
+ * What the page of one person knows and does about Chats. The values change while the page is open.
+ */
+export interface PageChats extends ChatsPage, Omit<ChatControls, "chats"> {
+  readonly chats: ChatsView;
+  readonly opened: OpenedChat;
 }
 
 /** For tests, which provide without a screen. */
 export const pageChatsKey = Symbol("page chats");
 
 /** Once per screen, for all components below it. */
-export function providePageChats(page: Omit<PageChats, "opened">): void {
-  // not spread, which would read the getters only once
-  const opened = new OpenedChat();
-  const provided: PageChats = Object.assign(page, { opened });
+export function providePageChats(page: () => ChatsPage & { readonly session: ChatControls }): void {
+  const { session, isModerator, seats, isHidden } = $derived(page());
+  const chats = $derived(fromStore(session.chats));
+  const provided: PageChats = {
+    opened: new OpenedChat(),
+    get chats() { return chats.current; },
+    get write() { return session.write; },
+    get writeAgain() { return session.writeAgain; },
+    get markRead() { return session.markRead; },
+    get onEnvelope() { return session.onEnvelope; },
+    get isModerator() { return isModerator; },
+    get seats() { return seats; },
+    get isHidden() { return isHidden; },
+  };
   setContext(pageChatsKey, provided);
 }
 
