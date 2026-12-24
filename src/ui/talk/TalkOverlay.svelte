@@ -4,14 +4,13 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
-  import { personOf } from "../../media/presence";
   import { theModerator, type PersonId } from "../../table/person";
   import type { OwnTalk } from "../../talk/talksView";
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
   import FrameButton from "../table/FrameButton.svelte";
-  import { ownFrameMedia, separatedFrameMedia, talkFrameMedia } from "../table/frameMedia";
+  import { frameMedia, type FramePlace } from "../table/frameMedia";
   import { tableTexts } from "../table/tableTexts";
   import { largestPictureWidth } from "./largestPictureWidth";
   import { onNewcomer } from "./onNewcomer.svelte";
@@ -64,12 +63,8 @@
     everyone.filter((person) => person !== ownPerson && !talk.people.includes(person)),
   );
 
-  function mediaOf(person: PersonId) {
-    if (person === ownPerson) return ownFrameMedia($own);
-    if (talk.separatedFrom.includes(person)) return separatedFrameMedia;
-    const other = $others.find(({ presence }) => personOf(presence) === person);
-    return talkFrameMedia(other);
-  }
+  const media = $derived({ viewer: ownPerson, own: $own, others: $others });
+  const inTalk = $derived<FramePlace>({ at: "talk", separatedFrom: talk.separatedFrom });
 
   function cameraLabel(person: PersonId, name: string): string {
     const language = currentLanguage.value;
@@ -86,7 +81,7 @@
       <CameraFrame
         label={cameraLabel(person, name)}
         symbolCorner="bottom left"
-        {...mediaOf(person)}
+        {...frameMedia(person, media, inTalk)}
       />
       <FrameButton
         title={resizeText}

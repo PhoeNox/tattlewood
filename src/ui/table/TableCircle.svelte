@@ -13,7 +13,7 @@
     centreInset, moderatorCamera, seatPlace, type CameraPlace, type SeatSpace,
   } from "./circleLayout";
   import FrameButton from "./FrameButton.svelte";
-  import { otherFrameMedia, ownFrameMedia } from "./frameMedia";
+  import { frameMedia, type FramePlace } from "./frameMedia";
   import { tableTexts as texts } from "./tableTexts";
   import TickingPointer from "./TickingPointer.svelte";
 
@@ -25,7 +25,7 @@
     /** The Seat of this browser's Player; the Moderator has none. */
     ownSeat?: SeatId;
     mesh: MediaMesh;
-    /** Whose frame is greyed out and shows neither a picture nor who speaks. */
+    /** Whoever is in a Private Talk that this page may know of. */
     away: ReadonlySet<PersonId>;
     /** The Seat the pointer of a vote in turn points at. */
     pointer?: SeatId;
@@ -43,41 +43,29 @@
 
   const { own, others, camerasHidden } = $derived(mesh);
 
-  /** By night a microphone would tell Players whom the Moderator speaks with in private. */
-  const showsMicrophones = $derived(ownSeat === undefined || !$camerasHidden);
+  const media = $derived({ viewer: ownSeat ?? theModerator, own: $own, others: $others });
+  const atTable = $derived<FramePlace>({ at: "table", camerasHidden: $camerasHidden, away });
 
   /** Names the Moderator's button, and tells as a Seat does that they are away. */
   const moderatorLabel = $derived.by(() => {
     const name = texts.moderator[currentLanguage.value];
     return away.has(theModerator) ? `${name} ${texts.away[currentLanguage.value]}` : name;
   });
-
-  /** What the frame of a Seat shows, or that of the Moderator, who is the one without a Seat. */
-  function mediaAt(seat?: SeatId) {
-    const other = $others.find(({ presence }) => presence.seat === seat);
-    const media = seat === ownSeat ? ownFrameMedia($own) : otherFrameMedia(other);
-    const microphoneOff = showsMicrophones && media.microphoneOff;
-    // the mesh has pictures of a Private Talk by night, which the table does not show
-    const picture = $camerasHidden ? undefined : media.picture;
-    const isAway = away.has(seat ?? theModerator);
-    if (isAway) {
-      return { ...media, microphoneOff, away: true, picture: undefined, speaking: false };
-    }
-    // in a Private Talk by night others see the own picture, but nobody does at the table
-    const isKeptFromTable = seat === ownSeat && $camerasHidden && media.picture !== undefined;
-    return { ...media, microphoneOff, picture, unseen: media.unseen || isKeptFromTable };
-  }
 </script>
 
-{#snippet camera(place: CameraPlace, label: string, seat?: SeatId)}
+{#snippet camera(place: CameraPlace, label: string, person: PersonId)}
   <div
     class="camera-place"
     style:left="{place.left}%"
     style:top="{place.top}%"
     style:width="{place.width}%"
   >
-    <CameraFrame {label} symbolCorner={place.symbolCorner} {...mediaAt(seat)} />
-    {#if seat === undefined && onselectModerator}
+    <CameraFrame
+      {label}
+      symbolCorner={place.symbolCorner}
+      {...frameMedia(person, media, atTable)}
+    />
+    {#if person === theModerator && onselectModerator}
       <FrameButton
         aria-label={moderatorLabel}
         aria-pressed={moderatorSelected}
@@ -89,7 +77,7 @@
 
 <div class="table">
   <div class="centre" style:inset="{centreInset}%">{@render centre()}</div>
-  {@render camera(moderatorCamera, texts.moderatorCamera[currentLanguage.value])}
+  {@render camera(moderatorCamera, texts.moderatorCamera[currentLanguage.value], theModerator)}
   {#each seats as tableSeat, index (tableSeat.id)}
     {@const { camera: place } = seatPlace(index, seats.length)}
     {@const label = texts.camera[currentLanguage.value](tableSeat.playerName)}

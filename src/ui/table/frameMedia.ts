@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { OtherMedia, OwnMedia } from "../../media/mesh";
+import { personOf } from "../../media/presence";
+import { theModerator, type PersonId } from "../../table/person";
 
 /** What the frame of a person shows of their Camera and voice. */
 export interface FrameMedia {
@@ -9,52 +11,127 @@ export interface FrameMedia {
   readonly picture?: MediaStream;
   /** As people know themselves from a mirror. */
   readonly mirrored: boolean;
+  /** This person is away from the table, so their frame there is greyed out. */
+  readonly away: boolean;
   /** This person takes part, but is neither heard nor seen here for want of a direct connection. */
   readonly disconnected: boolean;
   /** Told in a Private Talk only: the first attempt to connect with this person still runs. */
-  readonly connecting?: boolean;
-  /** As far as it is known. */
+  readonly connecting: boolean;
+  /** As far as the viewer may know it. */
   readonly microphoneOff: boolean;
   /** The frame lights up, by day and by night, with or without a picture. */
   readonly speaking: boolean;
-  /** Only the owner is told, and only while the Camera is on but nobody sees it. */
+  /** Only the owner is told, and only while the Camera is on but nobody at the table sees it. */
   readonly unseen: boolean;
 }
 
-export function ownFrameMedia(own: OwnMedia): FrameMedia {
+/** What a page has of everyone, and whose page it is. */
+export interface PageMedia {
+  /** Nobody until the Player has a Seat. */
+  readonly viewer?: PersonId;
+  readonly own: OwnMedia;
+  readonly others: readonly OtherMedia[];
+}
+
+/** By night a person can have a frame at the table and another one in the Private Talk at once. */
+export type FramePlace = AtTable | InTalk;
+
+interface AtTable {
+  readonly at: "table";
+  readonly camerasHidden: boolean;
+  /** Whoever is in a Private Talk that the viewer may know of. */
+  readonly away: ReadonlySet<PersonId>;
+}
+
+interface InTalk {
+  readonly at: "talk";
+  /** Whom the viewer neither hears nor sees for the rest of it, also once connected again. */
+  readonly separatedFrom: readonly PersonId[];
+}
+
+interface PersonMedia {
+  readonly isOwn: boolean;
+  readonly picture?: MediaStream;
+  readonly isConnected: boolean;
+  /** Nothing is known yet of whether the two will be connected. */
+  readonly isFirstAttempt: boolean;
+  readonly microphoneOff: boolean;
+  readonly speaking: boolean;
+  readonly unseen: boolean;
+}
+
+export function frameMedia(person: PersonId, page: PageMedia, place: FramePlace): FrameMedia {
+  const isOwn = person === page.viewer;
+  const media = isOwn ? ownMedia(page.own) : otherMedia(person, page.others);
+  return place.at === "table"
+    ? shownAtTable(person, media, place, page.viewer)
+    : shownInTalk(person, media, place);
+}
+
+function ownMedia(own: OwnMedia): PersonMedia {
   return {
+    isOwn: true,
     picture: own.picture,
-    mirrored: true,
-    disconnected: false,
+    isConnected: true,
+    isFirstAttempt: false,
     microphoneOff: own.takesPart && own.microphone !== "on",
     speaking: own.speaking,
     unseen: own.unseen,
   };
 }
 
-/** Of nobody for a person who does not take part. */
-export function otherFrameMedia(other: OtherMedia | undefined): FrameMedia {
+/** Whoever does not take part has nothing that could be missing or off. */
+function otherMedia(person: PersonId, others: readonly OtherMedia[]): PersonMedia {
+  const other = others.find(({ presence }) => personOf(presence) === person);
   return {
+    isOwn: false,
     picture: other?.picture,
-    mirrored: false,
-    disconnected: other !== undefined && other.connection !== "connected",
+    isConnected: other === undefined || other.connection === "connected",
+    isFirstAttempt: other?.connection === "connecting" && other.isRetry !== true,
     microphoneOff: other?.status?.microphoneOn === false,
     speaking: other?.status?.speaking === true,
     unseen: false,
   };
 }
 
-/**
- * Of someone in the same Private Talk. There "disconnected" means that the two do not hear each
- * other for the rest of it, which is still open while the first attempt runs.
- */
-export function talkFrameMedia(other: OtherMedia | undefined): FrameMedia {
-  const media = otherFrameMedia(other);
-  const connecting = other?.connection === "connecting" && other.isRetry !== true;
-  return connecting ? { ...media, disconnected: false, connecting } : media;
+function shownAtTable(
+  person: PersonId, media: PersonMedia, { camerasHidden, away }: AtTable, viewer?: PersonId,
+): FrameMedia {
+  const isAway = away.has(person);
+  // by night a microphone would tell Players whom the Moderator speaks with in private
+  const mayKnowMicrophone = viewer === theModerator || !camerasHidden;
+  // by night the page may have a picture all the same, but only for its Private Talk
+  const isKeptForTalk = camerasHidden && media.picture !== undefined;
+  return {
+    picture: isAway || camerasHidden ? undefined : media.picture,
+    mirrored: media.isOwn,
+    away: isAway,
+    disconnected: !media.isConnected,
+    connecting: false,
+    microphoneOff: mayKnowMicrophone && media.microphoneOff,
+    speaking: !isAway && media.speaking,
+    unseen: media.unseen || (media.isOwn && !isAway && isKeptForTalk),
+  };
 }
 
-/** Of someone separated from this person in a Private Talk, also once the connection is back. */
-export const separatedFrameMedia: FrameMedia = {
-  mirrored: false, disconnected: true, microphoneOff: false, speaking: false, unseen: false,
+function shownInTalk(
+  person: PersonId, media: PersonMedia, { separatedFrom }: InTalk,
+): FrameMedia {
+  if (separatedFrom.includes(person)) return separatedInTalk;
+  return {
+    picture: media.picture,
+    mirrored: media.isOwn,
+    away: false,
+    // the two do not hear each other for the rest of the talk, which the first attempt leaves open
+    disconnected: !media.isConnected && !media.isFirstAttempt,
+    connecting: media.isFirstAttempt,
+    microphoneOff: media.microphoneOff,
+    speaking: media.speaking,
+    unseen: media.unseen,
+  };
+}
+
+const separatedInTalk: FrameMedia = {
+  mirrored: false, away: false, disconnected: true, connecting: false, microphoneOff: false,
+  speaking: false, unseen: false,
 };

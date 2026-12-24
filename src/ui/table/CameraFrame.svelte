@@ -11,13 +11,11 @@
     /** Whose Camera this is. */
     label: string;
     symbolCorner: SymbolCorner;
-    /** This person is away from the table. */
-    away?: boolean;
   }
 
   const {
-    label, symbolCorner, away = false, disconnected, connecting = false, microphoneOff, speaking,
-    picture, mirrored, unseen,
+    label, symbolCorner, picture, mirrored, away, disconnected, connecting, microphoneOff,
+    speaking, unseen,
   }: Props = $props();
 
   /** Setting the same picture again would load it anew and leave the frame blank meanwhile. */
