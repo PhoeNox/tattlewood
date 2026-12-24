@@ -214,8 +214,8 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
     {
       type: "talks",
       view: {
-        running: [], connected: ["moderator", seat.id], mayAsk: true, askedBy: [], asked: [],
-        declinedBy: [],
+        camerasHidden: false, running: [], connected: ["moderator", seat.id], mayAsk: true,
+        askedBy: [], asked: [], declinedBy: [],
       },
     },
     {

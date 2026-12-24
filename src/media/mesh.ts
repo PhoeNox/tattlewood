@@ -8,12 +8,11 @@ import { STATUS_LIMIT } from "./calmStatus";
 import type { CameraDevice, Microphone } from "./captureDevices";
 import { holdSpeech } from "./speechHold";
 import { openDeviceSwitch, type DeviceState, type SwitchState } from "./deviceSwitch";
-import type { GameFacts } from "./gameFacts";
+import { noGameFacts, type GameFacts } from "./gameFacts";
 import type { LinkRole, MediaAdapters } from "./mediaLink";
 import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSize";
 import { personOf, type Presence, type PresenceId, type Roster } from "./presence";
 import { isReplaced, rosterChanges, takesPart } from "./rosterChanges";
-import type { SeatId } from "../table/game";
 import { theModerator, type PersonId } from "../table/person";
 import { sharedWith, type Place } from "./sharing";
 import {
@@ -45,8 +44,7 @@ export interface MediaMesh {
   readonly others: Readable<readonly OtherMedia[]>;
   /**
    * By night nobody sends or shows a picture at the table, only within a Private Talk; the device
-   * stays on. The Moderator's direct status counts too, because the game connection of a Player may
-   * be down at nightfall.
+   * stays on.
    */
   readonly camerasHidden: Readable<boolean>;
   /** Asks the browser for the device, or releases it, like turnCamera. */
@@ -62,23 +60,18 @@ export interface MeshTalk {
   readonly reached: ReadonlySet<PersonId>;
 }
 
+/** Where this page is and what holds there; without a Private Talk it is at the table. */
+export interface OwnPlace extends GameFacts {
+  readonly talk?: MeshTalk;
+}
+
 /** The mesh as the session holds it. */
 export interface OpenMediaMesh extends MediaMesh {
   /**
-   * Tells what now holds in the game. Every call is news, also when nothing in it has changed:
-   * whether Cameras are hidden then counts again, whatever the Moderator's direct status has said
-   * since the call before. Until the first call no Cameras are hidden and there are no Seats.
+   * Takes all of it at once, so that the others are never told of a place this page was not at,
+   * such as the table by night when a Private Talk ends in the morning.
    */
-  readonly followGame: (facts: GameFacts) => void;
-  /** Without a Private Talk this page is at the table. */
-  readonly followTalk: (talk?: MeshTalk) => void;
-  /** For news that it is day which arrives ahead of the game. */
-  readonly followDay: () => void;
-  /**
-   * The Moderator's direct status can tell of nightfall or morning before anything else does. Both
-   * end every Private Talk, so whoever listens ends the own one through followTalk.
-   */
-  readonly onDirectNightChange: (listener: () => void) => void;
+  readonly followPlace: (place: OwnPlace) => void;
   readonly close: () => void;
 }
 
@@ -109,14 +102,10 @@ export function openMediaMesh(
   let microphoneNow: SwitchState<Microphone> = { deviceState: "off" };
   let cameraNow: SwitchState<CameraDevice> = { deviceState: "off" };
   let isPresent = false;
-  let ownSeat: SeatId | undefined;
   let lastRoster: Roster = { presences: [] };
-  let isHidden = false;
-  let ownTalk: MeshTalk | undefined;
-  let nightChanged = () => {};
+  let ownPlace: OwnPlace = noGameFacts;
   let isSpeaking = false;
-  let seatCount = 0;
-  let pictureSize = pictureSizeFor(seatCount);
+  let pictureSize = pictureSizeFor(ownPlace.seatCount);
   let pictureSizeAsked: PictureSize = pictureSize;
   let stopListening = () => {};
   let isShownHidden = false;
@@ -179,18 +168,9 @@ export function openMediaMesh(
     update();
   }
 
-  /** Whatever the Moderator told last stays in force, however it came and whatever breaks later. */
-  function followGame(facts: GameFacts) {
-    isHidden = facts.camerasHidden;
-    ownSeat = facts.ownSeat;
-    seatCount = facts.seatCount;
-    resizePictures();
-    update();
-  }
-
-  function followTalk(talk?: MeshTalk) {
-    const returnsToTable = ownTalk !== undefined && talk === undefined;
-    ownTalk = talk;
+  function followPlace(next: OwnPlace) {
+    const returnsToTable = ownPlace.talk !== undefined && next.talk === undefined;
+    ownPlace = next;
     // before anything is shared anew, so that nobody at the table is sent a picture at talk size
     resizePictures();
     // nothing said in the talk is for the table; a voice that goes on is heard anew
@@ -198,40 +178,24 @@ export function openMediaMesh(
     update();
   }
 
-  function followDay() {
-    isHidden = false;
-    update();
-  }
-
   function placeOf(presence: Presence): Place {
-    if (ownTalk === undefined) return "sameTable";
+    const { talk } = ownPlace;
+    if (talk === undefined) return "sameTable";
     const person = personOf(presence);
-    return ownTalk.reached.has(person) ? "sameTalk" : "elsewhere";
+    return talk.reached.has(person) ? "sameTalk" : "elsewhere";
   }
 
   /** By night nobody is shown at the table, this person included. */
   function hidesPictureAt(place: Place) {
-    return isHidden && place !== "sameTalk";
+    return ownPlace.camerasHidden && place !== "sameTalk";
   }
 
   function resizePictures() {
-    const next = pictureSizeFor(seatCount, ownTalk?.size);
+    const { seatCount, talk } = ownPlace;
+    const next = pictureSizeFor(seatCount, talk?.size);
     if (isSamePictureSize(next, pictureSize)) return;
     pictureSize = next;
     cameraNow.device?.resize(next);
-  }
-
-  /** Only the Moderator may tell whether it is night. */
-  function hearModerator({ presence, media: before }: Neighbour, now: LinkMedia) {
-    const told = now.status?.camerasHidden;
-    const isNews = told !== undefined && told !== before.status?.camerasHidden;
-    if (isModerator(presence) && isNews) followDirectNight(told);
-  }
-
-  function followDirectNight(hidden: boolean) {
-    const isChange = hidden !== isHidden;
-    isHidden = hidden;
-    if (isChange) nightChanged();
   }
 
   function sharedNow(presence: Presence): SharedMedia {
@@ -241,29 +205,31 @@ export function openMediaMesh(
       speaking: isSpeaking,
       size: pictureSize,
     };
+    const { camerasHidden } = ownPlace;
     const receiver = {
-      place: placeOf(presence), isModerator: isModerator(presence), camerasHidden: isHidden,
+      place: placeOf(presence), isModerator: personOf(presence) === theModerator, camerasHidden,
     };
     return sharedWith(own, receiver);
   }
 
   function ownNow(): OwnMedia {
-    const ownPlace = ownTalk === undefined ? "sameTable" : "sameTalk";
+    const { ownSeat, talk } = ownPlace;
+    const place = talk === undefined ? "sameTable" : "sameTalk";
     return {
       takesPart: isPresent,
       replaced: isReplaced(self, ownSeat, lastRoster),
       microphone: microphoneNow.deviceState,
       camera: cameraNow.deviceState,
       speaking: isSpeaking,
-      picture: hidesPictureAt(ownPlace) ? undefined : cameraNow.device?.picture,
+      picture: hidesPictureAt(place) ? undefined : cameraNow.device?.picture,
     };
   }
 
   /** Draws everything anew, since each of the inputs can change what must be hidden. */
   function update() {
-    if (isHidden !== isShownHidden) {
-      isShownHidden = isHidden;
-      camerasHidden.set(isHidden);
+    if (ownPlace.camerasHidden !== isShownHidden) {
+      isShownHidden = ownPlace.camerasHidden;
+      camerasHidden.set(isShownHidden);
     }
     neighbours.forEach(({ link, presence }) => {
       const shared = sharedNow(presence);
@@ -288,7 +254,6 @@ export function openMediaMesh(
     const neighbour: Neighbour = { link, presence, media: { connection: "connecting" } };
     neighbours.set(presence.id, neighbour);
     link.media.subscribe((linkMedia) => {
-      hearModerator(neighbour, linkMedia);
       neighbour.media = linkMedia;
       update();
     });
@@ -327,19 +292,10 @@ export function openMediaMesh(
     turnCamera: (on) => {
       if (isPresent) camera.turn(on);
     },
-    followGame,
-    followTalk,
-    followDay,
-    onDirectNightChange: (listener) => {
-      nightChanged = listener;
-    },
+    followPlace,
     close: () => {
       stopFollowing();
       follow({ presences: [] });
     },
   };
-}
-
-function isModerator(presence: Presence): boolean {
-  return personOf(presence) === theModerator;
 }

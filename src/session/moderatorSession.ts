@@ -19,14 +19,14 @@ import { giveSeat, seatPlayer } from "../table/seats";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
 import { withoutConnection } from "../talk/directConnection";
 import type { TalkAction } from "../talk/talkAction";
-import type { TalksView } from "../talk/talksView";
 import { atNextStep } from "./atNextStep";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
+import { openPagePlace } from "./pagePlace";
 import { writable, type Readable } from "./readable";
 import { openRoomTalks } from "./roomTalks";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
-import { meshTalkOf, type TalkControls } from "./talkControls";
+import type { TalkControls } from "./talkControls";
 
 /** The session itself sets the time at which a vote starts. */
 export type TableAction = Exclude<ModeratorAction, StartVote> | Omit<StartVote, "start">;
@@ -72,6 +72,7 @@ export function openModeratorSession(
     room, storage, clock, seatedGame, talks, presence, currentTurnRelay,
   );
   const mesh = openMediaMesh(presence, links.meshTransport, media, clock);
+  const place = openPagePlace(mesh);
 
   function hasSeat(seat: SeatId) {
     return current.seats.some((other) => other.id === seat);
@@ -110,14 +111,14 @@ export function openModeratorSession(
     tableTime.set(now);
     game.set(current);
     talks.followGame(current);
-    tellMesh();
+    followGame();
     links.showGame();
     followTimetable(now);
   }
 
-  function tellMesh() {
+  function followGame() {
     const facts = gameFacts(current);
-    mesh.followGame(facts);
+    place.followGame(facts);
   }
 
   /** Only shows each step; what counts depends on the time and not on when this happens. */
@@ -154,11 +155,6 @@ export function openModeratorSession(
       : giveSeat(game, seat, playerName));
   }
 
-  function followOwnTalk(view: TalksView) {
-    const ownTalk = meshTalkOf(view);
-    mesh.followTalk(ownTalk);
-  }
-
   function followConnections(others: readonly OtherMedia[]) {
     const missing = withoutConnection(others);
     talks.followMissingConnections(missing);
@@ -168,10 +164,10 @@ export function openModeratorSession(
     talks.act(theModerator, action);
   }
 
-  talks.own.subscribe(followOwnTalk);
+  talks.own.subscribe(place.followTalks);
   mesh.others.subscribe(followConnections);
   talks.followGame(current);
-  tellMesh();
+  followGame();
 
   return {
     invitation: room.invitation,

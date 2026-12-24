@@ -107,7 +107,9 @@ test("by day everyone may ask everyone else who has a page", () => {
   ask("anna", "anna");
   ask(theModerator, "ben");
 
-  expect(view("anna")).toMatchObject({ mayAsk: true, asked: ["ben", theModerator] });
+  expect(view("anna")).toMatchObject({
+    mayAsk: true, asked: ["ben", theModerator], camerasHidden: false,
+  });
   expect(view("anna").connected).toEqual([theModerator, "anna", "ben"]);
   expect(view(theModerator)).toMatchObject({ mayAsk: true, askedBy: ["anna"], asked: ["ben"] });
   expect(view("ben").askedBy).toEqual(["anna", theModerator]);
@@ -121,7 +123,7 @@ test("by night only the Moderator may ask", () => {
   ask("anna", theModerator);
   ask(theModerator, "ben");
 
-  expect(view("anna")).toMatchObject({ mayAsk: false, asked: [] });
+  expect(view("anna")).toMatchObject({ mayAsk: false, asked: [], camerasHidden: true });
   expect(view("anna").connected).toBeUndefined();
   expect(view("ben").askedBy).toEqual([theModerator]);
   expect(view(theModerator)).toMatchObject({ mayAsk: true, askedBy: [], asked: ["ben"] });

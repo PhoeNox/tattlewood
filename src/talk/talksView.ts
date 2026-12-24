@@ -14,6 +14,12 @@ export interface OwnTalk extends RunningTalk {
 
 /** Everything one person may know of the Private Talks, as the Moderator's browser sends it. */
 export interface TalksView {
+  /**
+   * Whether it is night at the table, during which these talks run, as everyone learns from the
+   * game too. Told here as well so that a page learns of the end of its talk and of the morning at
+   * once. Missing as long as the page is told nothing.
+   */
+  readonly camerasHidden?: boolean;
   readonly ownTalk?: OwnTalk;
   /** By day everyone may know who talks with whom, by night only the Moderator. */
   readonly running?: readonly RunningTalk[];
@@ -41,6 +47,7 @@ export function talksViewFor(
   const talk = talkOf(talks, person);
   const mayAsk = mayStartTalks(person, cameras);
   return {
+    camerasHidden: cameras === "hidden",
     ownTalk: talk && ownTalkOf(talk, person),
     running: mayAsk ? talks.talks.map(({ id, people }) => ({ id, people })) : undefined,
     connected: mayAsk ? connected : undefined,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { get } from "svelte/store";
-import type { MediaMesh, MeshTalk } from "../media/mesh";
+import type { MediaMesh } from "../media/mesh";
 import { separatedNow } from "../talk/directConnection";
 import type { TalkAction } from "../talk/talkAction";
 import type { TalksView } from "../talk/talksView";
@@ -12,14 +12,6 @@ import type { Readable } from "./readable";
 export interface TalkControls {
   readonly talks: Readable<TalksView>;
   readonly talk: (action: TalkAction) => void;
-}
-
-/** Whom the mesh of a page reaches in its own talk; nothing for a page at the table. */
-export function meshTalkOf({ ownTalk }: TalksView): MeshTalk | undefined {
-  if (ownTalk === undefined) return undefined;
-  const { people, separatedFrom } = ownTalk;
-  const reached = new Set(people.filter((person) => !separatedFrom.includes(person)));
-  return { size: people.length, reached };
 }
 
 /**

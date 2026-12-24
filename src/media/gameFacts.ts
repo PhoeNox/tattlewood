@@ -14,6 +14,9 @@ export interface GameFacts {
   readonly ownSeat?: SeatId;
 }
 
+/** What a page goes by until it is told of the game. */
+export const noGameFacts: GameFacts = { camerasHidden: false, seatCount: 0 };
+
 /** What the game of the Moderator and the view of a Player have in common. */
 interface KnownGame extends Pick<Game, "phase" | "rolesShown" | "winner"> {
   readonly seats: readonly unknown[];

@@ -8,20 +8,20 @@ import { gameFacts } from "../media/gameFacts";
 import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh, type MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
-import { takesPart } from "../media/rosterChanges";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { NoteChange, PrivateNotes } from "../table/privateNotes";
 import type { SeenView } from "../table/viewAt";
 import type { TalkAction } from "../talk/talkAction";
-import { nothingOfTalks, type TalksView } from "../talk/talksView";
+import { nothingOfTalks } from "../talk/talksView";
 import type { Clock } from "./clock";
 import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
 import { openOwnNotes } from "./ownNotes";
+import { openPagePlace } from "./pagePlace";
 import type { PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 import { openSeenTable } from "./seenTable";
-import { meshTalkOf, reportSeparations, type TalkControls } from "./talkControls";
+import { reportSeparations, type TalkControls } from "./talkControls";
 
 /**
  * After a ConnectionFailure the attempts to connect go on; after "seatDeleted" and "roomClosed"
@@ -73,9 +73,8 @@ export function openPlayerSession(
     onSignal: (listener) => (takeSignal = listener),
   };
   const mesh = openMediaMesh(presence.id, transport, media, clock);
-  const talks = writable(nothingOfTalks);
-  let isInTalk = false;
-  mesh.onDirectNightChange(endOwnTalk);
+  const place = openPagePlace(mesh);
+  const { talks } = place;
 
   function close() {
     open = false;
@@ -119,7 +118,7 @@ export function openPlayerSession(
     say({ type: "hello", playerName, seatProof, presence });
     await link.closed;
     table.moderatorLeft();
-    followTalks(nothingOfTalks);
+    place.followTalks(nothingOfTalks);
   }
 
   function receive(text: string) {
@@ -131,46 +130,24 @@ export function openPlayerSession(
       const view = { ...message.view, ...(roleSet && { roleSet }) };
       table.show(view, message.lastAction, message.moderatorTime);
       const facts = gameFacts(message.view);
-      mesh.followGame(facts);
+      place.followGame(facts);
       state.set("seated");
     } else if (message?.type === "time") {
       table.takeTime(message);
     } else if (message?.type === "roleSet") {
       roleSet = message.roleSet;
     } else if (message?.type === "roster") {
-      followRoster(message.roster);
+      roster.set(message.roster);
     } else if (message?.type === "signal") {
       takeSignal(message.from, message.signal);
     } else if (message?.type === "talks") {
-      followTalks(message.view);
+      place.followTalks(message.view);
     } else if (message?.type === "seatDeleted" || message?.type === "roomClosed") {
       storage.forgetSeat();
       ownNotes.forget();
       state.set(message.type);
       close();
     }
-  }
-
-  /** A page that a later one of its Seat has replaced is told nothing more of the talks. */
-  function followRoster(next: Roster) {
-    roster.set(next);
-    if (!takesPart(presence.id, next)) followTalks(nothingOfTalks);
-  }
-
-  function followTalks(view: TalksView) {
-    // a Player may ask by day only, so a talk that is over for one who may ask ended with the night
-    const endsNight = isInTalk && view.ownTalk === undefined && view.mayAsk;
-    isInTalk = view.ownTalk !== undefined;
-    talks.set(view);
-    const ownTalk = meshTalkOf(view);
-    mesh.followTalk(ownTalk);
-    // after the talk, so that those outside are told of this page once, as without a talk
-    if (endsNight) mesh.followDay();
-  }
-
-  /** For an end of the talk that the Moderator's browser has not told of yet. */
-  function endOwnTalk() {
-    if (isInTalk) followTalks(nothingOfTalks);
   }
 
   function talk(action: TalkAction) {

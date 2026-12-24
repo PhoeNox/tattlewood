@@ -170,11 +170,15 @@ function recorded(room: JoinedRoom) {
   return { room: line, received };
 }
 
-/** Clara's messages are recorded from the moment on at which everyone sits. */
+/**
+ * Clara's messages are recorded from the moment on at which everyone sits. The test can cut her game
+ * connection.
+ */
 async function tableWithRecordedClara() {
   const table = await tableOf("Anna", "Ben");
   const { moderator, players: [anna, ben], room, media, clock } = table;
-  const { room: line, received } = recorded(room.join());
+  const { room: joined, cut, letThrough } = cuttable(room.join());
+  const { room: line, received } = recorded(joined);
   const clara = playerOf(line, "Clara", emptyPlayerStorage(), clock, media);
   await everythingDelivered();
   await admitEveryone(moderator);
@@ -183,7 +187,7 @@ async function tableWithRecordedClara() {
     await step();
     return received.map(({ type }) => type);
   };
-  return { ...table, anna, ben, clara, received, typesSince };
+  return { ...table, anna, ben, clara, received, typesSince, cut, letThrough };
 }
 
 test("a Talk Request is told to nobody but the two, and nothing is told twice", async () => {
@@ -341,7 +345,7 @@ test("by night nobody is told of talks when a Player comes or goes", async () =>
   const { moderator, anna, clara, typesSince } = await tableWithRecordedClara();
   await act(moderator, running[0]);
   await act(moderator, running[1]);
-  expect(get(clara.talks)).toEqual({ mayAsk: false, askedBy: [], asked: [], declinedBy: [] });
+  expect(get(clara.talks)).toEqual({ ...nothingOfTalks, camerasHidden: true });
 
   const types = await typesSince(async () => {
     anna.close();
@@ -540,6 +544,16 @@ test("by night those in the talk see each other and their microphones, while the
   expect(get(anna.mesh.own)).toMatchObject({ picture: undefined });
 });
 
+/** Numbers random ids in the order in which they appear, so that two tables can be compared. */
+function withNumberedIds(text: string) {
+  const ids = new Map<string, string>();
+  return text.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, (id) => {
+    const number = ids.get(id) ?? `id ${ids.size + 1}`;
+    ids.set(id, number);
+    return number;
+  });
+}
+
 /**
  * Records from now on all that Clara is sent: every message over the game connection, with the
  * Seats named for their Players, and every status and the size of every picture over the direct
@@ -559,9 +573,10 @@ function recordingWhatClaraGets(table: Awaited<ReturnType<typeof tableWithRecord
     const named = seated.reduce(
       (text, [player, name]) => text.replaceAll(seatOf(player), name), written,
     );
+    const comparable = withNumberedIds(named);
     const statuses = senders.map((sender, index) => toldBy(sender).slice(toldBefore[index]));
     const sizes = senders.map((sender, index) => sizedBy(sender).slice(sizedBefore[index]));
-    return { messages: JSON.parse(named) as ModeratorMessage[], statuses, sizes };
+    return { messages: JSON.parse(comparable) as ModeratorMessage[], statuses, sizes };
   };
 }
 
@@ -642,6 +657,33 @@ test("by night nothing sent to a Player outside tells of a talk, neither what no
   expect(quiet.statuses.map((told) => told.length)).not.toContain(0);
   expect(quiet.sizes.flat()).not.toEqual([]);
   expect(withTalks).toEqual(quiet);
+});
+
+/** All that Clara is sent when she loses her game connection by night and returns. */
+async function returnByNightAsSentToClara(withTalk: boolean) {
+  const table = await tableWithRecordedClara();
+  const { moderator, anna, clara, cut, letThrough } = table;
+  for (const action of toNightfall) await act(moderator, action);
+  if (withTalk) await beginTalk(moderator, anna);
+  const recorded = recordingWhatClaraGets(table);
+
+  cut();
+  await everythingDelivered();
+  letThrough();
+  await everythingDelivered();
+
+  expect(peopleTalking(moderator)).toHaveLength(withTalk ? 1 : 0);
+  expect(get(clara.state)).toBe("seated");
+  return recorded();
+}
+
+test("a Player who returns by night is sent the same with and without a talk they are not in", async () => {
+  const quiet = await returnByNightAsSentToClara(false);
+
+  const withTalk = await returnByNightAsSentToClara(true);
+
+  expect(quiet.messages.filter(({ type }) => type === "talks")).toHaveLength(1);
+  expect(withTalk).toEqual(quiet);
 });
 
 /** A voice without a pause, which the meter of the microphone reports again and again. */
