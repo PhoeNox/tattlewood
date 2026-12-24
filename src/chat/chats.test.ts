@@ -11,30 +11,62 @@ function message(id: string, text = id): ChatMessage {
 }
 
 function chatsWith(messages: readonly ChatMessage[]): Chats {
-  return { gameNumber: 1, messages };
+  return { ...noChats, gameNumber: 1, messages };
+}
+
+function idsOf({ messages }: Chats) {
+  return messages.map(({ id }) => id);
 }
 
 test("a new game empties the Chats, and the same one keeps them", () => {
-  const before = chatsWith([message("a")]);
+  const before: Chats = { ...chatsWith([message("a")]), lastRead: { table: "a" } };
   const table = chatTable(emptyGame);
   const newTable = { ...table, gameNumber: 2 };
 
   expect(chatsAfter(before, { type: "table", table })).toBe(before);
   expect(chatsAfter(before, { type: "table", table: newTable })).toEqual({
-    gameNumber: 2, messages: [],
+    gameNumber: 2, messages: [], lastRead: {},
   });
 });
 
-test("a message with a known id changes nothing, whoever sends it", () => {
-  const before = chatsWith([message("a", "Watches the harbour")]);
+test("a known id of the same sender takes the place of the message, one of another changes nothing", () => {
+  const before = chatsWith([message("a", "Watches the harbour"), message("b")]);
+  const again: ChatMessage = { ...message("a", "Watches the harbour"), delivery: "underWay" };
+  const foreign = { ...message("a", "Sleeps"), from: "s2" };
 
-  const own = chatsAfter(before, { type: "message", message: message("a", "Sleeps") });
-  const others = chatsAfter(before, {
-    type: "message", message: { ...message("a", "Sleeps"), from: "s2" },
-  });
+  const own = chatsAfter(before, { type: "message", message: again });
+  const others = chatsAfter(before, { type: "message", message: foreign });
 
-  expect(own).toBe(before);
+  expect(own.messages).toEqual([again, message("b")]);
   expect(others).toBe(before);
+});
+
+test("a message under way that arrives goes where the Moderator's browser put it, to the end", () => {
+  const before = chatsWith([{ ...message("a"), delivery: "underWay" }, message("b")]);
+
+  const after = chatsAfter(before, { type: "message", message: message("a") });
+
+  expect(after.messages).toEqual([message("b"), message("a")]);
+});
+
+test("only a message still under way can fail", () => {
+  const before = chatsWith([message("a"), { ...message("b"), delivery: "underWay" }]);
+
+  const after = chatsAfter(before, { type: "failed", ids: ["a", "b"] });
+
+  expect(after.messages).toEqual([message("a"), { ...message("b"), delivery: "failed" }]);
+  expect(chatsAfter(after, { type: "failed", ids: ["a", "b"] })).toBe(after);
+});
+
+test("what counts as read reaches up to the newest message that has arrived", () => {
+  const before = chatsWith([message("a"), message("b"), { ...message("c"), delivery: "failed" }]);
+
+  const after = chatsAfter(before, { type: "read", partner: "table" });
+
+  expect(after.lastRead).toEqual({ table: "b" });
+  expect(chatsAfter(after, { type: "read", partner: "table" })).toBe(after);
+  const emptied = { ...after, messages: [] };
+  expect(chatsAfter(emptied, { type: "read", partner: "table" })).toBe(emptied);
 });
 
 test("beyond 3,000 messages the oldest are dropped first", () => {
@@ -53,4 +85,15 @@ test("what the Moderator's browser keeps takes the place of what the page had", 
   const before = chatsAfter(noChats, { type: "message", message: message("old") });
 
   expect(chatsAfter(before, { type: "told", messages: kept }).messages).toEqual(kept);
+});
+
+test("what the Moderator's browser keeps spares the own messages that have not reached it", () => {
+  const arrived: ChatMessage = { ...message("a"), delivery: "failed" };
+  const failed: ChatMessage = { ...message("b"), delivery: "failed" };
+  const before = chatsWith([arrived, failed, message("c")]);
+
+  const after = chatsAfter(before, { type: "told", messages: [message("a"), message("d")] });
+
+  expect(idsOf(after)).toEqual(["a", "d", "b"]);
+  expect(after.messages[0]).toEqual(message("a"));
 });

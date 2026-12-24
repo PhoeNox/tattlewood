@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { getContext, setContext } from "svelte";
-import type { ChatPartner } from "../../chat/chats";
+import type { ChatPartner, MessageId } from "../../chat/chats";
 import type { ChatsView } from "../../chat/chatsView";
 
 /**
@@ -11,7 +11,11 @@ import type { ChatsView } from "../../chat/chatsView";
  */
 export interface PageChats {
   readonly chats: ChatsView;
+  /** While the screen shows something else in their place, so that nobody sees them. */
+  readonly isHidden: boolean;
   readonly onwrite: (to: ChatPartner, text: string) => void;
+  readonly onwriteagain: (id: MessageId) => void;
+  readonly onread: (partner: ChatPartner) => void;
 }
 
 /** For tests, which provide without a screen. */

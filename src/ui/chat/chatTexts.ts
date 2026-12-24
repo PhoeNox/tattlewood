@@ -9,6 +9,9 @@ export const chatTexts = {
   publicChat: { de: "Öffentlicher Chat", en: "Public Chat" },
   message: { de: "Nachricht", en: "Message" },
   send: { de: "Senden", en: "Send" },
+  unread: { de: (count: number) => `${count} neu`, en: (count: number) => `${count} new` },
+  notDelivered: { de: "Nicht zugestellt", en: "Not delivered" },
+  sendAgain: { de: "Erneut senden", en: "Send again" },
 } satisfies Texts;
 
 /** Why nobody can write in the Public Chat now. */

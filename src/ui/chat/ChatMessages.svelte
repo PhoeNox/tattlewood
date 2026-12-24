@@ -2,12 +2,35 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { ChatMessage } from "../../chat/chats";
+  import type { ChatMessage, MessageId } from "../../chat/chats";
   import { theModerator } from "../../table/person";
+  import type { Phase } from "../../table/phase";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { phaseName } from "../table/phaseName";
   import { tableTexts } from "../table/tableTexts";
+  import { chatTexts as texts } from "./chatTexts";
 
-  const { messages }: { messages: readonly ChatMessage[] } = $props();
+  interface Props {
+    messages: readonly ChatMessage[];
+    isLocked: boolean;
+    onwriteagain: (id: MessageId) => void;
+  }
+
+  const { messages, isLocked, onwriteagain }: Props = $props();
+
+  function isSamePhase(phase?: Phase, other?: Phase) {
+    return phase?.kind === other?.kind && phase?.number === other?.number;
+  }
+
+  /**
+   * The Phases that a line names before the message with that id. A message that has not arrived
+   * has none yet and draws no line.
+   */
+  const lines = $derived.by(() => {
+    const dated = messages.filter(({ phase }) => phase !== undefined);
+    const first = dated.filter(({ phase }, index) => !isSamePhase(phase, dated[index - 1]?.phase));
+    return new Map(first.map(({ id, phase }) => [id, phase!]));
+  });
 </script>
 
 {#snippet content(name: string | undefined, text: string)}
@@ -18,6 +41,10 @@
 <div class="scroller" role="log">
   <ol>
     {#each messages as message (message.id)}
+      {@const phase = lines.get(message.id)}
+      {#if phase}
+        <li class="line soft">{phaseName(phase, currentLanguage.value)}</li>
+      {/if}
       <li>
         {#if message.from === theModerator}
           <!-- Set apart by more than the name, which a Player may have as well. -->
@@ -26,6 +53,14 @@
           </div>
         {:else}
           {@render content(message.senderName, message.text)}
+        {/if}
+        {#if message.delivery === "failed"}
+          <p class="failed">
+            {texts.notDelivered[currentLanguage.value]}
+            <button type="button" disabled={isLocked} onclick={() => onwriteagain(message.id)}>
+              {texts.sendAgain[currentLanguage.value]}
+            </button>
+          </p>
         {/if}
       </li>
     {/each}
@@ -61,5 +96,27 @@
   span {
     display: block;
     white-space: pre-wrap;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8em;
+  }
+
+  .line::before,
+  .line::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--line);
+  }
+
+  .failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    color: var(--death);
   }
 </style>

@@ -25,6 +25,14 @@ const field = () => publicChat().getByRole<HTMLTextAreaElement>("textbox", { nam
 const sendButton = () => publicChat().getByRole("button", { name: "Send" });
 const messages = () =>
   publicChat().queryAllByRole("listitem").map((message) => message.textContent.trim());
+const title = () => publicChat().getByRole("heading", { name: "Public Chat" });
+const isOpen = () => publicChat().getByRole<HTMLDetailsElement>("group").open;
+const newCount = () => publicChat().queryByText(/ new$/);
+
+async function showTab(visibilityState: DocumentVisibilityState) {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(visibilityState);
+  await fireEvent(document, new Event("visibilitychange"));
+}
 
 /** The screen of Anna at a table with Ben. */
 async function screenOfAnna() {
@@ -40,6 +48,7 @@ async function screenOfAnna() {
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(2));
   const [, annasSeat] = seatEveryone(moderator);
   await screen.findByRole("region", { name: "Public Chat" });
+  await user.click(title());
   return { user, host, moderator, ben, annasSeat };
 }
 
@@ -83,6 +92,98 @@ test("while the Moderator is offline the Chat says so and keeps what was typed u
   expect(get(returned.chats).own[0].messages).toHaveLength(2);
 });
 
+test("the closed Chat counts the new messages of others until it is opened", async () => {
+  const { user, moderator, ben } = await screenOfAnna();
+
+  await user.click(title());
+  expect(isOpen()).toBe(false);
+  ben.write("table", "Not me");
+  moderator.write("table", "It is noon");
+  await vi.waitFor(() => expect(newCount()).toHaveTextContent("2 new"));
+
+  await user.click(title());
+  await vi.waitFor(() => expect(newCount()).not.toBeInTheDocument());
+  ben.write("table", "Really");
+  await vi.waitFor(() => expect(messages()).toHaveLength(3));
+  expect(newCount()).not.toBeInTheDocument();
+
+  await user.click(title());
+  ben.write("table", "Believe me");
+  await vi.waitFor(() => expect(newCount()).toHaveTextContent("1 new"));
+});
+
+test("what arrives in an open Chat while the tab is in the background is read once it shows again", async () => {
+  const { ben } = await screenOfAnna();
+  await showTab("hidden");
+
+  ben.write("table", "Not me");
+  await vi.waitFor(() => expect(newCount()).toHaveTextContent("1 new"));
+  await showTab("visible");
+
+  await vi.waitFor(() => expect(newCount()).not.toBeInTheDocument());
+});
+
+test("what arrives while the Moderator chooses a game is read once they are back at the table", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  renderModerator(room.host());
+  const ben = playerOf(room.join(), "Ben");
+  await user.click(await screen.findByRole("button", { name: "Give Ben a Seat" }));
+  await vi.waitFor(() => expect(get(ben.chats).own).toHaveLength(1));
+  await user.click(title());
+  await user.click(screen.getByRole("button", { name: "Choose a game" }));
+
+  ben.write("table", "Not me");
+  await vi.waitFor(() => expect(screen.getByText("1 new")).toBeInTheDocument());
+  await user.click(screen.getByRole("button", { name: "Back to the table" }));
+
+  await vi.waitFor(() => expect(newCount()).not.toBeInTheDocument());
+});
+
+test("a message that was not delivered says so and can be sent again, unless the Chat is locked", async () => {
+  const user = userEvent.setup();
+  const failed = {
+    id: "a", from: "s1", to: "table", senderName: "Anna", text: "Hello?", delivery: "failed",
+  } as const;
+  const underWay = { ...failed, id: "b", text: "Anyone?", delivery: "underWay" } as const;
+  const chatWith = (lock?: ChatLock) =>
+    ({ own: [{ partner: "table" as const, messages: [failed, underWay], lock, unread: 0 }] });
+  const onwriteagain = vi.fn();
+  const context = contextOfChats({ chats: chatWith(), onwriteagain });
+  const { unmount } = render(ChatPanel, { context });
+
+  expect(messages()).toEqual(["Anna Hello? Not delivered Send again", "Anna Anyone?"]);
+  await user.click(publicChat().getByRole("button", { name: "Send again" }));
+  expect(onwriteagain).toHaveBeenCalledExactlyOnceWith("a");
+
+  unmount();
+  const locked = contextOfChats({ chats: chatWith("moderatorOffline") });
+  render(ChatPanel, { context: locked });
+  expect(publicChat().getByRole("button", { name: "Send again" })).toBeDisabled();
+});
+
+test("lines name the Phase where messages of different ones meet, without any time of day", () => {
+  const byAnna = { from: "s1", to: "table", senderName: "Anna" } as const;
+  const day = { kind: "day", number: 1 } as const;
+  const night = { kind: "night", number: 2 } as const;
+  const written = [
+    { ...byAnna, id: "a", text: "Before the game" },
+    { ...byAnna, id: "b", text: "Morning", phase: day },
+    { ...byAnna, id: "c", text: "Noon", phase: day },
+    { ...byAnna, id: "d", text: "Under way", delivery: "underWay" as const },
+    { ...byAnna, id: "e", text: "Still noon", phase: day },
+    { ...byAnna, id: "f", text: "Dark", phase: night },
+  ];
+  const chats = { own: [{ partner: "table" as const, messages: written, unread: 0 }] };
+  const context = contextOfChats({ chats });
+  render(ChatPanel, { context });
+
+  expect(messages()).toEqual([
+    "Anna Before the game", "Day 1", "Anna Morning", "Anna Noon", "Anna Under way",
+    "Anna Still noon", "Night 2", "Anna Dark",
+  ]);
+});
+
 test("the Chat stays outside of what a Private Talk covers", async () => {
   const { ben, annasSeat, user } = await screenOfAnna();
   ben.talk({ type: "ask", to: annasSeat });
@@ -99,6 +200,7 @@ test("the Moderator writes to the table at the same panel", async () => {
   const user = userEvent.setup();
   renderModerator(inMemoryRoom().host());
 
+  await user.click(title());
   await user.type(field(), "Welcome");
   await user.click(sendButton());
 
@@ -125,7 +227,8 @@ test("a Player named like the Moderator is not taken for them", () => {
     { ...written, id: "a", from: "s1" },
     { id: "b", from: theModerator, to: "table", text: "I am the Moderator" } as const,
   ];
-  const context = contextOfChats({ chats: { own: [{ partner: "table", messages }] } });
+  const chats = { own: [{ partner: "table" as const, messages, unread: 0 }] };
+  const context = contextOfChats({ chats });
   render(ChatPanel, { context });
 
   expect(publicChat().getByRole("note")).toHaveTextContent("Moderator I am the Moderator");
@@ -137,7 +240,7 @@ test.each<[ChatLock, RegExp]>([
   ["off", /ausgeschaltet/],
 ])("a Chat with the lock %s says why nobody can write", (lock, reason) => {
   currentLanguage.choose("de");
-  const chats = { own: [{ partner: "table" as const, messages: [], lock }] };
+  const chats = { own: [{ partner: "table" as const, messages: [], lock, unread: 0 }] };
   const context = contextOfChats({ chats });
   render(ChatPanel, { context });
 

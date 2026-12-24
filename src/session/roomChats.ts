@@ -29,7 +29,10 @@ export interface RoomChats {
    * is kept for it. Not when it gets the Seat, because the game does not know the new person yet.
    */
   readonly welcome: (page: SeatedPage) => void;
-  /** Takes what a page has written, and drops what its Seat may not write now. */
+  /**
+   * Takes what a page has written, and drops what its Seat may not write now. A message that is
+   * already kept is sent back as it is, whatever its text says now.
+   */
   readonly take: (page: SeatedPage, message: ChatPlayerMessage) => void;
 }
 
@@ -39,7 +42,7 @@ export const CHAT_LIMIT: Limit = { uses: 10, milliseconds: 10_000 };
 export function openRoomChats(
   storage: Pick<GameStorage, "chats" | "keepChats">, clock: Clock,
 ): RoomChats {
-  let kept = storage.chats() ?? noChats;
+  let kept = { ...noChats, ...storage.chats() };
   let game = emptyGame;
   let pages: readonly SeatedPage[] = [];
   const welcomed = new WeakSet<SeatedPage>();
@@ -48,15 +51,15 @@ export function openRoomChats(
 
   function ownView() {
     const table = chatTable(game);
-    return chatsViewOf(kept, table, { moderator: true });
+    return chatsViewOf(kept, table, theModerator, { moderator: true });
   }
 
-  function change(event: ChatEvent): boolean {
+  function change(event: ChatEvent) {
     const next = chatsAfter(kept, event);
-    if (next === kept) return false;
+    if (next === kept) return;
     kept = next;
     storage.keepChats(kept);
-    return true;
+    show();
   }
 
   function show() {
@@ -79,8 +82,14 @@ export function openRoomChats(
 
   function take(page: SeatedPage, { id, to, text }: ChatPlayerMessage) {
     if (!mayWrite(page.seat)) return;
-    const senderName = playerNameAt(game.seats, page.seat);
-    add({ id, from: page.seat, to, senderName, text });
+    const known = kept.messages.find((message) => message.id === id);
+    if (known === undefined) {
+      const senderName = playerNameAt(game.seats, page.seat);
+      add({ id, from: page.seat, to, senderName, text });
+    } else if (known.from === page.seat) {
+      // written again, because the confirmation may have been lost
+      page.send({ type: "chat", message: known });
+    }
   }
 
   function write(to: ChatPartner, typed: string) {
@@ -94,14 +103,18 @@ export function openRoomChats(
     const table = chatTable(game);
     if (lockByRules(table) !== undefined) return;
     const message: ChatMessage = { ...written, phase: table.phase };
-    if (!change({ type: "message", message })) return;
+    change({ type: "message", message });
     pages.filter((page) => welcomed.has(page))
       .forEach((page) => page.send({ type: "chat", message }));
-    show();
+  }
+
+  function markRead(partner: ChatPartner) {
+    change({ type: "read", partner });
   }
 
   return {
-    own: { chats, write },
+    // the Moderator's own messages are kept at once, so that none is ever undelivered
+    own: { chats, write, writeAgain: () => {}, markRead },
     followGame,
     followPages: (next) => {
       pages = next;

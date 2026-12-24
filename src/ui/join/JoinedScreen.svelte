@@ -35,7 +35,10 @@
   });
   providePageChats({
     get chats() { return $chats; },
+    isHidden: false,
     get onwrite() { return session.write; },
+    get onwriteagain() { return session.writeAgain; },
+    get onread() { return session.markRead; },
   });
 </script>
 

@@ -63,7 +63,7 @@ export function openPlayerSession(
   /** Shown with the next view, so that the page never has a Role without its text. */
   let roleSet: PlayerView["roleSet"];
   const ownNotes = openOwnNotes(storage);
-  const chats = openPlayerChats(say);
+  const chats = openPlayerChats(storage, clock, say);
   let link: PeerLink | undefined;
   let open = true;
   const presence: PresenceClaim = { id: crypto.randomUUID(), openedAt: clock.now() };
@@ -188,6 +188,8 @@ export function openPlayerSession(
     talk,
     chats: chats.chats,
     write: chats.write,
+    writeAgain: chats.writeAgain,
+    markRead: chats.markRead,
     act,
     note: ownNotes.note,
     close,

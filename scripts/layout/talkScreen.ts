@@ -78,6 +78,8 @@ function sessionInTalk(): PlayerSession {
     talk: () => {},
     chats: writable(nothingOfChats),
     write: () => {},
+    writeAgain: () => {},
+    markRead: () => {},
     act: () => {},
     note: () => {},
     close: () => {},

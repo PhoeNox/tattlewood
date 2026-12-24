@@ -86,7 +86,10 @@
   });
   providePageChats({
     onwrite: session.write,
+    onwriteagain: session.writeAgain,
+    onread: session.markRead,
     get chats() { return $chats; },
+    get isHidden() { return isChoosingGame; },
   });
 
   let selectedSeatId = $state<SeatId>();
