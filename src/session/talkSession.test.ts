@@ -188,37 +188,8 @@ async function tableWithRecordedClara() {
   const clara = playerOf(line, "Clara", emptyPlayerStorage(), clock, media);
   await everythingDelivered();
   await admitEveryone(moderator);
-  const typesSince = async (step: () => Promise<void>) => {
-    received.length = 0;
-    await step();
-    return received.map(({ type }) => type);
-  };
-  return { ...table, anna, ben, clara, received, typesSince, cut, letThrough };
+  return { ...table, anna, ben, clara, received, cut, letThrough };
 }
-
-test("a Talk Request is told to nobody but the two, and nothing is told twice", async () => {
-  const { moderator, anna, ben, clara, typesSince } = await tableWithRecordedClara();
-
-  expect(await typesSince(() => ask(anna, ben))).toEqual([]);
-  expect(await typesSince(() => answer(ben, anna, false))).toEqual([]);
-  expect(get(moderator.talks)).toMatchObject({ askedBy: [], asked: [] });
-
-  expect(await typesSince(() => beginTalk(anna, ben))).toEqual(["talks"]);
-  expect(peopleTalking(clara)).toEqual([[seatOf(anna), seatOf(ben)]]);
-
-  const life: TableAction = { type: "changeLife", seat: seatOf(clara), life: "dead" };
-  expect(await typesSince(() => act(moderator, life))).toEqual(["view"]);
-});
-
-test("the news that a talk ends goes out ahead of the view", async () => {
-  const { moderator, anna, clara, typesSince } = await tableWithRecordedClara();
-  for (const action of running) await act(moderator, action);
-  await beginTalk(anna, clara);
-
-  const types = await typesSince(() => act(moderator, { type: "nextPhase" }));
-
-  expect(types).toEqual(["talks", "view"]);
-});
 
 test("a talk has a random id and leaves the game and its History as they were", async () => {
   const { moderator, players: [anna, ben] } = await tableOf("Anna", "Ben");
@@ -345,20 +316,6 @@ test("a Player without a page cannot be asked, which the others know by day", as
   await ask(ben, anna);
 
   expect(get(ben.talks).asked).toEqual([]);
-});
-
-test("by night nobody is told of talks when a Player comes or goes", async () => {
-  const { moderator, anna, clara, typesSince } = await tableWithRecordedClara();
-  await act(moderator, running[0]);
-  await act(moderator, running[1]);
-  expect(get(clara.talks)).toEqual({ ...nothingOfTalks, camerasHidden: true });
-
-  const types = await typesSince(async () => {
-    anna.close();
-    await everythingDelivered();
-  });
-
-  expect(types).toEqual([]);
 });
 
 test("an unanswered Talk Request disappears for both after 30 seconds", async () => {

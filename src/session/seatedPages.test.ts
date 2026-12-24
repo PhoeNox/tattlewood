@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
+import type { ChatPartner } from "../chat/chats";
 import type { TurnRelay } from "../connection/turnRelay";
 import { islandPair } from "../content/testing/islandContent";
 import type { PresenceId } from "../media/presence";
 import { chooseGame } from "../table/chooseGame";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
+import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
 import { theModerator } from "../table/person";
 import { viewFor } from "../table/playerView";
 import { deleteSeat, giveSeat, moveSeat, seatPlayer } from "../table/seats";
+import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
 import { SIGNAL_LIMIT } from "./directSignals";
 import type { SeatProof } from "./gameStorage";
@@ -20,6 +23,7 @@ import { openRoomTalks } from "./roomTalks";
 import {
   openSeatedPages, type PlayerPage, type SeatedGame, type SeatedPage,
 } from "./seatedPages";
+import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import { emptyGameStorage, fakeClock } from "./sessions.fixtures";
 
 const anna = { id: "anna", seat: "first" };
@@ -42,7 +46,8 @@ function openTable() {
     viewOf,
     giveSeat: (seat, playerName) => {
       const newSeat = emptySeat(seat, playerName);
-      change(hasSeat(seat) ? giveSeat(game, seat, playerName) : seatPlayer(game, newSeat));
+      const next = hasSeat(seat) ? giveSeat(game, seat, playerName) : seatPlayer(game, newSeat);
+      change(next);
     },
     act: () => false,
   };
@@ -72,6 +77,14 @@ function openTable() {
     return {
       heard: () => received.filter((message) => message.type === "signal"),
       signal: (to: PresenceId, signal: string) => pages.passOn(page!, to, signal),
+      write: (to: "table" | "moderator", text: string) =>
+        pages.takeChat(page!, { type: "chat", id: crypto.randomUUID(), to, text }),
+      /** Tells that a message to the first Occupant of this Seat has arrived. */
+      giveNotice: (to: SeatId) => {
+        const { gameNumber } = game;
+        pages.takeChat(page!, { type: "chatNotice", gameNumber, to, handOvers: 0 });
+      },
+      talk: (action: TalkAction) => pages.talk(page!, action),
       disconnect: () => pages.leave(page!),
     };
   }
@@ -106,7 +119,16 @@ function openTable() {
     turnRelaySetting,
     heardByModerator,
     sendAsModerator: pages.meshTransport.sendSignal,
-    change: (apply: (game: Game) => Game) => change(apply(game)),
+    writeAsModerator: (to: ChatPartner, text: string) => chats.own.write(to, text),
+    talkAsModerator: talks.own.talk,
+    change: (apply: (game: Game) => Game) => {
+      const next = apply(game);
+      change(next);
+    },
+    act: (...actions: ModeratorAction[]) => actions.forEach((action) => {
+      const next = applyModeratorAction(game, action, () => 0);
+      change(next);
+    }),
     admit,
     comeBack,
     shownAt,
@@ -127,6 +149,30 @@ function talksAmong(...seats: SeatId[]) {
   const connected = [theModerator, ...seats];
   const view = { ...nothingOfTalks, camerasHidden: false, running: [], connected, mayAsk: true };
   return { type: "talks", view };
+}
+
+/** Every message in the order in which it came, those of the Chats by what they say. */
+function told({ received }: { received: readonly ModeratorMessage[] }) {
+  return received.map((message) => {
+    if (message.type === "chats") return message.messages.map(({ text }) => text);
+    return message.type === "chat" ? message.message.text : message.type;
+  });
+}
+
+const toNightfall: readonly ModeratorAction[] = [
+  { type: "chooseGame", ...islandPair() }, { type: "showRoles" },
+];
+
+/** From now on, the pages of Anna, Ben and Clara have been told everything so far. */
+function openTableOfThree(...actions: readonly ModeratorAction[]) {
+  const table = openTable();
+  const [annasPage, bensPage, clarasPage] = [anna, ben, clara].map(table.admit);
+  table.act(...actions);
+  const forget = () => {
+    for (const { received } of [annasPage, bensPage, clarasPage]) received.length = 0;
+  };
+  forget();
+  return { ...table, annasPage, bensPage, clarasPage, forget };
 }
 
 const noChats = { type: "chats", messages: [] };
@@ -301,4 +347,131 @@ test("no Player can pose as someone else", () => {
   expect(heardByModerator).toEqual([{ from: "anna", signal: "real" }]);
   expect(annasPage.heard()).toEqual([{ type: "signal", from: "ben", signal: "answer" }]);
   expect(asAnna.heard()).toEqual([]);
+});
+
+test("the kept Chats come once, right after the first view, and without the Moderator Chat of another Occupant", () => {
+  const { admit, comeBack, change, writeAsModerator } = openTable();
+  const annasPage = admit(anna);
+  annasPage.write("table", "Good morning");
+  annasPage.write("moderator", "I watch the harbour");
+  writeAsModerator("first", "Then watch well");
+
+  const returned = comeBack("anna", annasPage.proof);
+  const dorasPage = admit({ id: "dora", seat: "first" });
+  change((game) => game);
+
+  const annasChats = ["Good morning", "I watch the harbour", "Then watch well"];
+  expect(told(returned).slice(0, 2)).toEqual(["view", annasChats]);
+  expect(told(dorasPage)).toEqual([
+    "seatProof", "view", ["Good morning"], "roster", "talks", "view",
+  ]);
+});
+
+test("each message goes once to every page of the Seats that are in its Chat, and to no other", () => {
+  const { annasPage, bensPage, comeBack, writeAsModerator } = openTableOfThree();
+  const annasOtherTab = comeBack("anna's other tab", annasPage.proof);
+  for (const { received } of [annasPage, annasOtherTab, bensPage]) received.length = 0;
+
+  annasPage.write("moderator", "I watch the harbour");
+  writeAsModerator("first", "Then watch well");
+  bensPage.write("table", "Good morning");
+  writeAsModerator("second", "To you as well");
+
+  const annasChats = ["I watch the harbour", "Then watch well", "Good morning"];
+  expect(told(annasPage)).toEqual(annasChats);
+  expect(told(annasOtherTab)).toEqual(annasChats);
+  expect(told(bensPage)).toEqual(["Good morning", "To you as well"]);
+});
+
+test("an Envelope goes once to every page, and is not made up for on a return", () => {
+  const { change, annasPage, bensPage, clarasPage, forget, comeBack } = openTableOfThree();
+  change((game) => {
+    const players = { ...game.chatSettings.players, noticedBy: "everyone" as const };
+    return { ...game, chatSettings: { ...game.chatSettings, players } };
+  });
+  forget();
+
+  annasPage.giveNotice("second");
+
+  const envelope = { type: "envelope", envelope: { from: "first", to: "second" } };
+  for (const { received } of [annasPage, bensPage, clarasPage]) {
+    expect(received).toEqual([envelope]);
+  }
+  const returned = comeBack("ben", bensPage.proof);
+  expect(told(returned)).toEqual(["view", [], "roster", "talks"]);
+});
+
+test("a page replaced by a later one of its Seat is told nothing of the Private Talks and can do nothing in them, until it takes part again and is told everything anew", () => {
+  const { clock, admit, comeBack } = openTable();
+  const annasPage = admit(anna);
+  const bensPage = admit(ben);
+  const everything = talksAmong("first", "second");
+  expect(annasPage.received.at(-1)).toEqual(everything);
+  clock.advance(1);
+  const later = comeBack("anna's later page", annasPage.proof);
+  annasPage.received.length = 0;
+  bensPage.received.length = 0;
+
+  annasPage.talk({ type: "ask", to: "second" });
+  expect(bensPage.received).toEqual([]);
+  bensPage.talk({ type: "ask", to: "first" });
+  expect(told(later).slice(-2)).toEqual(["talks", "talks"]);
+  bensPage.talk({ type: "withdraw", to: "first" });
+  expect(annasPage.received).toEqual([]);
+
+  later.disconnect();
+  clock.advance(ABSENCE_LIMIT_MS);
+  expect(told(annasPage)).toEqual(["roster", "talks"]);
+  expect(annasPage.received.at(-1)).toEqual(everything);
+});
+
+test("a Talk Request is told to nobody but the two, a talk by day to everyone, and nothing twice", () => {
+  const { change, annasPage, bensPage, clarasPage, forget } = openTableOfThree();
+  const pages = [annasPage, bensPage, clarasPage];
+
+  annasPage.talk({ type: "ask", to: "second" });
+  bensPage.talk({ type: "answer", from: "first", accepted: false });
+  annasPage.talk({ type: "ask", to: "second" });
+  expect(pages.map(told)).toEqual([["talks", "talks", "talks"], ["talks", "talks", "talks"], []]);
+
+  bensPage.talk({ type: "answer", from: "first", accepted: true });
+  expect(clarasPage.received).toMatchObject([
+    { type: "talks", view: { running: [{ people: ["first", "second"] }] } },
+  ]);
+
+  forget();
+  change((game) => game);
+  expect(pages.map(told)).toEqual([["view"], ["view"], ["view"]]);
+});
+
+test("the end of a talk is told ahead of the view", () => {
+  const { act, annasPage, bensPage, forget } =
+    openTableOfThree(...toNightfall, { type: "nextPhase" });
+  annasPage.talk({ type: "ask", to: "second" });
+  bensPage.talk({ type: "answer", from: "first", accepted: true });
+  forget();
+
+  act({ type: "nextPhase" });
+
+  expect(told(annasPage)).toEqual(["talks", "view"]);
+  expect(annasPage.received[0]).toEqual(
+    { type: "talks", view: { ...nothingOfTalks, camerasHidden: true } },
+  );
+});
+
+test("by night nobody outside is told of a talk, nor of who could be in one", () => {
+  const { talkAsModerator, comeBack, annasPage, bensPage, clarasPage } =
+    openTableOfThree(...toNightfall);
+
+  talkAsModerator({ type: "ask", to: "first" });
+  annasPage.talk({ type: "answer", from: theModerator, accepted: true });
+  expect(annasPage.received.at(-1)).toMatchObject(
+    { type: "talks", view: { ownTalk: { people: [theModerator, "first"] } } },
+  );
+  bensPage.disconnect();
+  comeBack("ben", bensPage.proof);
+  annasPage.disconnect();
+
+  expect(clarasPage.received).toEqual([]);
+  expect(bensPage.received).toEqual([]);
 });

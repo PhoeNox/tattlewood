@@ -36,27 +36,15 @@ test("everyone with a Seat and the Moderator write to the whole table, dead ones
   }
 });
 
-test("whoever waits for a Seat is sent nothing and cannot write, and gets all messages once after the first view", async () => {
+test("whoever waits for a Seat is sent nothing and cannot write", async () => {
   const table = await tableOf("Anna");
   const { moderator, players: [anna] } = table;
-  await write(anna, "Before");
   const { received, say } = await changedPage(table, "Dora");
   await say({ type: "chat", id: crypto.randomUUID(), to: "table", text: "Let me in" });
   await write(anna, "Meanwhile");
+
   expect(received).toEqual([]);
-
-  await admitEveryone(moderator);
-  await act(moderator, { type: "revealEverything" });
-  await write(anna, "Welcome");
-
-  const types = received.map(({ type }) => type);
-  expect(types.indexOf("chats")).toBe(types.indexOf("view") + 1);
-  const told = received.filter((message) => message.type === "chats");
-  expect(told.map(({ messages }) => messages.map(({ text }) => text))).toEqual([
-    ["Before", "Meanwhile"],
-  ]);
-  const later = received.filter((message) => message.type === "chat");
-  expect(later.map(({ message }) => message.text)).toEqual(["Welcome"]);
+  expect(linesOf(moderator)).toEqual(["Anna: Meanwhile"]);
 });
 
 test("the messages survive a reload of every page, and a Player who returns gets those they missed", async () => {
@@ -376,21 +364,6 @@ test("a Player and the Moderator write to each other in private, whoever begins"
   for (const person of [moderator, anna, ben]) {
     expect(linesOf(person)).toEqual([]);
   }
-});
-
-test("another Player's browser is sent nothing because of a Moderator Chat", async () => {
-  const table = await tableOf("Anna");
-  const { moderator, players: [anna] } = table;
-  const { received } = await changedPage(table, "Dora");
-  await admitEveryone(moderator);
-  await everythingDelivered();
-  received.length = 0;
-
-  await writeTo(anna, theModerator, "I watch the harbour");
-  await writeTo(moderator, seatOf(anna), "Every night");
-
-  expect(linesOf(moderator, seatOf(anna))).toHaveLength(2);
-  expect(received).toEqual([]);
 });
 
 /** A table where Anna and the Moderator have written to each other, and a page that waits. */
