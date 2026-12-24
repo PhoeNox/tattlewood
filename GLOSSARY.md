@@ -68,6 +68,10 @@ The Chat of exactly two Players.
 The settings of the game say who may have one with whom, whether the Moderator reads it as well, and whether everyone sees that the two are writing.
 _Avoid_: Private chat, Direct message, Whisper
 
+**Envelope**:
+The sign at the table that one Player has just written to another in a Player Chat, without what was written; it exists only if the settings of the game allow it.
+_Avoid_: Notification, Letter
+
 **Neighbour**:
 The Player of the next Seat in the circle on either side, whether alive or dead.
 _Avoid_: Adjacent player, Living neighbour
