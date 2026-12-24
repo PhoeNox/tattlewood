@@ -3,7 +3,7 @@
 
 import { theModerator, type PersonId } from "../table/person";
 import {
-  areInSameTalk, mayStartTalks, talkOf, withoutLapsed, withoutMember, withoutRequestsFrom,
+  areInSameTalk, mayStartTalks, talkOf, withoutMember, withoutRequestsFrom,
   withSeparation,
   type TableCameras, type Talk, type TalkId, type TalkRequest, type Talks,
 } from "./talks";
@@ -19,34 +19,35 @@ export type TalkAction =
   /** Of this person from another one in the same talk, because no direct connection is there. */
   | { readonly type: "reportSeparation"; readonly talk: TalkId; readonly from: PersonId };
 
-export interface TalkMoment {
+export interface TalkCircumstances {
   readonly cameras: TableCameras;
+  /** Only they can be asked. */
+  readonly connected: readonly PersonId[];
   /** By the steady clock of the Moderator. */
   readonly now: number;
   readonly newId: () => TalkId;
 }
 
-/**
- * Returns the same object when nothing has changed, as by what this person may not do. What has
- * lapsed by then is gone before, because the timer that drops it may be late.
- */
+/** Returns the same object when nothing has changed, as by what this person may not do. */
 export function applyTalkAction(
-  before: Talks, by: PersonId, action: TalkAction, moment: TalkMoment,
+  talks: Talks, by: PersonId, action: TalkAction, circumstances: TalkCircumstances,
 ): Talks {
-  const talks = withoutLapsed(before, moment.now);
   switch (action.type) {
-    case "ask": return ask(talks, by, action.to, moment);
+    case "ask": return ask(talks, by, action.to, circumstances);
     case "withdraw": return withdraw(talks, { from: by, to: action.to });
-    case "answer": return answer(talks, { from: action.from, to: by }, action.accepted, moment);
-    case "join": return join(talks, by, action.talk, moment);
+    case "answer":
+      return answer(talks, { from: action.from, to: by }, action.accepted, circumstances);
+    case "join": return join(talks, by, action.talk, circumstances);
     case "leave": return leave(talks, by);
     case "reportSeparation": return separate(talks, by, action.from, action.talk);
   }
 }
 
-function ask(talks: Talks, from: PersonId, to: PersonId, { cameras, now }: TalkMoment): Talks {
+function ask(
+  talks: Talks, from: PersonId, to: PersonId, { cameras, connected, now }: TalkCircumstances,
+): Talks {
   const request = { from, to, sentAt: now };
-  const isAllowed = mayStartTalks(from, cameras) && from !== to
+  const isAllowed = mayStartTalks(from, cameras) && connected.includes(to) && from !== to
     && !areInSameTalk(talks, from, to);
   if (!isAllowed) return talks;
   const requests = withRequest(talks, request);
@@ -62,7 +63,7 @@ function withdraw(talks: Talks, request: Addressed): Talks {
 }
 
 function answer(
-  talks: Talks, request: Addressed, accepted: boolean, { now, newId }: TalkMoment,
+  talks: Talks, request: Addressed, accepted: boolean, { now, newId }: TalkCircumstances,
 ): Talks {
   if (!isOpen(talks, request)) return talks;
   return accepted ? begin(talks, request, newId) : decline(talks, request, now);
@@ -90,7 +91,7 @@ function bringTogether(talks: Talks, { from, to }: Addressed, newId: () => TalkI
 }
 
 /** Only the Moderator joins without asking, and only by day. */
-function join(talks: Talks, by: PersonId, id: TalkId, { cameras }: TalkMoment): Talks {
+function join(talks: Talks, by: PersonId, id: TalkId, { cameras }: TalkCircumstances): Talks {
   const talk = talks.talks.find((other) => other.id === id);
   const isAllowed = by === theModerator && cameras === "shown";
   if (!isAllowed || talk === undefined || talk.people.includes(by)) return talks;

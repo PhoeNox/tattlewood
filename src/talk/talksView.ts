@@ -74,8 +74,9 @@ export function runningTalkOf(
 export type Acceptance = "beginsTalk" | "joinsTheirs" | "joinsOwn";
 
 /**
- * What accepting the Talk Request of this person would do now, by the rule that the Moderator's
- * browser follows.
+ * What accepting the Talk Request of this person would do now, as far as this page may know. By
+ * night it is "beginsTalk" for a Player also when the Moderator who asks is already in a talk,
+ * because the Player must not learn of that one before accepting.
  */
 export function acceptanceOf(view: TalksView, from: PersonId): Acceptance {
   if (view.ownTalk !== undefined) return "joinsOwn";

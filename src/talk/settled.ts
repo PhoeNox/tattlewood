@@ -2,16 +2,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { theModerator, type PersonId } from "../table/person";
-import { separatedFrom, withoutMember, type TableCameras, type Talk, type Talks } from "./talks";
+import {
+  separatedFrom, withoutMember, withSeparation, type TableCameras, type Talk, type Talks,
+} from "./talks";
 
 /**
- * What must hold after every change, whatever caused it: whoever is separated from everyone else in
- * their talk is back at the table, and by night no Players stay behind together. That is no leaving
- * by choice, so their Talk Requests stay open.
+ * What must hold after every change, whatever caused it: the Moderator is separated from everyone
+ * whom their page does not reach, whoever is separated from everyone else in their talk is back at
+ * the table, and by night no Players stay behind together. That is no leaving by choice, so their
+ * Talk Requests stay open.
  */
-export function settled(talks: Talks, cameras: TableCameras): Talks {
-  const together = talks.talks.flatMap(isolatedIn).reduce(withoutMember, talks);
+export function settled(
+  talks: Talks, cameras: TableCameras, unreached: readonly PersonId[],
+): Talks {
+  const separated = withSeparationsOfModerator(talks, unreached);
+  const together = separated.talks.flatMap(isolatedIn).reduce(withoutMember, separated);
   return cameras === "shown" ? together : withoutTalksOfPlayers(together);
+}
+
+function withSeparationsOfModerator(talks: Talks, unreached: readonly PersonId[]): Talks {
+  return unreached.reduce((all, person) => withSeparation(all, theModerator, person), talks);
 }
 
 /** Whoever is alone in a talk is separated from nobody. */
