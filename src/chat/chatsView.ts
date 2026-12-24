@@ -1,16 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { SeatId } from "../table/game";
 import { theModerator, type PersonId } from "../table/person";
 import { lockByRules, type ChatLock, type ChatTable } from "./chatRules";
 import {
-  isBetweenPlayers, isInChat, type ChatMessage, type ChatPartner, type Chats,
+  isBetweenPlayers, isInChat, type ChatMessage, type ChatPartner, type Chats, type MessageId,
 } from "./chats";
 
 /** What a page shows of the Chats. */
 export interface ChatsView {
   /** Those in which this person writes; none before the page knows the table. */
   readonly own: readonly OwnChat[];
+  /** Only for the Moderator: the Player Chats of which they have copies. */
+  readonly readAlong: readonly ReadAlongChat[];
+}
+
+export interface ReadAlongChat {
+  /** In the order of the circle. */
+  readonly between: readonly [SeatId, SeatId];
+  readonly messages: readonly ChatMessage[];
 }
 
 export interface OwnChat {
@@ -20,6 +29,13 @@ export interface OwnChat {
   readonly lock?: ChatLock;
   /** How many messages of others are newer than what this person has read. */
   readonly unread: number;
+  /**
+   * Only in a Player Chat as one of its two sees it: whether the Moderator reads what is written
+   * in it now.
+   */
+  readonly readAlong?: boolean;
+  /** Whether what they read of it reaches them only once they are back. */
+  readonly copiesWait?: boolean;
 }
 
 /**
@@ -48,7 +64,7 @@ export const reachOfModerator: Reach = {
 };
 
 /** What a page knows before it is told anything. */
-export const nothingOfChats: ChatsView = { own: [] };
+export const nothingOfChats: ChatsView = { own: [], readAlong: [] };
 
 export function chatsViewOf(
   chats: Chats, table: ChatTable, self: PersonId, reach: Reach,
@@ -56,10 +72,48 @@ export function chatsViewOf(
   const own = partnersOf(table, self).map((partner): OwnChat => {
     const lock = lockByRules(table, self, partner) ?? lockByReach(reach, self, partner);
     const messages = chats.messages.filter((message) => isInChat(message, self, partner));
-    const unread = unreadOf(chats, self, partner);
-    return { partner, messages, lock, unread };
+    const unread = unreadOf(messages, chats.lastRead[partner], self);
+    const chat: OwnChat = { partner, messages, lock, unread };
+    if (!isBetweenPlayers({ from: self, to: partner })) return chat;
+    return { ...chat, ...readingAlong(table, reach, messages) };
   });
-  return { own };
+  const readAlong = self === theModerator ? readAlongOf(chats, table) : [];
+  return { own, readAlong };
+}
+
+function readAlongOf({ messages }: Chats, { seats }: ChatTable): readonly ReadAlongChat[] {
+  const circle = seats.map(({ id }) => id);
+  return circle.flatMap((first, place) => circle.slice(place + 1).flatMap((second) => {
+    const copies = messages.filter((message) => isInChat(message, first, second));
+    if (copies.length === 0) return [];
+    const between = [first, second] as const;
+    return [{ between, messages: byConfirmation(copies) }];
+  }));
+}
+
+/**
+ * The copies of one sender arrive all at once, so after an absence of the Moderator only the times
+ * of the confirmations tell how they answer those of the other one. Those of one sender stay as
+ * they arrived: none counts as earlier than the one before it.
+ */
+function byConfirmation(copies: readonly ChatMessage[]): readonly ChatMessage[] {
+  const latest = new Map<PersonId, number>();
+  const timed = copies.map((copy) => {
+    const time = Math.max(copy.confirmedAt!, latest.get(copy.from) ?? 0);
+    latest.set(copy.from, time);
+    return { copy, time };
+  });
+  const sorted = timed.toSorted((one, other) => one.time - other.time);
+  return sorted.map(({ copy }) => copy);
+}
+
+/** While the Moderator is offline, the settings last known hold. */
+function readingAlong(
+  { chatSettings }: ChatTable, reach: Reach, messages: readonly ChatMessage[],
+): Pick<OwnChat, "readAlong" | "copiesWait"> {
+  const readAlong = chatSettings.players.readBy === "moderatorToo";
+  const hasCopies = readAlong || messages.some(({ copyDue }) => copyDue);
+  return { readAlong, copiesWait: !reach.moderator && hasCopies };
 }
 
 function lockByReach(reach: Reach, self: PersonId, partner: ChatPartner): ChatLock | undefined {
@@ -79,9 +133,8 @@ function partnersOf({ seats }: ChatTable, self: PersonId): readonly ChatPartner[
 
 /** All of them count if the one read last is no longer kept, because the oldest are dropped. */
 function unreadOf(
-  { messages, lastRead }: Chats, self: PersonId, partner: ChatPartner,
+  inChat: readonly ChatMessage[], lastRead: MessageId | undefined, self: PersonId,
 ): number {
-  const inChat = messages.filter((message) => isInChat(message, self, partner));
-  const newer = inChat.slice(inChat.findIndex(({ id }) => id === lastRead[partner]) + 1);
+  const newer = inChat.slice(inChat.findIndex(({ id }) => id === lastRead) + 1);
   return newer.filter(({ from }) => from !== self).length;
 }

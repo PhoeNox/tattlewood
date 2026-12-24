@@ -24,27 +24,32 @@ test("the Moderator sets the Chats in a section of their own, which shows only t
   await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
   const section = within(screen.getByText("Chats", { selector: "summary" }).closest("details")!);
 
-  expect(section.getAllByRole("combobox")).toHaveLength(4);
+  expect(section.getAllByRole("combobox")).toHaveLength(5);
   expect(offered("Public Chat")).toEqual(["Off", "By day only", "Always"]);
   expect(offered("Moderator Chats")).toEqual(["Off", "On"]);
   expect(offered("Player Chats")).toEqual(["Off", "Only with Neighbours", "With everyone"]);
   expect(offered("Player Chats are open")).toEqual(["By day only", "Always"]);
+  expect(offered("Moderator reads Player Chats")).toEqual(["No", "Yes"]);
   expect(choiceOf("Public Chat")).toHaveValue("byDay");
   expect(choiceOf("Moderator Chats")).toHaveValue("always");
   expect(choiceOf("Player Chats")).toHaveValue("everyone");
   expect(choiceOf("Player Chats are open")).toHaveValue("byDay");
+  expect(choiceOf("Moderator reads Player Chats")).toHaveValue("moderatorToo");
 
   await user.selectOptions(choiceOf("Public Chat"), "Always");
   await user.selectOptions(choiceOf("Moderator Chats"), "Off");
 
   await user.selectOptions(choiceOf("Player Chats"), "Only with Neighbours");
   await user.selectOptions(choiceOf("Player Chats are open"), "Always");
+  await user.selectOptions(choiceOf("Moderator reads Player Chats"), "No");
 
-  const players = { ...defaultChatSettings.players, between: "neighbours", open: "always" };
+  const chosenForPlayers = { between: "neighbours", open: "always", readBy: "theTwo" };
+  const players = { ...defaultChatSettings.players, ...chosenForPlayers };
   const chosen = { public: "always", moderator: "none", players };
   await vi.waitFor(() => expect(get(anna.view)?.chatSettings).toEqual(chosen));
   expect(choiceOf("Public Chat")).toHaveValue("always");
   expect(choiceOf("Moderator Chats")).toHaveValue("none");
   expect(choiceOf("Player Chats")).toHaveValue("neighbours");
   expect(choiceOf("Player Chats are open")).toHaveValue("always");
+  expect(choiceOf("Moderator reads Player Chats")).toHaveValue("theTwo");
 });

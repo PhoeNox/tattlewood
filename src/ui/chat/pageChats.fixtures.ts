@@ -5,7 +5,9 @@ import type { ChatsView } from "../../chat/chatsView";
 import { OpenedChat } from "./openedChat.svelte";
 import { pageChatsKey, type PageChats } from "./pageChats";
 
-const emptyPublicChat: ChatsView = { own: [{ partner: "table", messages: [], unread: 0 }] };
+const emptyPublicChat: ChatsView = {
+  own: [{ partner: "table", messages: [], unread: 0 }], readAlong: [],
+};
 
 /** For components rendered without their screen; an empty Public Chat unless the test has more. */
 export function contextOfChats(page: Partial<PageChats> = {}): Map<symbol, PageChats> {

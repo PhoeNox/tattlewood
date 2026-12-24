@@ -3,7 +3,7 @@
 
 import type { ChatSettings } from "../content/chatSettings";
 import { endViewFor, type EndView } from "./endView";
-import type { Game, Seat, SeatId } from "./game";
+import { handOversOf, type Game, type Seat, type SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
 import { canVote } from "./nomination";
 import { publicNomination, type PublicNomination } from "./nominationView";
@@ -61,6 +61,6 @@ export function publicSeat(game: Game, seat: Seat): PublicSeat {
     playerName: seat.playerName,
     alive: isAliveForPlayers(seat),
     canVote: canVote(game, seat),
-    handOvers: seat.handOvers ?? 0,
+    handOvers: handOversOf(seat),
   };
 }

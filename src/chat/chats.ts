@@ -31,6 +31,21 @@ export interface ChatMessage {
   readonly text: string;
   /** Only the one that counted when it arrived. */
   readonly phase?: Phase;
+  /**
+   * Only between two Players: whether the Moderator reads it, as the settings were when it was
+   * written.
+   */
+  readonly readAlong?: boolean;
+  /** At the sender's page: the Moderator has yet to take their copy of it. */
+  readonly copyDue?: boolean;
+  /** At the Moderator's browser: a copy of what two Players have written to each other. */
+  readonly isCopy?: boolean;
+  /**
+   * When the confirmation came, by the Moderator's time as the sender's page knows it. Only at a
+   * message that is copied to the Moderator, to put the copies of the two in order; it is never
+   * shown.
+   */
+  readonly confirmedAt?: number;
   /** Missing once it has arrived; "failed" for one that no confirmation came for. */
   readonly delivery?: "underWay" | "failed";
 }
@@ -60,7 +75,7 @@ export function goesToModerator(to: unknown): to is "table" | "moderator" {
   return to === "table" || to === theModerator;
 }
 
-/** Whether only the browsers of the two keep it. */
+/** Whether it is one of a Player Chat, which does not go through the Moderator's browser. */
 export function isBetweenPlayers({ from, to }: Pick<ChatMessage, "from" | "to">): boolean {
   return from !== theModerator && !goesToModerator(to);
 }
@@ -85,11 +100,26 @@ export type ChatEvent =
   | { readonly type: "message"; readonly message: ChatMessage }
   /** All that the Moderator's browser keeps for this page, so nothing between two Players. */
   | { readonly type: "told"; readonly messages: readonly ChatMessage[] }
-  /** The other Player has confirmed those of them that had not arrived, in this Phase. */
-  | { readonly type: "delivered"; readonly ids: readonly MessageId[]; readonly phase?: Phase }
+  /**
+   * The other Player has confirmed those of them that had not arrived, in this Phase and at this
+   * time of the Moderator.
+   */
+  | {
+    readonly type: "delivered";
+    readonly ids: readonly MessageId[];
+    readonly phase?: Phase;
+    readonly confirmedAt: number;
+  }
+  /** The Moderator has taken the copies of these. */
+  | { readonly type: "copied"; readonly ids: readonly MessageId[] }
+  /**
+   * Those that the Moderator's browser does not yet have from their sender to their receiver; a
+   * Player must not keep another one from being read by using its id first.
+   */
+  | { readonly type: "copies"; readonly messages: readonly ChatMessage[] }
   /** No confirmation has come in time for those of them that are still under way. */
   | { readonly type: "failed"; readonly ids: readonly MessageId[] }
-  | { readonly type: "read"; readonly partner: ChatPartner };
+  | { readonly type: "read"; readonly self: PersonId; readonly partner: ChatPartner };
 
 /** The storage of a browser is limited and holds the game as well. */
 export const MOST_MESSAGES = 3_000;
@@ -105,9 +135,11 @@ export function chatsAfter(before: Chats, event: ChatEvent): Chats {
     case "table": return atTable(before, event.table);
     case "message": return withMessage(before, event.message);
     case "told": return withTold(before, event.messages);
-    case "delivered": return withDelivered(before, event.ids, event.phase);
+    case "delivered": return withDelivered(before, event);
     case "failed": return withFailed(before, event.ids);
-    case "read": return withRead(before, event.partner);
+    case "copied": return withCopied(before, event.ids);
+    case "copies": return withCopies(before, event.messages);
+    case "read": return withRead(before, event.self, event.partner);
   }
 }
 
@@ -165,17 +197,81 @@ function withTold(before: Chats, told: readonly ChatMessage[]): Chats {
 }
 
 /** To the end, because messages stand in the order in which they have arrived. */
-function withDelivered(before: Chats, ids: readonly MessageId[], phase?: Phase): Chats {
+function withDelivered(
+  before: Chats, { ids, phase, confirmedAt }: Extract<ChatEvent, { type: "delivered" }>,
+): Chats {
   const isArriving = ({ id, delivery }: ChatMessage) => delivery !== undefined && ids.includes(id);
   const arriving = before.messages.filter(isArriving);
   if (arriving.length === 0) return before;
   const others = before.messages.filter((message) => !isArriving(message));
-  const arrived = arriving.map(({ delivery: _, ...message }) => ({ ...message, phase }));
+  const due = { copyDue: true, confirmedAt };
+  const arrived = arriving.map(({ delivery: _, ...message }) =>
+    ({ ...message, phase, ...(message.readAlong && due) }));
   return withMessages(before, [...others, ...arrived]);
 }
 
+function withCopied(before: Chats, ids: readonly MessageId[]): Chats {
+  const isCopied = ({ id, copyDue }: ChatMessage) => copyDue === true && ids.includes(id);
+  if (!before.messages.some(isCopied)) return before;
+  const messages = before.messages.map((message) =>
+    isCopied(message) ? { ...message, copyDue: undefined } : message);
+  return { ...before, messages };
+}
+
+function withCopies(before: Chats, copies: readonly ChatMessage[]): Chats {
+  const keyOf = ({ id, from, to }: ChatMessage) => `${id} ${from} ${to}`;
+  const kept = new Set(before.messages.map(keyOf));
+  const batch = new Map(copies.map((copy) => [keyOf(copy), copy]));
+  const added = [...batch.values()]
+    .filter((copy) => !kept.has(keyOf(copy)))
+    .map((copy) => ({ ...copy, isCopy: true }));
+  if (added.length === 0) return before;
+  return withMessages(before, [...before.messages, ...added]);
+}
+
 export function withMessages(before: Chats, messages: readonly ChatMessage[]): Chats {
-  return { ...before, messages: messages.slice(-MOST_MESSAGES) };
+  return { ...before, messages: withinLimit(messages) };
+}
+
+/**
+ * The Player Chats that a Player's browser keeps count apart from what it is told by the Moderator's
+ * browser, so that neither pushes out the other.
+ */
+function withinLimit(messages: readonly ChatMessage[]): readonly ChatMessage[] {
+  if (messages.length <= MOST_MESSAGES) return messages;
+  const isOfPlayers = (message: ChatMessage) => isBetweenPlayers(message) && !message.isCopy;
+  const ofPlayers = messages.filter(isOfPlayers);
+  const others = messages.filter((message) => !isOfPlayers(message));
+  const kept = new Set([ofPlayers, others].flatMap(latestOf));
+  return messages.filter((message) => kept.has(message));
+}
+
+/**
+ * Drops what arrived first of what is too much, but all copies before any other message, so that no
+ * number of copies pushes out what was written to the Moderator or the table.
+ */
+function latestOf(messages: readonly ChatMessage[]): readonly ChatMessage[] {
+  const excess = messages.length - MOST_MESSAGES;
+  if (excess <= 0) return messages;
+  const copies = messages.filter(({ isCopy }) => isCopy);
+  const dropped = surplusCopies(copies, excess);
+  const left = messages.filter((message) => !dropped.has(message));
+  return left.slice(-MOST_MESSAGES);
+}
+
+/**
+ * Each time the oldest of the Seat that has sent the most, so that a changed page pushes out only
+ * its own ones.
+ */
+function surplusCopies(copies: readonly ChatMessage[], excess: number): ReadonlySet<ChatMessage> {
+  const senders = [...new Set(copies.map(({ from }) => from))];
+  const kept = senders.map((sender) => copies.filter(({ from }) => from === sender));
+  const dropped = new Set<ChatMessage>();
+  while (dropped.size < Math.min(excess, copies.length)) {
+    const most = kept.reduce((longest, other) => other.length > longest.length ? other : longest);
+    dropped.add(most.shift()!);
+  }
+  return dropped;
 }
 
 function withFailed(before: Chats, ids: readonly MessageId[]): Chats {
@@ -192,10 +288,10 @@ function withFailed(before: Chats, ids: readonly MessageId[]): Chats {
  * Not one that has not arrived, which a reload may take away. In a Chat of two the newest of the
  * other one, because the own ones are never unread.
  */
-function withRead(before: Chats, partner: ChatPartner): Chats {
-  const newest = before.messages.findLast(({ from, to, delivery }) => {
-    const isInIt = partner === "table" ? to === "table" : from === partner && to !== "table";
-    return isInIt && delivery === undefined;
+function withRead(before: Chats, self: PersonId, partner: ChatPartner): Chats {
+  const newest = before.messages.findLast((message) => {
+    const isFromThem = partner === "table" || message.from === partner;
+    return isFromThem && isInChat(message, self, partner) && message.delivery === undefined;
   });
   if (newest === undefined || newest.id === before.lastRead[partner]) return before;
   const lastRead = { ...before.lastRead, [partner]: newest.id };

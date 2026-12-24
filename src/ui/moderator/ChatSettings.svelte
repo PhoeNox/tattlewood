@@ -7,7 +7,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import {
     betweenChoiceTexts, chatSettingsTexts as texts, moderatorChoiceTexts, openChoiceTexts,
-    publicChoiceTexts,
+    publicChoiceTexts, readByChoiceTexts,
   } from "./chatSettingsTexts";
 
   interface Props {
@@ -24,6 +24,7 @@
     "nobody", "neighbours", "everyone",
   ];
   const openChoices: readonly PlayerChatSettings["open"][] = ["byDay", "always"];
+  const readByChoices: readonly PlayerChatSettings["readBy"][] = ["theTwo", "moderatorToo"];
 
   function change(changed: Partial<ChatSettings>) {
     const next = { ...settings, ...changed };
@@ -73,6 +74,15 @@
     >
       {#each openChoices as choice (choice)}
         <option value={choice}>{openChoiceTexts[choice][currentLanguage.value]}</option>
+      {/each}
+    </select>
+    <label for="{fieldId}-readBy">{texts.playerChatsReadBy[currentLanguage.value]}</label>
+    <select
+      id="{fieldId}-readBy"
+      bind:value={() => settings.players.readBy, (choice) => changePlayers({ readBy: choice })}
+    >
+      {#each readByChoices as choice (choice)}
+        <option value={choice}>{readByChoiceTexts[choice][currentLanguage.value]}</option>
       {/each}
     </select>
   </div>

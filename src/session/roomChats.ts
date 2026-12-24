@@ -7,7 +7,7 @@ import {
 } from "../chat/chats";
 import { chatsViewOf, reachOfModerator } from "../chat/chatsView";
 import { chatText } from "../chat/chatText";
-import { emptyGame, playerNameAt, type Game, type SeatId } from "../table/game";
+import { emptyGame, handOversOf, playerNameAt, type Game, type SeatId } from "../table/game";
 import { theModerator } from "../table/person";
 import { allowance } from "./allowance";
 import { CHAT_LIMIT, type ChatControls } from "./chatControls";
@@ -17,7 +17,10 @@ import type { ChatPlayerMessage } from "./messages";
 import { writable } from "./readable";
 import type { SeatedPage } from "./roomPresences";
 
-/** Keeps the Chats that go through the Moderator's browser, and tells the pages of them. */
+/**
+ * Keeps the Chats that go through the Moderator's browser, and tells the pages of them. Keeps the
+ * copies of Player Chats as well, which no page is sent.
+ */
 export interface RoomChats {
   /** The Moderator's own. */
   readonly own: ChatControls;
@@ -31,7 +34,8 @@ export interface RoomChats {
   readonly welcome: (page: SeatedPage) => void;
   /**
    * Takes what a page has written, and drops what its Seat may not write now. A message that is
-   * already kept is sent back as it is, whatever its text says now.
+   * already kept is sent back as it is, whatever its text says now. Copies have a limit of their
+   * own, against which a batch counts as one message.
    */
   readonly take: (page: SeatedPage, message: ChatPlayerMessage) => void;
 }
@@ -50,6 +54,8 @@ export function openRoomChats(
   let pages: readonly SeatedPage[] = [];
   const welcomed = new WeakSet<SeatedPage>();
   const mayWrite = allowance<SeatId>(clock, CHAT_LIMIT);
+  /** Apart from the own one of the messages, so that copies leave a Player all of theirs. */
+  const maySendCopies = allowance<SeatId>(clock, CHAT_LIMIT);
   const chats = writable(ownView());
 
   function ownView() {
@@ -84,7 +90,43 @@ export function openRoomChats(
     page.send({ type: "chats", messages });
   }
 
-  function take(page: SeatedPage, { id, to, text }: ChatPlayerMessage) {
+  function take(page: SeatedPage, message: ChatPlayerMessage) {
+    if (message.type === "chat") takeChat(page, message);
+    else takeCopies(page, message);
+  }
+
+  /**
+   * Takes them whatever the settings say now, because they were right when the messages were
+   * written. Those of another game, or to someone who has left their Seat, are dropped, and the
+   * page is told that they were taken as well, so that it does not send them again. A time still to
+   * come is taken as the present one, so that the copies of a changed page do not stand after all
+   * that follows.
+   */
+  function takeCopies(
+    page: SeatedPage,
+    { gameNumber, messages }: Extract<ChatPlayerMessage, { type: "chatCopies" }>,
+  ) {
+    if (!maySendCopies(page.seat)) return;
+    const senderName = playerNameAt(game.seats, page.seat);
+    const current = messages.filter(({ to, handOvers }) =>
+      gameNumber === game.gameNumber && isStillHeld(to, handOvers));
+    const now = clock.steadyNow();
+    const copies = current.map(({ handOvers: _, confirmedAt, ...copy }): ChatMessage => ({
+      ...copy, confirmedAt: Math.min(confirmedAt, now), from: page.seat, senderName, readAlong: true,
+    }));
+    change({ type: "copies", messages: copies });
+    const ids = messages.map(({ id }) => id);
+    page.send({ type: "chatCopiesTaken", ids });
+  }
+
+  /** Whether the Seat is still there and belongs to the same person as with so many hand-overs. */
+  function isStillHeld(seat: SeatId, handOvers: number) {
+    return game.seats.some((other) => other.id === seat && handOversOf(other) === handOvers);
+  }
+
+  function takeChat(
+    page: SeatedPage, { id, to, text }: Extract<ChatPlayerMessage, { type: "chat" }>,
+  ) {
     if (!mayWrite(page.seat)) return;
     const known = messageIn(kept.messages, page.seat, to, id);
     if (known === undefined) {
@@ -114,7 +156,7 @@ export function openRoomChats(
   }
 
   function markRead(partner: ChatPartner) {
-    change({ type: "read", partner });
+    change({ type: "read", self: theModerator, partner });
   }
 
   return {

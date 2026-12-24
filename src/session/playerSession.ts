@@ -76,7 +76,7 @@ export function openPlayerSession(
   };
   const mesh = openMediaMesh(presence.id, transport, media, clock);
   const place = openPagePlace(mesh);
-  const chats = openPlayerChats(storage, clock, mesh, say);
+  const chats = openPlayerChats(storage, clock, mesh, say, table.moderatorNow);
   const { talks } = place;
 
   function close() {
@@ -151,7 +151,9 @@ export function openPlayerSession(
       takeSignal(message.from, message.signal);
     } else if (message?.type === "talks") {
       place.followTalks(message.view);
-    } else if (message?.type === "chats" || message?.type === "chat") {
+    } else if (
+      message?.type === "chats" || message?.type === "chat" || message?.type === "chatCopiesTaken"
+    ) {
       chats.take(message);
     } else if (message?.type === "seatDeleted" || message?.type === "roomClosed") {
       storage.forgetSeat();

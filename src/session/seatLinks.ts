@@ -147,7 +147,7 @@ export function openSeatLinks(
       if (presences.takesPart(place)) takeTalkAction(place.seat, message.action);
       return;
     }
-    if (message?.type === "chat" && place?.kind === "seated") {
+    if ((message?.type === "chat" || message?.type === "chatCopies") && place?.kind === "seated") {
       chats.take(place, message);
       return;
     }

@@ -82,3 +82,37 @@ test("a message to the table passes without a sender, a name or a Phase", () => 
 
   expect(readPlayerMessage(text)).toEqual(chat);
 });
+
+const copy = { id: messageId, to: "s2", handOvers: 1, text: "Meet me", confirmedAt: 5.5 };
+const copies = (changed: object, frame: object = {}) =>
+  JSON.stringify({ type: "chatCopies", gameNumber: 2, messages: [{ ...copy, ...changed }], ...frame });
+
+test.each([
+  ["no game", copies({}, { gameNumber: undefined })],
+  ["no list", copies({}, { messages: copy })],
+  ["something else in the list", copies({}, { messages: [copy, "copy"] })],
+  ["an id that is not random", copies({ id: "1" })],
+  ["no receiver", copies({ to: 7 })],
+  ["no hand-overs", copies({ handOvers: undefined })],
+  ["no text", copies({ text: 7 })],
+  ["an empty text", copies({ text: " " })],
+  ["no time of the confirmation", copies({ confirmedAt: undefined })],
+  ["a time that is no number", copies({ confirmedAt: "noon" })],
+  ["a time before 1970", copies({ confirmedAt: -1 })],
+  ["an endless time", copies({}).replace('"confirmedAt":5.5', '"confirmedAt":1e999')],
+  ["a Phase of no known kind", copies({ phase: { kind: "dusk", number: 1 } })],
+  ["a Phase without a number", copies({ phase: { kind: "day" } })],
+  ["something else for the Phase", copies({ phase: "day" })],
+])("copies with %s are not read", (_, message) => {
+  expect(readPlayerMessage(message)).toBeUndefined();
+});
+
+test("copies pass with nothing but their own fields, also one without a Phase", () => {
+  const phase = { kind: "night", number: 2 };
+  const written = [{ ...copy, from: "s3", phase: { ...phase, entry: 1 } }, copy];
+  const message = copies({}, { messages: written });
+
+  expect(readPlayerMessage(message)).toEqual({
+    type: "chatCopies", gameNumber: 2, messages: [{ ...copy, phase }, copy],
+  });
+});

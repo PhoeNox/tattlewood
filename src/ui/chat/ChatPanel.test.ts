@@ -8,12 +8,13 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { ChatLock } from "../../chat/chatRules";
 import type { ChatPartner } from "../../chat/chats";
 import { LONGEST_CHAT_TEXT } from "../../chat/chatText";
-import type { ChatSettings } from "../../content/chatSettings";
+import type { ChatSettings, PlayerChatSettings } from "../../content/chatSettings";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import type { ModeratorSession } from "../../session/moderatorSession";
 import {
   emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf, seatEveryone, sharedMedia,
 } from "../../session/sessions.fixtures";
+import { seatOf } from "../../session/talkTable.fixtures";
 import { theModerator } from "../../table/person";
 import { currentLanguage } from "../currentLanguage.svelte";
 import JoinScreen from "../join/JoinScreen.svelte";
@@ -159,8 +160,10 @@ test("a message that was not delivered says so and can be sent again, unless the
     id: "a", from: "s1", to: "table", senderName: "Anna", text: "Hello?", delivery: "failed",
   } as const;
   const underWay = { ...failed, id: "b", text: "Anyone?", delivery: "underWay" } as const;
-  const chatWith = (lock?: ChatLock) =>
-    ({ own: [{ partner: "table" as const, messages: [failed, underWay], lock, unread: 0 }] });
+  const chatWith = (lock?: ChatLock) => ({
+    own: [{ partner: "table" as const, messages: [failed, underWay], lock, unread: 0 }],
+    readAlong: [],
+  });
   const onwriteagain = vi.fn();
   const context = contextOfChats({ chats: chatWith(), onwriteagain });
   const { unmount } = render(ChatPanel, { context });
@@ -187,7 +190,8 @@ test("lines name the Phase where messages of different ones meet, without any ti
     { ...byAnna, id: "e", text: "Still noon", phase: day },
     { ...byAnna, id: "f", text: "Dark", phase: night },
   ];
-  const chats = { own: [{ partner: "table" as const, messages: written, unread: 0 }] };
+  const own = [{ partner: "table" as const, messages: written, unread: 0 }];
+  const chats = { own, readAlong: [] };
   const context = contextOfChats({ chats });
   render(ChatPanel, { context });
 
@@ -240,7 +244,7 @@ test("a Player named like the Moderator is not taken for them", () => {
     { ...written, id: "a", from: "s1" },
     { id: "b", from: theModerator, to: "table", text: "I am the Moderator" } as const,
   ];
-  const chats = { own: [{ partner: "table" as const, messages, unread: 0 }] };
+  const chats = { own: [{ partner: "table" as const, messages, unread: 0 }], readAlong: [] };
   const context = contextOfChats({ chats });
   render(ChatPanel, { context });
 
@@ -263,7 +267,8 @@ test.each<[ChatPartner, string, ChatLock, RegExp]>([
   currentLanguage.choose("de");
   // one that is turned off is listed only with a message
   const held = [{ id: "a", from: "s1", to: partner, text: "Hello" }];
-  const chats = { own: [{ partner, messages: held, lock, unread: 0 }] };
+  const own = [{ partner, messages: held, lock, unread: 0 }];
+  const chats = { own, readAlong: [] };
   const context = contextOfChats({ chats, seats: [{ id: "s2", playerName: "Ben" }] });
   render(ChatPanel, { context });
 
@@ -381,7 +386,8 @@ test("a Player begins a Player Chat from the selected Seat of the other one, but
 
 test("the Moderator's page names a Chat with a Player that is off as a Moderator Chat", () => {
   const held = [{ id: "a", from: "s2", to: theModerator, text: "Hello" }];
-  const chats = { own: [{ partner: "s2", messages: held, lock: "off" as const, unread: 0 }] };
+  const own = [{ partner: "s2", messages: held, lock: "off" as const, unread: 0 }];
+  const chats = { own, readAlong: [] };
   const seats = [{ id: "s2", playerName: "Ben" }];
   const context = contextOfChats({ chats, seats, isModerator: true });
   render(ChatPanel, { context });
@@ -431,4 +437,81 @@ test("a Chat that is off and empty is not offered, and what was typed in it is t
   setChats(moderator, { moderator: "always" });
   await vi.waitFor(() => expect(field("Moderator Chat")).toHaveValue("May the dead"));
   expect(panel.getByRole("button", { name: "Write" })).toBeVisible();
+});
+
+function setReadBy(moderator: ModeratorSession, readBy: PlayerChatSettings["readBy"]) {
+  const { players } = get(moderator.game).chatSettings;
+  setChats(moderator, { players: { ...players, readBy } });
+}
+
+test("each Player Chat says whether the Moderator reads it, and a change shows in it as a line of its own", async () => {
+  const { user, host, moderator } = await screenOfAnna();
+  const panel = within(screen.getByRole("region", { name: "Chats" }));
+  await user.click(title("Ben"));
+  await vi.waitFor(() => expect(field("Ben")).not.toHaveAttribute("readonly"));
+  await user.type(field("Ben"), "First{Enter}");
+  await vi.waitFor(() => expect(messages("Ben")).toEqual(["Anna First"]));
+  expect(chat("Ben").getByText("The Moderator reads this Chat.")).toBeVisible();
+  expect(panel.getByText("Player Chats: the Moderator reads them")).toBeVisible();
+
+  setReadBy(moderator, "theTwo");
+  await vi.waitFor(() => expect(messages("Ben")).toEqual([
+    "Anna First", "The Moderator does not read along from here",
+  ]));
+  expect(chat("Ben").getByText("The Moderator does not read this Chat.")).toBeVisible();
+  expect(panel.getByText("Player Chats: the Moderator does not read them")).toBeVisible();
+  await user.type(field("Ben"), "Second{Enter}");
+  await vi.waitFor(() => expect(messages("Ben")).toEqual([
+    "Anna First", "The Moderator does not read along from here", "Anna Second",
+  ]));
+
+  setReadBy(moderator, "moderatorToo");
+  await vi.waitFor(() => expect(messages("Ben").at(-1)).toBe("The Moderator reads along from here"));
+  const waiting = /^What the Moderator reads here reaches them once/;
+  expect(chat("Ben").queryByText(waiting)).not.toBeInTheDocument();
+  moderator.close();
+  expect(await chat("Ben").findByText(waiting)).toBeVisible();
+  host();
+  await vi.waitFor(() => expect(chat("Ben").queryByText(waiting)).not.toBeInTheDocument());
+  await user.click(title());
+  expect(chat().queryByText(/reads? (along|this Chat)/)).not.toBeInTheDocument();
+});
+
+test("the Moderator finds the Chats they read along in a group of their own, folded in, without a count and with no field", async () => {
+  const { user, anna, ben } = await screenOfTheModerator();
+  const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
+  const lockOf = () => get(anna.chats).own.find(({ partner }) => partner === bensSeat)!.lock;
+  expect(screen.queryByRole("region", { name: "Chats you read along" })).not.toBeInTheDocument();
+
+  await vi.waitFor(() => expect(lockOf()).toBeUndefined());
+  anna.write(bensSeat, "Meet me at the harbour");
+  const group = within(await screen.findByRole("region", { name: "Chats you read along" }));
+  await vi.waitFor(() => expect(get(ben.chats).own[2].messages).toHaveLength(1));
+  ben.write(annasSeat, "At dusk");
+
+  const details = group.getByRole("heading", { name: "Chats you read along" }).closest("details")!;
+  expect(details.open).toBe(false);
+  expect(group.queryByText(/ new$/)).not.toBeInTheDocument();
+  await user.click(group.getByRole("heading", { name: "Chats you read along" }));
+  await user.click(group.getByRole("heading", { name: "Anna and Ben" }));
+  await vi.waitFor(() => expect(
+    group.getAllByRole("listitem").map((message) => message.textContent.trim()),
+  ).toEqual(["Anna Meet me at the harbour", "Ben At dusk"]));
+  expect(group.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(group.queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("in a Chat the Moderator reads along, one line names a Phase although both senders used the same id", () => {
+  const day = { kind: "day", number: 1 } as const;
+  const written = [
+    { id: "a", from: "s1", to: "s2", senderName: "Anna", text: "Morning", phase: day },
+    { id: "a", from: "s2", to: "s1", senderName: "Ben", text: "Noon", phase: day },
+  ];
+  const chats = { own: [], readAlong: [{ between: ["s1", "s2"] as const, messages: written }] };
+  const context = contextOfChats({ chats, isModerator: true });
+  render(ChatPanel, { context });
+
+  const group = within(screen.getByRole("region", { name: "Chats you read along" }));
+  const items = group.getAllByRole("listitem", { hidden: true });
+  expect(items.map((item) => item.textContent.trim())).toEqual(["Day 1", "Anna Morning", "Ben Noon"]);
 });

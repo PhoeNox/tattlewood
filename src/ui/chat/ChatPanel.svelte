@@ -4,14 +4,16 @@
 <script lang="ts">
   import type { ChatPartner } from "../../chat/chats";
   import type { ChatSettings } from "../../content/chatSettings";
-  import { playerNameAt } from "../../table/game";
+  import { handOversOf, playerNameAt } from "../../table/game";
   import { theModerator } from "../../table/person";
   import { currentLanguage } from "../currentLanguage.svelte";
   import ChatSection from "./ChatSection.svelte";
   import {
     betweenRuleTexts, chatTexts as texts, moderatorRuleTexts, openRuleTexts, publicRuleTexts,
+    readByRuleTexts,
   } from "./chatTexts";
   import { pageChats } from "./pageChats";
+  import ReadAlongChats from "./ReadAlongChats.svelte";
 
   /** For a Player, who is told the rules; the Moderator has their own section. */
   const { rules }: { rules?: ChatSettings } = $props();
@@ -27,8 +29,8 @@
 
   /** New when the Seat goes to someone else, so that nothing typed for the one before stays. */
   function keyOf(partner: ChatPartner) {
-    const handOvers = seats.find(({ id }) => id === partner)?.handOvers ?? 0;
-    return `${partner} ${handOvers}`;
+    const seat = seats.find(({ id }) => id === partner);
+    return `${partner} ${handOversOf(seat)}`;
   }
 </script>
 
@@ -41,12 +43,16 @@
       <p>{betweenRuleTexts[rules.players.between][currentLanguage.value]}</p>
       {#if rules.players.between !== "nobody"}
         <p>{openRuleTexts[rules.players.open][currentLanguage.value]}</p>
+        <p>{readByRuleTexts[rules.players.readBy][currentLanguage.value]}</p>
       {/if}
     </div>
   {/if}
   {#each chats.own as chat (keyOf(chat.partner))}
     <ChatSection {chat} title={titleOf(chat.partner)} />
   {/each}
+  {#if chats.readAlong.length > 0}
+    <ReadAlongChats chats={chats.readAlong} />
+  {/if}
 </section>
 
 <style>

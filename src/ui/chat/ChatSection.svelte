@@ -45,8 +45,16 @@
       {/if}
     </summary>
     <div class="chat">
+      {#if chat.readAlong !== undefined}
+        {@const reading = chat.readAlong ? texts.readByModerator : texts.notReadByModerator}
+        <p class="soft">{reading[currentLanguage.value]}</p>
+      {/if}
+      {#if chat.copiesWait}
+        <p class="soft">{texts.copiesWait[currentLanguage.value]}</p>
+      {/if}
       <ChatMessages
         messages={chat.messages}
+        readAlong={chat.readAlong}
         isLocked={chat.lock !== undefined}
         onwriteagain={page.onwriteagain}
       />

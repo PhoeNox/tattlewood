@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { changeSeat, type Game, type Seat, type SeatId } from "./game";
+import { changeSeat, handOversOf, type Game, type Seat, type SeatId } from "./game";
 import { withoutOpenVoteOf, withoutOpinionOf } from "./nomination";
 import { seatAfter } from "./seatLifetimes";
 
@@ -19,7 +19,7 @@ export function seatPlayer(game: Game, seat: Seat): Game {
 
 export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
   const handedOver = changeSeat(game, seat, (other) => {
-    const handOvers = (other.handOvers ?? 0) + 1;
+    const handOvers = handOversOf(other) + 1;
     return { ...seatAfter("newPlayer", other), playerName, handOvers };
   });
   const counted = { ...handedOver, seatingNumber: game.seatingNumber + 1 };

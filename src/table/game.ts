@@ -25,6 +25,11 @@ export interface Seat
   readonly handOvers?: number;
 }
 
+/** Also for a Seat that is gone, of which none count. */
+export function handOversOf(seat: Pick<Seat, "handOvers"> | undefined): number {
+  return seat?.handOvers ?? 0;
+}
+
 /** The authoritative state of a Room, held by the Moderator. Seats stand clockwise. */
 export interface Game extends GameContent, PhaseState, NominationRecord, HistoryRecord {
   /** Counts the games played in the Room, so that a Player's browser can tell a new one. */

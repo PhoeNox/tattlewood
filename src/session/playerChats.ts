@@ -28,7 +28,8 @@ import { writable } from "./readable";
 
 /**
  * The Chats of the Player at this page. Those with other Players go over the direct connections,
- * and only the browsers of the two keep them; the Moderator's browser is sent no sign of them.
+ * and the browsers of the two keep them. The Moderator's browser is sent a copy of what was written
+ * while they read along, once it has arrived, and no other sign of them.
  */
 export interface PlayerChats extends ChatControls {
   /** To be called before the first view of the Seat; its Chats are kept apart from all others. */
@@ -46,7 +47,10 @@ export interface PlayerChats extends ChatControls {
   readonly close: () => void;
 }
 
-/** A message that no confirmation has come for within this time counts as not delivered. */
+/**
+ * A message that no confirmation has come for within this time counts as not delivered, and a batch
+ * of copies is sent again.
+ */
 export const DELIVERY_LIMIT_MS = 10_000;
 
 export function openPlayerChats(
@@ -54,6 +58,7 @@ export function openPlayerChats(
   clock: Clock,
   mesh: Pick<OpenMediaMesh, "own" | "others" | "sendText" | "onText">,
   say: (message: PlayerMessage) => void,
+  moderatorNow: () => number,
 ): PlayerChats {
   let ownProof: SeatProof | undefined;
   /** None before this page has a Seat. */
@@ -64,6 +69,8 @@ export function openPlayerChats(
   let isModeratorHere = false;
   let tookPart = false;
   let isClosed = false;
+  /** Set while a batch of copies awaits the Moderator's word, and the next one has to wait. */
+  let cancelRetry: (() => void) | undefined;
   const mayWrite = allowance<SeatId>(clock, CHAT_LIMIT);
   const chats = writable(nothingOfChats);
   let shownReach = "";
@@ -133,6 +140,7 @@ export function openPlayerChats(
     takeOverStored();
     const lost = known.messages.filter(isBetweenPlayers).map(({ id }) => id);
     change({ type: "failed", ids: lost });
+    sendCopies();
   }
 
   function takeOverStored() {
@@ -180,12 +188,47 @@ export function openPlayerChats(
 
   function followModerator(isHere: boolean) {
     isModeratorHere = isHere;
+    // what was under way on a lost link may never have arrived
+    if (isHere) sendCopies();
+    else stopAwaitingCopies();
     show();
+  }
+
+  /**
+   * Sends all that are due in one batch, which counts as one against the limit of copies, however
+   * long the Moderator was away. Only from the page that takes part, so that no other tab of the
+   * Seat sends them as well.
+   */
+  function sendCopies() {
+    if (!isModeratorHere || !get(mesh.own).takesPart || cancelRetry !== undefined) return;
+    const due = known.messages.filter(({ copyDue }) => copyDue);
+    if (due.length === 0) return;
+    const { gameNumber, handOvers } = known;
+    const messages = due.map(({ id, to, text, phase, confirmedAt }) =>
+      ({ id, to, handOvers: handOvers[to], text, phase, confirmedAt: confirmedAt! }));
+    say({ type: "chatCopies", gameNumber, messages });
+    // the Moderator's browser gives no answer to a batch that is over its limit
+    cancelRetry = clock.after(DELIVERY_LIMIT_MS, () => {
+      cancelRetry = undefined;
+      sendCopies();
+    });
+  }
+
+  function stopAwaitingCopies() {
+    cancelRetry?.();
+    cancelRetry = undefined;
   }
 
   function take(message: ChatModeratorMessage) {
     if (message.type === "chats") change({ type: "told", messages: message.messages });
-    else change({ type: "message", message: message.message });
+    else if (message.type === "chat") change({ type: "message", message: message.message });
+    else takeReceipt(message.ids);
+  }
+
+  function takeReceipt(ids: readonly MessageId[]) {
+    stopAwaitingCopies();
+    change({ type: "copied", ids });
+    sendCopies();
   }
 
   function hear(from: PersonId, text: string) {
@@ -199,14 +242,17 @@ export function openPlayerChats(
   function takeConfirmation(from: SeatId, id: MessageId) {
     const isAwaited = known.messages.some((message) =>
       message.id === id && message.to === from && message.delivery !== undefined);
-    if (isAwaited) change({ type: "delivered", ids: [id], phase: view?.phase });
+    if (!isAwaited) return;
+    const confirmedAt = moderatorNow();
+    change({ type: "delivered", ids: [id], phase: view?.phase, confirmedAt });
+    sendCopies();
   }
 
   /** Nobody is told why a message is refused; it ends as not delivered. */
   function takeDirectly(
     presence: Presence,
     from: SeatId,
-    { id, gameNumber, text }: Extract<DirectMessage, { type: "message" }>,
+    { id, gameNumber, text, readAlong }: Extract<DirectMessage, { type: "message" }>,
   ) {
     if (view === undefined || !mayWrite(from) || gameNumber !== view.gameNumber) return;
     takeOverStored();
@@ -216,7 +262,7 @@ export function openPlayerChats(
     if (before === undefined) {
       if (lockByRules(view, from, ownSeat) !== undefined) return;
       const senderName = playerNameAt(seats, from);
-      const message: ChatMessage = { id, from, to: ownSeat, senderName, text, phase };
+      const message: ChatMessage = { id, from, to: ownSeat, senderName, text, phase, readAlong };
       change({ type: "message", message });
     } else if (before.from !== from) {
       return;
@@ -240,7 +286,9 @@ export function openPlayerChats(
     if (text === undefined || view === undefined || !isOpen(to)) return;
     const { ownSeat, seats } = view;
     const senderName = playerNameAt(seats, ownSeat);
-    send({ id: crypto.randomUUID(), from: ownSeat, to, senderName, text });
+    const isRead = view.chatSettings.players.readBy === "moderatorToo";
+    const readAlong = goesToModerator(to) ? undefined : isRead;
+    send({ id: crypto.randomUUID(), from: ownSeat, to, senderName, text, readAlong });
   }
 
   function writeAgain(id: MessageId) {
@@ -255,15 +303,18 @@ export function openPlayerChats(
    * another Player with its id.
    */
   function send(message: ChatMessage) {
-    const { id, to, text } = message;
+    const { id, to, text, readAlong = false } = message;
     change({ type: "message", message: { ...message, delivery: "underWay" } });
     if (goesToModerator(to)) say({ type: "chat", id, to, text });
-    else sendDirectly(to, { type: "message", id, gameNumber: known.gameNumber, text });
+    else {
+      const { gameNumber } = known;
+      sendDirectly(to, { type: "message", id, gameNumber, text, readAlong });
+    }
     clock.after(DELIVERY_LIMIT_MS, () => change({ type: "failed", ids: [id] }));
   }
 
   function markRead(partner: ChatPartner) {
-    change({ type: "read", partner });
+    if (view !== undefined) change({ type: "read", self: view.ownSeat, partner });
   }
 
   function forget() {
@@ -275,6 +326,7 @@ export function openPlayerChats(
 
   function close() {
     isClosed = true;
+    stopAwaitingCopies();
     stopFollowing();
   }
 

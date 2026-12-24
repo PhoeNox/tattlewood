@@ -12,26 +12,45 @@
 
   interface Props {
     messages: readonly ChatMessage[];
+    /**
+     * Whether the Moderator reads what is written now; only in a Chat that says for each message
+     * whether they do, with a line wherever that changes.
+     */
+    readAlong?: boolean;
     isLocked: boolean;
     onwriteagain: (id: MessageId) => void;
   }
 
-  const { messages, isLocked, onwriteagain }: Props = $props();
+  const { messages, readAlong, isLocked, onwriteagain }: Props = $props();
+
+  /** Two senders may use the same id in the copies, which the Moderator sees side by side. */
+  function keyOf({ from, id }: ChatMessage) {
+    return `${from} ${id}`;
+  }
+
+  function isRead(message: ChatMessage) {
+    return message.readAlong === true;
+  }
 
   function isSamePhase(phase?: Phase, other?: Phase) {
     return phase?.kind === other?.kind && phase?.number === other?.number;
   }
 
   /**
-   * The Phases that a line names before the message with that id. A message that has not arrived
+   * The Phases that a line names before the message with that key. A message that has not arrived
    * has none yet and draws no line.
    */
   const lines = $derived.by(() => {
     const dated = messages.filter(({ phase }) => phase !== undefined);
     const first = dated.filter(({ phase }, index) => !isSamePhase(phase, dated[index - 1]?.phase));
-    return new Map(first.map(({ id, phase }) => [id, phase!]));
+    return new Map(first.map((message) => [keyOf(message), message.phase!]));
   });
 </script>
+
+{#snippet readingLine(isReadFromHere: boolean)}
+  {@const line = isReadFromHere ? texts.readFromHere : texts.notReadFromHere}
+  <li class="line soft">{line[currentLanguage.value]}</li>
+{/snippet}
 
 {#snippet content(name: string | undefined, text: string)}
   <strong>{name}</strong>
@@ -40,10 +59,13 @@
 
 <div class="scroller" role="log">
   <ol>
-    {#each messages as message (message.id)}
-      {@const phase = lines.get(message.id)}
+    {#each messages as message, index (keyOf(message))}
+      {@const phase = lines.get(keyOf(message))}
       {#if phase}
         <li class="line soft">{phaseName(phase, currentLanguage.value)}</li>
+      {/if}
+      {#if readAlong !== undefined && index > 0 && isRead(message) !== isRead(messages[index - 1])}
+        {@render readingLine(isRead(message))}
       {/if}
       <li>
         {#if message.from === theModerator}
@@ -64,6 +86,9 @@
         {/if}
       </li>
     {/each}
+    {#if readAlong !== undefined && messages.length > 0 && isRead(messages.at(-1)!) !== readAlong}
+      {@render readingLine(readAlong)}
+    {/if}
   </ol>
 </div>
 

@@ -17,6 +17,29 @@ export const chatTexts = {
   unread: { de: (count: number) => `${count} neu`, en: (count: number) => `${count} new` },
   notDelivered: { de: "Nicht zugestellt", en: "Not delivered" },
   sendAgain: { de: "Erneut senden", en: "Send again" },
+  readByModerator: {
+    de: "Die Spielleitung liest diesen Chat mit.", en: "The Moderator reads this Chat.",
+  },
+  notReadByModerator: {
+    de: "Die Spielleitung liest diesen Chat nicht mit.",
+    en: "The Moderator does not read this Chat.",
+  },
+  copiesWait: {
+    de: "Was die Spielleitung hier mitliest, bekommt sie, sobald sie wieder online ist.",
+    en: "What the Moderator reads here reaches them once they are back online.",
+  },
+  readFromHere: {
+    de: "Ab hier liest die Spielleitung mit", en: "The Moderator reads along from here",
+  },
+  notReadFromHere: {
+    de: "Ab hier liest die Spielleitung nicht mit",
+    en: "The Moderator does not read along from here",
+  },
+  chatsReadAlong: { de: "Mitgelesene Chats", en: "Chats you read along" },
+  pair: {
+    de: (one: string, other: string) => `${one} und ${other}`,
+    en: (one: string, other: string) => `${one} and ${other}`,
+  },
 } satisfies Texts;
 
 /** Which rule holds for the Public Chat, for a Player to read. */
@@ -46,6 +69,18 @@ export const openRuleTexts: Record<PlayerChatSettings["open"], Record<Language, 
     de: "Chats zwischen Mitspielenden: nur am Tag offen", en: "Player Chats: open by day only",
   },
   always: { de: "Chats zwischen Mitspielenden: immer offen", en: "Player Chats: always open" },
+};
+
+/** Told only while there are Player Chats at all. */
+export const readByRuleTexts: Record<PlayerChatSettings["readBy"], Record<Language, string>> = {
+  theTwo: {
+    de: "Chats zwischen Mitspielenden: Die Spielleitung liest nicht mit",
+    en: "Player Chats: the Moderator does not read them",
+  },
+  moderatorToo: {
+    de: "Chats zwischen Mitspielenden: Die Spielleitung liest mit",
+    en: "Player Chats: the Moderator reads them",
+  },
 };
 
 type LockTexts = Record<ChatLock, Record<Language, string>>;

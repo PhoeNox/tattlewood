@@ -8,6 +8,8 @@ import { chatText } from "../chat/chatText";
 import { isRecord, parseJson } from "../json";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import { printable } from "../printable";
+import type { SeatId } from "../table/game";
+import type { Phase } from "../table/phase";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { TalkAction } from "../talk/talkAction";
@@ -28,12 +30,35 @@ export type PlayerMessage =
   | { type: "talk"; action: TalkAction }
   | ChatPlayerMessage;
 
-/** Leaves out what the Moderator's browser knows itself: the sender, their name and the Phase. */
-export interface ChatPlayerMessage {
-  readonly type: "chat";
+export type ChatPlayerMessage =
+  /** Leaves out what the Moderator's browser knows itself: the sender, their name and the Phase. */
+  | {
+    readonly type: "chat";
+    readonly id: MessageId;
+    readonly to: "table" | "moderator";
+    readonly text: string;
+  }
+  /**
+   * What the sender has written to other Players while the Moderator was to read it. The page may
+   * not have heard yet of a new game.
+   */
+  | {
+    readonly type: "chatCopies";
+    readonly gameNumber: number;
+    readonly messages: readonly ChatCopy[];
+  };
+
+/** One message between two Players; the link tells who sent it. */
+export interface ChatCopy {
   readonly id: MessageId;
-  readonly to: "table" | "moderator";
+  readonly to: SeatId;
+  /** Of that Seat when the message was written, so that the copy counts for that person only. */
+  readonly handOvers: number;
   readonly text: string;
+  /** When the confirmation came, by the Moderator's time as the sender's page knows it. */
+  readonly confirmedAt: number;
+  /** The one in which it arrived, which may be long over. */
+  readonly phase?: Phase;
 }
 
 /** The view without the Role Set, whose long texts seldom change. */
@@ -65,7 +90,9 @@ export type ChatModeratorMessage =
   /** All that is kept for this page, once on each link after the first view. */
   | { readonly type: "chats"; readonly messages: readonly ChatMessage[] }
   /** Each later one, to its sender as well. */
-  | { readonly type: "chat"; readonly message: ChatMessage };
+  | { readonly type: "chat"; readonly message: ChatMessage }
+  /** The Moderator's browser is done with these copies and wants none of them again. */
+  | { readonly type: "chatCopiesTaken"; readonly ids: readonly MessageId[] };
 
 export function writeMessage(message: PlayerMessage | ModeratorMessage): string {
   return JSON.stringify(message);
@@ -90,6 +117,7 @@ export function readPlayerMessage(text: string): PlayerMessage | undefined {
     case "signal": return readSignal(message);
     case "talk": return readTalk(message);
     case "chat": return readChat(message);
+    case "chatCopies": return readChatCopies(message);
     default: return undefined;
   }
 }
@@ -175,6 +203,39 @@ function readChat({ id, to, text: typed }: Record<string, unknown>): PlayerMessa
   }
   const text = chatText(typed);
   return text === undefined ? undefined : { type: "chat", id, to, text };
+}
+
+function readChatCopies(
+  { gameNumber, messages }: Record<string, unknown>,
+): PlayerMessage | undefined {
+  if (typeof gameNumber !== "number" || !Array.isArray(messages)) return undefined;
+  const copies = messages.map(readChatCopy);
+  const areAll = copies.every((copy) => copy !== undefined);
+  return areAll ? { type: "chatCopies", gameNumber, messages: copies } : undefined;
+}
+
+function readChatCopy(copy: unknown): ChatCopy | undefined {
+  if (!isRecord(copy)) return undefined;
+  const { id, to, handOvers, text: typed, confirmedAt, phase: named } = copy;
+  if (!isMessageId(id) || typeof to !== "string" || typeof typed !== "string") return undefined;
+  const text = chatText(typed);
+  const phase = named === undefined ? undefined : readPhase(named);
+  const isBadPhase = named !== undefined && phase === undefined;
+  if (text === undefined || typeof handOvers !== "number" || isBadPhase) return undefined;
+  if (!isTime(confirmedAt)) return undefined;
+  return { id, to, handOvers, text, confirmedAt, ...(phase && { phase }) };
+}
+
+/** As a steady clock gives it, in milliseconds and with a fraction. */
+function isTime(time: unknown): time is number {
+  return Number.isFinite(time) && (time as number) >= 0;
+}
+
+function readPhase(phase: unknown): Phase | undefined {
+  if (!isRecord(phase)) return undefined;
+  const { kind, number } = phase;
+  if ((kind !== "day" && kind !== "night") || typeof number !== "number") return undefined;
+  return { kind, number };
 }
 
 /** Checks only the frame, because the Player accepts a link only from the Moderator's key. */

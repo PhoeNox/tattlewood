@@ -111,12 +111,12 @@ test("only a message still under way can fail", () => {
 test("what counts as read reaches up to the newest message that has arrived", () => {
   const before = chatsWith([message("a"), message("b"), { ...message("c"), delivery: "failed" }]);
 
-  const after = chatsAfter(before, { type: "read", partner: "table" });
+  const after = chatsAfter(before, { type: "read", self: "s2", partner: "table" });
 
   expect(after.lastRead).toEqual({ table: "b" });
-  expect(chatsAfter(after, { type: "read", partner: "table" })).toBe(after);
+  expect(chatsAfter(after, { type: "read", self: "s2", partner: "table" })).toBe(after);
   const emptied = { ...after, messages: [] };
-  expect(chatsAfter(emptied, { type: "read", partner: "table" })).toBe(emptied);
+  expect(chatsAfter(emptied, { type: "read", self: "s2", partner: "table" })).toBe(emptied);
 });
 
 test("beyond 3,000 messages the oldest are dropped first", () => {
@@ -127,6 +127,21 @@ test("beyond 3,000 messages the oldest are dropped first", () => {
   const { messages } = chatsAfter(full, { type: "message", message: message("last") });
 
   expect(messages.map(({ id }) => id)).toEqual([...ids.slice(1), "last"]);
+});
+
+test("at a Player's page the Player Chats and what the Moderator's browser keeps have a limit each", () => {
+  const between = Array.from({ length: MOST_MESSAGES }, (_, index): ChatMessage =>
+    ({ ...message(`between ${index}`), to: "s2" }));
+  const told = publicMessages(MOST_MESSAGES);
+
+  const full = chatsAfter(chatsWith(between), { type: "told", messages: told });
+  const oneMore = chatsAfter(full, { type: "message", message: message("public") });
+  const after = chatsAfter(oneMore, { type: "message", message: { ...message("last"), to: "s2" } });
+
+  expect(full.messages).toEqual([...told, ...between]);
+  expect(after.messages.length).toBe(2 * MOST_MESSAGES);
+  expect(after.messages.slice(0, -2)).toEqual([...told.slice(1), ...between.slice(1)]);
+  expect(idsOf(after).slice(-2)).toEqual(["public", "last"]);
 });
 
 test("what the Moderator's browser keeps takes the place of what the page had", () => {
@@ -162,8 +177,87 @@ test("a delivered message goes to the end with the Phase in which it arrived, an
   const phase = { kind: "day", number: 2 } as const;
   const before = chatsWith([{ ...between, delivery: "failed" }, message("b")]);
 
-  const after = chatsAfter(before, { type: "delivered", ids: ["a", "b", "unknown"], phase });
+  const confirmation = { type: "delivered", phase, confirmedAt: 7 } as const;
+
+  const after = chatsAfter(before, { ...confirmation, ids: ["a", "b", "unknown"] });
 
   expect(after.messages).toEqual([message("b"), { ...between, phase }]);
-  expect(chatsAfter(after, { type: "delivered", ids: ["a"] })).toBe(after);
+  expect(chatsAfter(after, { ...confirmation, ids: ["a"] })).toBe(after);
+});
+
+test("a copy is kept once for its sender and receiver, whoever has used its id before", () => {
+  const copy: ChatMessage = { id: "a", from: "s1", to: "s2", text: "I watch the harbour" };
+  const reply: ChatMessage = { id: "a", from: "s2", to: "s1", text: "Said first" };
+  const before = chatsWith([reply]);
+
+  const after = chatsAfter(before, { type: "copies", messages: [copy] });
+
+  expect(after.messages).toEqual([reply, { ...copy, isCopy: true }]);
+  expect(chatsAfter(after, { type: "copies", messages: [copy] })).toBe(after);
+});
+
+test("a copy that stands twice in one batch is kept once", () => {
+  const copy: ChatMessage = { id: "a", from: "s1", to: "s2", text: "I watch the harbour" };
+
+  const after = chatsAfter(chatsWith([]), { type: "copies", messages: [copy, copy] });
+
+  expect(after.messages).toEqual([{ ...copy, isCopy: true }]);
+});
+
+const copy = (id: string, confirmedAt = 0): ChatMessage =>
+  ({ id, from: "s1", to: "s2", text: id, confirmedAt });
+
+/** As many messages of the Public Chat, which are no copies. */
+function publicMessages(count: number) {
+  return Array.from({ length: count }, (_, index) => message(`public ${index}`));
+}
+
+test("copies are dropped before all other messages, the oldest of them first", () => {
+  const before = chatsWith(publicMessages(MOST_MESSAGES - 2));
+  const batch = [copy("a"), copy("b"), copy("c")];
+
+  const full = chatsAfter(before, { type: "copies", messages: batch });
+  const after = chatsAfter(full, { type: "message", message: message("last") });
+
+  expect(idsOf(full)).toEqual([...idsOf(before), "b", "c"]);
+  expect(idsOf(after)).toEqual([...idsOf(before), "c", "last"]);
+});
+
+test("a copy never pushes out a message that is not one", () => {
+  const before = chatsWith(publicMessages(MOST_MESSAGES));
+  const batch = publicMessages(MOST_MESSAGES).map(({ id }) => copy(id));
+
+  const after = chatsAfter(before, { type: "copies", messages: batch });
+
+  expect(after.messages).toEqual(before.messages);
+});
+
+test("of the copies, those that arrived first are dropped first, whatever time they claim", () => {
+  const before = chatsWith(publicMessages(MOST_MESSAGES - 2));
+  const claiming = [copy("a", 9), copy("b", 9)];
+  const full = chatsAfter(before, { type: "copies", messages: claiming });
+
+  const after = chatsAfter(full, { type: "copies", messages: [{ ...copy("c", 1), from: "s3" }] });
+
+  expect(idsOf(after)).toEqual([...idsOf(before), "b", "c"]);
+});
+
+test("copies that are too much go from the Seat that has sent the most, however late they come", () => {
+  const before = chatsWith(publicMessages(MOST_MESSAGES - 4));
+  const ofOthers = [{ ...copy("a"), from: "s3" }, { ...copy("b"), from: "s4" }];
+  const ofOne = ["c", "d", "e", "f"].map((id) => copy(id));
+
+  const kept = chatsAfter(before, { type: "copies", messages: ofOthers });
+  const after = chatsAfter(kept, { type: "copies", messages: ofOne });
+
+  expect(idsOf(after)).toEqual([...idsOf(before), "a", "b", "e", "f"]);
+});
+
+test("a message that the Moderator reads along keeps the time of its confirmation for the copy", () => {
+  const read: ChatMessage = { ...copy("a"), confirmedAt: undefined, readAlong: true };
+  const before = chatsWith([{ ...read, delivery: "failed" }]);
+
+  const after = chatsAfter(before, { type: "delivered", ids: ["a"], confirmedAt: 7 });
+
+  expect(after.messages).toEqual([{ ...read, confirmedAt: 7, copyDue: true }]);
 });

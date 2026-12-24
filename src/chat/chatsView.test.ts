@@ -6,7 +6,7 @@ import { defaultChatSettings, type ChatSettings } from "../content/chatSettings"
 import { emptyGame, emptySeat, type Game } from "../table/game";
 import { theModerator } from "../table/person";
 import { chatTable } from "./chatRules";
-import { noChats, type ChatMessage, type MessageId } from "./chats";
+import { chatsAfter, noChats, type ChatMessage, type MessageId } from "./chats";
 import { chatsViewOf, isListed, type Reach } from "./chatsView";
 
 const everyone: Reach = {
@@ -111,4 +111,56 @@ test("each Player Chat holds only its own messages, and the Moderator has none o
   expect(idsFor(theModerator)).toEqual([
     ["table", "", 0], ["s1", "", 0], ["s2", "", 0], ["s3", "", 0],
   ]);
+});
+
+test("the Moderator has the copies by pair, in the order of the circle, and a Player has none", () => {
+  const table = chatTable({ ...emptyGame, seats: threeSeats });
+  const written: readonly ChatMessage[] = [
+    { id: "a", from: "s3", to: "s2", text: "Hello" },
+    { id: "b", from: "s2", to: "s1", text: "Hello" },
+    { id: "c", from: "s2", to: "s3", text: "Hello" },
+    { id: "d", from: "s2", to: theModerator, text: "Hello" },
+  ];
+  const chats = { ...noChats, messages: written };
+
+  const { readAlong } = chatsViewOf(chats, table, theModerator, everyone);
+
+  expect(readAlong.map(({ between, messages }) => [between, messages.map(({ id }) => id)]))
+    .toEqual([[["s1", "s2"], ["b"]], [["s2", "s3"], ["a", "c"]]]);
+  expect(chatsViewOf(chats, table, "s1", everyone).readAlong).toEqual([]);
+});
+
+test.each([
+  ["moderatorToo", true, false, { readAlong: true, copiesWait: false }],
+  ["moderatorToo", false, false, { readAlong: true, copiesWait: true }],
+  ["theTwo", true, true, { readAlong: false, copiesWait: false }],
+  ["theTwo", false, false, { readAlong: false, copiesWait: false }],
+  ["theTwo", false, true, { readAlong: false, copiesWait: true }],
+] as const)("with %s, the Moderator online: %s and a copy due: %s, a Player Chat says who reads it", (
+  readBy, moderator, copyDue, told,
+) => {
+  const players = { ...defaultChatSettings.players, readBy };
+  const chatSettings = { ...defaultChatSettings, players };
+  const table = chatTable({ ...emptyGame, seats: threeSeats, chatSettings });
+  const written: ChatMessage = { id: "a", from: "s1", to: "s2", text: "Hello", copyDue };
+  const chats = { ...noChats, messages: [written] };
+
+  const { own } = chatsViewOf(chats, table, "s1", { ...everyone, moderator });
+
+  expect(own.find(({ partner }) => partner === "s2")).toMatchObject(told);
+});
+
+test("the copies of a pair stand by the time of their confirmation, those of one sender as they arrived", () => {
+  const copy = (id: string, from: string, to: string, confirmedAt: number): ChatMessage =>
+    ({ id, from, to, text: "Hello", confirmedAt });
+  const table = chatTable({ ...emptyGame, seats: threeSeats });
+  const first = [copy("a", "s1", "s2", 2), copy("c", "s1", "s2", 5)];
+  // the clock that the page of the first Seat goes by has been set back
+  const second = [copy("d", "s1", "s2", 1), copy("b", "s2", "s1", 3)];
+
+  const before = chatsAfter(noChats, { type: "copies", messages: first });
+  const chats = chatsAfter(before, { type: "copies", messages: second });
+  const [{ messages }] = chatsViewOf(chats, table, theModerator, everyone).readAlong;
+
+  expect(messages.map(({ id }) => id)).toEqual(["a", "b", "c", "d"]);
 });

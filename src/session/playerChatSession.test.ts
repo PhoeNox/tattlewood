@@ -3,18 +3,17 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import type { ChatPartner } from "../chat/chats";
 import { readDirectMessage, writeDirectMessage, type DirectMessage } from "../chat/directMessage";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { PeerLink } from "../connection/room";
-import type { PlayerChatSettings } from "../content/chatSettings";
 import { inMemoryMedia, type InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
 import type { SeatId } from "../table/game";
 import { theModerator } from "../table/person";
 import { CHAT_LIMIT } from "./chatControls";
 import {
-  chatOf, deliveryOf, keptChatsOf, linesOf, publicChatOf, setChats, write, writeTo,
+  chatOf, deliveryOf, keptChatsOf, linesOf, publicChatOf, setPlayerChats, write, writeAgain,
+  writeTo,
 } from "./chatTable.fixtures";
 import {
   act, admitEveryone, cuttable, tableOf, withEachLink, withLinksOf, type Person,
@@ -81,6 +80,7 @@ test("two Players write to each other directly, and nobody else is sent any sign
   const { moderator, players: [anna, ben, clara], gameStorage, toModerator, fromModerator,
     heardBy, forget, pass } = await overheardTable("Anna", "Ben", "Clara");
   const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
+  await setPlayerChats(moderator, { readBy: "theTwo" });
   const chatsBefore = JSON.stringify([get(moderator.chats), gameStorage.chats()]);
   forget();
 
@@ -102,11 +102,6 @@ test("two Players write to each other directly, and nobody else is sent any sign
   expect(JSON.stringify([get(moderator.chats), gameStorage.chats()])).toBe(chatsBefore);
   expect(get(clara.chats).own.flatMap(({ messages }) => messages)).toEqual([]);
 });
-
-function setPlayerChats(moderator: ModeratorSession, changed: Partial<PlayerChatSettings>) {
-  const { players } = get(moderator.game).chatSettings;
-  return setChats(moderator, { players: { ...players, ...changed } });
-}
 
 const secret = "I watch the harbour";
 
@@ -266,8 +261,10 @@ async function tableWithChangedClara() {
       .forEach((link) => link.sendText(written));
     await everythingDelivered();
   };
-  const say = (text: string, id: string = crypto.randomUUID()) =>
-    sendToAll({ type: "message", id, gameNumber: get(moderator.game).gameNumber, text });
+  const say = (text: string, id: string = crypto.randomUUID()) => {
+    const { gameNumber } = get(moderator.game);
+    return sendToAll({ type: "message", id, gameNumber, text, readAlong: false });
+  };
   const confirm = (id: string) => sendToAll({ type: "taken", id });
   const heard = (person: Person) => linesOf(person, seatOf(clara));
   return { ...table, anna, ben, clara, say, confirm, tell, heard };
@@ -350,7 +347,9 @@ test("nobody can write directly in the name of the Moderator, and their page tak
   await admitEveryone(moderator);
 
   const id = crypto.randomUUID();
-  const written = writeDirectMessage({ type: "message", id, gameNumber: 1, text: "Psst" });
+  const written = writeDirectMessage({
+    type: "message", id, gameNumber: 1, text: "Psst", readAlong: false,
+  });
   links.forEach((link) => link.sendText(written));
   await everythingDelivered();
 
@@ -376,12 +375,6 @@ async function tableWithLostConfirmations() {
     isLosing = false;
   };
   return { ...table, anna, ben, stopLosing };
-}
-
-async function writeAgain(person: Person, partner: ChatPartner) {
-  const failed = chatOf(person, partner).messages.find(({ delivery }) => delivery === "failed");
-  person.writeAgain(failed!.id);
-  await everythingDelivered();
 }
 
 test("without a confirmation within 10 seconds a message counts as not delivered, and sent again it appears once", async () => {

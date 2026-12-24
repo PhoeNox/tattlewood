@@ -3,7 +3,8 @@
 
 import { get } from "svelte/store";
 import type { ChatPartner } from "../chat/chats";
-import type { ChatSettings } from "../content/chatSettings";
+import type { ChatSettings, PlayerChatSettings } from "../content/chatSettings";
+import { playerNameAt } from "../table/game";
 import { act, type Person, type tableOf } from "./mediaTable.fixtures";
 import { writeMessage, type ModeratorMessage, type PlayerMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
@@ -31,6 +32,27 @@ export async function setChats(moderator: ModeratorSession, changed: Partial<Cha
   const { chatSettings } = get(moderator.game);
   const settings = { ...chatSettings, ...changed };
   await act(moderator, { type: "changeChatSettings", settings });
+}
+
+export function setPlayerChats(moderator: ModeratorSession, changed: Partial<PlayerChatSettings>) {
+  const { players } = get(moderator.game).chatSettings;
+  return setChats(moderator, { players: { ...players, ...changed } });
+}
+
+/** What the Moderator reads along, each message as "sender to receiver: text". */
+export function readAlongOf(moderator: ModeratorSession) {
+  const { seats } = get(moderator.game);
+  const nameOf = (seat: string) => playerNameAt(seats, seat);
+  return get(moderator.chats).readAlong.flatMap(({ messages }) => messages.map(
+    ({ from, to, text }) => `${nameOf(from)} to ${nameOf(to)}: ${text}`,
+  ));
+}
+
+/** Sends the first message of the Chat that was not delivered once more. */
+export async function writeAgain(person: Person, partner: ChatPartner) {
+  const failed = chatOf(person, partner).messages.find(({ delivery }) => delivery === "failed");
+  person.writeAgain(failed!.id);
+  await everythingDelivered();
 }
 
 /** Each message as "sender: text", the Moderator's without a name. */

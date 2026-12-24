@@ -6,7 +6,7 @@ import type { TurnRelay } from "../connection/turnRelay";
 import { gameFacts } from "../media/gameFacts";
 import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh, type OtherMedia } from "../media/mesh";
-import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
+import { emptyGame, emptySeat, handOversOf, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
 import {
   abortVoteInTurn, closeVoteInTime, runningTimetable, type StartVote,
@@ -68,7 +68,7 @@ export function openModeratorSession(
   const tableTime = writable(clock.steadyNow());
   let cancelStep = () => {};
   const presence = crypto.randomUUID();
-  const seatedGame = { viewOf, act: actAsPlayer, handOversOf };
+  const seatedGame = { viewOf, act: actAsPlayer, handOversOf: handOversAt };
   const talks = openRoomTalks(clock);
   const chats = openRoomChats(storage, clock);
   const links = openSeatLinks(
@@ -81,8 +81,9 @@ export function openModeratorSession(
     return current.seats.some((other) => other.id === seat);
   }
 
-  function handOversOf(seat: SeatId) {
-    return current.seats.find((other) => other.id === seat)?.handOvers ?? 0;
+  function handOversAt(seat: SeatId) {
+    const found = current.seats.find((other) => other.id === seat);
+    return handOversOf(found);
   }
 
   /** A vote whose time is over is closed in it, because the timer that closes it may be late. */

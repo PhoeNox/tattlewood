@@ -13,6 +13,9 @@ export const chatSettingsTexts = {
   playerChatsOpen: {
     de: "Chats zwischen Mitspielenden sind offen", en: "Player Chats are open",
   },
+  playerChatsReadBy: {
+    de: "Chats zwischen Mitspielenden mitlesen", en: "Moderator reads Player Chats",
+  },
 } satisfies Texts;
 
 export const publicChoiceTexts: Record<ChatSettings["public"], Record<Language, string>> = {
@@ -35,4 +38,9 @@ export const betweenChoiceTexts: Record<PlayerChatSettings["between"], Record<La
 export const openChoiceTexts: Record<PlayerChatSettings["open"], Record<Language, string>> = {
   byDay: { de: "Nur am Tag", en: "By day only" },
   always: { de: "Immer", en: "Always" },
+};
+
+export const readByChoiceTexts: Record<PlayerChatSettings["readBy"], Record<Language, string>> = {
+  theTwo: { de: "Nein", en: "No" },
+  moderatorToo: { de: "Ja", en: "Yes" },
 };
