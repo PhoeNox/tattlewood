@@ -32,6 +32,31 @@ export function emptyPlayerStorage(): PlayerStorage {
   return playerStorage(storage, "in-memory");
 }
 
+/** Like localStorage: one store for all tabs, and an event in the tabs that did not write. */
+export function tabsOfOneBrowser() {
+  const saved = new Map<string, string>();
+  const tabs: EventTarget[] = [];
+  return () => {
+    const tab = new EventTarget();
+    tabs.push(tab);
+    const tellOthers = (key: string) => {
+      const others = tabs.filter((other) => other !== tab);
+      others.forEach((other) => other.dispatchEvent(Object.assign(new Event("storage"), { key })));
+    };
+    const access = {
+      get length() {
+        return saved.size;
+      },
+      key: (index: number) => [...saved.keys()][index] ?? null,
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => (saved.set(key, value), tellOthers(key)),
+      removeItem: (key: string) => (saved.delete(key), tellOthers(key)),
+    };
+    const storage = new BrowserStorage(() => access as Storage, tab);
+    return playerStorage(storage, "in-memory");
+  };
+}
+
 /** Time passes only when the test says so. */
 export interface FakeClock extends Clock {
   readonly advance: (milliseconds: number) => void;
@@ -176,6 +201,15 @@ export function intercepted(
       take(message, () => listener(text));
     });
     return { ...link, onMessage };
+  };
+  return { ...room, connect };
+}
+
+/** Collects everything the pages that join by it send to the Moderator. */
+export function recordingSent(room: JoinedRoom, sent: string[]): JoinedRoom {
+  const connect = async () => {
+    const link = await room.connect();
+    return { ...link, send: (text: string) => (sent.push(text), link.send(text)) };
   };
   return { ...room, connect };
 }

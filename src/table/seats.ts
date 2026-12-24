@@ -14,7 +14,7 @@ export type MoveSeat = {
 export type DeleteSeat = { type: "deleteSeat"; seat: SeatId };
 
 export function seatPlayer(game: Game, seat: Seat): Game {
-  return { ...game, seats: [...game.seats, seat] };
+  return { ...game, seats: [...game.seats, seat], seatingNumber: game.seatingNumber + 1 };
 }
 
 export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
@@ -22,7 +22,8 @@ export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
     const handOvers = (other.handOvers ?? 0) + 1;
     return { ...seatAfter("newPlayer", other), playerName, handOvers };
   });
-  return withoutOpinionOf(handedOver, seat);
+  const counted = { ...handedOver, seatingNumber: game.seatingNumber + 1 };
+  return withoutOpinionOf(counted, seat);
 }
 
 /** Swaps the Seat with its neighbour, across the start of the circle as well. */
@@ -43,6 +44,6 @@ export function deleteSeat(game: Game, { seat }: DeleteSeat): Game {
   const deleted = game.seats.find((other) => other.id === seat);
   if (deleted === undefined) return game;
   const seats = game.seats.filter((other) => other !== deleted);
-  const remaining = { ...game, seats };
+  const remaining = { ...game, seats, seatingNumber: game.seatingNumber + 1 };
   return withoutOpenVoteOf(remaining, deleted);
 }

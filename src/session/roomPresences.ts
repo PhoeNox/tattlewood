@@ -64,8 +64,12 @@ export function openRoomPresences(
   storage: Pick<GameStorage, "presences" | "keepPresences">,
   clock: Clock,
   currentTurnRelay: () => TurnRelay | undefined,
+  /** The game has to know the new person of a Seat before their page is followed. */
+  handOversOf: (seat: SeatId) => number,
 ): RoomPresences {
-  const presences = openSeatPresences(moderator, storage, clock, currentTurnRelay);
+  const presences = openSeatPresences(
+    moderator, storage, clock, currentTurnRelay, handOversOf,
+  );
   let pages: readonly SeatedPage[] = [];
   const toldRosters = new WeakMap<SeatedPage, Roster>();
   let roster: Roster;

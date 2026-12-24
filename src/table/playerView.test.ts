@@ -17,6 +17,7 @@ test("a Player sees every Seat in order and which one is theirs", () => {
 
   expect(viewFor(game, "s2", 0)).toEqual({
     gameNumber: 1,
+    seatingNumber: 0,
     ownSeat: "s2",
     rolesShown: false,
     seats: [

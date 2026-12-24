@@ -45,6 +45,7 @@ export function openSeatPresences(
   storage: Pick<GameStorage, "presences" | "keepPresences">,
   clock: Clock,
   currentTurnRelay: () => TurnRelay | undefined,
+  handOversOf: (seat: SeatId) => number,
 ): SeatPresences {
   const kept = storage.presences();
   let presences = kept.current;
@@ -60,7 +61,7 @@ export function openSeatPresences(
   const roster = writable(rosterNow());
 
   function rosterNow(): Roster {
-    const seated = named().map(({ id, seat }) => ({ id, seat }));
+    const seated = named().map(({ id, seat }) => ({ id, seat, handOvers: handOversOf(seat) }));
     return { presences: [{ id: moderator }, ...seated], turnRelay: currentTurnRelay() };
   }
 

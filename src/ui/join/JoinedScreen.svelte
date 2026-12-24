@@ -36,6 +36,7 @@
   providePageChats({
     get chats() { return $chats; },
     get seats() { return seenTable?.seats ?? []; },
+    isModerator: false,
     isHidden: false,
     get onwrite() { return session.write; },
     get onwriteagain() { return session.writeAgain; },

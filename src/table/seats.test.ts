@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import { emptyGame, type Game } from "./game";
-import { applyModeratorAction } from "./moderatorAction";
-import { seatPlayer } from "./seats";
+import { emptyGame, emptySeat, type Game } from "./game";
+import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
+import { giveSeat, seatPlayer } from "./seats";
 
 function gameWith(...names: string[]): Game {
   return names.reduce(
@@ -57,4 +57,18 @@ test("an action on a Seat that no longer exists changes nothing", () => {
 
   expect(moved).toEqual(game);
   expect(deleted).toEqual(game);
+});
+
+test("each Seat added, given away or deleted counts, and neither a move nor a new game changes the count", () => {
+  const act = (game: Game, action: ModeratorAction) =>
+    applyModeratorAction(game, action, Math.random);
+  const dora = emptySeat("dora", "Dora");
+  const seated = seatPlayer(emptyGame, dora);
+  const given = giveSeat(seated, "dora", "Emil");
+  const deleted = act(given, { type: "deleteSeat", seat: "dora" });
+  const moved = act(given, { type: "moveSeat", seat: "dora", direction: "clockwise" });
+  const next = act(deleted, { type: "newGame" });
+
+  const games = [emptyGame, seated, given, moved, deleted, next];
+  expect(games.map(({ seatingNumber }) => seatingNumber)).toEqual([0, 1, 2, 2, 3, 3]);
 });

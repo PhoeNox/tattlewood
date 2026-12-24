@@ -19,6 +19,11 @@ export interface Presence {
   readonly id: PresenceId;
   /** The Moderator has none. */
   readonly seat?: SeatId;
+  /**
+   * As the game counts them for the Seat, so that a page can tell whether it knows of this person
+   * already. The Moderator has none.
+   */
+  readonly handOvers?: number;
 }
 
 /** The Presence of a person can change, by a reload for example, and the person stays the same. */

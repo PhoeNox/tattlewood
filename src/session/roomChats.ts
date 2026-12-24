@@ -3,14 +3,14 @@
 
 import { chatTable, lockByRules } from "../chat/chatRules";
 import {
-  chatsAfter, isInChat, noChats, type ChatEvent, type ChatMessage, type ChatPartner,
+  chatsAfter, isInChat, messageIn, noChats, type ChatEvent, type ChatMessage, type ChatPartner,
 } from "../chat/chats";
-import { chatsViewOf } from "../chat/chatsView";
+import { chatsViewOf, reachOfModerator } from "../chat/chatsView";
 import { chatText } from "../chat/chatText";
 import { emptyGame, playerNameAt, type Game, type SeatId } from "../table/game";
 import { theModerator } from "../table/person";
-import { allowance, type Limit } from "./allowance";
-import type { ChatControls } from "./chatControls";
+import { allowance } from "./allowance";
+import { CHAT_LIMIT, type ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
 import type { ChatPlayerMessage } from "./messages";
@@ -42,9 +42,6 @@ function isSentTo(message: ChatMessage, seat: SeatId) {
   return partners.some((partner) => isInChat(message, seat, partner));
 }
 
-/** How much a Seat may write in all Chats together, so that a changed page cannot flood them. */
-export const CHAT_LIMIT: Limit = { uses: 10, milliseconds: 10_000 };
-
 export function openRoomChats(
   storage: Pick<GameStorage, "chats" | "keepChats">, clock: Clock,
 ): RoomChats {
@@ -57,7 +54,7 @@ export function openRoomChats(
 
   function ownView() {
     const table = chatTable(game);
-    return chatsViewOf(kept, table, theModerator, { moderator: true });
+    return chatsViewOf(kept, table, theModerator, reachOfModerator);
   }
 
   function change(event: ChatEvent) {
@@ -89,7 +86,7 @@ export function openRoomChats(
 
   function take(page: SeatedPage, { id, to, text }: ChatPlayerMessage) {
     if (!mayWrite(page.seat)) return;
-    const known = kept.messages.find((message) => message.id === id);
+    const known = messageIn(kept.messages, page.seat, to, id);
     if (known === undefined) {
       const senderName = playerNameAt(game.seats, page.seat);
       add({ id, from: page.seat, to, senderName, text });

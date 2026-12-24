@@ -6,7 +6,7 @@ import type { Seat } from "./game";
 /** What can happen to a Seat within one game that makes it forget something. */
 export type SeatChange = "newRoles" | "newPlayer";
 
-/** Nothing here outlives the game, since a new one starts with empty Seats. */
+/** Only the hand-overs outlive the game, since a new one starts with empty Seats. */
 const endsWith: Record<Exclude<keyof Seat, "id" | "playerName">, readonly SeatChange[]> = {
   trueRole: ["newRoles"],
   team: ["newRoles"],

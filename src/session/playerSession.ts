@@ -63,7 +63,6 @@ export function openPlayerSession(
   /** Shown with the next view, so that the page never has a Role without its text. */
   let roleSet: PlayerView["roleSet"];
   const ownNotes = openOwnNotes(storage);
-  const chats = openPlayerChats(storage, clock, say);
   let link: PeerLink | undefined;
   let open = true;
   const presence: PresenceClaim = { id: crypto.randomUUID(), openedAt: clock.now() };
@@ -77,12 +76,14 @@ export function openPlayerSession(
   };
   const mesh = openMediaMesh(presence.id, transport, media, clock);
   const place = openPagePlace(mesh);
+  const chats = openPlayerChats(storage, clock, mesh, say);
   const { talks } = place;
 
   function close() {
     open = false;
     mesh.close();
     ownNotes.close();
+    chats.close();
     room.close();
     link?.close();
   }
@@ -114,6 +115,7 @@ export function openPlayerSession(
     if (seatProof === undefined) {
       state.set("waiting");
     }
+    if (seatProof !== undefined) chats.takeSeat(seatProof);
     // a new link is told nothing while there is no Role Set, so none may be left from before
     roleSet = undefined;
     link.onMessage(receive);
@@ -129,6 +131,7 @@ export function openPlayerSession(
     const message = readModeratorMessage(text);
     if (message?.type === "seatProof") {
       storage.keepSeat({ playerName, proof: message.proof });
+      chats.takeSeat(message.proof);
     } else if (message?.type === "view") {
       ownNotes.followGame(message.view.gameNumber);
       const view = { ...message.view, ...(roleSet && { roleSet }) };
@@ -154,6 +157,7 @@ export function openPlayerSession(
       storage.forgetSeat();
       ownNotes.forget();
       chats.forget();
+      if (message.type === "roomClosed") storage.forgetAllChats();
       state.set(message.type);
       close();
     }

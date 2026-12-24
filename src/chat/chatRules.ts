@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Game } from "../table/game";
+import type { Game, SeatId } from "../table/game";
 import { theModerator, type PersonId } from "../table/person";
 import { isNightAtTable } from "../table/phase";
 import { publicSeat, type PlayerView } from "../table/playerView";
@@ -10,16 +10,22 @@ import type { ChatPartner } from "./chats";
 
 /** All that the Chats know of the game, the same for the Moderator's page and a Player's. */
 export type ChatTable = Pick<
-  PlayerView, "gameNumber" | "chatSettings" | "seats" | "phase" | "winner"
+  PlayerView, "gameNumber" | "seatingNumber" | "chatSettings" | "seats" | "phase" | "winner"
 >;
 
 /** Why nobody can write in a Chat now, although it can still be read. */
-export type ChatLock = "off" | "night" | "moderatorOffline";
+export type ChatLock =
+  | "off" | "night" | "notNeighbours"
+  | "moderatorOffline"
+  /** Another page of the own Seat takes part, and only that one has direct connections. */
+  | "otherPage"
+  | "playerOffline" | "noDirectConnection";
 
 export function chatTable(game: Game): ChatTable {
-  const { gameNumber, chatSettings, winner } = game;
+  const { gameNumber, seatingNumber, chatSettings, winner } = game;
   const seats = game.seats.map((seat) => publicSeat(game, seat));
-  return { gameNumber, chatSettings, seats, phase: phaseThatCounts(game), winner };
+  const phase = phaseThatCounts(game);
+  return { gameNumber, seatingNumber, chatSettings, seats, phase, winner };
 }
 
 /** By all that the settings and the Phase say. */
@@ -28,8 +34,8 @@ export function lockByRules(
 ): ChatLock | undefined {
   if (to === "table") return publicLock(table);
   const isModeratorChat = from === theModerator || to === theModerator;
-  // there is no Chat of two Players yet
-  return isModeratorChat && table.chatSettings.moderator === "always" ? undefined : "off";
+  if (!isModeratorChat) return playersLock(table, from, to);
+  return table.chatSettings.moderator === "always" ? undefined : "off";
 }
 
 function publicLock(table: ChatTable): ChatLock | undefined {
@@ -38,4 +44,20 @@ function publicLock(table: ChatTable): ChatLock | undefined {
     case "byDay": return isNightAtTable(table) ? "night" : undefined;
     case "always": return undefined;
   }
+}
+
+/** The reason that lasts longest comes first. */
+function playersLock(table: ChatTable, from: SeatId, to: SeatId): ChatLock | undefined {
+  const { between, open } = table.chatSettings.players;
+  const areSeated = [from, to].every((seat) => table.seats.some(({ id }) => id === seat));
+  if (between === "nobody" || !areSeated) return "off";
+  if (between === "neighbours" && !areNeighbours(table, from, to)) return "notNeighbours";
+  return open === "byDay" && isNightAtTable(table) ? "night" : undefined;
+}
+
+/** The last Seat stands beside the first one. */
+function areNeighbours({ seats }: ChatTable, seat: SeatId, other: SeatId): boolean {
+  const order = seats.map(({ id }) => id);
+  const distance = Math.abs(order.indexOf(seat) - order.indexOf(other));
+  return distance === 1 || distance === seats.length - 1;
 }

@@ -3,25 +3,15 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import { BrowserStorage } from "../browserStorage";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
-import type { JoinedRoom } from "../connection/room";
 import { islandPair } from "../content/testing/islandContent";
 import type { SeatId } from "../table/game";
 import { noNotes } from "../table/privateNotes";
 import type { ModeratorSession } from "./moderatorSession";
-import { playerStorage } from "./playerStorage";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf, recordingSent,
+  tabsOfOneBrowser,
 } from "./sessions.fixtures";
-
-function recordingSent(room: JoinedRoom, sent: string[]): JoinedRoom {
-  const connect = async () => {
-    const link = await room.connect();
-    return { ...link, send: (text: string) => (sent.push(text), link.send(text)) };
-  };
-  return { ...room, connect };
-}
 
 test("Guesses and notes stay with their Seat in the Player's browser and are never sent", async () => {
   const room = inMemoryRoom();
@@ -72,27 +62,6 @@ async function annaTakingNotes() {
   anna.note({ seat: ben, guess: "lantern-thief" });
   anna.note({ seat: ben, note: "Watches the harbour" });
   return { room, moderator, storage, anna, own };
-}
-
-/** Like localStorage: one store for all tabs, and an event in the tabs that did not write. */
-function tabsOfOneBrowser() {
-  const saved = new Map<string, string>();
-  const tabs: EventTarget[] = [];
-  return () => {
-    const tab = new EventTarget();
-    tabs.push(tab);
-    const tellOthers = (key: string) => {
-      const others = tabs.filter((other) => other !== tab);
-      others.forEach((other) => other.dispatchEvent(Object.assign(new Event("storage"), { key })));
-    };
-    const access = {
-      getItem: (key: string) => saved.get(key) ?? null,
-      setItem: (key: string, value: string) => (saved.set(key, value), tellOthers(key)),
-      removeItem: (key: string) => (saved.delete(key), tellOthers(key)),
-    };
-    const storage = new BrowserStorage(() => access as Storage, tab);
-    return playerStorage(storage, "in-memory");
-  };
 }
 
 test("two tabs of one Player keep the Guesses and notes of both", () => {

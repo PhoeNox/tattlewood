@@ -11,6 +11,7 @@ const emptyPublicChat: ChatsView = { own: [{ partner: "table", messages: [], unr
 export function contextOfChats(page: Partial<PageChats> = {}): Map<symbol, PageChats> {
   const provided: PageChats = {
     chats: emptyPublicChat,
+    isModerator: false,
     seats: [],
     opened: new OpenedChat(),
     isHidden: false,

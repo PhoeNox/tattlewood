@@ -86,6 +86,7 @@
     get withoutDirectConnection() { return withoutConnection($others); },
   });
   providePageChats({
+    isModerator: true,
     onwrite: session.write,
     onwriteagain: session.writeAgain,
     onread: session.markRead,

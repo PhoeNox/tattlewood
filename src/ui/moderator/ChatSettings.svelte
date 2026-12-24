@@ -2,11 +2,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { ChatSettings } from "../../content/chatSettings";
+  import type { ChatSettings, PlayerChatSettings } from "../../content/chatSettings";
   import type { ChangeChatSettings } from "../../table/changeChatSettings";
   import { currentLanguage } from "../currentLanguage.svelte";
   import {
-    chatSettingsTexts as texts, moderatorChoiceTexts, publicChoiceTexts,
+    betweenChoiceTexts, chatSettingsTexts as texts, moderatorChoiceTexts, openChoiceTexts,
+    publicChoiceTexts,
   } from "./chatSettingsTexts";
 
   interface Props {
@@ -19,10 +20,19 @@
 
   const publicChoices: readonly ChatSettings["public"][] = ["none", "byDay", "always"];
   const moderatorChoices: readonly ChatSettings["moderator"][] = ["none", "always"];
+  const betweenChoices: readonly PlayerChatSettings["between"][] = [
+    "nobody", "neighbours", "everyone",
+  ];
+  const openChoices: readonly PlayerChatSettings["open"][] = ["byDay", "always"];
 
   function change(changed: Partial<ChatSettings>) {
     const next = { ...settings, ...changed };
     onact({ type: "changeChatSettings", settings: next });
+  }
+
+  function changePlayers(changed: Partial<PlayerChatSettings>) {
+    const players = { ...settings.players, ...changed };
+    change({ players });
   }
 </script>
 
@@ -45,6 +55,24 @@
     >
       {#each moderatorChoices as choice (choice)}
         <option value={choice}>{moderatorChoiceTexts[choice][currentLanguage.value]}</option>
+      {/each}
+    </select>
+    <label for="{fieldId}-between">{texts.playerChats[currentLanguage.value]}</label>
+    <select
+      id="{fieldId}-between"
+      bind:value={() => settings.players.between, (choice) => changePlayers({ between: choice })}
+    >
+      {#each betweenChoices as choice (choice)}
+        <option value={choice}>{betweenChoiceTexts[choice][currentLanguage.value]}</option>
+      {/each}
+    </select>
+    <label for="{fieldId}-open">{texts.playerChatsOpen[currentLanguage.value]}</label>
+    <select
+      id="{fieldId}-open"
+      bind:value={() => settings.players.open, (choice) => changePlayers({ open: choice })}
+    >
+      {#each openChoices as choice (choice)}
+        <option value={choice}>{openChoiceTexts[choice][currentLanguage.value]}</option>
       {/each}
     </select>
   </div>

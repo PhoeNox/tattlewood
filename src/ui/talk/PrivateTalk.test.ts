@@ -28,6 +28,13 @@ function seatToken(playerName: string): HTMLElement {
   return circle.getByRole("button", { name: new RegExp(`^${playerName}`) });
 }
 
+/** The panel of the selected Seat; the Chat with its Player has the same name. */
+function seatPanel(playerName: string): HTMLElement {
+  const chats = screen.getByRole("region", { name: "Chats" });
+  const regions = screen.getAllByRole("region", { name: playerName });
+  return regions.find((region) => !chats.contains(region))!;
+}
+
 const overlay = () => screen.queryByRole("region", { name: "Private Talk" });
 
 async function beginTalk(asking: PlayerSession, asked: PlayerSession) {
@@ -103,7 +110,7 @@ test("whoever is in a talk can ask the Moderator from the overlay, and is told t
 test("a Player asks at the panel of a Seat, sees both in the overlay once it is accepted, and returns", async () => {
   const { user, media, ben, annasSeat } = await screenOfAnna();
   await user.click(seatToken("Ben"));
-  const panel = within(screen.getByRole("region", { name: "Ben" }));
+  const panel = within(seatPanel("Ben"));
 
   await user.click(panel.getByRole("button", { name: "Ask for a Private Talk" }));
 
@@ -215,7 +222,7 @@ test("a Player outside sees both Seats greyed out without a picture, and who tal
   expect(overlay()).toBeNull();
 
   await user.click(seatToken("Ben"));
-  const panel = within(screen.getByRole("region", { name: "Ben" }));
+  const panel = within(seatPanel("Ben"));
   expect(panel.getByText("In a Private Talk with Clara")).toBeVisible();
   await user.click(panel.getByRole("button", { name: "Ask for a Private Talk" }));
   await vi.waitFor(() => expect(get(ben.talks).askedBy).toEqual([annasSeat]));
@@ -309,7 +316,7 @@ test("a Player is told at the Seat and in the list whom they have no connection 
   const hint = /^No direct connection/;
   await beginTalk(ben, clara);
   await user.click(seatToken("Ben"));
-  const panel = within(screen.getByRole("region", { name: "Ben" }));
+  const panel = within(seatPanel("Ben"));
   const list = within(await screen.findByRole("region", { name: "Private Talks" }));
   expect(screen.queryByText(hint)).toBeNull();
 

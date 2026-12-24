@@ -26,7 +26,7 @@ test("a new game empties the Chats, and the same one keeps them", () => {
 
   expect(chatsAfter(before, { type: "table", table })).toBe(before);
   expect(chatsAfter(before, { type: "table", table: newTable })).toEqual({
-    gameNumber: 2, handOvers: {}, messages: [], lastRead: {},
+    ...noChats, gameNumber: 2,
   });
 });
 
@@ -64,6 +64,31 @@ test("a known id of the same sender takes the place of the message, one of anoth
 
   expect(own.messages).toEqual([again, message("b")]);
   expect(others).toBe(before);
+});
+
+test("messages with the same id stand side by side in two Chats, and the text of one that has arrived stays", () => {
+  const between: ChatMessage = { ...message("a", "Meet me"), to: "s2" };
+  const before = chatsWith([between]);
+
+  const both = chatsAfter(before, { type: "message", message: message("a", "Hello") });
+  const otherText = chatsAfter(both, { type: "message", message: message("a", "Bye") });
+
+  expect(both.messages).toEqual([between, message("a", "Hello")]);
+  expect(otherText).toBe(both);
+});
+
+test("the Chats follow each table, also one with lower numbers than before", () => {
+  const between: ChatMessage = { ...message("a"), to: "s2" };
+  const before: Chats = {
+    ...chatsWith([between, message("b")]), seatingNumber: 3, handOvers: { s1: 0, s2: 0 },
+  };
+  const table = { ...chatTable(emptyGame), gameNumber: 1, seatingNumber: 2 };
+
+  const after = chatsAfter(before, { type: "table", table });
+  const nextGame = chatsAfter(before, { type: "table", table: { ...table, gameNumber: 2 } });
+
+  expect(after).toEqual({ ...noChats, gameNumber: 1, seatingNumber: 2, messages: [message("b")] });
+  expect(nextGame).toEqual({ ...noChats, gameNumber: 2, seatingNumber: 2 });
 });
 
 test("a message under way that arrives goes where the Moderator's browser put it, to the end", () => {
@@ -121,4 +146,24 @@ test("what the Moderator's browser keeps spares the own messages that have not r
 
   expect(idsOf(after)).toEqual(["a", "d", "b"]);
   expect(after.messages[0]).toEqual(message("a"));
+});
+
+test("what the Moderator's browser keeps spares the Player Chats, of which it knows nothing", () => {
+  const between: ChatMessage = { id: "b", from: "s2", to: "s1", text: "Meet me" };
+  const before = chatsWith([message("a"), between]);
+
+  const after = chatsAfter(before, { type: "told", messages: [message("c")] });
+
+  expect(after.messages).toEqual([message("c"), between]);
+});
+
+test("a delivered message goes to the end with the Phase in which it arrived, and only once", () => {
+  const between: ChatMessage = { id: "a", from: "s1", to: "s2", text: "Meet me" };
+  const phase = { kind: "day", number: 2 } as const;
+  const before = chatsWith([{ ...between, delivery: "failed" }, message("b")]);
+
+  const after = chatsAfter(before, { type: "delivered", ids: ["a", "b", "unknown"], phase });
+
+  expect(after.messages).toEqual([message("b"), { ...between, phase }]);
+  expect(chatsAfter(after, { type: "delivered", ids: ["a"] })).toBe(after);
 });

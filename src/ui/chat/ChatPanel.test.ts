@@ -23,7 +23,11 @@ import { contextOfChats } from "./pageChats.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
-const chat = (name = "Public Chat") => within(screen.getByRole("region", { name }));
+/** Not the panel of the selected Seat, which has the name of its Player as well. */
+const chat = (name = "Public Chat") => {
+  const panel = within(screen.getByRole("region", { name: "Chats" }));
+  return within(panel.getByRole("region", { name }));
+};
 const field = (name?: string) =>
   chat(name).getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
 const sendButton = () => chat().getByRole("button", { name: "Send" });
@@ -249,12 +253,18 @@ test.each<[ChatPartner, string, ChatLock, RegExp]>([
   ["table", "Öffentlicher Chat", "off", /öffentliche Chat ist ausgeschaltet/],
   ["moderator", "Chat mit der Spielleitung", "moderatorOffline", /Spielleitung offline/],
   ["moderator", "Chat mit der Spielleitung", "off", /Chats mit der Spielleitung sind ausgeschaltet/],
+  ["s2", "Ben", "off", /Chats zwischen Mitspielenden sind ausgeschaltet/],
+  ["s2", "Ben", "night", /Chats zwischen Mitspielenden sind nachts geschlossen/],
+  ["s2", "Ben", "notNeighbours", /wenn ihr nebeneinander sitzt/],
+  ["s2", "Ben", "otherPage", /anderer Tab dieses Platzes nimmt teil/],
+  ["s2", "Ben", "playerOffline", /Diese Person ist offline/],
+  ["s2", "Ben", "noDirectConnection", /keine direkte Verbindung/],
 ])("the Chat with %s, the %s, with the lock %s says why nobody can write", (partner, name, lock, reason) => {
   currentLanguage.choose("de");
   // one that is turned off is listed only with a message
   const held = [{ id: "a", from: "s1", to: partner, text: "Hello" }];
   const chats = { own: [{ partner, messages: held, lock, unread: 0 }] };
-  const context = contextOfChats({ chats });
+  const context = contextOfChats({ chats, seats: [{ id: "s2", playerName: "Ben" }] });
   render(ChatPanel, { context });
 
   expect(screen.getByRole("heading", { name })).toBeVisible();
@@ -272,7 +282,7 @@ async function screenOfTheModerator() {
   for (const name of ["Anna", "Ben"]) {
     await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
   }
-  await vi.waitFor(() => expect(get(ben.chats).own).toHaveLength(2));
+  await vi.waitFor(() => expect(get(ben.chats).own).toHaveLength(3));
   return { user, room, anna, ben };
 }
 
@@ -353,19 +363,56 @@ test("a Player begins a Chat from the selected Moderator", async () => {
   ).toMatchObject([{ text: "May the dead nominate?" }]));
 });
 
+test("a Player begins a Player Chat from the selected Seat of the other one, but not from the own one", async () => {
+  const { user, ben, annasSeat } = await screenOfAnna();
+  await user.click(screen.getByRole("button", { name: /^Anna/ }));
+  expect(screen.queryByRole("button", { name: "Write" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Ben" }));
+
+  await user.click(screen.getByRole("button", { name: "Write" }));
+  await vi.waitFor(() => expect(field("Ben")).not.toHaveAttribute("readonly"));
+  expect(field("Ben")).toHaveFocus();
+  await user.keyboard("Meet me at the harbour{Enter}");
+
+  await vi.waitFor(() => expect(
+    get(ben.chats).own.find(({ partner }) => partner === annasSeat)!.messages,
+  ).toMatchObject([{ senderName: "Anna", text: "Meet me at the harbour" }]));
+});
+
+test("the Moderator's page names a Chat with a Player that is off as a Moderator Chat", () => {
+  const held = [{ id: "a", from: "s2", to: theModerator, text: "Hello" }];
+  const chats = { own: [{ partner: "s2", messages: held, lock: "off" as const, unread: 0 }] };
+  const seats = [{ id: "s2", playerName: "Ben" }];
+  const context = contextOfChats({ chats, seats, isModerator: true });
+  render(ChatPanel, { context });
+
+  expect(field("Ben")).toHaveAccessibleDescription("The Moderator Chats are turned off.");
+});
+
 test("a Player reads in the panel which rules hold, as the Moderator changes them", async () => {
   const { moderator } = await screenOfAnna();
   const panel = within(screen.getByRole("region", { name: "Chats" }));
   expect(panel.getByText("Public Chat: open by day only")).toBeVisible();
   expect(panel.getByText("Moderator Chat: always open")).toBeVisible();
+  expect(panel.getByText("Player Chats: with everyone")).toBeVisible();
+  expect(panel.getByText("Player Chats: open by day only")).toBeVisible();
 
   setChats(moderator, { public: "always", moderator: "none" });
   await vi.waitFor(() => expect(panel.getByText("Public Chat: always open")).toBeVisible());
   expect(panel.getByText("Moderator Chat: off")).toBeVisible();
 
-  setChats(moderator, { public: "none" });
+  const { players } = get(moderator.game).chatSettings;
+  setChats(moderator, { players: { ...players, between: "neighbours", open: "always" } });
+  await vi.waitFor(
+    () => expect(panel.getByText("Player Chats: only with Neighbours")).toBeVisible(),
+  );
+  expect(panel.getByText("Player Chats: always open")).toBeVisible();
+
+  setChats(moderator, { public: "none", players: { ...players, between: "nobody" } });
   await vi.waitFor(() => expect(panel.getByText("Public Chat: off")).toBeVisible());
   expect(screen.queryByRole("region", { name: "Public Chat" })).not.toBeInTheDocument();
+  expect(panel.getByText("Player Chats: off")).toBeVisible();
+  expect(panel.queryByText(/^Player Chats: (always )?open/)).not.toBeInTheDocument();
 });
 
 test("a Chat that is off and empty is not offered, and what was typed in it is there when it returns", async () => {

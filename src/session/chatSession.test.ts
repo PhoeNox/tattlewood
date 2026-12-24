@@ -3,63 +3,19 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import type { ChatPartner } from "../chat/chats";
-import { defaultChatSettings, type ChatSettings } from "../content/chatSettings";
+import { defaultChatSettings } from "../content/chatSettings";
 import { islandPair } from "../content/testing/islandContent";
 import { theModerator } from "../table/person";
-import { act, admitEveryone, cuttable, tableOf, type Person } from "./mediaTable.fixtures";
-import { writeMessage, type ModeratorMessage, type PlayerMessage } from "./messages";
-import type { ModeratorSession } from "./moderatorSession";
-import { DELIVERY_LIMIT_MS } from "./playerChats";
-import { CHAT_LIMIT } from "./roomChats";
+import { CHAT_LIMIT } from "./chatControls";
 import {
-  beginFirstDay, emptyPlayerStorage, everythingDelivered, helloOf, intercepted, playerOf,
+  changedPage, chatOf, deliveryOf, linesOf, publicChatOf, setChats, write, writeTo,
+} from "./chatTable.fixtures";
+import { act, admitEveryone, cuttable, tableOf, type Person } from "./mediaTable.fixtures";
+import { DELIVERY_LIMIT_MS } from "./playerChats";
+import {
+  beginFirstDay, emptyPlayerStorage, everythingDelivered, intercepted, playerOf,
 } from "./sessions.fixtures";
 import { beginTalk, seatOf } from "./talkTable.fixtures";
-
-async function write(person: Person, ...texts: string[]) {
-  await writeTo(person, "table", ...texts);
-}
-
-async function writeTo(person: Person, partner: ChatPartner, ...texts: string[]) {
-  texts.forEach((text) => person.write(partner, text));
-  await everythingDelivered();
-}
-
-function chatOf(person: Person, partner: ChatPartner) {
-  return get(person.chats).own.find((chat) => chat.partner === partner)!;
-}
-
-function publicChatOf(person: Person) {
-  return chatOf(person, "table");
-}
-
-async function setChats(moderator: ModeratorSession, changed: Partial<ChatSettings>) {
-  const { chatSettings } = get(moderator.game);
-  const settings = { ...chatSettings, ...changed };
-  await act(moderator, { type: "changeChatSettings", settings });
-}
-
-/** Each message as "sender: text", the Moderator's without a name. */
-function linesOf(person: Person, partner: ChatPartner = "table") {
-  const { messages } = chatOf(person, partner);
-  return messages.map(({ senderName, text }) => `${senderName ?? ""}: ${text}`);
-}
-
-/** The browser of a Player that says and hears whatever the test wants. */
-async function changedPage({ room }: Awaited<ReturnType<typeof tableOf>>, name: string) {
-  const link = await room.join().connect();
-  const received: ModeratorMessage[] = [];
-  link.onMessage((text) => received.push(JSON.parse(text) as ModeratorMessage));
-  link.send(helloOf(name));
-  await everythingDelivered();
-  const say = async (message: PlayerMessage) => {
-    const text = writeMessage(message);
-    link.send(text);
-    await everythingDelivered();
-  };
-  return { received, say };
-}
 
 test("everyone with a Seat and the Moderator write to the whole table, dead ones and those in a Private Talk too", async () => {
   const { moderator, players: [anna, ben] } = await tableOf("Anna", "Ben");
@@ -150,6 +106,25 @@ test.each([
   expect(linesOf(host())).toEqual([]);
 });
 
+test("a game that could not be stored any more does not bring its messages into the next one", async () => {
+  const { moderator, players: [anna], gameStorage, host, join } = await tableOf("Anna");
+  const storedLast = gameStorage.game()!;
+  join("Ben");
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  await write(anna, "Of the last game");
+  moderator.close();
+  gameStorage.keepGame(storedLast);
+
+  const returned = host();
+  await act(returned, { type: "newGame" });
+
+  expect(linesOf(returned)).toEqual([]);
+  expect(gameStorage.chats()?.messages).toEqual([]);
+  await write(anna, "Again");
+  expect(linesOf(anna)).toEqual(["Anna: Again"]);
+});
+
 test("messages of whoever lost their Seat stay with the name they had, also for the new person on it", async () => {
   const { moderator, players: [anna, ben], storages, join } = await tableOf("Anna", "Ben");
   const [annasSeat, bensSeat] = get(moderator.game).seats.map(({ id }) => id);
@@ -157,7 +132,8 @@ test("messages of whoever lost their Seat stay with the name they had, also for 
   await write(ben, "So do I");
   anna.markRead("table");
   const [, newest] = publicChatOf(anna).messages;
-  expect(storages[0].chats()?.lastRead).toEqual({ table: newest.id });
+  const annasChats = storages[0].chatsOf(storages[0].seat()!.proof);
+  expect(annasChats.read()?.lastRead).toEqual({ table: newest.id });
 
   const dora = join("Dora");
   await everythingDelivered();
@@ -169,7 +145,7 @@ test("messages of whoever lost their Seat stay with the name they had, also for 
   expect(linesOf(moderator)).toEqual(lines);
   expect(linesOf(dora)).toEqual(lines);
   expect(get(anna.chats).own).toEqual([]);
-  expect(storages[0].chats()).toBeUndefined();
+  expect(annasChats.read()).toBeUndefined();
 });
 
 test("by night the Chat is locked, also for a changed page, until a winner is entered", async () => {
@@ -230,13 +206,6 @@ test("a Seat can send 10 messages in 10 seconds over all its pages, and the othe
   expect(linesOf(moderator)).toEqual(expected);
   expect(linesOf(anna)).toEqual(expected);
 });
-
-/** Each own message as "text: how far it has come". */
-function deliveryOf(person: Person) {
-  return publicChatOf(person).messages.map(
-    ({ text, delivery }) => `${text}: ${delivery ?? "arrived"}`,
-  );
-}
 
 async function writeAgain(person: Person, text: string) {
   const message = publicChatOf(person).messages.find((other) => other.text === text);
@@ -495,21 +464,18 @@ test("a Moderator Chat is locked while the Moderator is offline, and what was no
   moderator.close();
   await everythingDelivered();
   const [{ id }] = chatOf(ben, theModerator).messages;
-  const deliveries = () => chatOf(ben, theModerator).messages.map(
-    ({ text, delivery }) => `${text}: ${delivery ?? "arrived"}`,
-  );
 
   expect(chatOf(ben, theModerator).lock).toBe("moderatorOffline");
   await writeTo(ben, theModerator, "Hello?");
   ben.writeAgain(id);
-  expect(deliveries()).toEqual(["Are you there?: failed"]);
+  expect(deliveryOf(ben, theModerator)).toEqual(["Are you there?: failed"]);
 
   const returned = host();
   await everythingDelivered();
   ben.writeAgain(id);
   await everythingDelivered();
 
-  expect(deliveries()).toEqual(["Are you there?: arrived"]);
+  expect(deliveryOf(ben, theModerator)).toEqual(["Are you there?: arrived"]);
   expect(linesOf(returned, seatOf(ben))).toEqual(["Ben: Are you there?"]);
 });
 

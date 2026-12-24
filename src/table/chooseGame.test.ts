@@ -59,6 +59,7 @@ test("choosing another game starts a new one with the Seats, their names and its
   expect(chosen).toEqual({
     ...other,
     gameNumber: 5,
+    seatingNumber: 0,
     voteAttempt: 7,
     seats: [{ id: "s1", playerName: "Anna" }],
     rolesShown: false,

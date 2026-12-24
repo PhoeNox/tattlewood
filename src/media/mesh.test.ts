@@ -100,3 +100,15 @@ test("without a direct connection a text is not sent, nor kept for the next one"
   expect([toBen, toNobody, afterwards]).toEqual([false, false, true]);
   expect(heardByBen.mock.calls).toEqual([["s1", "later"]]);
 });
+
+test("a text that arrives after the connection was closed is not heard", async () => {
+  const { anna, ben } = await connectedPlayers();
+  const heardByBen = vi.fn();
+  ben.onText(heardByBen);
+
+  anna.sendText("s2", "too late");
+  ben.close();
+  await everythingDelivered();
+
+  expect(heardByBen).not.toHaveBeenCalled();
+});

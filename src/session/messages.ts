@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { ChatMessage, MessageId } from "../chat/chats";
+import {
+  goesToModerator, isMessageId, type ChatMessage, type MessageId,
+} from "../chat/chats";
 import { chatText } from "../chat/chatText";
 import { isRecord, parseJson } from "../json";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import { printable } from "../printable";
-import { theModerator } from "../table/person";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { TalkAction } from "../talk/talkAction";
@@ -33,11 +34,6 @@ export interface ChatPlayerMessage {
   readonly id: MessageId;
   readonly to: "table" | "moderator";
   readonly text: string;
-}
-
-/** Whether what a Player writes there goes through the Moderator's browser. */
-export function goesToModerator(to: unknown): to is ChatPlayerMessage["to"] {
-  return to === "table" || to === theModerator;
 }
 
 /** The view without the Role Set, whose long texts seldom change. */
@@ -81,8 +77,6 @@ export const LONGEST_PLAYER_NAME = 40;
 export const LONGEST_SIGNAL = 50_000;
 /** More than a random id needs; everyone at the table receives it. */
 const LONGEST_PRESENCE_ID = 100;
-/** As crypto.randomUUID() writes it. */
-const randomId = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
 
 export function readPlayerMessage(text: string): PlayerMessage | undefined {
   const message = parseJson(text);
@@ -176,12 +170,7 @@ function readTalkAction(action: Record<string, unknown>): TalkAction | undefined
 }
 
 function readChat({ id, to, text: typed }: Record<string, unknown>): PlayerMessage | undefined {
-  if (
-    typeof id !== "string"
-    || !randomId.test(id)
-    || !goesToModerator(to)
-    || typeof typed !== "string"
-  ) {
+  if (!isMessageId(id) || !goesToModerator(to) || typeof typed !== "string") {
     return undefined;
   }
   const text = chatText(typed);

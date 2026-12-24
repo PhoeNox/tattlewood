@@ -18,7 +18,7 @@
   let visibilityState = $state<DocumentVisibilityState>("visible");
   const isLookedAt = $derived(isOpen && !page.isHidden && visibilityState === "visible");
   const lockReason = $derived(
-    chat.lock && lockTextOf(chat.partner, chat.lock)[currentLanguage.value],
+    chat.lock && lockTextOf(page.isModerator, chat.partner, chat.lock)[currentLanguage.value],
   );
 
   // also whatever arrives while it is looked at

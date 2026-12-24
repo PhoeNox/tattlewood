@@ -8,16 +8,18 @@ import type { ModeratorMessage } from "./messages";
 import { openRoomPresences, SIGNAL_LIMIT, type SeatedPage } from "./roomPresences";
 import { emptyGameStorage, fakeClock } from "./sessions.fixtures";
 
-const seatOfAnna = { id: "anna", seat: "first" };
-const seatOfBen = { id: "ben", seat: "second" };
-const seatOfClara = { id: "clara", seat: "third" };
+const seatOfAnna = { id: "anna", seat: "first", handOvers: 0 };
+const seatOfBen = { id: "ben", seat: "second", handOvers: 1 };
+const seatOfClara = { id: "clara", seat: "third", handOvers: 0 };
 
 /** The pages of the Seats, connected and disconnected by the test. */
 function openTable() {
   const clock = fakeClock();
   const storage = emptyGameStorage();
   let pages: readonly SeatedPage[] = [];
-  const presences = openRoomPresences("moderator", storage, clock, () => undefined);
+  const presences = openRoomPresences(
+    "moderator", storage, clock, () => undefined, (seat) => seat === seatOfBen.seat ? 1 : 0,
+  );
   const heardByModerator: { from: PresenceId; signal: string }[] = [];
   presences.meshTransport.onSignal((from, signal) => heardByModerator.push({ from, signal }));
 

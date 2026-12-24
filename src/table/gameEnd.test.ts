@@ -58,11 +58,12 @@ test.each<ModeratorAction>([
   expect(viewFor(changed, "s2", 0).revealedRoles).toBeUndefined();
 });
 
-test("a new game keeps only the Seats and names and needs a game chosen again", () => {
+test("a new game keeps only the Seats, their names and hand-overs, and needs a game chosen again", () => {
   const seats = shownGame().seats.map((seat) => ({
     ...seat, life: "dead" as const, fieldOfLaterTickets: "gone",
   }));
-  const withLaterFields = { ...shownGame(), seats, fieldOfLaterTickets: "gone" };
+  const givenAway = seats.with(1, { ...seats[1], handOvers: 2 });
+  const withLaterFields = { ...shownGame(), seats: givenAway, fieldOfLaterTickets: "gone" };
   const ended: Game = withLaterFields;
   const revealed = act(
     ended,
@@ -77,7 +78,7 @@ test("a new game keeps only the Seats and names and needs a game chosen again", 
     gameNumber: emptyGame.gameNumber + 1,
     seats: [
       { id: "s1", playerName: "Anna" },
-      { id: "s2", playerName: "Ben" },
+      { id: "s2", playerName: "Ben", handOvers: 2 },
       { id: "s3", playerName: "Clara" },
     ],
   });

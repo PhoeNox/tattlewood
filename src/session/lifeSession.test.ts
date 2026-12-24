@@ -25,7 +25,7 @@ test("a Pending Death changes nothing sent to the Players until the Moderator re
   await everythingDelivered();
   const benSeat = get(moderator.game).seats[1].id;
   const changeLife = (life: Life) => moderator.act({ type: "changeLife", seat: benSeat, life });
-  const lastReceived = received.at(-1);
+  const lastView = received.findLast((text) => text.includes('"type":"view"'));
   const receivedBefore = received.length;
 
   changeLife("pendingDeath");
@@ -34,7 +34,7 @@ test("a Pending Death changes nothing sent to the Players until the Moderator re
   await everythingDelivered();
 
   const sentMeanwhile = received.slice(receivedBefore);
-  expect(sentMeanwhile).toEqual([lastReceived, lastReceived, lastReceived]);
+  expect(sentMeanwhile).toEqual([lastView, lastView, lastView]);
   expect(aliveIn(get(ben.view))).toEqual([true, true]);
 
   changeLife("dead");
@@ -45,6 +45,6 @@ test("a Pending Death changes nothing sent to the Players until the Moderator re
 
   changeLife("alive");
   await everythingDelivered();
-  expect(received.at(-1)).toBe(lastReceived);
+  expect(received.at(-1)).toBe(lastView);
   expect(aliveIn(get(ben.view))).toEqual([true, true]);
 });

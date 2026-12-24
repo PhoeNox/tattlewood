@@ -13,6 +13,8 @@ import { OpenedChat } from "./openedChat.svelte";
  */
 export interface PageChats {
   readonly chats: ChatsView;
+  /** Whether this is the Moderator's page, whose Chats with Players are all Moderator Chats. */
+  readonly isModerator: boolean;
   /** Name the Chats with them. */
   readonly seats: readonly Pick<Seat, "id" | "playerName" | "handOvers">[];
   readonly opened: OpenedChat;

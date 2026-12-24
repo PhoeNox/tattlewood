@@ -2,20 +2,37 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { get } from "svelte/store";
+import { lockByRules } from "../chat/chatRules";
 import {
-  chatsAfter, noChats, type ChatEvent, type ChatMessage, type ChatPartner, type MessageId,
+  chatsAfter, goesToModerator, isBetweenPlayers, messageIn, noChats, type ChatEvent,
+  type ChatMessage, type ChatPartner, type MessageId,
 } from "../chat/chats";
-import { chatsViewOf, nothingOfChats } from "../chat/chatsView";
+import { chatsViewOf, nothingOfChats, type Reach } from "../chat/chatsView";
 import { chatText } from "../chat/chatText";
+import {
+  readDirectMessage, writeDirectMessage, type DirectMessage,
+} from "../chat/directMessage";
+import { toStore, withStored } from "../chat/storedChats";
+import type { OpenMediaMesh } from "../media/mesh";
+import { personOf, type Presence } from "../media/presence";
+import { playerNameAt, type SeatId } from "../table/game";
+import type { PersonId } from "../table/person";
 import type { PlayerView } from "../table/playerView";
-import type { ChatControls } from "./chatControls";
+import { allowance } from "./allowance";
+import { CHAT_LIMIT, type ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
-import { goesToModerator, type ChatModeratorMessage, type PlayerMessage } from "./messages";
-import type { PlayerStorage } from "./playerStorage";
+import type { ChatModeratorMessage, PlayerMessage } from "./messages";
+import type { SeatProof } from "./gameStorage";
+import type { PlayerStorage, SeatChats } from "./playerStorage";
 import { writable } from "./readable";
 
-/** The Chats of the Player at this page. */
+/**
+ * The Chats of the Player at this page. Those with other Players go over the direct connections,
+ * and only the browsers of the two keep them; the Moderator's browser is sent no sign of them.
+ */
 export interface PlayerChats extends ChatControls {
+  /** To be called before the first view of the Seat; its Chats are kept apart from all others. */
+  readonly takeSeat: (proof: SeatProof) => void;
   /**
    * Takes each view; a new game, also after a return, begins with empty Chats, and what was private
    * to a Seat ends when it goes to someone else.
@@ -23,46 +40,141 @@ export interface PlayerChats extends ChatControls {
   readonly followTable: (view: PlayerView) => void;
   readonly followModerator: (isHere: boolean) => void;
   readonly take: (message: ChatModeratorMessage) => void;
-  /** For a Seat that was deleted or handed to someone else, and for a closed Room. */
+  /** Only what belongs to the own Seat, once it was deleted or handed to someone else. */
   readonly forget: () => void;
+  /** What is stored stays as it is, for the next time the page is opened. */
+  readonly close: () => void;
 }
 
 /** A message that no confirmation has come for within this time counts as not delivered. */
 export const DELIVERY_LIMIT_MS = 10_000;
 
 export function openPlayerChats(
-  storage: Pick<PlayerStorage, "chats" | "keepChats" | "forgetChats">,
+  storage: Pick<PlayerStorage, "chatsOf">,
   clock: Clock,
+  mesh: Pick<OpenMediaMesh, "own" | "others" | "sendText" | "onText">,
   say: (message: PlayerMessage) => void,
 ): PlayerChats {
-  let known = { ...noChats, ...storage.chats() };
+  let ownProof: SeatProof | undefined;
+  /** None before this page has a Seat. */
+  let kept: SeatChats | undefined;
+  let stopFollowing = () => {};
+  let known = noChats;
   let view: PlayerView | undefined;
   let isModeratorHere = false;
+  let tookPart = false;
+  let isClosed = false;
+  const mayWrite = allowance<SeatId>(clock, CHAT_LIMIT);
   const chats = writable(nothingOfChats);
+  let shownReach = "";
+
+  function takeSeat(proof: SeatProof) {
+    if (proof === ownProof) return;
+    stopFollowing();
+    ownProof = proof;
+    kept = storage.chatsOf(proof);
+    stopFollowing = kept.onChangedElsewhere(followOtherTabs);
+    known = noChats;
+    view = undefined;
+    tookPart = false;
+    show();
+  }
 
   function show() {
+    const reach = reachNow();
+    shownReach = JSON.stringify(reach);
     const shown = view === undefined
       ? nothingOfChats
-      : chatsViewOf(known, view, view.ownSeat, { moderator: isModeratorHere });
+      : chatsViewOf(known, view, view.ownSeat, reach);
     chats.set(shown);
   }
 
+  function reachNow(): Reach {
+    const { takesPart } = get(mesh.own);
+    const others = get(mesh.others);
+    const connected = others.filter(
+      ({ connection, presence }) => connection === "connected" && isKnownPerson(presence),
+    );
+    return {
+      moderator: isModeratorHere,
+      takesPart,
+      present: others.map(({ presence }) => personOf(presence)),
+      connected: connected.map(({ presence }) => personOf(presence)),
+    };
+  }
+
+  /**
+   * Whether the Seat belongs to the same person for that Presence as in the view and in the Chats.
+   * After a hand-over the direct connection to the new person may be there before the view that
+   * tells of them, and another tab may have heard of them before this one.
+   */
+  function isKnownPerson({ seat, handOvers }: Presence) {
+    if (seat === undefined || view === undefined) return false;
+    return known.handOvers[seat] === handOvers
+      && view.seats.some((other) => other.id === seat && other.handOvers === handOvers);
+  }
+
+  /** The mesh tells of every word that someone speaks, which changes nothing here. */
+  function followMesh() {
+    giveUpLost();
+    const reach = reachNow();
+    if (JSON.stringify(reach) !== shownReach) show();
+  }
+
+  /**
+   * Once this page takes part, no other page of the Seat does, so what is still under way between
+   * two Players was sent before a reload or by a page that is gone.
+   */
+  function giveUpLost() {
+    const { takesPart } = get(mesh.own);
+    if (view === undefined || takesPart === tookPart) return;
+    tookPart = takesPart;
+    if (!takesPart) return;
+    takeOverStored();
+    const lost = known.messages.filter(isBetweenPlayers).map(({ id }) => id);
+    change({ type: "failed", ids: lost });
+  }
+
+  function takeOverStored() {
+    const stored = kept?.read();
+    if (stored !== undefined) known = withStored(known, stored);
+  }
+
   function change(event: ChatEvent) {
+    if (isClosed) return;
+    takeOverStored();
     const next = chatsAfter(known, event);
     if (next === known) return;
-    // only then, so that another tab of this Seat does not undo what was read in this one
-    const isStoredChanged = next.gameNumber !== known.gameNumber
-      || next.handOvers !== known.handOvers
-      || next.lastRead !== known.lastRead;
     known = next;
-    // the messages are not stored, because the Moderator's browser tells them again
-    if (isStoredChanged) storage.keepChats({ ...known, messages: [] });
+    store(event);
+    // the marks of other tabs may be at messages that this one has only now been told of
+    takeOverStored();
+    show();
+  }
+
+  /** Not while this tab has yet to hear of a new game that another one knows already. */
+  function store(event: ChatEvent) {
+    const stored = kept?.read();
+    if (stored !== undefined && stored.gameNumber > known.gameNumber) return;
+    const hasReadAll = event.type === "read" && isModeratorHere;
+    const next = toStore(known, stored, hasReadAll ? event.partner : undefined);
+    if (JSON.stringify(next) !== JSON.stringify(stored)) kept?.keep(next);
+  }
+
+  function followOtherTabs() {
+    takeOverStored();
     show();
   }
 
   function followTable(next: PlayerView) {
     view = next;
-    change({ type: "table", table: view });
+    const { gameNumber } = view;
+    // what another tab has stored of the new game counts, so it is taken over before the table is
+    if (gameNumber !== known.gameNumber) known = { ...noChats, gameNumber };
+    takeOverStored();
+    // another tab may have heard of a later table already, whose Seats this view does not know
+    if (view.seatingNumber >= known.seatingNumber) change({ type: "table", table: view });
+    giveUpLost();
     show();
   }
 
@@ -76,29 +188,77 @@ export function openPlayerChats(
     else change({ type: "message", message: message.message });
   }
 
+  function hear(from: PersonId, text: string) {
+    const message = readDirectMessage(text);
+    const sender = get(mesh.others).find(({ presence }) => personOf(presence) === from);
+    if (message === undefined || sender === undefined) return;
+    if (message.type === "message") takeDirectly(sender.presence, from, message);
+    else if (isKnownPerson(sender.presence)) takeConfirmation(from, message.id);
+  }
+
+  function takeConfirmation(from: SeatId, id: MessageId) {
+    const isAwaited = known.messages.some((message) =>
+      message.id === id && message.to === from && message.delivery !== undefined);
+    if (isAwaited) change({ type: "delivered", ids: [id], phase: view?.phase });
+  }
+
+  /** Nobody is told why a message is refused; it ends as not delivered. */
+  function takeDirectly(
+    presence: Presence,
+    from: SeatId,
+    { id, gameNumber, text }: Extract<DirectMessage, { type: "message" }>,
+  ) {
+    if (view === undefined || !mayWrite(from) || gameNumber !== view.gameNumber) return;
+    takeOverStored();
+    if (!isKnownPerson(presence)) return;
+    const { ownSeat, seats, phase } = view;
+    const before = messageIn(known.messages, ownSeat, from, id);
+    if (before === undefined) {
+      if (lockByRules(view, from, ownSeat) !== undefined) return;
+      const senderName = playerNameAt(seats, from);
+      const message: ChatMessage = { id, from, to: ownSeat, senderName, text, phase };
+      change({ type: "message", message });
+    } else if (before.from !== from) {
+      return;
+    }
+    // also for one written again, because the confirmation may have been lost
+    sendDirectly(from, { type: "taken", id });
+  }
+
+  function sendDirectly(to: SeatId, message: DirectMessage) {
+    const text = writeDirectMessage(message);
+    mesh.sendText(to, text);
+  }
+
   function isOpen(to: ChatPartner) {
     return get(chats).own.some(({ partner, lock }) => partner === to && lock === undefined);
   }
 
   function write(to: ChatPartner, typed: string) {
+    followOtherTabs();
     const text = chatText(typed);
     if (text === undefined || view === undefined || !isOpen(to)) return;
     const { ownSeat, seats } = view;
-    const senderName = seats.find(({ id }) => id === ownSeat)?.playerName;
+    const senderName = playerNameAt(seats, ownSeat);
     send({ id: crypto.randomUUID(), from: ownSeat, to, senderName, text });
   }
 
   function writeAgain(id: MessageId) {
-    const message = known.messages.find((other) => other.id === id);
-    if (message?.delivery !== "failed" || !isOpen(message.to)) return;
+    followOtherTabs();
+    const message = known.messages.find((other) => other.id === id && other.delivery === "failed");
+    if (message === undefined || !isOpen(message.to)) return;
     send(message);
   }
 
-  /** Shows the message at once; the Moderator's browser confirms it by sending it back. */
+  /**
+   * Shows the message at once. The Moderator's browser confirms it by sending it back, that of
+   * another Player with its id.
+   */
   function send(message: ChatMessage) {
     const { id, to, text } = message;
     change({ type: "message", message: { ...message, delivery: "underWay" } });
     if (goesToModerator(to)) say({ type: "chat", id, to, text });
+    else sendDirectly(to, { type: "message", id, gameNumber: known.gameNumber, text });
     clock.after(DELIVERY_LIMIT_MS, () => change({ type: "failed", ids: [id] }));
   }
 
@@ -109,9 +269,20 @@ export function openPlayerChats(
   function forget() {
     known = noChats;
     view = undefined;
-    storage.forgetChats();
+    kept?.forget();
     show();
   }
 
-  return { chats, write, writeAgain, markRead, followTable, followModerator, take, forget };
+  function close() {
+    isClosed = true;
+    stopFollowing();
+  }
+
+  mesh.onText(hear);
+  mesh.own.subscribe(followMesh);
+  mesh.others.subscribe(followMesh);
+
+  return {
+    chats, write, writeAgain, markRead, takeSeat, followTable, followModerator, take, forget, close,
+  };
 }

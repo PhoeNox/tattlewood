@@ -68,7 +68,7 @@ export function openModeratorSession(
   const tableTime = writable(clock.steadyNow());
   let cancelStep = () => {};
   const presence = crypto.randomUUID();
-  const seatedGame = { viewOf, act: actAsPlayer };
+  const seatedGame = { viewOf, act: actAsPlayer, handOversOf };
   const talks = openRoomTalks(clock);
   const chats = openRoomChats(storage, clock);
   const links = openSeatLinks(
@@ -79,6 +79,10 @@ export function openModeratorSession(
 
   function hasSeat(seat: SeatId) {
     return current.seats.some((other) => other.id === seat);
+  }
+
+  function handOversOf(seat: SeatId) {
+    return current.seats.find((other) => other.id === seat)?.handOvers ?? 0;
   }
 
   /** A vote whose time is over is closed in it, because the timer that closes it may be late. */

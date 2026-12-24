@@ -3,7 +3,14 @@
 
 import type { ChatPartner, MessageId } from "../chat/chats";
 import type { ChatsView } from "../chat/chatsView";
+import type { Limit } from "./allowance";
 import type { Readable } from "./readable";
+
+/**
+ * How much a Seat may write, so that a changed page cannot flood the others. Each page that takes
+ * messages enforces it for those that come to it, whatever Chats they are for.
+ */
+export const CHAT_LIMIT: Limit = { uses: 10, milliseconds: 10_000 };
 
 /** What a page knows of the Chats, and does in them. */
 export interface ChatControls {

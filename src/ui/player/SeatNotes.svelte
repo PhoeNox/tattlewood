@@ -6,6 +6,7 @@
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import type { PublicRoleSet } from "../../table/roleView";
+  import WriteButton from "../chat/WriteButton.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PersonTalk from "../talk/PersonTalk.svelte";
   import { seatNotesTexts as texts } from "./seatNotesTexts";
@@ -27,7 +28,10 @@
 {:else}
   <section aria-labelledby="{fieldId}-title">
     <h2 id="{fieldId}-title">{seat.playerName}</h2>
-    <PersonTalk person={seat.id} />
+    <div class="actions">
+      <PersonTalk person={seat.id} />
+      <WriteButton partner={seat.id} />
+    </div>
     {#if roleSet}
       <label for="{fieldId}-guess">{texts.guess[currentLanguage.value]}</label>
       <select
@@ -63,6 +67,11 @@
     padding-top: 16px;
     border-top: 1px solid var(--line);
     overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: grid;
+    gap: 8px;
   }
 
   label {

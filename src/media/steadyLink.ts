@@ -116,7 +116,10 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
       show(attempt);
     });
     link.onStatus(attempt.calm.hear);
-    link.onText(hearText);
+    link.onText((text) => {
+      // the Seat may have gone to someone else since a closed link was used
+      if (attempt === current) hearText(text);
+    });
     link.state.subscribe((linkState) => follow(attempt, linkState));
   }
 

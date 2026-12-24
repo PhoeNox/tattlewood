@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { ChatLock } from "../../chat/chatRules";
-import type { ChatPartner } from "../../chat/chats";
-import type { ChatSettings } from "../../content/chatSettings";
+import { goesToModerator, type ChatPartner } from "../../chat/chats";
+import type { ChatSettings, PlayerChatSettings } from "../../content/chatSettings";
 import type { Language } from "../../language";
 import type { Texts } from "../texts";
 
@@ -31,8 +31,55 @@ export const moderatorRuleTexts: Record<ChatSettings["moderator"], Record<Langua
   always: { de: "Chat mit der Spielleitung: immer offen", en: "Moderator Chat: always open" },
 };
 
-/** Why nobody can write now, in the words for the Public Chat. */
-const lockTexts: Record<ChatLock, Record<Language, string>> = {
+export const betweenRuleTexts: Record<PlayerChatSettings["between"], Record<Language, string>> = {
+  nobody: { de: "Chats zwischen Mitspielenden: aus", en: "Player Chats: off" },
+  neighbours: {
+    de: "Chats zwischen Mitspielenden: nur mit den Sitznachbarn",
+    en: "Player Chats: only with Neighbours",
+  },
+  everyone: { de: "Chats zwischen Mitspielenden: mit allen", en: "Player Chats: with everyone" },
+};
+
+/** Told only while there are Player Chats at all. */
+export const openRuleTexts: Record<PlayerChatSettings["open"], Record<Language, string>> = {
+  byDay: {
+    de: "Chats zwischen Mitspielenden: nur am Tag offen", en: "Player Chats: open by day only",
+  },
+  always: { de: "Chats zwischen Mitspielenden: immer offen", en: "Player Chats: always open" },
+};
+
+type LockTexts = Record<ChatLock, Record<Language, string>>;
+
+/** Why nobody can write now, in the words for a Player Chat. */
+const lockTexts: LockTexts = {
+  off: {
+    de: "Die Chats zwischen Mitspielenden sind ausgeschaltet.",
+    en: "The Player Chats are turned off.",
+  },
+  night: {
+    de: "Die Chats zwischen Mitspielenden sind nachts geschlossen.",
+    en: "The Player Chats are closed at night.",
+  },
+  notNeighbours: {
+    de: "Ihr könnt euch nur schreiben, wenn ihr nebeneinander sitzt.",
+    en: "You can only write to each other while you are Neighbours.",
+  },
+  moderatorOffline: {
+    de: "Solange die Spielleitung offline ist, kann hier niemand schreiben.",
+    en: "Nobody can write here while the Moderator is offline.",
+  },
+  otherPage: {
+    de: "Ein anderer Tab dieses Platzes nimmt teil. Nur dort kannst du hier schreiben.",
+    en: "Another tab of this Seat takes part. You can only write here from that one.",
+  },
+  playerOffline: { de: "Diese Person ist offline.", en: "This Player is offline." },
+  noDirectConnection: {
+    de: "Zu dieser Person gibt es gerade keine direkte Verbindung.",
+    en: "There is no direct connection to this Player.",
+  },
+};
+
+const publicLockTexts: Partial<LockTexts> = {
   off: {
     de: "Der öffentliche Chat ist ausgeschaltet.",
     en: "The Public Chat is turned off.",
@@ -41,17 +88,19 @@ const lockTexts: Record<ChatLock, Record<Language, string>> = {
     de: "Der öffentliche Chat ist nachts geschlossen.",
     en: "The Public Chat is closed at night.",
   },
-  moderatorOffline: {
-    de: "Solange die Spielleitung offline ist, kann hier niemand schreiben.",
-    en: "Nobody can write here while the Moderator is offline.",
+};
+
+const moderatorLockTexts: Partial<LockTexts> = {
+  off: {
+    de: "Die Chats mit der Spielleitung sind ausgeschaltet.",
+    en: "The Moderator Chats are turned off.",
   },
 };
 
-const moderatorChatsOff: Record<Language, string> = {
-  de: "Die Chats mit der Spielleitung sind ausgeschaltet.",
-  en: "The Moderator Chats are turned off.",
-};
-
-export function lockTextOf(partner: ChatPartner, lock: ChatLock): Record<Language, string> {
-  return partner !== "table" && lock === "off" ? moderatorChatsOff : lockTexts[lock];
+export function lockTextOf(
+  isModerator: boolean, partner: ChatPartner, lock: ChatLock,
+): Record<Language, string> {
+  if (partner === "table") return publicLockTexts[lock] ?? lockTexts[lock];
+  const isModeratorChat = isModerator || goesToModerator(partner);
+  return (isModeratorChat ? moderatorLockTexts[lock] : undefined) ?? lockTexts[lock];
 }

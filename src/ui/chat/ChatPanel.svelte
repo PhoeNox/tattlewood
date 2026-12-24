@@ -8,7 +8,9 @@
   import { theModerator } from "../../table/person";
   import { currentLanguage } from "../currentLanguage.svelte";
   import ChatSection from "./ChatSection.svelte";
-  import { chatTexts as texts, moderatorRuleTexts, publicRuleTexts } from "./chatTexts";
+  import {
+    betweenRuleTexts, chatTexts as texts, moderatorRuleTexts, openRuleTexts, publicRuleTexts,
+  } from "./chatTexts";
   import { pageChats } from "./pageChats";
 
   /** For a Player, who is told the rules; the Moderator has their own section. */
@@ -36,6 +38,10 @@
     <div class="soft">
       <p>{publicRuleTexts[rules.public][currentLanguage.value]}</p>
       <p>{moderatorRuleTexts[rules.moderator][currentLanguage.value]}</p>
+      <p>{betweenRuleTexts[rules.players.between][currentLanguage.value]}</p>
+      {#if rules.players.between !== "nobody"}
+        <p>{openRuleTexts[rules.players.open][currentLanguage.value]}</p>
+      {/if}
     </div>
   {/if}
   {#each chats.own as chat (keyOf(chat.partner))}

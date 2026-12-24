@@ -91,7 +91,7 @@ test("a seated Player gets nothing more after the news of the closed Room", asyn
   moderator.turnRelayChanged();
   await everythingDelivered();
 
-  expect(received).toEqual(["seatProof", "roster", "talks", "view", "chats", "roomClosed"]);
+  expect(received).toEqual(["seatProof", "view", "chats", "roster", "talks", "roomClosed"]);
 });
 
 test("the Moderator cuts the link of a Player who does not take the news of the closed Room", async () => {

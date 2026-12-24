@@ -323,7 +323,8 @@ test("a record with 500 characters that all have to be escaped fits into one tex
   links[1].onText(texts);
   await delivered();
   const longest = JSON.stringify({
-    type: "message", id: crypto.randomUUID(), text: "\u0001".repeat(500), readAlong: false,
+    type: "message", id: crypto.randomUUID(), gameNumber: Number.MAX_SAFE_INTEGER,
+    text: "\u0001".repeat(500), readAlong: false,
   });
 
   links[0].sendText(longest);

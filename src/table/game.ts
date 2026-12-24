@@ -18,7 +18,10 @@ export interface Seat
   extends SeatIdentity, SeatLife, SeatLastVote, SeatMarkers, SeatSnapshot {
   readonly id: SeatId;
   readonly playerName: string;
-  /** How often the Seat went to another person in this game; missing for never. */
+  /**
+   * How often the Seat went to another person since the Room was opened; missing for never. It
+   * never falls, not even with a new game, so that the same number stands for the same person.
+   */
   readonly handOvers?: number;
 }
 
@@ -27,6 +30,11 @@ export interface Game extends GameContent, PhaseState, NominationRecord, History
   /** Counts the games played in the Room, so that a Player's browser can tell a new one. */
   readonly gameNumber: number;
   readonly seats: readonly Seat[];
+  /**
+   * Counts how often a Seat was added, deleted or given to another person since the Room was
+   * opened. It never falls, not even with a new game, so that it tells which of two views is older.
+   */
+  readonly seatingNumber: number;
   /** Until then nobody sees a Role. */
   readonly rolesShown: boolean;
   readonly winner?: TeamId;
@@ -38,6 +46,7 @@ export interface Game extends GameContent, PhaseState, NominationRecord, History
 export const emptyGame: Game = {
   gameNumber: 1,
   seats: [],
+  seatingNumber: 0,
   rolesShown: false,
   everythingRevealed: false,
   nightProgress: [],

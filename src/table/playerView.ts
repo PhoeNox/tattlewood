@@ -29,6 +29,8 @@ export interface PlayerView extends RoleView, EndView {
   readonly gameNumber: number;
   readonly ownSeat: SeatId;
   readonly seats: readonly PublicSeat[];
+  /** Tells a Player's browser which of two views is older. */
+  readonly seatingNumber: number;
   /** Only the one that counts. */
   readonly phase?: Phase;
   /** Only ever the Player's own. */
@@ -43,6 +45,7 @@ export function viewFor(game: Game, seat: SeatId, now: number): PlayerView {
     gameNumber: game.gameNumber,
     ownSeat: seat,
     seats: game.seats.map((other) => publicSeat(game, other)),
+    seatingNumber: game.seatingNumber,
     phase: phaseThatCounts(game),
     snapshot: game.seats.find((other) => other.id === seat)?.snapshot,
     nomination: publicNomination(game, now),

@@ -207,9 +207,25 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
   expect(received).toEqual([
     { type: "seatProof", proof: expect.any(String) as string },
     {
+      type: "view",
+      lastAction: 0,
+      moderatorTime: 0,
+      view: {
+        gameNumber: 1,
+        seatingNumber: 1,
+        ownSeat: seat.id,
+        rolesShown: false,
+        seats: [{ id: seat.id, playerName: "Anna", alive: true, canVote: true, handOvers: 0 }],
+        chatSettings: defaultChatSettings,
+      },
+    },
+    { type: "chats", messages: [] },
+    {
       type: "roster",
       roster: {
-        presences: [{ id: expect.any(String) as string }, { id: "!Anna", seat: seat.id }],
+        presences: [
+          { id: expect.any(String) as string }, { id: "!Anna", seat: seat.id, handOvers: 0 },
+        ],
       },
     },
     {
@@ -219,19 +235,6 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
         askedBy: [], asked: [], declinedBy: [],
       },
     },
-    {
-      type: "view",
-      lastAction: 0,
-      moderatorTime: 0,
-      view: {
-        gameNumber: 1,
-        ownSeat: seat.id,
-        rolesShown: false,
-        seats: [{ id: seat.id, playerName: "Anna", alive: true, canVote: true, handOvers: 0 }],
-        chatSettings: defaultChatSettings,
-      },
-    },
-    { type: "chats", messages: [] },
     { type: "seatDeleted" },
   ]);
   expect(waitingNames(moderator)).toEqual([]);
@@ -338,7 +341,7 @@ test("the Moderator sends nothing more to a Player whose Seat went to someone el
   moderator.act({ type: "moveSeat", seat: seat.id, direction: "clockwise" });
   await everythingDelivered();
 
-  expect(received).toEqual(["seatProof", "roster", "talks", "view", "chats", "seatDeleted"]);
+  expect(received).toEqual(["seatProof", "view", "chats", "roster", "talks", "seatDeleted"]);
 });
 
 test("a Player whose Seat was deleted while away is told so on return", async () => {
@@ -393,6 +396,7 @@ test("a stored game opens on the day it had reached and goes on from there", () 
   const seats = [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }];
   const secondDay = {
     gameNumber: 1,
+    seatingNumber: 2,
     ...islandPair(),
     seats,
     rolesShown: true,
