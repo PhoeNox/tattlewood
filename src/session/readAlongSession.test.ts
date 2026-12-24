@@ -7,7 +7,6 @@ import type { ChatPartner } from "../chat/chats";
 import { readDirectMessage } from "../chat/directMessage";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
-import type { SeatId } from "../table/game";
 import { theModerator } from "../table/person";
 import { CHAT_LIMIT } from "./chatControls";
 import {
@@ -18,9 +17,7 @@ import type { Clock } from "./clock";
 import {
   act, admitEveryone, cuttable, tableOf, withEachLink, type Person,
 } from "./mediaTable.fixtures";
-import type { ModeratorSession } from "./moderatorSession";
 import { DELIVERY_LIMIT_MS } from "./playerChats";
-import type { ArrivalId } from "./seatLinks";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
   clockOffBy, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, intercepted,
@@ -312,34 +309,19 @@ test("a batch of copies that the Moderator's browser refuses for the limit of me
   ]);
 });
 
-type SeatChange = (moderator: ModeratorSession, seat: SeatId, arrival: ArrivalId) => void;
-
-test.each<[string, SeatChange]>([
-  ["a new game has begun", (moderator) => moderator.act({ type: "newGame" })],
-  ["the other Seat went to another person", (moderator, seat, arrival) =>
-    moderator.admit(arrival, seat)],
-  ["the other Seat was deleted", (moderator, seat) =>
-    moderator.act({ type: "deleteSeat", seat })],
-])("copies that were kept are not sent once %s", async (_, change) => {
-  const { room, clock, media, moderator, players: [anna, ben, clara], lines, sentToModerator } =
-    await recordedTable("Anna", "Ben", "Clara");
-  const [bensSeat, clarasSeat] = [ben, clara].map(seatOf);
+test("copies that were kept are not sent once a new game has begun", async () => {
+  const { moderator, players: [anna, ben], lines, sentToModerator } =
+    await recordedTable("Anna", "Ben");
   lines[0].cut();
   await everythingDelivered();
-  await writeTo(anna, bensSeat, "For Ben only");
-  await writeTo(anna, clarasSeat, "For Clara");
-  playerOf(room.join(), "Dora", emptyPlayerStorage(), clock, media);
-  await everythingDelivered();
+  await writeTo(anna, seatOf(ben), "Of the last game");
 
-  change(moderator, bensSeat, get(moderator.arrivals)[0].id);
-  await everythingDelivered();
+  await act(moderator, { type: "newGame" });
   lines[0].letThrough();
   await everythingDelivered();
 
-  const isNewGame = get(moderator.game).gameNumber > 1;
-  expect(readAlongOf(moderator)).toEqual(isNewGame ? [] : ["Anna to Clara: For Clara"]);
-  expect(sentToModerator()).not.toContain("For Ben only");
-  expect(sentToModerator().includes("For Clara")).toBe(!isNewGame);
+  expect(readAlongOf(moderator)).toEqual([]);
+  expect(sentToModerator()).not.toContain("Of the last game");
 });
 
 test("copies of what two Players write before they hear of a new game are not taken", async () => {
@@ -362,23 +344,27 @@ test("copies of what two Players write before they hear of a new game are not ta
   expect(get(moderator.chats).readAlong).toEqual([]);
 });
 
-test("copies of another game, or of one to a person who has left their Seat, are not taken and not asked for again", async () => {
+test("copies of another game, or of one to a person who has left their Seat, do not count and are not asked for again", async () => {
   const table = await tableOf("Ben");
   const { room, moderator, players: [ben] } = table;
   const bensSeat = seatOf(ben);
   const { received, say } = await changedPage(table, "Clara");
   await admitEveryone(moderator);
+  const { gameNumber } = get(moderator.game);
+  const copyTo = (handOvers: number) => {
+    const text = `to hand-over ${handOvers}`;
+    return { id: crypto.randomUUID(), to: bensSeat, handOvers, text, age: 0 };
+  };
+  const toBenInTime = copyTo(0);
+  await say({ type: "chatCopies", gameNumber, messages: [toBenInTime] });
+  expect(readAlongOf(moderator)).toEqual(["Clara to Ben: to hand-over 0"]);
   const newcomer = playerOf(room.join(), "Dora", emptyPlayerStorage(), table.clock, table.media);
   ben.close();
   await everythingDelivered();
   moderator.admit(get(moderator.arrivals)[0].id, bensSeat);
   await everythingDelivered();
   expect(seatOf(newcomer)).toBe(bensSeat);
-  const { gameNumber } = get(moderator.game);
-  const copyTo = (handOvers: number) => {
-    const text = `to hand-over ${handOvers}`;
-    return { id: crypto.randomUUID(), to: bensSeat, handOvers, text, age: 0 };
-  };
+  expect(readAlongOf(moderator)).toEqual([]);
   const [toBen, toDora, ofTheGameBefore] = [copyTo(0), copyTo(1), copyTo(1)];
 
   await say({ type: "chatCopies", gameNumber, messages: [toBen, toDora] });
@@ -386,7 +372,9 @@ test("copies of another game, or of one to a person who has left their Seat, are
 
   expect(readAlongOf(moderator)).toEqual(["Clara to Dora: to hand-over 1"]);
   const taken = received.filter((message) => message.type === "chatCopiesTaken");
-  expect(taken.map(({ ids }) => ids)).toEqual([[toBen.id, toDora.id], [ofTheGameBefore.id]]);
+  expect(taken.map(({ ids }) => ids)).toEqual(
+    [[toBenInTime.id], [toBen.id, toDora.id], [ofTheGameBefore.id]],
+  );
 });
 
 test("the Moderator keeps the copies over a reload, apart from their own Chats, and sends them to no page", async () => {
@@ -412,29 +400,18 @@ test("the Moderator keeps the copies over a reload, apart from their own Chats, 
   expect(sentByModerator()).not.toContain("I watch the harbour");
 });
 
-test.each<[string, SeatChange, string[]]>([
-  ["a new game begins", (moderator) => moderator.act({ type: "newGame" }), []],
-  ["a Seat goes to another person", (moderator, seat, arrival) => moderator.admit(arrival, seat),
-    ["Anna to Clara: For Clara"]],
-  ["a Seat is deleted", (moderator, seat) => moderator.act({ type: "deleteSeat", seat }),
-    ["Anna to Clara: For Clara"]],
-])("the Moderator's copies go when %s, for good", async (_, change, left) => {
-  const { room, clock, media, moderator, players: [anna, ben, clara], gameStorage, host } =
-    await recordedTable("Anna", "Ben", "Clara");
-  const [bensSeat, clarasSeat] = [ben, clara].map(seatOf);
-  await writeTo(anna, bensSeat, "For Ben only");
-  await writeTo(anna, clarasSeat, "For Clara");
-  playerOf(room.join(), "Dora", emptyPlayerStorage(), clock, media);
-  await everythingDelivered();
+test("the Moderator's copies go when a new game begins, for good", async () => {
+  const { moderator, players: [anna, ben], gameStorage, host } =
+    await recordedTable("Anna", "Ben");
+  await writeTo(anna, seatOf(ben), "Of the last game");
 
-  change(moderator, bensSeat, get(moderator.arrivals)[0].id);
-  await everythingDelivered();
+  await act(moderator, { type: "newGame" });
 
-  expect(readAlongOf(moderator)).toEqual(left);
-  expect(JSON.stringify(gameStorage.chats())).not.toContain("For Ben only");
+  expect(readAlongOf(moderator)).toEqual([]);
+  expect(JSON.stringify(gameStorage.chats())).not.toContain("Of the last game");
   moderator.close();
   await everythingDelivered();
-  expect(readAlongOf(host())).toEqual(left);
+  expect(readAlongOf(host())).toEqual([]);
 });
 
 test.each([

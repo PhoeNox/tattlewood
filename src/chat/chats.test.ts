@@ -34,22 +34,24 @@ test("what was private to a Seat that was handed over or deleted goes, the Publi
   const toModerator = (id: string, from: string): ChatMessage =>
     ({ id, from, to: theModerator, text: id });
   const fromModerator: ChatMessage = { id: "c", from: theModerator, to: "s2", text: "c" };
+  const between = (id: string, to: string): ChatMessage => ({ id, from: "s3", to, text: id });
   const messages = [
     toModerator("a", "s1"), toModerator("b", "s3"), fromModerator, message("public"),
+    between("d", "s1"), between("e", "s2"), between("f", "s4"),
   ];
   const before: Chats = {
     ...chatsWith(messages),
-    handOvers: { s1: 0, s2: 1, s3: 0 },
+    handOvers: { s1: 0, s2: 1, s3: 0, s4: 2 },
     lastRead: { s1: "a", s3: "b", table: "public" },
   };
-  const seatsNow = [["s1", 1], ["s3", 0]] as const;
+  const seatsNow = [["s1", 1], ["s3", 0], ["s4", 2]] as const;
   const seats = seatsNow.map(([id, handOvers]) =>
     ({ id, handOvers, playerName: id, alive: true, canVote: true }));
   const table = { ...chatTable(emptyGame), seats };
 
   const after = chatsAfter(before, { type: "table", table });
 
-  expect(idsOf(after)).toEqual(["b", "public"]);
+  expect(idsOf(after)).toEqual(["b", "public", "f"]);
   expect(after.lastRead).toEqual({ s3: "b", table: "public" });
   expect(chatsAfter(after, { type: "table", table })).toBe(after);
 });

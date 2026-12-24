@@ -184,7 +184,7 @@ async function tableWithChangedClara(...names: string[]) {
   return { ...table, clarasSeat, giveNotice, say };
 }
 
-test("the Moderator's browser checks each notice itself, and shows no Envelope while the setting is off, for another game or another person at the Seat, or for no other Player", async () => {
+test("the Moderator's browser checks each notice itself, and shows no Envelope while the setting is off, for another game, or for no other Player", async () => {
   const { moderator, players: [anna], clarasSeat, giveNotice } =
     await tableWithChangedClara("Anna");
   const annasSeat = seatOf(anna);
@@ -194,7 +194,6 @@ test("the Moderator's browser checks each notice itself, and shows no Envelope w
   await giveNotice(annasSeat);
   await setPlayerChats(moderator, { noticedBy: "everyone" });
   await giveNotice(annasSeat, { gameNumber: get(moderator.game).gameNumber - 1 });
-  await giveNotice(annasSeat, { handOvers: 1 });
   for (const to of [clarasSeat, "nobody's Seat", "table", theModerator]) await giveNotice(to);
 
   expect(shown).toEqual([[], []]);
@@ -203,6 +202,22 @@ test("the Moderator's browser checks each notice itself, and shows no Envelope w
 
   const envelope = { from: clarasSeat, to: annasSeat };
   expect(shown).toEqual([[envelope], [envelope]]);
+});
+
+test("a notice of a message to someone who has left their Seat shows no Envelope to the new person there", async () => {
+  const table = await tableWithChangedClara("Anna");
+  const { moderator, players: [anna], clarasSeat, giveNotice } = table;
+  const annasSeat = seatOf(anna);
+  const shown = envelopesShownTo(moderator);
+  await changedPage(table, "Dora");
+  moderator.admit(get(moderator.arrivals)[0].id, annasSeat);
+  await everythingDelivered();
+
+  await giveNotice(annasSeat, { handOvers: 0 });
+  expect(shown).toEqual([]);
+
+  await giveNotice(annasSeat, { handOvers: 1 });
+  expect(shown).toEqual([{ from: clarasSeat, to: annasSeat }]);
 });
 
 test("a message that has arrived shows its Envelope, although the settings, the Phase or the order of the Seats would not allow it any more", async () => {

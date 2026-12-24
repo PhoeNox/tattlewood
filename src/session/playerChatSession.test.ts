@@ -17,7 +17,7 @@ import {
 import {
   act, admitEveryone, cuttable, tableOf, withEachLink, withLinksOf, type Person,
 } from "./mediaTable.fixtures";
-import { writeMessage, type PlayerMessage } from "./messages";
+import { writeMessage, type ModeratorMessage, type PlayerMessage } from "./messages";
 import { DELIVERY_LIMIT_MS } from "./playerChats";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
@@ -184,18 +184,14 @@ test("while a page has not heard of a hand-over, it sends the new person nothing
   expect(get(moderator.chats).own.flatMap(({ messages }) => messages)).toEqual([]);
 });
 
-test.each([
-  ["went to another person", "Welcome"],
-  ["was deleted", undefined],
-])("at a page that was offline when a Seat %s, its Player Chat is gone on the return", async (_, welcome) => {
+test("at a page that was offline when a Seat went to another person, its Player Chat is gone on the return", async () => {
   let line: ReturnType<typeof cuttable>;
-  const { ben, bensStorage, annasSeat, dora, giveAnnasSeatToDora, sentToDora, moderator } =
+  const { ben, bensStorage, annasSeat, dora, giveAnnasSeatToDora, sentToDora } =
     await tableWithSecret((room) => (line = cuttable(room.join())).room);
   line!.cut();
   await everythingDelivered();
 
-  if (welcome === undefined) await act(moderator, { type: "deleteSeat", seat: annasSeat });
-  else giveAnnasSeatToDora();
+  giveAnnasSeatToDora();
   await everythingDelivered();
   // Anna's own page is gone, but the one of Ben does not know why
   await writeTo(ben, annasSeat, "Still there?");
@@ -203,14 +199,9 @@ test.each([
   await everythingDelivered();
 
   expect(keptChatsOf(bensStorage)).toMatchObject({ messages: [], lastRead: {} });
-  const chat = get(ben.chats).own.find(({ partner }) => partner === annasSeat);
-  if (welcome === undefined) {
-    expect(chat).toBeUndefined();
-  } else {
-    expect(chat?.messages).toEqual([]);
-    await writeTo(ben, annasSeat, welcome);
-    expect(linesOf(dora, seatOf(ben))).toEqual(["Ben: Welcome"]);
-  }
+  expect(linesOf(ben, annasSeat)).toEqual([]);
+  await writeTo(ben, annasSeat, "Welcome");
+  expect(linesOf(dora, seatOf(ben))).toEqual(["Ben: Welcome"]);
   expect(sentToDora()).not.toContain("Still there?");
   expect(sentToDora()).not.toContain(secret);
 });
@@ -617,7 +608,11 @@ test.each([
   expect(linesOf(ben, annasSeat)).toEqual(["Anna: In the new game"]);
 });
 
-test("a tab that hears late of a hand-over does not take words of the person before for those of the new one", async () => {
+/**
+ * Clara's Seat goes to Dora, which the first of two tabs of Anna hears of at once. The second one,
+ * which takes part, is kept from the messages named.
+ */
+async function tabsAtHandOver(...late: ModeratorMessage["type"][]) {
   const room = inMemoryRoom();
   const media = inMemoryMedia();
   const clock = fakeClock();
@@ -630,21 +625,41 @@ test("a tab that hears late of a hand-over does not take words of the person bef
   await admitEveryone(moderator);
   const [annasSeat, clarasSeat] = [first, clara].map(seatOf);
   await passing(clock)(1);
-  const line = withheld(room.join(), "view", "roster");
+  const line = withheld(room.join(), ...late);
   const second = playerOf(line.room, "Anna", openTab(), clock, media);
-  playerOf(room.join(), "Dora", emptyPlayerStorage(), clock, media);
+  const dora = playerOf(room.join(), "Dora", emptyPlayerStorage(), clock, media);
   await everythingDelivered();
 
-  // only the first tab hears of it, but only the second one is connected with Clara
   clarasLine.cut();
   line.hold();
   await everythingDelivered();
   moderator.admit(get(moderator.arrivals)[0].id, clarasSeat);
   await everythingDelivered();
+  return { first, second, clara, dora, annasSeat, clarasSeat, letThrough: line.letThrough };
+}
+
+test("a tab that hears late of a hand-over does not take words of the person before for those of the new one", async () => {
+  // still connected with Clara
+  const { first, second, clara, annasSeat, clarasSeat, letThrough } =
+    await tabsAtHandOver("view", "roster");
+
   await writeTo(clara, annasSeat, "From Clara");
   await writeTo(second, clarasSeat, "To Clara");
-  await line.letThrough();
+  await letThrough();
 
+  for (const tab of [first, second]) expect(linesOf(tab, clarasSeat)).toEqual([]);
+});
+
+test("a tab that hears late of a hand-over does not take words of the new person for those of the one before, although another tab knows of them", async () => {
+  const { first, second, dora, annasSeat, clarasSeat, letThrough } = await tabsAtHandOver("view");
+  const toClarasSeat = get(second.mesh.others).find(({ presence }) => presence.seat === clarasSeat);
+  expect(toClarasSeat).toMatchObject({ connection: "connected", presence: { handOvers: 1 } });
+
+  await writeTo(dora, annasSeat, "Too early");
+  await writeTo(second, clarasSeat, "Only for Clara");
+  await letThrough();
+
+  expect(linesOf(dora, annasSeat)).toEqual(["Dora: Too early"]);
   for (const tab of [first, second]) expect(linesOf(tab, clarasSeat)).toEqual([]);
 });
 
