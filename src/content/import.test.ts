@@ -46,6 +46,46 @@ test("a Rulebook is read with all its values", () => {
   });
 });
 
+const chatsBlock = `
+chats:
+  public: always
+  moderator: none
+  players: { between: neighbours, open: always, readBy: theTwo, noticedBy: everyone }
+`;
+
+test("a Rulebook can say how the Chats are set", () => {
+  const rulebook = contentOf(readRulebook(islandRulebook + chatsBlock));
+
+  expect(rulebook.chats).toEqual({
+    public: "always",
+    moderator: "none",
+    players: { between: "neighbours", open: "always", readBy: "theTwo", noticedBy: "everyone" },
+  });
+});
+
+test("a Rulebook that says nothing about the Chats gets the default settings", () => {
+  const rulebook = contentOf(readRulebook(islandRulebook));
+
+  expect(rulebook.chats).toEqual({
+    public: "byDay",
+    moderator: "always",
+    players: { between: "everyone", open: "byDay", readBy: "moderatorToo", noticedBy: "nobody" },
+  });
+});
+
+test("every value of the chats block has to be written out and known", () => {
+  const yaml = islandRulebook + chatsBlock
+    .replace("public: always", "public: on")
+    .replace("  moderator: none\n", "")
+    .replace("open: always, ", "");
+
+  expect(errorsOf(readRulebook(yaml))).toEqual([
+    `${lineOf(yaml, "public: on")}: “moderator” is missing.`,
+    `${lineOf(yaml, "public: on")}: Expected one of: none, byDay, always.`,
+    `${lineOf(yaml, "between:")}: “open” is missing.`,
+  ]);
+});
+
 test("a Role Set is read with its Roles and its Night Order", () => {
   const roleSet = contentOf(readRoleSet(islandRoleSet, "file")) as RoleSet;
 
@@ -74,10 +114,10 @@ test("a Role Set is read with its Roles and its Night Order", () => {
 });
 
 test("the examples in the guide are accepted and fit each other", () => {
-  const [rulebookExample = "", roleSetExample = "", ownRoles = "", listExample = ""] =
+  const [rulebookExample = "", chats = "", roleSetExample = "", ownRoles = "", listExample = ""] =
     [...guide.matchAll(/```(?:yaml|json)\n(.*?)```/gs)].map((match) => match[1]);
 
-  const rulebook = contentOf(readRulebook(rulebookExample + ownRoles));
+  const rulebook = contentOf(readRulebook(rulebookExample + chats + ownRoles));
   const roleSet = contentOf(readRoleSet(roleSetExample, "file"));
   const roleList = contentOf(readRoleSet(listExample, "file"));
 

@@ -50,7 +50,7 @@ voting:
 ```
 
 Every key shown here is required; nothing has a default value.
-The Rulebook can also bring [Roles of its own](#a-list-of-roles).
+The Rulebook can also bring [Roles of its own](#a-list-of-roles) and say [how the Chats are set](#chats).
 
 | Key | Meaning |
 | --- | --- |
@@ -65,6 +65,33 @@ The Rulebook can also bring [Roles of its own](#a-list-of-roles).
 | `voting.needed` | Votes needed: `atLeastHalf` or `moreThanHalf` of the living, or `none` for no minimum |
 | `voting.deadVotes` | Votes of the dead: `none`, `onePerDeath`, `onePerGame` or `unlimited`; the two in the middle differ for a Player who returns to life and dies again |
 | `voting.nominationsPerDay` | How often a Player may nominate (`asNominator`) and be nominated (`asNominee`) per day; only displayed, never enforced |
+
+## Chats
+
+At the table people can also write to each other: all of them in the Public Chat, each Player with the Moderator in a Moderator Chat, and two Players in a Player Chat.
+A Rulebook can say how these Chats are set, in the optional block `chats`:
+
+```yaml
+chats:
+  public: byDay
+  moderator: always
+  players: { between: neighbours, open: always, readBy: moderatorToo, noticedBy: everyone }
+```
+
+Choosing the game sets the Chats this way, and the Moderator can change each setting at any time.
+A block needs every key shown here.
+A Rulebook without the block gets the defaults.
+
+| Key | Meaning | Default |
+| --- | --- | --- |
+| `chats.public` | The Public Chat: `none`, `byDay` or `always` | `byDay` |
+| `chats.moderator` | The Moderator Chats: `none` or `always` | `always` |
+| `chats.players.between` | To whom a Player may write: `nobody`, `neighbours` for the Players of the two adjacent Seats, alive or dead, or `everyone` | `everyone` |
+| `chats.players.open` | When Player Chats are open: `byDay` or `always` | `byDay` |
+| `chats.players.readBy` | Who reads Player Chats: `theTwo` or `moderatorToo` | `moderatorToo` |
+| `chats.players.noticedBy` | Who sees an envelope fly from Seat to Seat when a Player writes to another: `nobody` or `everyone` | `nobody` |
+
+A Chat that is open `byDay` is closed at night; once a winner is entered, it is day again.
 
 ## A Role Set
 

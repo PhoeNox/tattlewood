@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import { defaultChatSettings } from "../content/chatSettings";
+import { defaultChatSettings, type ChatSettings } from "../content/chatSettings";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { applyModeratorAction } from "./moderatorAction";
@@ -18,7 +18,7 @@ test("the game keeps its own copy of the chosen files", () => {
   expect(game.roleSet).toEqual(islandPair().roleSet);
 });
 
-test("choosing another game starts a new one that keeps only the Seats and their names", () => {
+test("choosing another game starts a new one with the Seats, their names and its Chats", () => {
   const seat = {
     id: "s1",
     playerName: "Anna",
@@ -47,7 +47,12 @@ test("choosing another game starts a new one that keeps only the Seats and their
     chatSettings: { ...defaultChatSettings, public: "always" },
   };
   const { rulebook, roleSet } = islandPair();
-  const other = { rulebook: { ...rulebook, id: "other-rules" }, roleSet };
+  const chats: ChatSettings = {
+    public: "none",
+    moderator: "none",
+    players: { between: "neighbours", open: "always", readBy: "theTwo", noticedBy: "everyone" },
+  };
+  const other = { rulebook: { ...rulebook, id: "other-rules", chats }, roleSet };
 
   const chosen = applyModeratorAction(game, { type: "chooseGame", ...other }, Math.random);
 
@@ -62,12 +67,6 @@ test("choosing another game starts a new one that keeps only the Seats and their
     nightProgress: [],
     nominations: [],
     history: [],
-    chatSettings: {
-      public: "byDay",
-      moderator: "always",
-      players: {
-        between: "everyone", open: "byDay", readBy: "moderatorToo", noticedBy: "nobody",
-      },
-    },
+    chatSettings: chats,
   });
 });

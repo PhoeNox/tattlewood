@@ -81,7 +81,7 @@ _Avoid_: Adjacent player, Living neighbour
 **Rulebook**:
 The rules that hold for a whole game whatever its Roles, such as phases, voting, Teams, Role Types and how many Roles of each Role Type a game needs.
 Many Role Sets can share one Rulebook.
-It may also bring Roles and a Night Order for them, from which Role Sets pick.
+It may also bring Roles and a Night Order for them, from which Role Sets pick, and say how the Chats are set when a game begins.
 _Avoid_: Ruleset, Game mode, Base game
 
 **Role Set**:

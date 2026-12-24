@@ -18,5 +18,6 @@ export type ChooseGame = { type: "chooseGame"; rulebook: Rulebook; roleSet: Role
 /** Starts a new game, because everything in the one before came from its own pair. */
 export function chooseGame(game: Game, { rulebook, roleSet }: ChooseGame): Game {
   const content = structuredClone({ rulebook, roleSet });
-  return { ...newGame(game), ...content, ...firstPhase(rulebook) };
+  const chatSettings = content.rulebook.chats;
+  return { ...newGame(game), ...content, ...firstPhase(rulebook), chatSettings };
 }
