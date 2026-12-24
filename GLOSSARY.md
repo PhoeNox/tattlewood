@@ -51,6 +51,27 @@ The question of one person to another whether they want to talk in private, whic
 Once it is accepted, the two are in one Private Talk: in the one that either of them is in already, or in a new one.
 _Avoid_: Invitation (the link to the Room), Call, Knock
 
+**Chat**:
+Written messages between people of a Room, either a Public Chat, a Moderator Chat or a Player Chat.
+_Avoid_: Private Talk (spoken), Channel, Conversation
+
+**Public Chat**:
+The one Chat that the Moderator and everyone with a Seat read and write.
+_Avoid_: Group chat, Table chat, Global chat
+
+**Moderator Chat**:
+The Chat of one Player with the Moderator, which no other Player learns of.
+_Avoid_: Support chat, Private chat
+
+**Player Chat**:
+The Chat of exactly two Players.
+The settings of the game say who may have one with whom, whether the Moderator reads it as well, and whether everyone sees that the two are writing.
+_Avoid_: Private chat, Direct message, Whisper
+
+**Neighbour**:
+The Player of the next Seat in the circle on either side, whether alive or dead.
+_Avoid_: Adjacent player, Living neighbour
+
 ### Game content
 
 **Rulebook**:
