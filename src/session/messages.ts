@@ -59,8 +59,14 @@ export type ChatPlayerMessage =
     readonly handOvers: number;
   };
 
+const chatPlayerMessageTypes = {
+  chat: true,
+  chatCopies: true,
+  chatNotice: true,
+} satisfies Record<ChatPlayerMessage["type"], true>;
+
 export function isChatPlayerMessage(message: PlayerMessage): message is ChatPlayerMessage {
-  return ["chat", "chatCopies", "chatNotice"].includes(message.type);
+  return Object.hasOwn(chatPlayerMessageTypes, message.type);
 }
 
 /** One message between two Players; the link tells who sent it. */
@@ -114,10 +120,17 @@ export type ChatModeratorMessage =
   /** To every page, as soon as two Players have written to each other; none is kept. */
   | { readonly type: "envelope"; readonly envelope: Envelope };
 
+const chatModeratorMessageTypes = {
+  chats: true,
+  chat: true,
+  chatCopiesTaken: true,
+  envelope: true,
+} satisfies Record<ChatModeratorMessage["type"], true>;
+
 export function isChatModeratorMessage(
   message: ModeratorMessage,
 ): message is ChatModeratorMessage {
-  return ["chats", "chat", "chatCopiesTaken", "envelope"].includes(message.type);
+  return Object.hasOwn(chatModeratorMessageTypes, message.type);
 }
 
 export function writeMessage(message: PlayerMessage | ModeratorMessage): string {
