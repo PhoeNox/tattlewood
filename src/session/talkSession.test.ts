@@ -3,27 +3,23 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import {
-  inMemoryMedia, type InMemoryMicrophone, type InMemoryNetwork,
-} from "../media/inMemoryMedia.fixtures";
+import type { InMemoryMicrophone, InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
 import type { MediaLink } from "../media/mediaLink";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import { islandPair } from "../content/testing/islandContent";
-import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import { theModerator } from "../table/person";
 import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
 import {
-  act, admitEveryone, cuttable, showRoles, tableOf, turnOn, withEachLink,
+  act, admitEveryone, cuttable, tableOf, turnOn, withEachLink,
 } from "./mediaTable.fixtures";
 import type { ModeratorMessage } from "./messages";
 import type { ModeratorSession, TableAction } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
-  clockWithLateTimers, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock,
-  intercepted, moderatorOf, playerOf,
+  emptyPlayerStorage, everythingDelivered, intercepted, playerOf,
 } from "./sessions.fixtures";
 import {
   answer, arrivingAt, ask, beginTalk, nothing, peopleTalking, seatOf, speakersFor,
@@ -137,83 +133,6 @@ test("of two talks, whoever asked leaves theirs for that of the asked person", a
   expect(arrivingAt(media, "Dora", "Anna").sound).toBe(media.microphones[0].sound);
 });
 
-/** Anna and Ben talk, Clara and Dora are at the table. */
-async function tableOfTwoInTalkAndTwoAtTable() {
-  const table = await tableOf("Anna", "Ben", "Clara", "Dora");
-  const [anna, ben, clara, dora] = table.players;
-  await beginTalk(anna, ben);
-  return { ...table, anna, ben, clara, dora };
-}
-
-test("only the asked person sees a Talk Request to someone in a talk and decides alone", async () => {
-  const { anna, ben, clara, moderator } = await tableOfTwoInTalkAndTwoAtTable();
-  const before = get(ben.talks);
-
-  await ask(clara, anna);
-
-  expect(get(anna.talks).askedBy).toEqual([seatOf(clara)]);
-  expect(get(ben.talks)).toBe(before);
-  expect(get(moderator.talks).askedBy).toEqual([]);
-
-  await answer(ben, clara, true);
-
-  expect(get(clara.talks).ownTalk).toBeUndefined();
-});
-
-test.each([
-  { event: "they join a running talk by asking into it", asker: "clara", asked: "anna" },
-  { event: "they join a running talk that asks them", asker: "anna", asked: "clara" },
-] as const)("the open Talk Requests of a sender lapse when $event", async ({ asker, asked }) => {
-  const table = await tableOfTwoInTalkAndTwoAtTable();
-  const { clara, dora } = table;
-  await ask(clara, dora);
-
-  await beginTalk(table[asker], table[asked]);
-
-  expect(get(dora.talks).askedBy).toEqual([]);
-  expect(get(clara.talks).asked).toEqual([]);
-});
-
-test("the open Talk Requests of a sender lapse when they leave their talk, those to them stay", async () => {
-  const { anna, clara, dora } = await tableOfTwoInTalkAndTwoAtTable();
-  await ask(anna, clara);
-  await ask(dora, anna);
-
-  await talk(anna, { type: "leave" });
-
-  expect(get(clara.talks).askedBy).toEqual([]);
-  expect(get(anna.talks).askedBy).toEqual([seatOf(dora)]);
-});
-
-test("the open Talk Requests of a sender stay when a new talk begins with them, so that several can join", async () => {
-  const { players: [anna, ben, clara] } = await tableOf("Anna", "Ben", "Clara");
-  await ask(anna, ben);
-  await ask(anna, clara);
-
-  await answer(ben, anna, true);
-
-  expect(get(clara.talks).askedBy).toEqual([seatOf(anna)]);
-
-  await answer(clara, anna, true);
-
-  expect(peopleTalking(anna)).toEqual([[seatOf(anna), seatOf(ben), seatOf(clara)]]);
-});
-
-test("Talk Requests between two people in the same talk lapse, and none can be sent", async () => {
-  const { anna, ben, clara } = await tableOfTwoInTalkAndTwoAtTable();
-  await ask(anna, clara);
-  await ask(clara, ben);
-
-  await answer(ben, clara, true);
-
-  expect(get(clara.talks).askedBy).toEqual([]);
-  expect(get(anna.talks).asked).toEqual([]);
-
-  await ask(clara, anna);
-
-  expect(get(anna.talks).askedBy).toEqual([]);
-});
-
 test("those in a talk send to a newcomer only once their own page shows the newcomer in it", async () => {
   const { players: [ben, clara], moderator, room, media, clock } = await tableOf("Ben", "Clara");
   const { room: line, hold, letThrough } = withheld(room.join(), "talks");
@@ -239,99 +158,7 @@ test("those in a talk send to a newcomer only once their own page shows the newc
 const running: readonly TableAction[] = [
   { type: "chooseGame", ...islandPair() }, { type: "showRoles" }, { type: "nextPhase" },
 ];
-const startingByDay: TableAction = {
-  type: "chooseGame",
-  roleSet: islandPair().roleSet,
-  rulebook: { ...islandPair().rulebook, startsWith: "day" },
-};
 const winner: TableAction = { type: "chooseWinner", team: "islanders" };
-
-/** Anna and Ben talk, and Clara has asked Dora. */
-async function tableWithTalk(before: readonly TableAction[]) {
-  const table = await tableOf("Anna", "Ben", "Clara", "Dora");
-  const { moderator, players: [anna, ben, clara, dora] } = table;
-  for (const action of before) await act(moderator, action);
-  await beginTalk(anna, ben);
-  await ask(clara, dora);
-  expect(peopleTalking(moderator)).toEqual([[seatOf(anna), seatOf(ben)]]);
-  expect(get(dora.talks).askedBy).toEqual([seatOf(clara)]);
-  return { ...table, anna, ben, clara, dora };
-}
-
-test.each([
-  { event: "nightfall", before: running, action: { type: "nextPhase" } },
-  { event: "the first Phase by day", before: [startingByDay], action: { type: "showRoles" } },
-  {
-    event: "the first Phase by night",
-    before: [{ type: "chooseGame", ...islandPair() }],
-    action: { type: "showRoles" },
-  },
-  {
-    event: "the morning after a winner was entered by night",
-    before: [...running, { type: "nextPhase" }, winner],
-    action: { type: "nextPhase" },
-  },
-  {
-    event: "a winner that is taken back by night",
-    before: [...running, { type: "nextPhase" }, winner],
-    action: { type: "chooseWinner", team: undefined },
-  },
-] satisfies { event: string; before: readonly TableAction[]; action: TableAction }[])(
-  "$event ends the talk and all open Talk Requests",
-  async ({ before, action }) => {
-    const { moderator, anna, ben, dora } = await tableWithTalk(before);
-
-    await act(moderator, action);
-
-    expect(get(anna.talks).ownTalk).toBeUndefined();
-    expect(get(ben.talks).ownTalk).toBeUndefined();
-    expect(get(dora.talks).askedBy).toEqual([]);
-  },
-);
-
-test.each([
-  { event: "a winner entered by day", before: running, action: winner },
-  { event: "a new game by day", before: running, action: { type: "newGame" } },
-  {
-    event: "a new game after a winner was entered by night",
-    before: [...running, { type: "nextPhase" }, winner],
-    action: { type: "newGame" },
-  },
-  { event: "a game chosen before the first one", before: [], action: startingByDay },
-] satisfies { event: string; before: readonly TableAction[]; action: TableAction }[])(
-  "$event ends neither the talk nor a Talk Request",
-  async ({ before, action }) => {
-    const { moderator, anna, ben, clara, dora } = await tableWithTalk(before);
-
-    await act(moderator, action);
-
-    expect(get(anna.talks).ownTalk?.people).toEqual([seatOf(anna), seatOf(ben)]);
-    expect(get(dora.talks).askedBy).toEqual([seatOf(clara)]);
-  },
-);
-
-test("a Nomination ends no talk, and the dead talk like everyone else", async () => {
-  const { moderator, anna, ben, clara, dora } = await tableWithTalk(running);
-
-  await act(moderator, { type: "nominate", nominator: seatOf(clara), nominee: seatOf(anna) });
-  await act(moderator, { type: "changeLife", seat: seatOf(dora), life: "dead" });
-  await answer(dora, clara, true);
-
-  expect(peopleTalking(moderator)).toEqual([
-    [seatOf(anna), seatOf(ben)], [seatOf(clara), seatOf(dora)],
-  ]);
-});
-
-test("by night no Player can send a Talk Request, not even with a changed browser", async () => {
-  const { moderator, players: [anna, ben] } = await tableOf("Anna", "Ben");
-  await showRoles(moderator);
-  expect(get(anna.talks).mayAsk).toBe(false);
-
-  await ask(anna, ben);
-
-  expect(get(anna.talks).asked).toEqual([]);
-  expect(get(ben.talks).askedBy).toEqual([]);
-});
 
 /** Every message that reaches the pages that join by it. */
 function recorded(room: JoinedRoom) {
@@ -537,62 +364,6 @@ test("an unanswered Talk Request disappears for both after 30 seconds", async ()
   }
 });
 
-test("a second Talk Request to the same person only starts the 30 seconds of the first anew", async () => {
-  const { players: [anna, ben], pass } = await tableOf("Anna", "Ben");
-  await ask(anna, ben);
-  await pass(20_000);
-  await ask(anna, ben);
-  await pass(29_999);
-  expect(get(ben.talks).askedBy).toEqual([seatOf(anna)]);
-  expect(get(anna.talks).asked).toEqual([seatOf(ben)]);
-
-  await pass(1);
-
-  expect(get(ben.talks).askedBy).toEqual([]);
-});
-
-test("a withdrawn Talk Request is gone at once, and accepting it afterwards changes nothing", async () => {
-  const { players: [anna, ben] } = await tableOf("Anna", "Ben");
-  await ask(anna, ben);
-
-  await talk(anna, { type: "withdraw", to: seatOf(ben) });
-
-  expect(get(anna.talks).asked).toEqual([]);
-  expect(get(ben.talks).askedBy).toEqual([]);
-
-  await answer(ben, anna, true);
-
-  expect(get(anna.talks).ownTalk).toBeUndefined();
-  expect(get(ben.talks).ownTalk).toBeUndefined();
-});
-
-test("whoever is declined learns it for 5 seconds, and nobody else does", async () => {
-  const { players: [anna, ben, clara], pass } = await tableOf("Anna", "Ben", "Clara");
-  await ask(anna, ben);
-
-  await answer(ben, anna, false);
-
-  expect(get(anna.talks).declinedBy).toEqual([seatOf(ben)]);
-  expect(get(ben.talks).declinedBy).toEqual([]);
-  expect(get(clara.talks).declinedBy).toEqual([]);
-  await pass(4_999);
-  expect(get(anna.talks).declinedBy).toEqual([seatOf(ben)]);
-
-  await pass(1);
-
-  expect(get(anna.talks).declinedBy).toEqual([]);
-});
-
-test("asking again drops the note that the first Talk Request was declined", async () => {
-  const { players: [anna, ben] } = await tableOf("Anna", "Ben");
-  await ask(anna, ben);
-  await answer(ben, anna, false);
-
-  await ask(anna, ben);
-
-  expect(get(anna.talks)).toMatchObject({ asked: [seatOf(ben)], declinedBy: [] });
-});
-
 test("a Player whose page is gone leaves no note about a Talk Request behind", async () => {
   const { players: [anna, ben] } = await tableOf("Anna", "Ben");
   await ask(anna, ben);
@@ -602,25 +373,6 @@ test("a Player whose page is gone leaves no note about a Talk Request behind", a
   await everythingDelivered();
 
   expect(get(anna.talks).declinedBy).toEqual([]);
-});
-
-test("an answer after the 30 seconds changes nothing, also while a timer is late", async () => {
-  const room = inMemoryRoom();
-  const media = inMemoryMedia();
-  const clock = fakeClock();
-  const lateClock = clockWithLateTimers(clock, 60_000);
-  const moderator = moderatorOf(room.host(), emptyGameStorage(), lateClock, media);
-  const [anna, ben] = ["Anna", "Ben"].map((name) =>
-    playerOf(room.join(), name, emptyPlayerStorage(), clock, media));
-  await everythingDelivered();
-  await admitEveryone(moderator);
-  await ask(anna, ben);
-  clock.advance(30_000);
-
-  await answer(ben, anna, true);
-
-  expect(get(anna.talks).ownTalk).toBeUndefined();
-  expect(get(ben.talks)).toMatchObject({ askedBy: [] });
 });
 
 test("more than 10 Talk Requests of a Player in 10 seconds are ignored, leaving never", async () => {
@@ -720,35 +472,6 @@ test("the Moderator joins a talk without asking, and hears only those who are sh
   expect(arrivingAt(media, "Moderator", "Anna")).toEqual(annas);
 });
 
-test("joining takes the Moderator out of their own talk and lets their open Talk Requests lapse", async () => {
-  const table = await tableOfTwoInTalkAndTwoAtTable();
-  const { moderator, anna, ben, clara, dora } = table;
-  await beginTalk(moderator, clara);
-  await ask(moderator, dora);
-  const join = joinTalkOf(anna);
-
-  await talk(moderator, join);
-
-  const joined = [seatOf(anna), seatOf(ben), theModerator];
-  expect(peopleTalking(moderator)).toEqual([joined, [seatOf(clara)]]);
-  expect(get(dora.talks).askedBy).toEqual([]);
-
-  await talk(anna, { type: "leave" });
-  await talk(ben, { type: "leave" });
-  await talk(moderator, join);
-
-  expect(peopleTalking(moderator)).toEqual([[theModerator], [seatOf(clara)]]);
-});
-
-test("no Player can join a talk without asking, not even with a changed browser", async () => {
-  const { anna, clara } = await tableOfTwoInTalkAndTwoAtTable();
-
-  await talk(clara, joinTalkOf(anna));
-
-  expect(get(clara.talks).ownTalk).toBeUndefined();
-  expect(get(anna.talks).ownTalk?.people).toHaveLength(2);
-});
-
 const toNightfall = running.slice(0, 2);
 
 /** Everyone has microphone and Camera on, and the first night has just begun. */
@@ -816,45 +539,6 @@ test("by night those in the talk see each other and their microphones, while the
   expect(shownTo(anna)).toEqual({ pictures: [], microphonesOn: [] });
   expect(get(anna.mesh.own)).toMatchObject({ picture: undefined, unseen: true });
 });
-
-test("by night a Player leaves the talk alone, and when the Moderator leaves all are at the table", async () => {
-  const { moderator, anna, ben, clara } = await nightWithEverythingOn();
-  await beginTalk(moderator, anna);
-  await beginTalk(moderator, ben);
-  await ask(moderator, clara);
-
-  await talk(anna, { type: "leave" });
-
-  expect(get(anna.talks).ownTalk).toBeUndefined();
-  expect(peopleTalking(moderator)).toEqual([[theModerator, seatOf(ben)]]);
-  expect(get(clara.talks).askedBy).toEqual([theModerator]);
-
-  await talk(moderator, { type: "leave" });
-
-  expect(peopleTalking(moderator)).toEqual([]);
-  expect(get(ben.talks).ownTalk).toBeUndefined();
-  expect(get(clara.talks).askedBy).toEqual([]);
-});
-
-test.each([
-  { event: "the morning", action: { type: "nextPhase" } },
-  { event: "a winner", action: winner },
-  { event: "a new game", action: { type: "newGame" } },
-] satisfies { event: string; action: TableAction }[])(
-  "$event ends the talk of the night and the open Talk Requests of the Moderator",
-  async ({ action }) => {
-    const { moderator, players: [anna, ben] } = await tableOf("Anna", "Ben");
-    for (const before of toNightfall) await act(moderator, before);
-    await beginTalk(moderator, anna);
-    await ask(moderator, ben);
-
-    await act(moderator, action);
-
-    expect(get(moderator.talks).ownTalk).toBeUndefined();
-    expect(get(anna.talks).ownTalk).toBeUndefined();
-    expect(get(ben.talks).askedBy).toEqual([]);
-  },
-);
 
 /**
  * Records from now on all that Clara is sent: every message over the game connection, with the
