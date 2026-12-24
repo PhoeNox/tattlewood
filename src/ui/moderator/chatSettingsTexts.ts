@@ -16,6 +16,9 @@ export const chatSettingsTexts = {
   playerChatsReadBy: {
     de: "Chats zwischen Mitspielenden mitlesen", en: "Moderator reads Player Chats",
   },
+  playerChatsNoticedBy: {
+    de: "Alle sehen, wer wem schreibt", en: "Everyone sees who writes to whom",
+  },
 } satisfies Texts;
 
 export const publicChoiceTexts: Record<ChatSettings["public"], Record<Language, string>> = {
@@ -43,4 +46,11 @@ export const openChoiceTexts: Record<PlayerChatSettings["open"], Record<Language
 export const readByChoiceTexts: Record<PlayerChatSettings["readBy"], Record<Language, string>> = {
   theTwo: { de: "Nein", en: "No" },
   moderatorToo: { de: "Ja", en: "Yes" },
+};
+
+export const noticedByChoiceTexts: Record<
+  PlayerChatSettings["noticedBy"], Record<Language, string>
+> = {
+  nobody: { de: "Nein", en: "No" },
+  everyone: { de: "Ja", en: "Yes" },
 };

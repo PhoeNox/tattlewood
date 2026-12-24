@@ -402,6 +402,7 @@ test("a Player reads in the panel which rules hold, as the Moderator changes the
   expect(panel.getByText("Moderator Chat: always open")).toBeVisible();
   expect(panel.getByText("Player Chats: with everyone")).toBeVisible();
   expect(panel.getByText("Player Chats: open by day only")).toBeVisible();
+  expect(panel.getByText("Player Chats: the table does not see who writes to whom")).toBeVisible();
 
   setChats(moderator, { public: "always", moderator: "none" });
   await vi.waitFor(() => expect(panel.getByText("Public Chat: always open")).toBeVisible());
@@ -414,11 +415,19 @@ test("a Player reads in the panel which rules hold, as the Moderator changes the
   );
   expect(panel.getByText("Player Chats: always open")).toBeVisible();
 
+  setChats(moderator, {
+    players: { ...players, between: "neighbours", open: "always", noticedBy: "everyone" },
+  });
+  await vi.waitFor(
+    () => expect(panel.getByText("Player Chats: everyone sees who writes to whom")).toBeVisible(),
+  );
+
   setChats(moderator, { public: "none", players: { ...players, between: "nobody" } });
   await vi.waitFor(() => expect(panel.getByText("Public Chat: off")).toBeVisible());
   expect(screen.queryByRole("region", { name: "Public Chat" })).not.toBeInTheDocument();
   expect(panel.getByText("Player Chats: off")).toBeVisible();
   expect(panel.queryByText(/^Player Chats: (always )?open/)).not.toBeInTheDocument();
+  expect(panel.queryByText(/who writes to whom$/)).not.toBeInTheDocument();
 });
 
 test("a Chat that is off and empty is not offered, and what was typed in it is there when it returns", async () => {

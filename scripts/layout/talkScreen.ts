@@ -80,6 +80,7 @@ function sessionInTalk(): PlayerSession {
     write: () => {},
     writeAgain: () => {},
     markRead: () => {},
+    onEnvelope: () => () => {},
     act: () => {},
     note: () => {},
     close: () => {},

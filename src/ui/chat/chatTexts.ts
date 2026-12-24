@@ -36,6 +36,10 @@ export const chatTexts = {
     en: "The Moderator does not read along from here",
   },
   chatsReadAlong: { de: "Mitgelesene Chats", en: "Chats you read along" },
+  envelope: {
+    de: (from: string, to: string) => `${from} schreibt an ${to}`,
+    en: (from: string, to: string) => `${from} writes to ${to}`,
+  },
   pair: {
     de: (one: string, other: string) => `${one} und ${other}`,
     en: (one: string, other: string) => `${one} and ${other}`,
@@ -80,6 +84,20 @@ export const readByRuleTexts: Record<PlayerChatSettings["readBy"], Record<Langua
   moderatorToo: {
     de: "Chats zwischen Mitspielenden: Die Spielleitung liest mit",
     en: "Player Chats: the Moderator reads them",
+  },
+};
+
+/** Told only while there are Player Chats at all. */
+export const noticedByRuleTexts: Record<
+  PlayerChatSettings["noticedBy"], Record<Language, string>
+> = {
+  nobody: {
+    de: "Chats zwischen Mitspielenden: Die Runde sieht nicht, wer wem schreibt",
+    en: "Player Chats: the table does not see who writes to whom",
+  },
+  everyone: {
+    de: "Chats zwischen Mitspielenden: Alle sehen, wer wem schreibt",
+    en: "Player Chats: everyone sees who writes to whom",
   },
 };
 

@@ -744,6 +744,103 @@ test("a tab that hears late of a hand-over does not take words of the person bef
   for (const tab of [first, second]) expect(linesOf(tab, clarasSeat)).toEqual([]);
 });
 
+/** What the Moderator's browser keeps; once it is full, the last game before that stays. */
+function fillableStorage() {
+  const storage = emptyGameStorage();
+  let isFull = false;
+  const keepGame: typeof storage.keepGame = (game) => {
+    if (!isFull) storage.keepGame(game);
+  };
+  const fill = (full: boolean) => {
+    isFull = full;
+  };
+  return { gameStorage: { ...storage, keepGame }, fill };
+}
+
+/**
+ * Anna has several tabs, Clara's Seat went to Dora, and then a new game may have begun, but the
+ * Moderator's browser was already full.
+ */
+async function tableWithLostGame({ tabs, isNewGame }: { tabs: number; isNewGame: boolean }) {
+  const room = inMemoryRoom();
+  const media = inMemoryMedia();
+  const clock = fakeClock();
+  const { gameStorage, fill } = fillableStorage();
+  const host = () => moderatorOf(room.host(), gameStorage, clock, media);
+  const openTab = tabsOfOneBrowser();
+  const openAnna = async () => {
+    const tab = playerOf(room.join(), "Anna", openTab(), clock, media);
+    await everythingDelivered();
+    return tab;
+  };
+  const annas = [await openAnna()];
+  const clara = playerOf(room.join(), "Clara", emptyPlayerStorage(), clock, media);
+  await everythingDelivered();
+  const moderator = host();
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  const clarasSeat = seatOf(clara);
+  await passing(clock)(1);
+  while (annas.length < tabs) annas.push(await openAnna());
+  const dora = playerOf(room.join(), "Dora", emptyPlayerStorage(), clock, media);
+  await everythingDelivered();
+  fill(true);
+  moderator.admit(get(moderator.arrivals)[0].id, clarasSeat);
+  await everythingDelivered();
+  if (isNewGame) await act(moderator, { type: "newGame" });
+  await writeTo(dora, seatOf(annas[0]), "Of the lost game");
+  moderator.close();
+  await everythingDelivered();
+  fill(false);
+  return { annas, dora, clarasSeat, host, openAnna, openTab };
+}
+
+test.each([
+  ["stays open", false],
+  ["is reloaded meanwhile", true],
+])("when the Moderator returns with an earlier game, a page that %s goes on in it, and nothing of the lost one shows in a later game", async (_, isReloaded) => {
+  const { annas: [first], dora, clarasSeat: dorasSeat, host, openAnna, openTab } =
+    await tableWithLostGame({ tabs: 1, isNewGame: true });
+  if (isReloaded) first.close();
+  const returned = host();
+  await everythingDelivered();
+  const anna = isReloaded ? await openAnna() : first;
+
+  expect(linesOf(anna, dorasSeat)).toEqual([]);
+  await writeTo(anna, dorasSeat, "Of the game that is back");
+  expect(linesOf(dora, seatOf(anna))).toEqual(["Anna: Of the game that is back"]);
+  expect(keptChatsOf(openTab())?.messages).toMatchObject([{ text: "Of the game that is back" }]);
+
+  await act(returned, { type: "newGame" });
+  for (const [person, partner] of [[anna, dorasSeat], [dora, seatOf(anna)]] as const) {
+    expect(linesOf(person, partner)).toEqual([]);
+  }
+  expect(keptChatsOf(openTab())?.messages).toEqual([]);
+});
+
+test.each([
+  ["stay open", false],
+  ["are reloaded meanwhile", true],
+])("when the Moderator returns with an earlier seating, two tabs of a Seat that %s go on by it together", async (_, isReloaded) => {
+  const { annas, dora, clarasSeat: dorasSeat, host, openAnna, openTab } =
+    await tableWithLostGame({ tabs: 2, isNewGame: false });
+  if (isReloaded) annas.forEach((tab) => tab.close());
+  host();
+  await everythingDelivered();
+  const [first, second] = isReloaded ? [await openAnna(), await openAnna()] : annas;
+  const annasSeat = seatOf(first);
+
+  await writeTo(dora, annasSeat, "Do you read me?");
+  const [writing] = [first, second].filter((tab) => chatOf(tab, dorasSeat).lock === undefined);
+  await writeTo(writing, dorasSeat, "I do");
+
+  // by the earlier seating it is still the Seat of Clara
+  const lines = ["Clara: Do you read me?", "Anna: I do"];
+  for (const tab of [first, second]) expect(linesOf(tab, dorasSeat)).toEqual(lines);
+  expect(linesOf(dora, annasSeat)).toEqual(lines);
+  expect(keptChatsOf(openTab())?.messages).toHaveLength(2);
+});
+
 test("two tabs of one browser with different Seats keep their Chats apart, until the Room is closed", async () => {
   const { room, clock, media, moderator, players: [ben], pass } = await tableOf("Ben");
   const openTab = tabsOfOneBrowser();

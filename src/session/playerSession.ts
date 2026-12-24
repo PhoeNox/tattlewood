@@ -16,7 +16,9 @@ import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
 import type { ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
-import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
+import {
+  isChatModeratorMessage, readModeratorMessage, writeMessage, type PlayerMessage,
+} from "./messages";
 import { openOwnNotes } from "./ownNotes";
 import { openPagePlace } from "./pagePlace";
 import { openPlayerChats } from "./playerChats";
@@ -76,7 +78,7 @@ export function openPlayerSession(
   };
   const mesh = openMediaMesh(presence.id, transport, media, clock);
   const place = openPagePlace(mesh);
-  const chats = openPlayerChats(storage, clock, mesh, say, table.moderatorNow);
+  const chats = openPlayerChats(storage, clock, mesh, say);
   const { talks } = place;
 
   function close() {
@@ -114,8 +116,10 @@ export function openPlayerSession(
     const seatProof = storage.seat()?.proof;
     if (seatProof === undefined) {
       state.set("waiting");
+    } else {
+      chats.takeSeat(seatProof);
     }
-    if (seatProof !== undefined) chats.takeSeat(seatProof);
+    chats.expectFirstView();
     // a new link is told nothing while there is no Role Set, so none may be left from before
     roleSet = undefined;
     link.onMessage(receive);
@@ -151,9 +155,7 @@ export function openPlayerSession(
       takeSignal(message.from, message.signal);
     } else if (message?.type === "talks") {
       place.followTalks(message.view);
-    } else if (
-      message?.type === "chats" || message?.type === "chat" || message?.type === "chatCopiesTaken"
-    ) {
+    } else if (message !== undefined && isChatModeratorMessage(message)) {
       chats.take(message);
     } else if (message?.type === "seatDeleted" || message?.type === "roomClosed") {
       storage.forgetSeat();
@@ -196,6 +198,7 @@ export function openPlayerSession(
     write: chats.write,
     writeAgain: chats.writeAgain,
     markRead: chats.markRead,
+    onEnvelope: chats.onEnvelope,
     act,
     note: ownNotes.note,
     close,

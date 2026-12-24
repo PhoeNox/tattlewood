@@ -89,7 +89,7 @@ A Rulebook without the block gets the defaults.
 | `chats.players.between` | To whom a Player may write: `nobody`, `neighbours` for the Players of the two adjacent Seats, alive or dead, or `everyone` | `everyone` |
 | `chats.players.open` | When Player Chats are open: `byDay` or `always` | `byDay` |
 | `chats.players.readBy` | Who reads Player Chats: `theTwo` or `moderatorToo` | `moderatorToo` |
-| `chats.players.noticedBy` | Who sees an envelope fly from Seat to Seat when a Player writes to another: `nobody` or `everyone` | `nobody` |
+| `chats.players.noticedBy` | Who sees an Envelope fly from Seat to Seat when a Player writes to another: `nobody` or `everyone` | `nobody` |
 
 A Chat that is open `byDay` is closed at night; once a winner is entered, it is day again.
 

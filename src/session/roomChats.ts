@@ -3,7 +3,8 @@
 
 import { chatTable, lockByRules } from "../chat/chatRules";
 import {
-  chatsAfter, isInChat, messageIn, noChats, type ChatEvent, type ChatMessage, type ChatPartner,
+  chatsAfter, isInChat, messageIn, moderatedChats, noChats, type ChatEvent, type ChatMessage,
+  type ChatPartner,
 } from "../chat/chats";
 import { chatsViewOf, reachOfModerator } from "../chat/chatsView";
 import { chatText } from "../chat/chatText";
@@ -12,6 +13,7 @@ import { theModerator } from "../table/person";
 import { allowance } from "./allowance";
 import { CHAT_LIMIT, type ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
+import { openEnvelopes } from "./envelopes";
 import type { GameStorage } from "./gameStorage";
 import type { ChatPlayerMessage } from "./messages";
 import { writable } from "./readable";
@@ -19,7 +21,8 @@ import type { SeatedPage } from "./roomPresences";
 
 /**
  * Keeps the Chats that go through the Moderator's browser, and tells the pages of them. Keeps the
- * copies of Player Chats as well, which no page is sent.
+ * copies of Player Chats as well, which no page is sent, and shows everyone an Envelope for each
+ * notice of a Player Chat.
  */
 export interface RoomChats {
   /** The Moderator's own. */
@@ -34,16 +37,15 @@ export interface RoomChats {
   readonly welcome: (page: SeatedPage) => void;
   /**
    * Takes what a page has written, and drops what its Seat may not write now. A message that is
-   * already kept is sent back as it is, whatever its text says now. Copies have a limit of their
-   * own, against which a batch counts as one message.
+   * already kept is sent back as it is, whatever its text says now. Copies and notices each have a
+   * limit of their own; a batch of copies counts as one message against its limit.
    */
   readonly take: (page: SeatedPage, message: ChatPlayerMessage) => void;
 }
 
 /** A page is sent only the Chats that its Seat is in. */
 function isSentTo(message: ChatMessage, seat: SeatId) {
-  const partners = ["table", theModerator];
-  return partners.some((partner) => isInChat(message, seat, partner));
+  return moderatedChats.some((partner) => isInChat(message, seat, partner));
 }
 
 export function openRoomChats(
@@ -56,6 +58,12 @@ export function openRoomChats(
   const mayWrite = allowance<SeatId>(clock, CHAT_LIMIT);
   /** Apart from the own one of the messages, so that copies leave a Player all of theirs. */
   const maySendCopies = allowance<SeatId>(clock, CHAT_LIMIT);
+  /**
+   * Apart as well, so that a notice takes neither a message nor a batch of copies from a Seat. For
+   * each sender and receiver, as the receiving pages count the messages.
+   */
+  const mayGiveNotice = allowance(clock, CHAT_LIMIT);
+  const envelopes = openEnvelopes();
   const chats = writable(ownView());
 
   function ownView() {
@@ -92,15 +100,34 @@ export function openRoomChats(
 
   function take(page: SeatedPage, message: ChatPlayerMessage) {
     if (message.type === "chat") takeChat(page, message);
-    else takeCopies(page, message);
+    else if (message.type === "chatCopies") takeCopies(page, message);
+    else takeNotice(page, message);
+  }
+
+  /**
+   * Unlike a copy, it counts only while the settings have everyone see it. Whether the two may
+   * write to each other now is not asked, because they might when the message arrived.
+   */
+  function takeNotice(
+    page: SeatedPage,
+    { gameNumber, to, handOvers }: Extract<ChatPlayerMessage, { type: "chatNotice" }>,
+  ) {
+    if (gameNumber !== game.gameNumber) return;
+    const isSeen = game.chatSettings.players.noticedBy === "everyone";
+    const isAnotherPlayer = to !== page.seat && isStillHeld(to, handOvers);
+    if (!isSeen || !isAnotherPlayer) return;
+    // only now, so that no count is kept for a receiver that is none
+    if (!mayGiveNotice(`${page.seat} ${to}`)) return;
+    const envelope = { from: page.seat, to };
+    envelopes.show(envelope);
+    pages.filter((other) => welcomed.has(other))
+      .forEach((other) => other.send({ type: "envelope", envelope }));
   }
 
   /**
    * Takes them whatever the settings say now, because they were right when the messages were
    * written. Those of another game, or to someone who has left their Seat, are dropped, and the
-   * page is told that they were taken as well, so that it does not send them again. A time still to
-   * come is taken as the present one, so that the copies of a changed page do not stand after all
-   * that follows.
+   * page is told that they were taken as well, so that it does not send them again.
    */
   function takeCopies(
     page: SeatedPage,
@@ -110,10 +137,9 @@ export function openRoomChats(
     const senderName = playerNameAt(game.seats, page.seat);
     const current = messages.filter(({ to, handOvers }) =>
       gameNumber === game.gameNumber && isStillHeld(to, handOvers));
-    const now = clock.steadyNow();
-    const copies = current.map(({ handOvers: _, confirmedAt, ...copy }): ChatMessage => ({
-      ...copy, confirmedAt: Math.min(confirmedAt, now), from: page.seat, senderName, readAlong: true,
-    }));
+    const now = clock.now();
+    const copies = current.map(({ handOvers: _, age, ...copy }): ChatMessage =>
+      ({ ...copy, confirmedAt: now - age, from: page.seat, senderName }));
     change({ type: "copies", messages: copies });
     const ids = messages.map(({ id }) => id);
     page.send({ type: "chatCopiesTaken", ids });
@@ -161,7 +187,7 @@ export function openRoomChats(
 
   return {
     // the Moderator's own messages are kept at once, so that none is ever undelivered
-    own: { chats, write, writeAgain: () => {}, markRead },
+    own: { chats, write, writeAgain: () => {}, markRead, onEnvelope: envelopes.onEnvelope },
     followGame,
     followPages: (next) => {
       pages = next;

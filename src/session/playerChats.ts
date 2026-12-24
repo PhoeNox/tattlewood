@@ -4,8 +4,8 @@
 import { get } from "svelte/store";
 import { lockByRules } from "../chat/chatRules";
 import {
-  chatsAfter, goesToModerator, isBetweenPlayers, messageIn, noChats, type ChatEvent,
-  type ChatMessage, type ChatPartner, type MessageId,
+  chatsAfter, goesToModerator, isBetweenPlayers, isOlder, messageIn, noChats, type ChatEvent,
+  type ChatMessage, type ChatPartner, type Chats, type MessageId,
 } from "../chat/chats";
 import { chatsViewOf, nothingOfChats, type Reach } from "../chat/chatsView";
 import { chatText } from "../chat/chatText";
@@ -21,19 +21,27 @@ import type { PlayerView } from "../table/playerView";
 import { allowance } from "./allowance";
 import { CHAT_LIMIT, type ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
-import type { ChatModeratorMessage, PlayerMessage } from "./messages";
+import { openCopyDelivery } from "./copyDelivery";
+import { openEnvelopes } from "./envelopes";
 import type { SeatProof } from "./gameStorage";
+import type { ChatModeratorMessage, PlayerMessage } from "./messages";
 import type { PlayerStorage, SeatChats } from "./playerStorage";
 import { writable } from "./readable";
 
 /**
  * The Chats of the Player at this page. Those with other Players go over the direct connections,
- * and the browsers of the two keep them. The Moderator's browser is sent a copy of what was written
- * while they read along, once it has arrived, and no other sign of them.
+ * and the browsers of the two keep them. Once a message has arrived, the Moderator's browser is
+ * sent a copy of it if it was written while they read along, and a notice of it if everyone was to
+ * see who writes to whom then and still is, and no other sign of them.
  */
 export interface PlayerChats extends ChatControls {
   /** To be called before the first view of the Seat; its Chats are kept apart from all others. */
   readonly takeSeat: (proof: SeatProof) => void;
+  /**
+   * To be called on each new link. The first view that comes over it holds even if it is older than
+   * what this browser knows by now, because then the Moderator's browser has lost the later game.
+   */
+  readonly expectFirstView: () => void;
   /**
    * Takes each view; a new game, also after a return, begins with empty Chats, and what was private
    * to a Seat ends when it goes to someone else.
@@ -47,10 +55,7 @@ export interface PlayerChats extends ChatControls {
   readonly close: () => void;
 }
 
-/**
- * A message that no confirmation has come for within this time counts as not delivered, and a batch
- * of copies is sent again.
- */
+/** A message that no confirmation has come for within this time counts as not delivered. */
 export const DELIVERY_LIMIT_MS = 10_000;
 
 export function openPlayerChats(
@@ -58,7 +63,6 @@ export function openPlayerChats(
   clock: Clock,
   mesh: Pick<OpenMediaMesh, "own" | "others" | "sendText" | "onText">,
   say: (message: PlayerMessage) => void,
-  moderatorNow: () => number,
 ): PlayerChats {
   let ownProof: SeatProof | undefined;
   /** None before this page has a Seat. */
@@ -67,11 +71,13 @@ export function openPlayerChats(
   let known = noChats;
   let view: PlayerView | undefined;
   let isModeratorHere = false;
+  /** What this tab knew and what was stored when the link opened, until the first view on it. */
+  let knownBefore: readonly Chats[] = [];
   let tookPart = false;
   let isClosed = false;
-  /** Set while a batch of copies awaits the Moderator's word, and the next one has to wait. */
-  let cancelRetry: (() => void) | undefined;
+  const copies = openCopyDelivery(clock, say, chatsWithCopies);
   const mayWrite = allowance<SeatId>(clock, CHAT_LIMIT);
+  const envelopes = openEnvelopes();
   const chats = writable(nothingOfChats);
   let shownReach = "";
 
@@ -85,6 +91,11 @@ export function openPlayerChats(
     view = undefined;
     tookPart = false;
     show();
+  }
+
+  function expectFirstView() {
+    const stored = kept?.read();
+    knownBefore = stored === undefined ? [known] : [known, stored];
   }
 
   function show() {
@@ -140,7 +151,7 @@ export function openPlayerChats(
     takeOverStored();
     const lost = known.messages.filter(isBetweenPlayers).map(({ id }) => id);
     change({ type: "failed", ids: lost });
-    sendCopies();
+    copies.send();
   }
 
   function takeOverStored() {
@@ -180,55 +191,48 @@ export function openPlayerChats(
     // what another tab has stored of the new game counts, so it is taken over before the table is
     if (gameNumber !== known.gameNumber) known = { ...noChats, gameNumber };
     takeOverStored();
+    if (knownBefore.some((before) => isOlder(next, before))) goBackTo(next);
+    knownBefore = [];
     // another tab may have heard of a later table already, whose Seats this view does not know
     if (view.seatingNumber >= known.seatingNumber) change({ type: "table", table: view });
     giveUpLost();
     show();
   }
 
+  /** What is stored stays if another tab has gone back already. */
+  function goBackTo(table: PlayerView) {
+    known = chatsAfter(known, { type: "table", table });
+    const stored = kept?.read();
+    if (stored !== undefined && isOlder(known, stored)) {
+      const next = toStore(known, stored);
+      kept?.keep(next);
+    }
+  }
+
   function followModerator(isHere: boolean) {
     isModeratorHere = isHere;
     // what was under way on a lost link may never have arrived
-    if (isHere) sendCopies();
-    else stopAwaitingCopies();
+    if (isHere) copies.send();
+    else copies.stopAwaiting();
     show();
   }
 
-  /**
-   * Sends all that are due in one batch, which counts as one against the limit of copies, however
-   * long the Moderator was away. Only from the page that takes part, so that no other tab of the
-   * Seat sends them as well.
-   */
-  function sendCopies() {
-    if (!isModeratorHere || !get(mesh.own).takesPart || cancelRetry !== undefined) return;
-    const due = known.messages.filter(({ copyDue }) => copyDue);
-    if (due.length === 0) return;
-    const { gameNumber, handOvers } = known;
-    const messages = due.map(({ id, to, text, phase, confirmedAt }) =>
-      ({ id, to, handOvers: handOvers[to], text, phase, confirmedAt: confirmedAt! }));
-    say({ type: "chatCopies", gameNumber, messages });
-    // the Moderator's browser gives no answer to a batch that is over its limit
-    cancelRetry = clock.after(DELIVERY_LIMIT_MS, () => {
-      cancelRetry = undefined;
-      sendCopies();
-    });
-  }
-
-  function stopAwaitingCopies() {
-    cancelRetry?.();
-    cancelRetry = undefined;
+  /** Only from the page that takes part, so that no other tab of the Seat sends them as well. */
+  function chatsWithCopies() {
+    return isModeratorHere && get(mesh.own).takesPart ? known : undefined;
   }
 
   function take(message: ChatModeratorMessage) {
     if (message.type === "chats") change({ type: "told", messages: message.messages });
     else if (message.type === "chat") change({ type: "message", message: message.message });
+    else if (message.type === "envelope") envelopes.show(message.envelope);
     else takeReceipt(message.ids);
   }
 
   function takeReceipt(ids: readonly MessageId[]) {
-    stopAwaitingCopies();
+    copies.stopAwaiting();
     change({ type: "copied", ids });
-    sendCopies();
+    copies.send();
   }
 
   function hear(from: PersonId, text: string) {
@@ -240,12 +244,21 @@ export function openPlayerChats(
   }
 
   function takeConfirmation(from: SeatId, id: MessageId) {
-    const isAwaited = known.messages.some((message) =>
+    const awaited = known.messages.find((message) =>
       message.id === id && message.to === from && message.delivery !== undefined);
-    if (!isAwaited) return;
-    const confirmedAt = moderatorNow();
-    change({ type: "delivered", ids: [id], phase: view?.phase, confirmedAt });
-    sendCopies();
+    if (awaited === undefined) return;
+    const confirmedAt = clock.now();
+    change({ type: "delivered", id, phase: view?.phase, confirmedAt });
+    copies.send();
+    sendNotice(awaited);
+  }
+
+  /** Left out while the Moderator is offline, and not made up for. */
+  function sendNotice({ to, mayBeNoticed }: ChatMessage) {
+    const isSeen = view?.chatSettings.players.noticedBy === "everyone";
+    if (!mayBeNoticed || !isSeen || !isModeratorHere) return;
+    const { gameNumber, handOvers } = known;
+    say({ type: "chatNotice", gameNumber, to, handOvers: handOvers[to] });
   }
 
   /** Nobody is told why a message is refused; it ends as not delivered. */
@@ -286,9 +299,12 @@ export function openPlayerChats(
     if (text === undefined || view === undefined || !isOpen(to)) return;
     const { ownSeat, seats } = view;
     const senderName = playerNameAt(seats, ownSeat);
-    const isRead = view.chatSettings.players.readBy === "moderatorToo";
-    const readAlong = goesToModerator(to) ? undefined : isRead;
-    send({ id: crypto.randomUUID(), from: ownSeat, to, senderName, text, readAlong });
+    const { readBy, noticedBy } = view.chatSettings.players;
+    const isBetweenTwo = !goesToModerator(to);
+    const readAlong = isBetweenTwo ? readBy === "moderatorToo" : undefined;
+    const mayBeNoticed = isBetweenTwo ? noticedBy === "everyone" : undefined;
+    const id = crypto.randomUUID();
+    send({ id, from: ownSeat, to, senderName, text, readAlong, mayBeNoticed });
   }
 
   function writeAgain(id: MessageId) {
@@ -326,7 +342,7 @@ export function openPlayerChats(
 
   function close() {
     isClosed = true;
-    stopAwaitingCopies();
+    copies.stopAwaiting();
     stopFollowing();
   }
 
@@ -334,7 +350,9 @@ export function openPlayerChats(
   mesh.own.subscribe(followMesh);
   mesh.others.subscribe(followMesh);
 
+  const { onEnvelope } = envelopes;
   return {
-    chats, write, writeAgain, markRead, takeSeat, followTable, followModerator, take, forget, close,
+    chats, write, writeAgain, markRead, onEnvelope, takeSeat, expectFirstView, followTable,
+    followModerator, take, forget, close,
   };
 }

@@ -15,7 +15,9 @@
   import { joinScreenTexts as texts } from "./joinScreenTexts";
 
   const { session }: { session: PlayerSession } = $props();
-  const { state: playerState, view, clickCameTooLate, notes, mesh, talks, chats } = $derived(session);
+  const {
+    state: playerState, view, clickCameTooLate, notes, mesh, talks, chats,
+  } = $derived(session);
   const { others } = $derived(mesh);
 
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
@@ -41,6 +43,7 @@
     get onwrite() { return session.write; },
     get onwriteagain() { return session.writeAgain; },
     get onread() { return session.markRead; },
+    get onEnvelope() { return session.onEnvelope; },
   });
 </script>
 

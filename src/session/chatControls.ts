@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { ChatPartner, MessageId } from "../chat/chats";
+import type { ChatPartner, Envelope, MessageId } from "../chat/chats";
 import type { ChatsView } from "../chat/chatsView";
 import type { Limit } from "./allowance";
 import type { Readable } from "./readable";
@@ -21,4 +21,9 @@ export interface ChatControls {
   readonly writeAgain: (id: MessageId) => void;
   /** To be called while the Chat is looked at, so that none of it counts as unread. */
   readonly markRead: (partner: ChatPartner) => void;
+  /**
+   * Tells of each Envelope from now on, until the returned function is called. Nothing is told of
+   * the earlier ones.
+   */
+  readonly onEnvelope: (listener: (envelope: Envelope) => void) => () => void;
 }

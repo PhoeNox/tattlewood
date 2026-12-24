@@ -14,6 +14,7 @@ import {
   changedPage, chatOf, deliveryOf, keptChatsOf, linesOf, readAlongOf, setPlayerChats, writeAgain,
   writeTo,
 } from "./chatTable.fixtures";
+import type { Clock } from "./clock";
 import {
   act, admitEveryone, cuttable, tableOf, withEachLink, type Person,
 } from "./mediaTable.fixtures";
@@ -229,12 +230,36 @@ test("after an absence of the Moderator, the copies of both stand in the order i
   expect(readAlongOf(returned)).toEqual([
     "Anna to Ben: Are you awake?", "Ben to Anna: I am", "Anna to Ben: Then listen",
   ]);
-  // nothing but the copy takes the time of the confirmation to another browser
-  expect(sentDirectly()).not.toContain("confirmedAt");
-  expect(sentByModerator()).not.toContain("confirmedAt");
+  // nothing but the copy tells another browser when a message was confirmed
+  expect(sentDirectly()).not.toMatch(/confirmedAt|"age"/);
+  expect(sentByModerator()).not.toMatch(/confirmedAt|"age"/);
 });
 
-test("the copies stand by the time all pages share, however wrong the clocks of the two computers are", async () => {
+test("the copies stand in the order of the confirmations also after the Moderator's computer has slept", async () => {
+  const { room, media, clock, gameStorage, players: [anna, ben], moderator, pass } =
+    await recordedTable("Anna", "Ben");
+  const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
+  await pass(1_000);
+  await writeTo(ben, annasSeat, "Good night");
+  moderator.close();
+  await pass(60_000);
+  await writeTo(anna, bensSeat, "Are you awake?");
+  await pass(60_000);
+  await writeTo(ben, annasSeat, "I am");
+  await pass(60_000);
+  await writeTo(anna, bensSeat, "Then listen");
+
+  const afterSleep: Clock = { ...clock, steadyNow: () => clock.steadyNow() - 180_000 };
+  const returned = moderatorOf(room.host(), gameStorage, afterSleep, media);
+  await everythingDelivered();
+
+  expect(readAlongOf(returned)).toEqual([
+    "Ben to Anna: Good night", "Anna to Ben: Are you awake?", "Ben to Anna: I am",
+    "Anna to Ben: Then listen",
+  ]);
+});
+
+test("the copies stand in the order of the confirmations, however wrong the clocks of the two computers are", async () => {
   const room = inMemoryRoom();
   const media = inMemoryMedia();
   const clock = fakeClock();
@@ -253,28 +278,6 @@ test("the copies stand by the time all pages share, however wrong the clocks of 
   await writeTo(ben, annasSeat, "I am");
 
   expect(readAlongOf(moderator)).toEqual(["Anna to Ben: Are you awake?", "Ben to Anna: I am"]);
-});
-
-test("a copy that claims a time to come counts as confirmed when the Moderator's browser takes it", async () => {
-  const table = await tableOf();
-  const { moderator, pass } = table;
-  const clara = await changedPage(table, "Clara");
-  const dora = await changedPage(table, "Dora");
-  await admitEveryone(moderator);
-  const { gameNumber, seats } = get(moderator.game);
-  const [clarasSeat, dorasSeat] = seats.map(({ id }) => id);
-  const copiesTo = (to: SeatId, confirmedAt: number, text: string) => {
-    const copy = { id: crypto.randomUUID(), to, handOvers: 0, text, confirmedAt };
-    return { type: "chatCopies" as const, gameNumber, messages: [copy] };
-  };
-  const toDora = copiesTo(dorasSeat, Number.MAX_SAFE_INTEGER, "From Clara");
-  const toClara = copiesTo(clarasSeat, 1_000, "From Dora");
-
-  await clara.say(toDora);
-  await pass(1_000);
-  await dora.say(toClara);
-
-  expect(readAlongOf(moderator)).toEqual(["Clara to Dora: From Clara", "Dora to Clara: From Dora"]);
 });
 
 test("copies take nothing from what a Player may write to the table and the Moderator", async () => {
@@ -374,7 +377,7 @@ test("copies of another game, or of one to a person who has left their Seat, are
   const { gameNumber } = get(moderator.game);
   const copyTo = (handOvers: number) => {
     const text = `to hand-over ${handOvers}`;
-    return { id: crypto.randomUUID(), to: bensSeat, handOvers, text, confirmedAt: 0 };
+    return { id: crypto.randomUUID(), to: bensSeat, handOvers, text, age: 0 };
   };
   const [toBen, toDora, ofTheGameBefore] = [copyTo(0), copyTo(1), copyTo(1)];
 

@@ -83,7 +83,7 @@ test("a message to the table passes without a sender, a name or a Phase", () => 
   expect(readPlayerMessage(text)).toEqual(chat);
 });
 
-const copy = { id: messageId, to: "s2", handOvers: 1, text: "Meet me", confirmedAt: 5.5 };
+const copy = { id: messageId, to: "s2", handOvers: 1, text: "Meet me", age: 5.5 };
 const copies = (changed: object, frame: object = {}) =>
   JSON.stringify({ type: "chatCopies", gameNumber: 2, messages: [{ ...copy, ...changed }], ...frame });
 
@@ -96,10 +96,10 @@ test.each([
   ["no hand-overs", copies({ handOvers: undefined })],
   ["no text", copies({ text: 7 })],
   ["an empty text", copies({ text: " " })],
-  ["no time of the confirmation", copies({ confirmedAt: undefined })],
-  ["a time that is no number", copies({ confirmedAt: "noon" })],
-  ["a time before 1970", copies({ confirmedAt: -1 })],
-  ["an endless time", copies({}).replace('"confirmedAt":5.5', '"confirmedAt":1e999')],
+  ["no age", copies({ age: undefined })],
+  ["an age that is no number", copies({ age: "old" })],
+  ["an age that lies in the future", copies({ age: -1 })],
+  ["an endless age", copies({}).replace('"age":5.5', '"age":1e999')],
   ["a Phase of no known kind", copies({ phase: { kind: "dusk", number: 1 } })],
   ["a Phase without a number", copies({ phase: { kind: "day" } })],
   ["something else for the Phase", copies({ phase: "day" })],
@@ -115,4 +115,21 @@ test("copies pass with nothing but their own fields, also one without a Phase", 
   expect(readPlayerMessage(message)).toEqual({
     type: "chatCopies", gameNumber: 2, messages: [{ ...copy, phase }, copy],
   });
+});
+
+const notice = { type: "chatNotice", gameNumber: 2, to: "s2", handOvers: 1 };
+const noticeWith = (changed: object) => JSON.stringify({ ...notice, ...changed });
+
+test.each([
+  ["no game", noticeWith({ gameNumber: undefined })],
+  ["no receiver", noticeWith({ to: 7 })],
+  ["no hand-overs", noticeWith({ handOvers: undefined })],
+])("a notice with %s is not read", (_, message) => {
+  expect(readPlayerMessage(message)).toBeUndefined();
+});
+
+test("a notice passes with nothing but its own fields", () => {
+  const message = noticeWith({ from: "s3", text: "Meet me" });
+
+  expect(readPlayerMessage(message)).toEqual(notice);
 });

@@ -68,7 +68,9 @@ export function keptChatsOf(storage: PlayerStorage) {
 }
 
 /** The browser of a Player that says and hears whatever the test wants. */
-export async function changedPage({ room }: Awaited<ReturnType<typeof tableOf>>, name: string) {
+export async function changedPage(
+  { room }: Pick<Awaited<ReturnType<typeof tableOf>>, "room">, name: string,
+) {
   const link = await room.join().connect();
   const received: ModeratorMessage[] = [];
   link.onMessage((text) => received.push(JSON.parse(text) as ModeratorMessage));

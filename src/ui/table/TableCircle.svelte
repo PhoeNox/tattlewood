@@ -7,6 +7,7 @@
   import type { SeatId } from "../../table/game";
   import { theModerator, type PersonId } from "../../table/person";
   import type { Timetable } from "../../table/timetable";
+  import Envelopes from "../chat/Envelopes.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "./CameraFrame.svelte";
   import {
@@ -83,6 +84,8 @@
     {@const label = texts.camera[currentLanguage.value](tableSeat.playerName)}
     {@render camera(place, label, tableSeat.id)}
   {/each}
+  <!-- after the frames for the Cameras, so that an Envelope that rests at a Seat lies over them -->
+  <Envelopes {seats} />
   <ol aria-label={texts.seats[currentLanguage.value]}>
     {#each seats as tableSeat, index (tableSeat.id)}
       {@const { left, top, space } = seatPlace(index, seats.length)}
@@ -135,6 +138,15 @@
   li {
     position: absolute;
     translate: -50% -50%;
+  }
+
+  /*
+   * Above the Envelopes, which pass behind all that is written. A long caption reaches into the
+   * middle and lies above it, because the Seats come later.
+   */
+  .centre,
+  li {
+    z-index: 1;
   }
 
   @media (prefers-reduced-motion: no-preference) {

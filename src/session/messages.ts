@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  goesToModerator, isMessageId, type ChatMessage, type MessageId,
+  goesToModerator, isMessageId, type ChatMessage, type Envelope, type MessageId,
 } from "../chat/chats";
 import { chatText } from "../chat/chatText";
 import { isRecord, parseJson } from "../json";
@@ -46,7 +46,22 @@ export type ChatPlayerMessage =
     readonly type: "chatCopies";
     readonly gameNumber: number;
     readonly messages: readonly ChatCopy[];
+  }
+  /**
+   * That a message to another Player has arrived, so that everyone is shown an Envelope; nothing of
+   * the message goes along. The game and the hand-overs of the addressee stand for the same as in a
+   * copy.
+   */
+  | {
+    readonly type: "chatNotice";
+    readonly gameNumber: number;
+    readonly to: SeatId;
+    readonly handOvers: number;
   };
+
+export function isChatPlayerMessage(message: PlayerMessage): message is ChatPlayerMessage {
+  return ["chat", "chatCopies", "chatNotice"].includes(message.type);
+}
 
 /** One message between two Players; the link tells who sent it. */
 export interface ChatCopy {
@@ -55,8 +70,11 @@ export interface ChatCopy {
   /** Of that Seat when the message was written, so that the copy counts for that person only. */
   readonly handOvers: number;
   readonly text: string;
-  /** When the confirmation came, by the Moderator's time as the sender's page knows it. */
-  readonly confirmedAt: number;
+  /**
+   * How many milliseconds ago the confirmation came, so that the clocks of the two computers need
+   * not agree.
+   */
+  readonly age: number;
   /** The one in which it arrived, which may be long over. */
   readonly phase?: Phase;
 }
@@ -92,7 +110,15 @@ export type ChatModeratorMessage =
   /** Each later one, to its sender as well. */
   | { readonly type: "chat"; readonly message: ChatMessage }
   /** The Moderator's browser is done with these copies and wants none of them again. */
-  | { readonly type: "chatCopiesTaken"; readonly ids: readonly MessageId[] };
+  | { readonly type: "chatCopiesTaken"; readonly ids: readonly MessageId[] }
+  /** To every page, as soon as two Players have written to each other; none is kept. */
+  | { readonly type: "envelope"; readonly envelope: Envelope };
+
+export function isChatModeratorMessage(
+  message: ModeratorMessage,
+): message is ChatModeratorMessage {
+  return ["chats", "chat", "chatCopiesTaken", "envelope"].includes(message.type);
+}
 
 export function writeMessage(message: PlayerMessage | ModeratorMessage): string {
   return JSON.stringify(message);
@@ -118,6 +144,7 @@ export function readPlayerMessage(text: string): PlayerMessage | undefined {
     case "talk": return readTalk(message);
     case "chat": return readChat(message);
     case "chatCopies": return readChatCopies(message);
+    case "chatNotice": return readChatNotice(message);
     default: return undefined;
   }
 }
@@ -214,21 +241,30 @@ function readChatCopies(
   return areAll ? { type: "chatCopies", gameNumber, messages: copies } : undefined;
 }
 
+function readChatNotice(
+  { gameNumber, to, handOvers }: Record<string, unknown>,
+): PlayerMessage | undefined {
+  if (typeof gameNumber !== "number" || typeof to !== "string" || typeof handOvers !== "number") {
+    return undefined;
+  }
+  return { type: "chatNotice", gameNumber, to, handOvers };
+}
+
 function readChatCopy(copy: unknown): ChatCopy | undefined {
   if (!isRecord(copy)) return undefined;
-  const { id, to, handOvers, text: typed, confirmedAt, phase: named } = copy;
+  const { id, to, handOvers, text: typed, age, phase: named } = copy;
   if (!isMessageId(id) || typeof to !== "string" || typeof typed !== "string") return undefined;
   const text = chatText(typed);
   const phase = named === undefined ? undefined : readPhase(named);
   const isBadPhase = named !== undefined && phase === undefined;
   if (text === undefined || typeof handOvers !== "number" || isBadPhase) return undefined;
-  if (!isTime(confirmedAt)) return undefined;
-  return { id, to, handOvers, text, confirmedAt, ...(phase && { phase }) };
+  if (!isAge(age)) return undefined;
+  return { id, to, handOvers, text, age, ...(phase && { phase }) };
 }
 
-/** As a steady clock gives it, in milliseconds and with a fraction. */
-function isTime(time: unknown): time is number {
-  return Number.isFinite(time) && (time as number) >= 0;
+/** Nothing can have been confirmed in the future. */
+function isAge(age: unknown): age is number {
+  return Number.isFinite(age) && (age as number) >= 0;
 }
 
 function readPhase(phase: unknown): Phase | undefined {

@@ -90,6 +90,7 @@
     onwrite: session.write,
     onwriteagain: session.writeAgain,
     onread: session.markRead,
+    onEnvelope: session.onEnvelope,
     get chats() { return $chats; },
     get seats() { return $game.seats; },
     get isHidden() { return isChoosingGame; },

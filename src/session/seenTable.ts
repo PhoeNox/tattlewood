@@ -44,8 +44,6 @@ export interface SeenTable {
   readonly moderatorLeft: () => void;
   /** Takes the Moderator's answer to a question about the time. */
   readonly takeTime: (answer: TimeAnswer) => void;
-  /** The Moderator's time as this page knows it. */
-  readonly moderatorNow: () => number;
 }
 
 export const LATE_NOTE_MS = 5_000;
@@ -147,7 +145,6 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
     act,
     moderatorLeft,
     takeTime,
-    moderatorNow: commonTime.now,
   };
 }
 

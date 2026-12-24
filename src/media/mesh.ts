@@ -94,7 +94,7 @@ export const ANSWER_LIMIT: Limit = { uses: 3, milliseconds: RETRY_PAUSE_MS };
 
 interface Neighbour {
   readonly link: SteadyLink;
-  readonly presence: Presence;
+  presence: Presence;
   media: LinkMedia;
 }
 
@@ -131,6 +131,7 @@ export function openMediaMesh(
     const { open, close } = rosterChanges(self, roster, linked);
     close.forEach(leave);
     open.forEach(({ to, role }) => meet(to, role));
+    roster.presences.forEach(renew);
     isPresent = takesPart(self, roster);
     if (!isPresent) {
       microphone.turn(false);
@@ -269,6 +270,12 @@ export function openMediaMesh(
     const neighbour = [...neighbours.values()]
       .find(({ presence }) => personOf(presence) === to);
     return neighbour?.link.sendText(text) ?? false;
+  }
+
+  /** The same person has fewer hand-overs once the Moderator returns with an earlier game. */
+  function renew(presence: Presence) {
+    const neighbour = neighbours.get(presence.id);
+    if (neighbour !== undefined) neighbour.presence = presence;
   }
 
   function leave(id: PresenceId) {

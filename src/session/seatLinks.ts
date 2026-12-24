@@ -13,11 +13,13 @@ import { allowance, type Limit } from "./allowance";
 import type { Clock } from "./clock";
 import { QUESTION_LIMIT } from "./commonTime";
 import type { GameStorage, SeatProof } from "./gameStorage";
-import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messages";
+import {
+  isChatPlayerMessage, readPlayerMessage, writeMessage, type ModeratorMessage,
+} from "./messages";
 import { writable, type Readable } from "./readable";
+import type { RoomChats } from "./roomChats";
 import { openRoomPresences, type SeatedPage } from "./roomPresences";
 import type { RoomTalks } from "./roomTalks";
-import type { RoomChats } from "./roomChats";
 import { openSeatActions } from "./seatActions";
 
 export type ArrivalId = number;
@@ -147,7 +149,7 @@ export function openSeatLinks(
       if (presences.takesPart(place)) takeTalkAction(place.seat, message.action);
       return;
     }
-    if ((message?.type === "chat" || message?.type === "chatCopies") && place?.kind === "seated") {
+    if (message !== undefined && isChatPlayerMessage(message) && place?.kind === "seated") {
       chats.take(place, message);
       return;
     }

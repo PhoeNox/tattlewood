@@ -7,6 +7,7 @@ import { beforeEach, expect, test } from "vitest";
 import { fakeMesh } from "../../media/fakeMesh.fixtures";
 import type { LinkState } from "../../media/mediaLink";
 import type { OtherMedia } from "../../media/mesh";
+import { contextOfChats } from "../chat/pageChats.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import TableCircle from "./TableCircle.svelte";
 
@@ -20,7 +21,8 @@ const nobody = new Set<string>();
 /** The circle as the first of these Players sees it, at the Seats s1, s2 and so on. */
 function renderCircle(names: readonly string[], mesh = fakeMesh()) {
   const seats = names.map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
-  return render(TableCircle, { seats, seat, centre, ownSeat: "s1", mesh, away: nobody });
+  const props = { seats, seat, centre, ownSeat: "s1", mesh, away: nobody };
+  return render(TableCircle, { props, context: contextOfChats() });
 }
 
 test("there is a frame for the Camera of each Seat and of the Moderator, outside the buttons", () => {

@@ -6,7 +6,6 @@ import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
-import { defaultChatSettings } from "../../content/chatSettings";
 import { playerOf } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { renderModerator } from "./moderatorScreen.fixtures";
@@ -15,7 +14,7 @@ const choiceOf = (name: string) => screen.getByRole<HTMLSelectElement>("combobox
 const offered = (name: string) =>
   within(choiceOf(name)).getAllByRole("option").map((option) => option.textContent);
 
-test("the Moderator sets the Chats in a section of their own, which shows only the settings that have an effect", async () => {
+test("the Moderator sets the Chats in a section of their own", async () => {
   currentLanguage.choose("en");
   const user = userEvent.setup();
   const room = inMemoryRoom();
@@ -24,17 +23,19 @@ test("the Moderator sets the Chats in a section of their own, which shows only t
   await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
   const section = within(screen.getByText("Chats", { selector: "summary" }).closest("details")!);
 
-  expect(section.getAllByRole("combobox")).toHaveLength(5);
+  expect(section.getAllByRole("combobox")).toHaveLength(6);
   expect(offered("Public Chat")).toEqual(["Off", "By day only", "Always"]);
   expect(offered("Moderator Chats")).toEqual(["Off", "On"]);
   expect(offered("Player Chats")).toEqual(["Off", "Only with Neighbours", "With everyone"]);
   expect(offered("Player Chats are open")).toEqual(["By day only", "Always"]);
   expect(offered("Moderator reads Player Chats")).toEqual(["No", "Yes"]);
+  expect(offered("Everyone sees who writes to whom")).toEqual(["No", "Yes"]);
   expect(choiceOf("Public Chat")).toHaveValue("byDay");
   expect(choiceOf("Moderator Chats")).toHaveValue("always");
   expect(choiceOf("Player Chats")).toHaveValue("everyone");
   expect(choiceOf("Player Chats are open")).toHaveValue("byDay");
   expect(choiceOf("Moderator reads Player Chats")).toHaveValue("moderatorToo");
+  expect(choiceOf("Everyone sees who writes to whom")).toHaveValue("nobody");
 
   await user.selectOptions(choiceOf("Public Chat"), "Always");
   await user.selectOptions(choiceOf("Moderator Chats"), "Off");
@@ -42,9 +43,11 @@ test("the Moderator sets the Chats in a section of their own, which shows only t
   await user.selectOptions(choiceOf("Player Chats"), "Only with Neighbours");
   await user.selectOptions(choiceOf("Player Chats are open"), "Always");
   await user.selectOptions(choiceOf("Moderator reads Player Chats"), "No");
+  await user.selectOptions(choiceOf("Everyone sees who writes to whom"), "Yes");
 
-  const chosenForPlayers = { between: "neighbours", open: "always", readBy: "theTwo" };
-  const players = { ...defaultChatSettings.players, ...chosenForPlayers };
+  const players = {
+    between: "neighbours", open: "always", readBy: "theTwo", noticedBy: "everyone",
+  };
   const chosen = { public: "always", moderator: "none", players };
   await vi.waitFor(() => expect(get(anna.view)?.chatSettings).toEqual(chosen));
   expect(choiceOf("Public Chat")).toHaveValue("always");
@@ -52,4 +55,5 @@ test("the Moderator sets the Chats in a section of their own, which shows only t
   expect(choiceOf("Player Chats")).toHaveValue("neighbours");
   expect(choiceOf("Player Chats are open")).toHaveValue("always");
   expect(choiceOf("Moderator reads Player Chats")).toHaveValue("theTwo");
+  expect(choiceOf("Everyone sees who writes to whom")).toHaveValue("everyone");
 });

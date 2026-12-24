@@ -3,7 +3,8 @@
 
 import { expect, test } from "vitest";
 import {
-  centreInset, circleCentre, moderatorCamera, pointerThickness, realisticCaptionHeight, seatPlace,
+  centreInset, circleCentre, envelopeSize, moderatorCamera, pointerThickness, realisticCaptionHeight,
+  seatPlace,
   type CameraPlace, type SeatPlace,
 } from "./circleLayout";
 
@@ -244,5 +245,27 @@ test.each(everySeatCount)("with %i Seats the raised hand and the vote sign sit o
     expect(corners.some(({ x, y }) => Math.abs(x - space.handAt.x) + Math.abs(y - space.handAt.y) < 1e-9)).toBe(true);
     expect(corners.some(({ x, y }) => Math.abs(x - space.voteAt.x) + Math.abs(y - space.voteAt.y) < 1e-9)).toBe(true);
     expect(space.voteAt).not.toEqual(space.handAt);
+  });
+});
+
+function envelopeOf({ envelope: { left, top } }: SeatPlace): Rectangle {
+  const [halfWidth, halfHeight] = [envelopeSize.width / 2, envelopeSize.height / 2];
+  return { left: left - halfWidth, right: left + halfWidth, top: top - halfHeight, bottom: top + halfHeight };
+}
+
+test.each(everySeatCount)("with %i Seats an Envelope rests at its Seat, clear of every disc, of its own caption and of the middle", (seatCount) => {
+  const places = tableOf(seatCount);
+  const discs = places.map(discOf);
+
+  places.forEach((place, index) => {
+    const envelope = envelopeOf(place);
+    const obstacles = [...discs, captionOf(place), middleOfTable];
+    const middle = { x: place.envelope.left, y: place.envelope.top };
+    const toDiscs = discs.map((disc) => distance(middle, disc));
+
+    expect(obstacles.filter((obstacle) => overlap(envelope, obstacle))).toEqual([]);
+    expect(envelope.top).toBeGreaterThan(0);
+    expect(envelope.bottom).toBeLessThan(100);
+    expect(toDiscs[index]).toBe(Math.min(...toDiscs));
   });
 });

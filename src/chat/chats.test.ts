@@ -179,10 +179,10 @@ test("a delivered message goes to the end with the Phase in which it arrived, an
 
   const confirmation = { type: "delivered", phase, confirmedAt: 7 } as const;
 
-  const after = chatsAfter(before, { ...confirmation, ids: ["a", "b", "unknown"] });
+  const after = chatsAfter(before, { ...confirmation, id: "a" });
 
   expect(after.messages).toEqual([message("b"), { ...between, phase }]);
-  expect(chatsAfter(after, { ...confirmation, ids: ["a"] })).toBe(after);
+  expect(chatsAfter(after, { ...confirmation, id: "a" })).toBe(after);
 });
 
 test("a copy is kept once for its sender and receiver, whoever has used its id before", () => {
@@ -257,7 +257,7 @@ test("a message that the Moderator reads along keeps the time of its confirmatio
   const read: ChatMessage = { ...copy("a"), confirmedAt: undefined, readAlong: true };
   const before = chatsWith([{ ...read, delivery: "failed" }]);
 
-  const after = chatsAfter(before, { type: "delivered", ids: ["a"], confirmedAt: 7 });
+  const after = chatsAfter(before, { type: "delivered", id: "a", confirmedAt: 7 });
 
   expect(after.messages).toEqual([{ ...read, confirmedAt: 7, copyDue: true }]);
 });

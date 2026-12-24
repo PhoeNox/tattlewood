@@ -1,18 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { theModerator } from "../table/person";
 import {
-  isBetweenPlayers, withMessages, type ChatMessage, type ChatPartner, type Chats, type MessageId,
+  isBetweenPlayers, moderatedChats, withMessages, type ChatMessage, type ChatPartner, type Chats,
+  type MessageId,
 } from "./chats";
-
-/** The Chats that the Moderator's browser tells each tab of, one perhaps later than another. */
-const toldChats: readonly ChatPartner[] = ["table", theModerator];
 
 /**
  * The Chats of this tab with all that the tabs of the same Seat have stored. What is stored holds
- * for everything that only the browser of the Player keeps. Chats of another game or of an older
- * table change nothing.
+ * for everything that only the browser of the Player keeps. Of the others each tab is told, one
+ * perhaps later than another. Chats of another game or of an older table change nothing.
  */
 export function withStored(known: Chats, stored: Chats): Chats {
   const { gameNumber, seatingNumber, handOvers } = stored;
@@ -20,7 +17,7 @@ export function withStored(known: Chats, stored: Chats): Chats {
   const told = known.messages.filter((message) => !isBetweenPlayers(message));
   const messages = [...told, ...stored.messages];
   const lastRead = { ...stored.lastRead };
-  for (const partner of toldChats) {
+  for (const partner of moderatedChats) {
     const inChat = messagesWith(partner, messages);
     lastRead[partner] = laterOf(inChat, known.lastRead[partner], stored.lastRead[partner]);
   }
@@ -34,7 +31,7 @@ export function withStored(known: Chats, stored: Chats): Chats {
 export function toStore(known: Chats, stored: Chats | undefined, justRead?: ChatPartner): Chats {
   const messages = known.messages.filter(isBetweenPlayers);
   const lastRead = { ...known.lastRead };
-  for (const partner of toldChats) {
+  for (const partner of moderatedChats) {
     const inChat = messagesWith(partner, known.messages);
     const own = known.lastRead[partner];
     const other = stored?.gameNumber === known.gameNumber ? stored.lastRead[partner] : undefined;

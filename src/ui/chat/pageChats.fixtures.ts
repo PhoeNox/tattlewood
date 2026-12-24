@@ -20,6 +20,7 @@ export function contextOfChats(page: Partial<PageChats> = {}): Map<symbol, PageC
     onwrite: () => {},
     onwriteagain: () => {},
     onread: () => {},
+    onEnvelope: () => () => {},
     ...page,
   };
   return new Map([[pageChatsKey, provided]]);

@@ -4,6 +4,7 @@
 import { getContext, setContext } from "svelte";
 import type { ChatPartner, MessageId } from "../../chat/chats";
 import type { ChatsView } from "../../chat/chatsView";
+import type { ChatControls } from "../../session/chatControls";
 import type { Seat } from "../../table/game";
 import { OpenedChat } from "./openedChat.svelte";
 
@@ -23,6 +24,8 @@ export interface PageChats {
   readonly onwrite: (to: ChatPartner, text: string) => void;
   readonly onwriteagain: (id: MessageId) => void;
   readonly onread: (partner: ChatPartner) => void;
+  /** For the table, which shows each Envelope between two Seats. */
+  readonly onEnvelope: ChatControls["onEnvelope"];
 }
 
 /** For tests, which provide without a screen. */

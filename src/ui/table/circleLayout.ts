@@ -76,6 +76,11 @@ const longestPointer = 5;
 const pointerGap = 0.4;
 const sidePointerAngle = 65;
 
+/** An Envelope that flies from one Seat to another, in proportion to the table. */
+export const envelopeSize = { width: 3.4, height: (3.4 * 2) / 3 };
+/** Between a disc and the Envelope that rests at it. */
+const envelopeGap = 0.1;
+
 /** The place of a frame, from the top left corner of the table. Its height is 3/4 of its width. */
 export interface CameraPlace {
   readonly left: number;
@@ -137,6 +142,11 @@ export interface SeatPlace {
   readonly top: number;
   readonly camera: CameraPlace;
   readonly pointer: PointerPlace;
+  /**
+   * The middle of an Envelope as it sets out or arrives, just outside the disc on the side away
+   * from the caption.
+   */
+  readonly envelope: { readonly left: number; readonly top: number };
   readonly space: SeatSpace;
 }
 
@@ -270,11 +280,13 @@ function placeAt({ edge, x, y, spacing }: Slot): SeatPlace {
     ? y
     : edge === "top" ? y + discFromFrameY : y - discFromFrameY;
   const outwardSide = left >= circleCentre.left ? "right" : "left";
+  const fromDisc = discSize / 2 + envelopeGap + envelopeSize.height / 2;
   return {
     left,
     top,
     camera,
     pointer: pointerAt(edge, { left, top }, spacing),
+    envelope: { left, top: edge === "bottom" ? top + fromDisc : top - fromDisc },
     space: {
       discSize,
       labelWidth,

@@ -9,8 +9,8 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import ChatSection from "./ChatSection.svelte";
   import {
-    betweenRuleTexts, chatTexts as texts, moderatorRuleTexts, openRuleTexts, publicRuleTexts,
-    readByRuleTexts,
+    betweenRuleTexts, chatTexts as texts, moderatorRuleTexts, noticedByRuleTexts, openRuleTexts,
+    publicRuleTexts, readByRuleTexts,
   } from "./chatTexts";
   import { pageChats } from "./pageChats";
   import ReadAlongChats from "./ReadAlongChats.svelte";
@@ -44,6 +44,7 @@
       {#if rules.players.between !== "nobody"}
         <p>{openRuleTexts[rules.players.open][currentLanguage.value]}</p>
         <p>{readByRuleTexts[rules.players.readBy][currentLanguage.value]}</p>
+        <p>{noticedByRuleTexts[rules.players.noticedBy][currentLanguage.value]}</p>
       {/if}
     </div>
   {/if}
