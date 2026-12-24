@@ -227,7 +227,7 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
         gameNumber: 1,
         ownSeat: seat.id,
         rolesShown: false,
-        seats: [{ id: seat.id, playerName: "Anna", alive: true, canVote: true }],
+        seats: [{ id: seat.id, playerName: "Anna", alive: true, canVote: true, handOvers: 0 }],
         chatSettings: defaultChatSettings,
       },
     },
@@ -293,7 +293,9 @@ test("the Seat of an absent Player goes whole to a waiting one, and not back", a
   moderator.admit(get(moderator.arrivals)[0].id, seatIds[0]);
   await everythingDelivered();
 
-  expect(get(moderator.game).seats).toEqual([{ ...before[0], playerName: "Dora" }, before[1]]);
+  expect(get(moderator.game).seats).toEqual([
+    { ...before[0], playerName: "Dora", handOvers: 1 }, before[1],
+  ]);
   expect(waitingNames(moderator)).toEqual([]);
   expect(get(dora.view)?.ownSeat).toBe(seatIds[0]);
   expect(seatsOf(get(players[1].view))).toEqual(["Dora", "Ben"]);

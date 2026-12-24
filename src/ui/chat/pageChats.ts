@@ -4,6 +4,8 @@
 import { getContext, setContext } from "svelte";
 import type { ChatPartner, MessageId } from "../../chat/chats";
 import type { ChatsView } from "../../chat/chatsView";
+import type { Seat } from "../../table/game";
+import { OpenedChat } from "./openedChat.svelte";
 
 /**
  * What the page of one person knows and does about Chats. The values change while the page is open,
@@ -11,6 +13,9 @@ import type { ChatsView } from "../../chat/chatsView";
  */
 export interface PageChats {
   readonly chats: ChatsView;
+  /** Name the Chats with them. */
+  readonly seats: readonly Pick<Seat, "id" | "playerName" | "handOvers">[];
+  readonly opened: OpenedChat;
   /** While the screen shows something else in their place, so that nobody sees them. */
   readonly isHidden: boolean;
   readonly onwrite: (to: ChatPartner, text: string) => void;
@@ -22,8 +27,11 @@ export interface PageChats {
 export const pageChatsKey = Symbol("page chats");
 
 /** Once per screen, for all components below it. */
-export function providePageChats(page: PageChats): void {
-  setContext(pageChatsKey, page);
+export function providePageChats(page: Omit<PageChats, "opened">): void {
+  // not spread, which would read the getters only once
+  const opened = new OpenedChat();
+  const provided: PageChats = Object.assign(page, { opened });
+  setContext(pageChatsKey, provided);
 }
 
 export function pageChats(): PageChats {

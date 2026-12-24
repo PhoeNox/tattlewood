@@ -89,6 +89,7 @@
     onwriteagain: session.writeAgain,
     onread: session.markRead,
     get chats() { return $chats; },
+    get seats() { return $game.seats; },
     get isHidden() { return isChoosingGame; },
   });
 

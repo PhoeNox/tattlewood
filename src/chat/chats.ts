@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { SeatId } from "../table/game";
 import type { PersonId } from "../table/person";
 import type { Phase } from "../table/phase";
 import type { ChatTable } from "./chatRules";
 
 export type MessageId = string;
 
-/** With whom a Chat is; the table stands for the Public Chat. */
-export type ChatPartner = "table";
+/** With whom a Chat is: a person, or "table", which stands for the Public Chat. */
+export type ChatPartner = PersonId;
 
 export interface ChatMessage {
   readonly id: MessageId;
@@ -29,13 +30,23 @@ export interface ChatMessage {
 /** The messages of one game that a browser has, the oldest first. */
 export interface Chats {
   readonly gameNumber: number;
+  /** Of each Seat the hand-overs seen last. */
+  readonly handOvers: Readonly<Record<SeatId, number>>;
   readonly messages: readonly ChatMessage[];
   /** For each Chat the newest message that was there when it was last looked at. */
   readonly lastRead: Partial<Record<ChatPartner, MessageId>>;
 }
 
+/** Whether the message is in the Chat that this person has with the partner. */
+export function isInChat(
+  { from, to }: ChatMessage, person: PersonId, partner: ChatPartner,
+): boolean {
+  if (partner === "table") return to === "table";
+  return (from === person && to === partner) || (from === partner && to === person);
+}
+
 export type ChatEvent =
-  /** The table as it is now, perhaps in a new game. */
+  /** The table as it is now, perhaps in a new game or with a Seat handed over or deleted. */
   | { readonly type: "table"; readonly table: ChatTable }
   /** A known id of the same sender takes its place, one of another sender changes nothing. */
   | { readonly type: "message"; readonly message: ChatMessage }
@@ -49,12 +60,12 @@ export type ChatEvent =
 export const MOST_MESSAGES = 3_000;
 
 /** Belongs to no game, so that the first one a page learns of counts as new. */
-export const noChats: Chats = { gameNumber: 0, messages: [], lastRead: {} };
+export const noChats: Chats = { gameNumber: 0, handOvers: {}, messages: [], lastRead: {} };
 
 /** Returns the same object when nothing has changed. */
 export function chatsAfter(before: Chats, event: ChatEvent): Chats {
   switch (event.type) {
-    case "table": return inGame(before, event.table.gameNumber);
+    case "table": return atTable(before, event.table);
     case "message": return withMessage(before, event.message);
     case "told": return withTold(before, event.messages);
     case "failed": return withFailed(before, event.ids);
@@ -62,8 +73,28 @@ export function chatsAfter(before: Chats, event: ChatEvent): Chats {
   }
 }
 
-function inGame(before: Chats, gameNumber: number): Chats {
-  return gameNumber === before.gameNumber ? before : { ...noChats, gameNumber };
+function atTable(before: Chats, { gameNumber, seats }: ChatTable): Chats {
+  const inGame = gameNumber === before.gameNumber ? before : { ...noChats, gameNumber };
+  const handOvers = Object.fromEntries(seats.map((seat) => [seat.id, seat.handOvers]));
+  return withHandOvers(inGame, handOvers);
+}
+
+/**
+ * Drops what was private to whoever has left their Seat since it was seen last. The Public Chat
+ * stays complete.
+ */
+function withHandOvers(before: Chats, handOvers: Chats["handOvers"]): Chats {
+  const isUnchanged = Object.keys(before.handOvers).length === Object.keys(handOvers).length
+    && Object.entries(handOvers).every(([seat, count]) => before.handOvers[seat] === count);
+  if (isUnchanged) return before;
+  const hasLeft = (person: PersonId) =>
+    person in before.handOvers && before.handOvers[person] !== handOvers[person];
+  const messages = before.messages.filter(
+    ({ from, to }) => to === "table" || !(hasLeft(from) || hasLeft(to)),
+  );
+  const keptLastRead = Object.entries(before.lastRead).filter(([partner]) => !hasLeft(partner));
+  const lastRead = Object.fromEntries(keptLastRead);
+  return { ...before, handOvers, messages, lastRead };
 }
 
 /** The sender chooses the id, so one of another sender must not change what others have read. */
@@ -103,11 +134,15 @@ function withFailed(before: Chats, ids: readonly MessageId[]): Chats {
   return { ...before, messages };
 }
 
-/** Not one that has not arrived, which a reload may take away. */
+/**
+ * Not one that has not arrived, which a reload may take away. In a Chat of two the newest of the
+ * other one, because the own ones are never unread.
+ */
 function withRead(before: Chats, partner: ChatPartner): Chats {
-  const newest = before.messages.findLast(
-    ({ to, delivery }) => to === partner && delivery === undefined,
-  );
+  const newest = before.messages.findLast(({ from, to, delivery }) => {
+    const isInIt = partner === "table" ? to === "table" : from === partner && to !== "table";
+    return isInIt && delivery === undefined;
+  });
   if (newest === undefined || newest.id === before.lastRead[partner]) return before;
   const lastRead = { ...before.lastRead, [partner]: newest.id };
   return { ...before, lastRead };

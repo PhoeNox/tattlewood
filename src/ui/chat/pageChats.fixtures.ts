@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { ChatsView } from "../../chat/chatsView";
+import { OpenedChat } from "./openedChat.svelte";
 import { pageChatsKey, type PageChats } from "./pageChats";
 
 const emptyPublicChat: ChatsView = { own: [{ partner: "table", messages: [], unread: 0 }] };
@@ -10,6 +11,8 @@ const emptyPublicChat: ChatsView = { own: [{ partner: "table", messages: [], unr
 export function contextOfChats(page: Partial<PageChats> = {}): Map<symbol, PageChats> {
   const provided: PageChats = {
     chats: emptyPublicChat,
+    seats: [],
+    opened: new OpenedChat(),
     isHidden: false,
     onwrite: () => {},
     onwriteagain: () => {},

@@ -85,7 +85,7 @@ test("the Moderator seats waiting Players, reorders and deletes Seats", async ()
   expect(seatNames()).toEqual(["Anna", "Ben", "Clara"]);
 
   await user.click(screen.getByRole("button", { name: "Anna" }));
-  expect(screen.getByRole("heading", { name: "Anna" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 2, name: "Anna" })).toBeVisible();
   vi.setSystemTime(start);
   await user.click(screen.getByRole("button", { name: "Move clockwise" }));
   await user.click(screen.getByRole("button", { name: "Move clockwise" }));

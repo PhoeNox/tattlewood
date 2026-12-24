@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { ChatMessage, ChatPartner, MessageId } from "../chat/chats";
+import type { ChatMessage, MessageId } from "../chat/chats";
 import { chatText } from "../chat/chatText";
 import { isRecord, parseJson } from "../json";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import { printable } from "../printable";
+import { theModerator } from "../table/person";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { TalkAction } from "../talk/talkAction";
@@ -30,8 +31,13 @@ export type PlayerMessage =
 export interface ChatPlayerMessage {
   readonly type: "chat";
   readonly id: MessageId;
-  readonly to: ChatPartner;
+  readonly to: "table" | "moderator";
   readonly text: string;
+}
+
+/** Whether what a Player writes there goes through the Moderator's browser. */
+export function goesToModerator(to: unknown): to is ChatPlayerMessage["to"] {
+  return to === "table" || to === theModerator;
 }
 
 /** The view without the Role Set, whose long texts seldom change. */
@@ -173,7 +179,7 @@ function readChat({ id, to, text: typed }: Record<string, unknown>): PlayerMessa
   if (
     typeof id !== "string"
     || !randomId.test(id)
-    || to !== "table"
+    || !goesToModerator(to)
     || typeof typed !== "string"
   ) {
     return undefined;

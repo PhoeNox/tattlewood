@@ -20,8 +20,8 @@ test("a Player sees every Seat in order and which one is theirs", () => {
     ownSeat: "s2",
     rolesShown: false,
     seats: [
-      { id: "s1", playerName: "Anna", alive: true, canVote: true },
-      { id: "s2", playerName: "Ben", alive: true, canVote: true },
+      { id: "s1", playerName: "Anna", alive: true, canVote: true, handOvers: 0 },
+      { id: "s2", playerName: "Ben", alive: true, canVote: true, handOvers: 0 },
     ],
     chatSettings: defaultChatSettings,
   });

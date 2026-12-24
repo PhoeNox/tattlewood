@@ -6,6 +6,7 @@
   import type { ModeratorAction } from "../../table/moderatorAction";
   import type { MoveSeat } from "../../table/seats";
   import { stageOf } from "../../table/stage";
+  import WriteButton from "../chat/WriteButton.svelte";
   import { ignoringRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PersonTalk from "../talk/PersonTalk.svelte";
@@ -43,6 +44,7 @@
     <h2>{seat.playerName}</h2>
     <p class="soft">{texts[connected ? "connected" : "notConnected"][currentLanguage.value]}</p>
     <PersonTalk person={seat.id} />
+    <WriteButton partner={seat.id} />
     <div class="moves">
       <button type="button" onclick={moveCounterclockwise}>
         {texts.moveCounterclockwise[currentLanguage.value]}

@@ -3,6 +3,7 @@
 
 <script lang="ts">
   import { theModerator } from "../../table/person";
+  import WriteButton from "../chat/WriteButton.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { tableTexts } from "../table/tableTexts";
   import PersonTalk from "../talk/PersonTalk.svelte";
@@ -13,6 +14,7 @@
 <section aria-labelledby={titleId}>
   <h2 id={titleId}>{tableTexts.moderator[currentLanguage.value]}</h2>
   <PersonTalk person={theModerator} />
+  <WriteButton partner={theModerator} />
 </section>
 
 <style>

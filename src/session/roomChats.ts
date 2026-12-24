@@ -3,7 +3,7 @@
 
 import { chatTable, lockByRules } from "../chat/chatRules";
 import {
-  chatsAfter, noChats, type ChatEvent, type ChatMessage, type ChatPartner,
+  chatsAfter, isInChat, noChats, type ChatEvent, type ChatMessage, type ChatPartner,
 } from "../chat/chats";
 import { chatsViewOf } from "../chat/chatsView";
 import { chatText } from "../chat/chatText";
@@ -34,6 +34,12 @@ export interface RoomChats {
    * already kept is sent back as it is, whatever its text says now.
    */
   readonly take: (page: SeatedPage, message: ChatPlayerMessage) => void;
+}
+
+/** A page is sent only the Chats that its Seat is in. */
+function isSentTo(message: ChatMessage, seat: SeatId) {
+  const partners = ["table", theModerator];
+  return partners.some((partner) => isInChat(message, seat, partner));
 }
 
 /** How much a Seat may write in all Chats together, so that a changed page cannot flood them. */
@@ -77,7 +83,8 @@ export function openRoomChats(
   function welcome(page: SeatedPage) {
     if (welcomed.has(page)) return;
     welcomed.add(page);
-    page.send({ type: "chats", messages: kept.messages });
+    const messages = kept.messages.filter((message) => isSentTo(message, page.seat));
+    page.send({ type: "chats", messages });
   }
 
   function take(page: SeatedPage, { id, to, text }: ChatPlayerMessage) {
@@ -94,17 +101,18 @@ export function openRoomChats(
 
   function write(to: ChatPartner, typed: string) {
     const text = chatText(typed);
-    if (text === undefined) return;
+    const isSomeone = to === "table" || playerNameAt(game.seats, to) !== undefined;
+    if (text === undefined || !isSomeone) return;
     const id = crypto.randomUUID();
     add({ id, from: theModerator, to, text });
   }
 
   function add(written: Omit<ChatMessage, "phase">) {
     const table = chatTable(game);
-    if (lockByRules(table) !== undefined) return;
+    if (lockByRules(table, written.from, written.to) !== undefined) return;
     const message: ChatMessage = { ...written, phase: table.phase };
     change({ type: "message", message });
-    pages.filter((page) => welcomed.has(page))
+    pages.filter((page) => welcomed.has(page) && isSentTo(message, page.seat))
       .forEach((page) => page.send({ type: "chat", message }));
   }
 

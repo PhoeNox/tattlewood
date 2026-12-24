@@ -3,7 +3,9 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
+import type { ChatPartner } from "../chat/chats";
 import { islandPair } from "../content/testing/islandContent";
+import { theModerator } from "../table/person";
 import { act, admitEveryone, cuttable, tableOf, type Person } from "./mediaTable.fixtures";
 import { writeMessage, type ModeratorMessage, type PlayerMessage } from "./messages";
 import { DELIVERY_LIMIT_MS } from "./playerChats";
@@ -11,21 +13,29 @@ import { CHAT_LIMIT } from "./roomChats";
 import {
   beginFirstDay, emptyPlayerStorage, everythingDelivered, helloOf, intercepted, playerOf,
 } from "./sessions.fixtures";
-import { beginTalk } from "./talkTable.fixtures";
+import { beginTalk, seatOf } from "./talkTable.fixtures";
 
 async function write(person: Person, ...texts: string[]) {
-  texts.forEach((text) => person.write("table", text));
+  await writeTo(person, "table", ...texts);
+}
+
+async function writeTo(person: Person, partner: ChatPartner, ...texts: string[]) {
+  texts.forEach((text) => person.write(partner, text));
   await everythingDelivered();
 }
 
+function chatOf(person: Person, partner: ChatPartner) {
+  return get(person.chats).own.find((chat) => chat.partner === partner)!;
+}
+
 function publicChatOf(person: Person) {
-  const [chat] = get(person.chats).own;
-  return chat;
+  return chatOf(person, "table");
 }
 
 /** Each message as "sender: text", the Moderator's without a name. */
-function linesOf(person: Person) {
-  return publicChatOf(person).messages.map(({ senderName, text }) => `${senderName ?? ""}: ${text}`);
+function linesOf(person: Person, partner: ChatPartner = "table") {
+  const { messages } = chatOf(person, partner);
+  return messages.map(({ senderName, text }) => `${senderName ?? ""}: ${text}`);
 }
 
 /** The browser of a Player that says and hears whatever the test wants. */
@@ -370,3 +380,158 @@ test("others' messages count as unread until the Chat is looked at, also after a
   expect(unreadOfAll([returned, annaAgain])).toEqual([1, 1]);
 });
 
+
+test("a Player and the Moderator write to each other in private, whoever begins", async () => {
+  const { moderator, players: [anna, ben] } = await tableOf("Anna", "Ben");
+  const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
+
+  await writeTo(anna, theModerator, "May the dead nominate?");
+  await writeTo(moderator, annasSeat, "No");
+  await writeTo(moderator, bensSeat, "You forgot something");
+  await writeTo(ben, theModerator, "What?");
+
+  const annas = ["Anna: May the dead nominate?", ": No"];
+  const bens = [": You forgot something", "Ben: What?"];
+  expect(linesOf(moderator, annasSeat)).toEqual(annas);
+  expect(linesOf(anna, theModerator)).toEqual(annas);
+  expect(linesOf(moderator, bensSeat)).toEqual(bens);
+  expect(linesOf(ben, theModerator)).toEqual(bens);
+  for (const person of [moderator, anna, ben]) {
+    expect(linesOf(person)).toEqual([]);
+  }
+});
+
+test("another Player's browser is sent nothing because of a Moderator Chat", async () => {
+  const table = await tableOf("Anna");
+  const { moderator, players: [anna] } = table;
+  const { received } = await changedPage(table, "Dora");
+  await admitEveryone(moderator);
+  await everythingDelivered();
+  received.length = 0;
+
+  await writeTo(anna, theModerator, "I watch the harbour");
+  await writeTo(moderator, seatOf(anna), "Every night");
+
+  expect(linesOf(moderator, seatOf(anna))).toHaveLength(2);
+  expect(received).toEqual([]);
+});
+
+/** A table where Anna and the Moderator have written to each other, and a page that waits. */
+async function tableWithAnnasModeratorChat() {
+  const table = await tableOf("Anna", "Ben");
+  const { moderator, players: [anna] } = table;
+  const annasSeat = seatOf(anna);
+  await writeTo(anna, theModerator, "I watch the harbour");
+  await writeTo(moderator, annasSeat, "Then watch well");
+  await write(anna, "Good morning");
+  const dora = await changedPage(table, "Dora");
+  const secrets = ["harbour", "watch well"];
+  return { ...table, annasSeat, dora, secrets };
+}
+
+test("whoever is given a Seat is never sent its Moderator Chat, which vanishes on both sides", async () => {
+  const { moderator, players: [anna], gameStorage, annasSeat, dora, secrets } =
+    await tableWithAnnasModeratorChat();
+
+  moderator.admit(get(moderator.arrivals)[0].id, annasSeat);
+  await everythingDelivered();
+
+  expect(linesOf(moderator, annasSeat)).toEqual([]);
+  expect(get(anna.chats).own).toEqual([]);
+  expect(linesOf(moderator)).toEqual(["Anna: Good morning"]);
+  await writeTo(moderator, annasSeat, "Welcome, Dora");
+  const sent = JSON.stringify(dora.received);
+  secrets.forEach((secret) => expect(sent).not.toContain(secret));
+  expect(dora.received.filter(({ type }) => type === "chats")).toMatchObject([
+    { messages: [{ text: "Good morning" }] },
+  ]);
+  expect(sent).toContain("Welcome, Dora");
+  const kept = JSON.stringify(gameStorage.chats());
+  secrets.forEach((secret) => expect(kept).not.toContain(secret));
+});
+
+test("the Moderator Chat of a deleted Seat is gone", async () => {
+  const { moderator, players: [anna, ben], gameStorage, annasSeat, secrets } =
+    await tableWithAnnasModeratorChat();
+  await writeTo(ben, theModerator, "Still here");
+
+  await act(moderator, { type: "deleteSeat", seat: annasSeat });
+  await writeTo(moderator, annasSeat, "Anyone there?");
+
+  expect(get(moderator.chats).own.map(({ partner }) => partner)).toEqual(["table", seatOf(ben)]);
+  expect(linesOf(moderator, seatOf(ben))).toEqual(["Ben: Still here"]);
+  expect(get(anna.chats).own).toEqual([]);
+  const kept = JSON.stringify(gameStorage.chats());
+  [...secrets, "Anyone there?"].forEach((secret) => expect(kept).not.toContain(secret));
+});
+
+test("a message to a Player who is offline is there on their return", async () => {
+  const { moderator, players: [anna], storages, join } = await tableOf("Anna");
+  const annasSeat = seatOf(anna);
+  anna.close();
+  await everythingDelivered();
+
+  await writeTo(moderator, annasSeat, "Look up when you are back");
+  const annaAgain = join("Anna", storages[0]);
+  await everythingDelivered();
+
+  expect(linesOf(annaAgain, theModerator)).toEqual([": Look up when you are back"]);
+});
+
+test("a Moderator Chat is locked while the Moderator is offline, and what was not delivered is sent again once", async () => {
+  const { moderator, ben, lose, pass, host } = await tableWithLostConfirmations();
+  lose(true);
+  await writeTo(ben, theModerator, "Are you there?");
+  lose(false);
+  await pass(DELIVERY_LIMIT_MS);
+  moderator.close();
+  await everythingDelivered();
+  const [{ id }] = chatOf(ben, theModerator).messages;
+  const deliveries = () => chatOf(ben, theModerator).messages.map(
+    ({ text, delivery }) => `${text}: ${delivery ?? "arrived"}`,
+  );
+
+  expect(chatOf(ben, theModerator).lock).toBe("moderatorOffline");
+  await writeTo(ben, theModerator, "Hello?");
+  ben.writeAgain(id);
+  expect(deliveries()).toEqual(["Are you there?: failed"]);
+
+  const returned = host();
+  await everythingDelivered();
+  ben.writeAgain(id);
+  await everythingDelivered();
+
+  expect(deliveries()).toEqual(["Are you there?: arrived"]);
+  expect(linesOf(returned, seatOf(ben))).toEqual(["Ben: Are you there?"]);
+});
+
+test("each Chat counts its own unread messages, also after a reload", async () => {
+  const { moderator, players: [anna, ben], storages, host, join } = await tableOf("Anna", "Ben");
+  const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
+  const partners = ["table", annasSeat, bensSeat] as const;
+  const unreadOfModerator = (person: Person) =>
+    partners.map((partner) => chatOf(person, partner).unread);
+  const unreadOfAnna = (person: Person) =>
+    ["table", theModerator].map((partner) => chatOf(person, partner).unread);
+  await write(ben, "Hello all");
+  await writeTo(anna, theModerator, "One");
+  await writeTo(ben, theModerator, "Two");
+  await writeTo(ben, theModerator, "Three");
+  await writeTo(moderator, annasSeat, "Four");
+  expect(unreadOfModerator(moderator)).toEqual([1, 1, 2]);
+  expect(unreadOfAnna(anna)).toEqual([1, 1]);
+
+  moderator.markRead(bensSeat);
+  anna.markRead(theModerator);
+  expect(unreadOfModerator(moderator)).toEqual([1, 1, 0]);
+  expect(unreadOfAnna(anna)).toEqual([1, 0]);
+  moderator.close();
+  await everythingDelivered();
+  anna.close();
+  const returned = host();
+  const annaAgain = join("Anna", storages[0]);
+  await everythingDelivered();
+
+  expect(unreadOfModerator(returned)).toEqual([1, 1, 0]);
+  expect(unreadOfAnna(annaAgain)).toEqual([1, 0]);
+});

@@ -6,30 +6,39 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import ChatField from "./ChatField.svelte";
   import ChatMessages from "./ChatMessages.svelte";
-  import { chatTexts as texts, publicChatLockTexts } from "./chatTexts";
+  import { chatTexts as texts, lockTextOf } from "./chatTexts";
   import { pageChats } from "./pageChats";
 
-  const { chat }: { chat: OwnChat } = $props();
+  const { chat, title }: { chat: OwnChat; title: string | undefined } = $props();
   const page = pageChats();
   const titleId = $props.id();
 
-  let isOpen = $state(false);
+  let textarea = $state<HTMLTextAreaElement>();
+  const isOpen = $derived(page.opened.partner === chat.partner);
   let visibilityState = $state<DocumentVisibilityState>("visible");
   const isLookedAt = $derived(isOpen && !page.isHidden && visibilityState === "visible");
-  const lockReason = $derived(chat.lock && publicChatLockTexts[chat.lock][currentLanguage.value]);
+  const lockReason = $derived(
+    chat.lock && lockTextOf(chat.partner, chat.lock)[currentLanguage.value],
+  );
 
   // also whatever arrives while it is looked at
   $effect(() => {
     if (isLookedAt && chat.unread > 0) page.onread(chat.partner);
+  });
+
+  $effect(() => {
+    if (page.opened.toWrite !== chat.partner) return;
+    page.opened.toWrite = undefined;
+    textarea?.focus();
   });
 </script>
 
 <svelte:document bind:visibilityState />
 
 <section aria-labelledby={titleId}>
-  <details bind:open={isOpen}>
+  <details bind:open={() => isOpen, (open) => page.opened.fold(chat.partner, open)}>
     <summary>
-      <h2 id={titleId}>{texts.publicChat[currentLanguage.value]}</h2>
+      <h3 id={titleId}>{title}</h3>
       {#if chat.unread > 0}
         <span class="unread">{texts.unread[currentLanguage.value](chat.unread)}</span>
       {/if}
@@ -40,7 +49,11 @@
         isLocked={chat.lock !== undefined}
         onwriteagain={page.onwriteagain}
       />
-      <ChatField {lockReason} onsend={(text: string) => page.onwrite(chat.partner, text)} />
+      <ChatField
+        bind:textarea
+        {lockReason}
+        onsend={(text: string) => page.onwrite(chat.partner, text)}
+      />
     </div>
   </details>
 </section>
@@ -50,9 +63,10 @@
     min-width: 0;
   }
 
-  h2 {
+  h3 {
     display: inline;
     font-size: inherit;
+    overflow-wrap: anywhere;
   }
 
   .unread {

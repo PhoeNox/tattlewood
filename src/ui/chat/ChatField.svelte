@@ -10,9 +10,11 @@
     /** Why nothing can be sent now; what was typed stays. */
     lockReason: string | undefined;
     onsend: (text: string) => void;
+    /** Handed out, so that the field can be given the focus. */
+    textarea?: HTMLTextAreaElement;
   }
 
-  const { lockReason, onsend }: Props = $props();
+  let { lockReason, onsend, textarea = $bindable() }: Props = $props();
   const reasonId = $props.id();
 
   let typed = $state("");
@@ -44,6 +46,7 @@
     <p id={reasonId} class="soft">{lockReason}</p>
   {/if}
   <textarea
+    bind:this={textarea}
     rows="2"
     aria-label={texts.message[currentLanguage.value]}
     aria-describedby={isLocked ? reasonId : undefined}

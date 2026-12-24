@@ -19,6 +19,8 @@ export interface PublicSeat {
   readonly alive: boolean;
   /** Always true for the living; of the dead it tells who still has a vote. */
   readonly canVote: boolean;
+  /** Tells a Player's browser that another person sits here, also after it was offline. */
+  readonly handOvers: number;
 }
 
 /** Everything one Player may know, as the Moderator sends it. */
@@ -50,11 +52,12 @@ export function viewFor(game: Game, seat: SeatId, now: number): PlayerView {
   };
 }
 
-function publicSeat(game: Game, seat: Seat): PublicSeat {
+export function publicSeat(game: Game, seat: Seat): PublicSeat {
   return {
     id: seat.id,
     playerName: seat.playerName,
     alive: isAliveForPlayers(seat),
     canVote: canVote(game, seat),
+    handOvers: seat.handOvers ?? 0,
   };
 }

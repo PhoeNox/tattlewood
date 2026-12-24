@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { ChatLock } from "../../chat/chatRules";
+import type { ChatPartner } from "../../chat/chats";
 import { LONGEST_CHAT_TEXT } from "../../chat/chatText";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import {
@@ -20,14 +21,15 @@ import { contextOfChats } from "./pageChats.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
-const publicChat = () => within(screen.getByRole("region", { name: "Public Chat" }));
-const field = () => publicChat().getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
-const sendButton = () => publicChat().getByRole("button", { name: "Send" });
-const messages = () =>
-  publicChat().queryAllByRole("listitem").map((message) => message.textContent.trim());
-const title = () => publicChat().getByRole("heading", { name: "Public Chat" });
-const isOpen = () => publicChat().getByRole<HTMLDetailsElement>("group").open;
-const newCount = () => publicChat().queryByText(/ new$/);
+const chat = (name = "Public Chat") => within(screen.getByRole("region", { name }));
+const field = (name?: string) =>
+  chat(name).getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+const sendButton = () => chat().getByRole("button", { name: "Send" });
+const messages = (name?: string) =>
+  chat(name).queryAllByRole("listitem").map((message) => message.textContent.trim());
+const title = (name = "Public Chat") => chat(name).getByRole("heading", { name });
+const isOpen = (name?: string) => chat(name).getByRole<HTMLDetailsElement>("group").open;
+const newCount = (name?: string) => chat(name).queryByText(/ new$/);
 
 async function showTab(visibilityState: DocumentVisibilityState) {
   vi.spyOn(document, "visibilityState", "get").mockReturnValue(visibilityState);
@@ -75,7 +77,7 @@ test("while the Moderator is offline the Chat says so and keeps what was typed u
   await user.type(field(), "Are you still");
 
   moderator.close();
-  expect(await publicChat().findByText(/while the Moderator is offline/)).toBeVisible();
+  expect(await chat().findByText(/while the Moderator is offline/)).toBeVisible();
   await user.type(field(), "{Enter}");
 
   expect(sendButton()).toBeDisabled();
@@ -129,7 +131,7 @@ test("what arrives while the Moderator chooses a game is read once they are back
   renderModerator(room.host());
   const ben = playerOf(room.join(), "Ben");
   await user.click(await screen.findByRole("button", { name: "Give Ben a Seat" }));
-  await vi.waitFor(() => expect(get(ben.chats).own).toHaveLength(1));
+  await vi.waitFor(() => expect(get(ben.chats).own).toHaveLength(2));
   await user.click(title());
   await user.click(screen.getByRole("button", { name: "Choose a game" }));
 
@@ -153,13 +155,13 @@ test("a message that was not delivered says so and can be sent again, unless the
   const { unmount } = render(ChatPanel, { context });
 
   expect(messages()).toEqual(["Anna Hello? Not delivered Send again", "Anna Anyone?"]);
-  await user.click(publicChat().getByRole("button", { name: "Send again" }));
+  await user.click(chat().getByRole("button", { name: "Send again" }));
   expect(onwriteagain).toHaveBeenCalledExactlyOnceWith("a");
 
   unmount();
   const locked = contextOfChats({ chats: chatWith("moderatorOffline") });
   render(ChatPanel, { context: locked });
-  expect(publicChat().getByRole("button", { name: "Send again" })).toBeDisabled();
+  expect(chat().getByRole("button", { name: "Send again" })).toBeDisabled();
 });
 
 test("lines name the Phase where messages of different ones meet, without any time of day", () => {
@@ -231,20 +233,113 @@ test("a Player named like the Moderator is not taken for them", () => {
   const context = contextOfChats({ chats });
   render(ChatPanel, { context });
 
-  expect(publicChat().getByRole("note")).toHaveTextContent("Moderator I am the Moderator");
+  expect(chat().getByRole("note")).toHaveTextContent("Moderator I am the Moderator");
 });
 
-test.each<[ChatLock, RegExp]>([
-  ["night", /nachts geschlossen/],
-  ["moderatorOffline", /Spielleitung offline/],
-  ["off", /ausgeschaltet/],
-])("a Chat with the lock %s says why nobody can write", (lock, reason) => {
+test.each<[ChatPartner, string, ChatLock, RegExp]>([
+  ["table", "Öffentlicher Chat", "night", /öffentliche Chat ist nachts geschlossen/],
+  ["table", "Öffentlicher Chat", "moderatorOffline", /Spielleitung offline/],
+  ["table", "Öffentlicher Chat", "off", /öffentliche Chat ist ausgeschaltet/],
+  ["moderator", "Chat mit der Spielleitung", "moderatorOffline", /Spielleitung offline/],
+  ["moderator", "Chat mit der Spielleitung", "off", /Chats mit der Spielleitung sind ausgeschaltet/],
+])("the Chat with %s, the %s, with the lock %s says why nobody can write", (partner, name, lock, reason) => {
   currentLanguage.choose("de");
-  const chats = { own: [{ partner: "table" as const, messages: [], lock, unread: 0 }] };
+  const chats = { own: [{ partner, messages: [], lock, unread: 0 }] };
   const context = contextOfChats({ chats });
   render(ChatPanel, { context });
 
-  expect(screen.getByRole("heading", { name: "Öffentlicher Chat" })).toBeVisible();
+  expect(screen.getByRole("heading", { name })).toBeVisible();
   expect(screen.getByRole("textbox", { name: "Nachricht" })).toHaveAccessibleDescription(reason);
   expect(screen.getByRole("button", { name: "Senden" })).toBeDisabled();
+});
+
+/** The screen of the Moderator with Anna and Ben at the table. */
+async function screenOfTheModerator() {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  renderModerator(room.host());
+  const anna = playerOf(room.join(), "Anna");
+  const ben = playerOf(room.join(), "Ben");
+  for (const name of ["Anna", "Ben"]) {
+    await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
+  }
+  await vi.waitFor(() => expect(get(ben.chats).own).toHaveLength(2));
+  return { user, room, anna, ben };
+}
+
+test("the list shows each Chat with its own number of new messages, and one Chat is open at a time", async () => {
+  const { user, anna, ben } = await screenOfTheModerator();
+
+  anna.write(theModerator, "May I?");
+  anna.write(theModerator, "Please");
+  ben.write(theModerator, "What?");
+  await vi.waitFor(() => expect(newCount("Ben")).toHaveTextContent("1 new"));
+  expect(newCount("Anna")).toHaveTextContent("2 new");
+  expect(newCount()).not.toBeInTheDocument();
+
+  await user.click(title("Anna"));
+  await vi.waitFor(() => expect(newCount("Anna")).not.toBeInTheDocument());
+  expect(messages("Anna")).toEqual(["Anna May I?", "Anna Please"]);
+  expect(newCount("Ben")).toHaveTextContent("1 new");
+  await user.click(title("Ben"));
+
+  await vi.waitFor(() => expect(isOpen("Anna")).toBe(false));
+  expect(isOpen("Ben")).toBe(true);
+});
+
+test("what is typed is kept per Chat when another one is opened", async () => {
+  const { user } = await screenOfTheModerator();
+  await user.click(title("Anna"));
+  await user.type(field("Anna"), "For Anna");
+  await user.click(title("Ben"));
+  expect(field("Ben")).toHaveValue("");
+  await user.type(field("Ben"), "For Ben");
+
+  await user.click(title("Anna"));
+
+  expect(field("Anna")).toHaveValue("For Anna");
+  expect(field("Ben")).toHaveValue("For Ben");
+});
+
+test("what was typed for a Player does not stay for whoever gets their Seat", async () => {
+  const { user, room, anna } = await screenOfTheModerator();
+  await user.click(title("Anna"));
+  await user.type(field("Anna"), "You are the only one I tell");
+
+  anna.close();
+  playerOf(room.join(), "Dora");
+  await user.click(screen.getByRole("button", { name: "Anna" }));
+  await user.click(await screen.findByRole("button", { name: "Hand the Seat over to Dora" }));
+
+  expect(field("Dora")).toHaveValue("");
+});
+
+test("the Moderator begins a Chat from a selected Seat", async () => {
+  const { user, ben } = await screenOfTheModerator();
+  await user.click(screen.getByRole("button", { name: "Ben" }));
+
+  await user.click(screen.getByRole("button", { name: "Write" }));
+  expect(field("Ben")).toHaveFocus();
+  await user.keyboard("You forgot something{Enter}");
+
+  expect(isOpen("Ben")).toBe(true);
+  await vi.waitFor(() => expect(get(ben.chats).own[1].messages).toMatchObject([
+    { text: "You forgot something" },
+  ]));
+});
+
+test("a Player begins a Chat from the selected Moderator", async () => {
+  const { user, moderator, annasSeat } = await screenOfAnna();
+  await user.click(screen.getByRole("button", { name: "Moderator" }));
+  const panel = within(screen.getByRole("region", { name: "Moderator" }));
+
+  await user.click(panel.getByRole("button", { name: "Write" }));
+  expect(field("Moderator Chat")).toHaveFocus();
+  await user.keyboard("May the dead nominate?{Enter}");
+
+  expect(isOpen("Moderator Chat")).toBe(true);
+  expect(isOpen()).toBe(false);
+  await vi.waitFor(() => expect(
+    get(moderator.chats).own.find(({ partner }) => partner === annasSeat)!.messages,
+  ).toMatchObject([{ text: "May the dead nominate?" }]));
 });

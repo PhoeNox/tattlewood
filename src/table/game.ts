@@ -18,6 +18,8 @@ export interface Seat
   extends SeatIdentity, SeatLife, SeatLastVote, SeatMarkers, SeatSnapshot {
   readonly id: SeatId;
   readonly playerName: string;
+  /** How often the Seat went to another person in this game; missing for never. */
+  readonly handOvers?: number;
 }
 
 /** The authoritative state of a Room, held by the Moderator. Seats stand clockwise. */

@@ -3,6 +3,7 @@
 
 import { expect, test } from "vitest";
 import { emptyGame } from "../table/game";
+import { theModerator } from "../table/person";
 import { chatTable } from "./chatRules";
 import { chatsAfter, MOST_MESSAGES, noChats, type ChatMessage, type Chats } from "./chats";
 
@@ -25,8 +26,32 @@ test("a new game empties the Chats, and the same one keeps them", () => {
 
   expect(chatsAfter(before, { type: "table", table })).toBe(before);
   expect(chatsAfter(before, { type: "table", table: newTable })).toEqual({
-    gameNumber: 2, messages: [], lastRead: {},
+    gameNumber: 2, handOvers: {}, messages: [], lastRead: {},
   });
+});
+
+test("what was private to a Seat that was handed over or deleted goes, the Public Chat stays", () => {
+  const toModerator = (id: string, from: string): ChatMessage =>
+    ({ id, from, to: theModerator, text: id });
+  const fromModerator: ChatMessage = { id: "c", from: theModerator, to: "s2", text: "c" };
+  const messages = [
+    toModerator("a", "s1"), toModerator("b", "s3"), fromModerator, message("public"),
+  ];
+  const before: Chats = {
+    ...chatsWith(messages),
+    handOvers: { s1: 0, s2: 1, s3: 0 },
+    lastRead: { s1: "a", s3: "b", table: "public" },
+  };
+  const seatsNow = [["s1", 1], ["s3", 0]] as const;
+  const seats = seatsNow.map(([id, handOvers]) =>
+    ({ id, handOvers, playerName: id, alive: true, canVote: true }));
+  const table = { ...chatTable(emptyGame), seats };
+
+  const after = chatsAfter(before, { type: "table", table });
+
+  expect(idsOf(after)).toEqual(["b", "public"]);
+  expect(after.lastRead).toEqual({ s3: "b", table: "public" });
+  expect(chatsAfter(after, { type: "table", table })).toBe(after);
 });
 
 test("a known id of the same sender takes the place of the message, one of another changes nothing", () => {

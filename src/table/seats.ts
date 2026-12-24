@@ -18,9 +18,10 @@ export function seatPlayer(game: Game, seat: Seat): Game {
 }
 
 export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
-  const handedOver = changeSeat(
-    game, seat, (other) => ({ ...seatAfter("newPlayer", other), playerName }),
-  );
+  const handedOver = changeSeat(game, seat, (other) => {
+    const handOvers = (other.handOvers ?? 0) + 1;
+    return { ...seatAfter("newPlayer", other), playerName, handOvers };
+  });
   return withoutOpinionOf(handedOver, seat);
 }
 

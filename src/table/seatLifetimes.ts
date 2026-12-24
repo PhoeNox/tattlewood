@@ -16,6 +16,7 @@ const endsWith: Record<Exclude<keyof Seat, "id" | "playerName">, readonly SeatCh
   snapshot: ["newRoles", "newPlayer"],
   life: [],
   lastVoteTaken: [],
+  handOvers: [],
 };
 
 export function seatAfter(change: SeatChange, seat: Seat): Seat {

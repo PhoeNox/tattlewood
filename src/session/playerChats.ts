@@ -10,13 +10,16 @@ import { chatText } from "../chat/chatText";
 import type { PlayerView } from "../table/playerView";
 import type { ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
-import type { ChatModeratorMessage, PlayerMessage } from "./messages";
+import { goesToModerator, type ChatModeratorMessage, type PlayerMessage } from "./messages";
 import type { PlayerStorage } from "./playerStorage";
 import { writable } from "./readable";
 
 /** The Chats of the Player at this page. */
 export interface PlayerChats extends ChatControls {
-  /** Takes each view; a new game, also after a return, begins with empty Chats. */
+  /**
+   * Takes each view; a new game, also after a return, begins with empty Chats, and what was private
+   * to a Seat ends when it goes to someone else.
+   */
   readonly followTable: (view: PlayerView) => void;
   readonly followModerator: (isHere: boolean) => void;
   readonly take: (message: ChatModeratorMessage) => void;
@@ -32,7 +35,7 @@ export function openPlayerChats(
   clock: Clock,
   say: (message: PlayerMessage) => void,
 ): PlayerChats {
-  let known = storage.chats() ?? noChats;
+  let known = { ...noChats, ...storage.chats() };
   let view: PlayerView | undefined;
   let isModeratorHere = false;
   const chats = writable(nothingOfChats);
@@ -48,8 +51,9 @@ export function openPlayerChats(
     const next = chatsAfter(known, event);
     if (next === known) return;
     // only then, so that another tab of this Seat does not undo what was read in this one
-    const isStoredChanged =
-      next.gameNumber !== known.gameNumber || next.lastRead !== known.lastRead;
+    const isStoredChanged = next.gameNumber !== known.gameNumber
+      || next.handOvers !== known.handOvers
+      || next.lastRead !== known.lastRead;
     known = next;
     // the messages are not stored, because the Moderator's browser tells them again
     if (isStoredChanged) storage.keepChats({ ...known, messages: [] });
@@ -94,7 +98,7 @@ export function openPlayerChats(
   function send(message: ChatMessage) {
     const { id, to, text } = message;
     change({ type: "message", message: { ...message, delivery: "underWay" } });
-    say({ type: "chat", id, to, text });
+    if (goesToModerator(to)) say({ type: "chat", id, to, text });
     clock.after(DELIVERY_LIMIT_MS, () => change({ type: "failed", ids: [id] }));
   }
 
