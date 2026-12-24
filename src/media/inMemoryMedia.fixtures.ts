@@ -73,6 +73,7 @@ interface End {
   readonly state: Writable<LinkState>;
   readonly received: Writable<SentMedia>;
   hear: (status: MediaStatus) => void;
+  hearText: (text: string) => void;
   readonly told: MediaStatus[];
   readonly sizes: PictureSize[];
   partner?: End;
@@ -177,6 +178,7 @@ export function inMemoryMedia(): InMemoryMedia {
       state: writable<LinkState>("connecting"),
       received: writable<SentMedia>({}),
       hear: () => {},
+      hearText: () => {},
       told: [],
       sizes: [],
     };
@@ -196,6 +198,12 @@ export function inMemoryMedia(): InMemoryMedia {
         end.partner?.hear(status);
       },
       onStatus: (listener) => (end.hear = listener),
+      // later, as over a browser's channel, so that nobody is answered while still sending
+      sendText: (text) => {
+        const { partner } = end;
+        queueMicrotask(() => partner?.hearText(text));
+      },
+      onText: (listener) => (end.hearText = listener),
       close: () => fail(end),
     };
   };

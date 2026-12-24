@@ -14,7 +14,7 @@ import type {
   ConnectMedia, LinkState, MediaAdapters, MediaLink, MediaStatus, SentMedia, SignalPath,
 } from "./mediaLink";
 
-/** An open connection that carries the status as texts, and sound and pictures both ways. */
+/** An open connection that carries the status and other texts, and sound and pictures both ways. */
 interface MediaConnection {
   readonly link: PeerLink;
   readonly sounds: RTCRtpTransceiver;
@@ -28,8 +28,11 @@ type OpenConnection = (
   turnRelay?: TurnRelay,
 ) => Promise<MediaConnection>;
 
-/** Whoever sends longer texts is cut off, so that they cannot fill the memory of this page. */
-export const LONGEST_MESSAGE = 1_000;
+/**
+ * Whoever sends longer messages is cut off, so that they cannot fill the memory of this page. Room
+ * for a record with 500 characters that all have to be escaped, and then escaped once more.
+ */
+export const LONGEST_MESSAGE = 4_000;
 
 /**
  * Chromium refuses the 501st connection of a page and counts closed ones until it has collected
@@ -182,18 +185,20 @@ function linkOver(opened: Promise<MediaConnection>, closing: AbortController): M
   const received = writable<SentMedia>({});
   let open: MediaConnection | undefined;
   let hear: (status: MediaStatus) => void = () => {};
+  let hearText: (text: string) => void = () => {};
   let limited: PictureSize | undefined;
 
   async function follow() {
     try {
       open = await opened;
       const { link, sounds, pictures } = open;
-      link.onMessage(hearText);
       void preferSound(sounds);
       const sound = new MediaStream([sounds.receiver.track]);
       const picture = new MediaStream([pictures.receiver.track]);
       received.set({ sound, picture });
       state.set("connected");
+      // tells of all that has come in already, which can be answered only now
+      link.onMessage(hearMessage);
       await link.closed;
       state.set("failed");
     } catch (error) {
@@ -202,9 +207,11 @@ function linkOver(opened: Promise<MediaConnection>, closing: AbortController): M
     }
   }
 
-  function hearText(text: string) {
-    const status = readStatus(text);
+  function hearMessage(message: string) {
+    const status = readStatus(message);
     if (status !== undefined) hear(status);
+    const text = readText(message);
+    if (text !== undefined) hearText(text);
   }
 
   function close() {
@@ -231,6 +238,8 @@ function linkOver(opened: Promise<MediaConnection>, closing: AbortController): M
     send,
     tell: (status) => open?.link.send(writeStatus(status)),
     onStatus: (listener) => (hear = listener),
+    sendText: (text) => open?.link.send(writeText(text)),
+    onText: (listener) => (hearText = listener),
     close,
   };
 }
@@ -239,8 +248,8 @@ function writeStatus(status: MediaStatus): string {
   return JSON.stringify(status);
 }
 
-function readStatus(text: string): MediaStatus | undefined {
-  const status = parseJson(text);
+function readStatus(message: string): MediaStatus | undefined {
+  const status = parseJson(message);
   if (!isRecord(status)) return undefined;
   const { microphoneOn, sendsPicture, speaking, camerasHidden } = status;
   return (microphoneOn === undefined || typeof microphoneOn === "boolean")
@@ -249,4 +258,13 @@ function readStatus(text: string): MediaStatus | undefined {
     && typeof camerasHidden === "boolean"
     ? { microphoneOn, sendsPicture, speaking, camerasHidden }
     : undefined;
+}
+
+function writeText(text: string): string {
+  return JSON.stringify({ text });
+}
+
+function readText(message: string): string | undefined {
+  const record = parseJson(message);
+  return isRecord(record) && typeof record.text === "string" ? record.text : undefined;
 }

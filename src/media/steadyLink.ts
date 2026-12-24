@@ -40,6 +40,8 @@ export interface SteadyLink {
    */
   readonly share: (media: SharedMedia) => void;
   readonly receive: (text: string) => void;
+  /** Tells whether there was a connection to send over; nothing is kept for a later one. */
+  readonly sendText: (text: string) => boolean;
   readonly close: () => void;
 }
 
@@ -47,6 +49,8 @@ export interface SteadyLinkOptions {
   readonly role: LinkRole;
   readonly shared: SharedMedia;
   readonly send: (text: string) => void;
+  /** What the other side has sent over the direct connection, beside its status. */
+  readonly hearText: (text: string) => void;
   readonly connect: (signals: SignalPath) => MediaLink;
   /** Asked before each attempt that the other side starts; a refused one is ignored. */
   readonly mayAnswer: () => boolean;
@@ -80,7 +84,7 @@ export const RETRY_PAUSE_MS = 10_000;
 
 /** The offering side starts each attempt, and the answering side follows with the next offer. */
 export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
-  const { role, send, connect, mayAnswer, mayChangeStatus, nextAttempt, clock } = options;
+  const { role, send, hearText, connect, mayAnswer, mayChangeStatus, nextAttempt, clock } = options;
   const media = writable<LinkMedia>({ connection: "connecting" });
   let { shared } = options;
   let current: Attempt | undefined;
@@ -112,6 +116,7 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
       show(attempt);
     });
     link.onStatus(attempt.calm.hear);
+    link.onText(hearText);
     link.state.subscribe((linkState) => follow(attempt, linkState));
   }
 
@@ -187,13 +192,19 @@ export function openSteadyLink(options: SteadyLinkOptions): SteadyLink {
     }
   }
 
+  function sendText(text: string): boolean {
+    if (current?.connection !== "connected") return false;
+    current.link?.sendText(text);
+    return true;
+  }
+
   if (role === "offering") {
     startNext();
   } else {
     cancelTimer = clock.after(ATTEMPT_LIMIT_MS, fail);
   }
 
-  return { media, share, receive, close: end };
+  return { media, share, receive, sendText, close: end };
 }
 
 function isSameSent({ sent, size }: SharedMedia, other: SharedMedia): boolean {

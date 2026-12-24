@@ -56,6 +56,9 @@ export interface MediaLink {
   readonly send: (media: SentMedia, size: PictureSize) => void;
   readonly tell: (status: MediaStatus) => void;
   readonly onStatus: (listener: (status: MediaStatus) => void) => void;
+  /** Only while connected, like tell. */
+  readonly sendText: (text: string) => void;
+  readonly onText: (listener: (text: string) => void) => void;
   readonly close: () => void;
 }
 

@@ -227,6 +227,47 @@ test("each side hears the status of the other one and ignores what it cannot rea
   expect(states()).toEqual(["connected", "connected"]);
 });
 
+test("texts go through beside the status, and neither is taken for the other", async () => {
+  const connections = fakeConnections();
+  const { links, states } = connectPair(connections.create);
+  const statuses = vi.fn();
+  const texts = vi.fn();
+  links[1].onStatus(statuses);
+  links[1].onText(texts);
+  await delivered();
+  const status = { microphoneOn: false, sendsPicture: false, speaking: false, camerasHidden: false };
+  const later = { sendsPicture: false, speaking: false, camerasHidden: true };
+
+  links[0].tell(status);
+  links[0].sendText("hello 👋");
+  for (const garbage of ["garbage", "null", "{}", '{"text":5}', '{"text":null}']) {
+    connections.all[0].channel.send(`.${garbage}`);
+  }
+  links[0].sendText(JSON.stringify(status));
+  links[0].tell(later);
+  await delivered();
+
+  expect(statuses.mock.calls).toEqual([[status], [later]]);
+  expect(texts.mock.calls).toEqual([["hello 👋"], [JSON.stringify(status)]]);
+  expect(states()).toEqual(["connected", "connected"]);
+});
+
+test("a page can answer the first text it hears, because it is connected by then", async () => {
+  const connections = fakeConnections();
+  const { links, states } = connectPair(connections.create);
+  const statesOnHearing: string[] = [];
+  links.forEach((link, index) => {
+    link.onText(() => statesOnHearing.push(states()[index]));
+    link.state.subscribe((state) => {
+      if (state === "connected") link.sendText("first");
+    });
+  });
+
+  await delivered();
+
+  expect(statesOnHearing).toEqual(["connected", "connected"]);
+});
+
 test.each([
   { offered: "audio", missing: "pictures" },
   { offered: "video", missing: "sound" },
@@ -273,6 +314,23 @@ test("a side that sends more than a short message loses the connection", async (
   channel.send(`+${"x".repeat(LONGEST_MESSAGE + 1)}`);
   await delivered();
   expect(states()).toEqual(["failed", "failed"]);
+});
+
+test("a record with 500 characters that all have to be escaped fits into one text", async () => {
+  const connections = fakeConnections();
+  const { links, states } = connectPair(connections.create);
+  const texts = vi.fn();
+  links[1].onText(texts);
+  await delivered();
+  const longest = JSON.stringify({
+    type: "message", id: crypto.randomUUID(), text: "\u0001".repeat(500), readAlong: false,
+  });
+
+  links[0].sendText(longest);
+  await delivered();
+
+  expect(texts.mock.calls).toEqual([[longest]]);
+  expect(states()).toEqual(["connected", "connected"]);
 });
 
 test("a signal that cannot be read ends only the attempt", async () => {

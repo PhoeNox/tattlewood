@@ -1,28 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { writable } from "../session/readable";
 import { everythingDelivered, fakeClock } from "../session/sessions.fixtures";
 import { inMemoryMedia } from "./inMemoryMedia.fixtures";
 import { openMediaMesh, type MeshTransport } from "./mesh";
-import type { Roster } from "./presence";
+import type { Presence, Roster } from "./presence";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS, type LinkMedia } from "./steadyLink";
 
-/**
- * The mesh of the Moderator and that of a Player, who find each other. The Player offers, because
- * of the ids, and the Moderator answers. At first every signal is lost.
- */
-function moderatorAndPlayer() {
-  const roster = writable<Roster>({ presences: [{ id: "moderator" }, { id: "anna", seat: "s1" }] });
+/** The meshes of these Presences, which find each other through their signals. */
+function meshesOf(presences: readonly Presence[], { loseSignals = false } = {}) {
+  const roster = writable<Roster>({ presences });
   const listeners = new Map<string, (from: string, signal: string) => void>();
   const media = inMemoryMedia();
   const clock = fakeClock();
-  let areSignalsLost = true;
+  let areSignalsLost = loseSignals;
   const deliver = (from: string, to: string, signal: string) => {
     if (!areSignalsLost) queueMicrotask(() => listeners.get(to)?.(from, signal));
   };
-  const [moderator] = ["moderator", "anna"].map((self) => {
+  const meshes = presences.map(({ id: self }) => {
     const transport: MeshTransport = {
       roster,
       sendSignal: (to, signal) => deliver(self, to, signal),
@@ -34,11 +31,39 @@ function moderatorAndPlayer() {
   const letSignalsThrough = () => {
     areSignalsLost = false;
   };
-  return { moderator, clock, letSignalsThrough };
+  return { meshes, media, clock, letSignalsThrough };
 }
 
+/** Three Players who are connected with each other, with everything off. */
+async function connectedPlayers() {
+  const seated = [
+    { id: "anna", seat: "s1" }, { id: "ben", seat: "s2" }, { id: "clara", seat: "s3" },
+  ];
+  const { meshes, media, clock } = meshesOf(seated);
+  await everythingDelivered();
+  const [anna, ben, clara] = meshes;
+  return { anna, ben, clara, media, clock };
+}
+
+test("a text sent to a person arrives only at their page, with the sender the connection tells", async () => {
+  const { anna, ben, clara } = await connectedPlayers();
+  const heardByBen = vi.fn();
+  const heardByClara = vi.fn();
+  ben.onText(heardByBen);
+  clara.onText(heardByClara);
+
+  const wasSent = anna.sendText("s2", '{"from":"s3"}');
+  await everythingDelivered();
+
+  expect(wasSent).toBe(true);
+  expect(heardByBen.mock.calls).toEqual([["s1", '{"from":"s3"}']]);
+  expect(heardByClara).not.toHaveBeenCalled();
+});
+
 test("whoever waits in vain for a first offer counts the connection as failed, and a later one starts the first attempt", async () => {
-  const { moderator, clock, letSignalsThrough } = moderatorAndPlayer();
+  const seated = [{ id: "moderator" }, { id: "anna", seat: "s1" }];
+  const { meshes, clock, letSignalsThrough } = meshesOf(seated, { loseSignals: true });
+  const [moderator] = meshes;
   const states: Pick<LinkMedia, "connection" | "isRetry">[] = [];
   moderator.others.subscribe(([{ connection, isRetry }]) => states.push({ connection, isRetry }));
   clock.advance(ATTEMPT_LIMIT_MS - 1);
@@ -57,4 +82,21 @@ test("whoever waits in vain for a first offer counts the connection as failed, a
   expect(since[0]).toEqual({ connection: "connecting" });
   expect(since.filter(({ isRetry }) => isRetry)).toEqual([]);
   expect(since.at(-1)).toEqual({ connection: "connected" });
+});
+
+test("without a direct connection a text is not sent, nor kept for the next one", async () => {
+  const { anna, ben, media, clock } = await connectedPlayers();
+  const heardByBen = vi.fn();
+  ben.onText(heardByBen);
+  media.breakLinksBetween("anna", "ben");
+
+  const toBen = anna.sendText("s2", "lost");
+  const toNobody = anna.sendText("s4", "lost");
+  clock.advance(RETRY_PAUSE_MS);
+  await everythingDelivered();
+  const afterwards = anna.sendText("s2", "later");
+  await everythingDelivered();
+
+  expect([toBen, toNobody, afterwards]).toEqual([false, false, true]);
+  expect(heardByBen.mock.calls).toEqual([["s1", "later"]]);
 });

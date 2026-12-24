@@ -72,6 +72,10 @@ export interface OpenMediaMesh extends MediaMesh {
    * such as the table by night when a Private Talk ends in the morning.
    */
   readonly followPlace: (place: OwnPlace) => void;
+  /** Tells whether there was a direct connection to send over; without one nothing is kept. */
+  readonly sendText: (to: PersonId, text: string) => boolean;
+  /** Who has sent a text is told by the connection it came over, whatever the text says. */
+  readonly onText: (listener: (from: PersonId, text: string) => void) => void;
   readonly close: () => void;
 }
 
@@ -117,6 +121,7 @@ export function openMediaMesh(
   const mayChangeStatus = allowance(clock, STATUS_LIMIT);
   const speech = holdSpeech(clock, followSpeech);
   let turnRelay: Roster["turnRelay"];
+  let passOnText: (from: PersonId, text: string) => void = () => {};
   let lastAttempt = 0;
 
   function follow(roster: Roster) {
@@ -245,6 +250,7 @@ export function openMediaMesh(
       role,
       shared: sharedNow(presence),
       send: (signal) => transport.sendSignal(presence.id, signal),
+      hearText: (text) => passOnText(personOf(presence), text),
       connect: (signals) => media.connect(role, signals, turnRelay),
       mayAnswer: () => mayAnswer(presence.id),
       mayChangeStatus: () => mayChangeStatus(presence.id),
@@ -257,6 +263,12 @@ export function openMediaMesh(
       neighbour.media = linkMedia;
       update();
     });
+  }
+
+  function sendText(to: PersonId, text: string): boolean {
+    const neighbour = [...neighbours.values()]
+      .find(({ presence }) => personOf(presence) === to);
+    return neighbour?.link.sendText(text) ?? false;
   }
 
   function leave(id: PresenceId) {
@@ -293,6 +305,8 @@ export function openMediaMesh(
       if (isPresent) camera.turn(on);
     },
     followPlace,
+    sendText,
+    onText: (listener) => (passOnText = listener),
     close: () => {
       stopFollowing();
       follow({ presences: [] });

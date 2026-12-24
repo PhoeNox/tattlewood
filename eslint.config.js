@@ -7,8 +7,10 @@ import svelte from "eslint-plugin-svelte";
 import globals from "globals";
 import ts from "typescript-eslint";
 
-const pathIntoTalk = /(\.\.|src)\/talk($|\/)/.source;
-const talkIsOffLimits = "src/talk builds on src/media, so src/media must not import from it.";
+const pathOffLimits = /(\.\.|src)\/(talk|chat)($|\/)/.source;
+const reasonOffLimits =
+  "src/media must not import from src/talk, which builds on it, nor from src/chat, because it "
+  + "carries texts without knowing what they are.";
 
 export default defineConfig(
   globalIgnores(["dist/", ".claude/", ".scratch/"]),
@@ -42,14 +44,14 @@ export default defineConfig(
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [{ regex: pathIntoTalk, message: talkIsOffLimits }] },
+        { patterns: [{ regex: pathOffLimits, message: reasonOffLimits }] },
       ],
       // The rule above does not see import() calls and types.
       "no-restricted-syntax": [
         "error",
         {
-          selector: `:matches(ImportExpression, TSImportType)[source.value=/${pathIntoTalk}/]`,
-          message: talkIsOffLimits,
+          selector: `:matches(ImportExpression, TSImportType)[source.value=/${pathOffLimits}/]`,
+          message: reasonOffLimits,
         },
       ],
     },
