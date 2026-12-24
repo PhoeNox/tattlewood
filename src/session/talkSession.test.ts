@@ -3,13 +3,17 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import type { InMemoryMicrophone, InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
+import {
+  inMemoryMedia, type InMemoryMicrophone, type InMemoryNetwork,
+} from "../media/inMemoryMedia.fixtures";
 import type { MediaLink } from "../media/mediaLink";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import { islandPair } from "../content/testing/islandContent";
+import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import { theModerator } from "../table/person";
 import type { TalkAction } from "../talk/talkAction";
+import { TALK_REQUEST_MS } from "../talk/talks";
 import { nothingOfTalks } from "../talk/talksView";
 import {
   act, admitEveryone, cuttable, tableOf, turnOn, withEachLink,
@@ -17,9 +21,11 @@ import {
 import type { ModeratorMessage } from "./messages";
 import type { ModeratorSession, TableAction } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
+import type { Readable } from "./readable";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
-  emptyPlayerStorage, everythingDelivered, intercepted, playerOf,
+  clockWithLateTimers, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock,
+  intercepted, moderatorOf, passing, playerOf,
 } from "./sessions.fixtures";
 import {
   answer, arrivingAt, ask, beginTalk, nothing, peopleTalking, seatOf, speakersFor,
@@ -510,6 +516,16 @@ test("by night the Moderator asks several Players, and each who accepts joins th
   }
 });
 
+/** What is seen of a value from now on, without repetitions. */
+function changesOf<T, Seen>(value: Readable<T>, see: (next: T) => Seen): Seen[] {
+  const seen: Seen[] = [];
+  value.subscribe((next) => {
+    const latest = see(next);
+    if (seen.at(-1) !== latest) seen.push(latest);
+  });
+  return seen;
+}
+
 /** Where the others sit whose picture this person is shown, and whose microphone they know of. */
 function shownTo(person: ModeratorSession | PlayerSession) {
   const others = get(person.mesh.others);
@@ -542,6 +558,65 @@ test("by night those in the talk see each other and their microphones, while the
 
   expect(shownTo(anna)).toEqual({ pictures: [], microphonesOn: [] });
   expect(get(anna.mesh.own)).toMatchObject({ picture: undefined });
+});
+
+/** Anna and Ben are seated, and the timers of the Moderator's page are held back by the browser. */
+async function tableWithLateModerator() {
+  const room = inMemoryRoom();
+  const media = inMemoryMedia();
+  const clock = fakeClock();
+  const moderatorsClock = clockWithLateTimers(clock, 500);
+  const moderator = moderatorOf(room.host(), emptyGameStorage(), moderatorsClock, media);
+  const [anna, ben] = ["Anna", "Ben"].map((name) =>
+    playerOf(room.join(), name, emptyPlayerStorage(), clock, media));
+  await everythingDelivered();
+  await admitEveryone(moderator);
+  return { moderator, anna, ben, media, pass: passing(clock) };
+}
+
+type LateTable = Awaited<ReturnType<typeof tableWithLateModerator>>;
+
+test.each([
+  {
+    when: "nightfall",
+    before: toNightfall.slice(0, 1),
+    begin: ({ anna, ben }: LateTable) => ask(anna, ben),
+    change: toNightfall[1],
+    hidden: [false, true],
+    inTalk: [false],
+  },
+  {
+    when: "the morning",
+    before: toNightfall,
+    begin: async ({ moderator, anna, ben }: LateTable) => {
+      await beginTalk(moderator, anna);
+      await ask(moderator, ben);
+    },
+    change: { type: "nextPhase" } as const,
+    hidden: [true, false],
+    inTalk: [true, false],
+  },
+])("$when changes the Cameras once on every page and ends the talks for good, also when a Talk Request has lapsed unnoticed", async ({ before, begin, change, hidden, inTalk }) => {
+  const table = await tableWithLateModerator();
+  const { moderator, anna, media, pass } = table;
+  for (const action of before) await act(moderator, action);
+  await begin(table);
+  await pass(TALK_REQUEST_MS);
+  const people = [moderator, anna];
+  const hiddenAt = people.map((person) =>
+    changesOf(person.mesh.camerasHidden, (isHidden) => isHidden));
+  const inTalkAt = people.map((person) =>
+    changesOf(person.talks, ({ ownTalk }) => ownTalk !== undefined));
+  const statuses = media.arriving("Anna", "Moderator")!.told;
+  const toldBefore = statuses.length;
+
+  await act(moderator, change);
+
+  expect(hiddenAt).toEqual([hidden, hidden]);
+  expect(inTalkAt).toEqual([inTalk, inTalk]);
+  const toldSince = statuses.slice(toldBefore).map(({ camerasHidden }) => camerasHidden);
+  const toldValues = [...new Set(toldSince)];
+  expect(toldValues).toEqual(hidden.slice(-1));
 });
 
 /** Numbers random ids in the order in which they appear, so that two tables can be compared. */

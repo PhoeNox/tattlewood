@@ -16,36 +16,44 @@ import { CHAT_LIMIT, type ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
 import { openEnvelopes } from "./envelopes";
 import type { GameStorage } from "./gameStorage";
-import type { ChatPlayerMessage } from "./messages";
+import type { ChatModeratorMessage, ChatPlayerMessage } from "./messages";
 import { writable } from "./readable";
-import type { SeatedPage } from "./seatedPages";
 
-/**
- * Keeps the Chats that go through the Moderator's browser, and tells the pages of them. Keeps the
- * copies of Player Chats as well, which no page is sent, and shows everyone an Envelope for each
- * notice of a Player Chat.
- */
-export interface RoomChats {
-  /** The Moderator's own. */
-  readonly own: ChatControls;
-  readonly followGame: (game: Game) => void;
-  /** Takes all pages that are seated now, also several of one Seat. */
-  readonly followPages: (pages: readonly SeatedPage[]) => void;
-  /**
-   * To be called after each view that is sent to a page: the first time, the page is told all that
-   * is kept for it. Not when it gets the Seat, because the game does not know the new person yet.
-   */
-  readonly welcome: (page: SeatedPage) => void;
-  /**
-   * Takes what a page has written, and drops what its Seat may not write now. A message that is
-   * already kept is sent back as it is, whatever its text says now. Copies and notices each have a
-   * limit of their own; a batch of copies counts as one message against its limit.
-   */
-  readonly take: (page: SeatedPage, message: ChatPlayerMessage) => void;
+/** A message or an Envelope that has just come about. */
+export interface ChatNews {
+  readonly message: ChatModeratorMessage;
+  /** Nobody on another Seat may learn of it. */
+  readonly isFor: (seat: SeatId) => boolean;
 }
 
-/** A page is sent only the Chats that its Seat is in. */
-function isSentTo(message: ChatMessage, seat: SeatId) {
+/** What a Seat may know of the Chats, and what its Player may write. */
+export interface SeatedChats {
+  /** Only the Chats that this Seat is in, for its Occupant in the game followed last. */
+  readonly keptFor: (seat: SeatId) => readonly ChatMessage[];
+  /** Calls the listener once for each message and each Envelope. */
+  readonly onNews: (listener: (news: ChatNews) => void) => void;
+  /**
+   * Takes what a page of this Seat has written, drops what the Seat may not write now, and returns
+   * the answer for that page alone, if there is any. A message that is already kept is the answer
+   * as it is, whatever its text says now. Copies and notices each have a limit of their own; a
+   * batch of copies counts as one message against its limit.
+   */
+  readonly take: (
+    seat: SeatId, message: ChatPlayerMessage,
+  ) => ChatModeratorMessage | undefined;
+  readonly followGame: (game: Game) => void;
+}
+
+/**
+ * Keeps the Chats that go through the Moderator's browser. Keeps the copies of Player Chats as
+ * well, which are for no Seat, and shows everyone an Envelope for each notice of a Player Chat.
+ */
+export interface RoomChats extends SeatedChats {
+  /** The Moderator's own. */
+  readonly own: ChatControls;
+}
+
+function isKnownTo(message: ChatMessage, seat: SeatId) {
   return moderatedChats.some((partner) => isInChat(message, seat, partner));
 }
 
@@ -54,8 +62,7 @@ export function openRoomChats(
 ): RoomChats {
   let kept = { ...noChats, ...storage.chats() };
   let game = emptyGame;
-  let pages: readonly SeatedPage[] = [];
-  const welcomed = new WeakSet<SeatedPage>();
+  let tellNews: (news: ChatNews) => void = () => {};
   const mayWrite = allowance<SeatId>(clock, CHAT_LIMIT);
   /** Apart from the own one of the messages, so that copies leave a Player all of theirs. */
   const maySendCopies = allowance<SeatId>(clock, CHAT_LIMIT);
@@ -92,17 +99,15 @@ export function openRoomChats(
     show();
   }
 
-  function welcome(page: SeatedPage) {
-    if (welcomed.has(page)) return;
-    welcomed.add(page);
-    const messages = kept.messages.filter((message) => isSentTo(message, page.seat));
-    page.send({ type: "chats", messages });
-  }
-
-  function take(page: SeatedPage, message: ChatPlayerMessage) {
-    if (message.type === "chat") takeChat(page, message);
-    else if (message.type === "chatCopies") takeCopies(page, message);
-    else takeNotice(page, message);
+  function take(seat: SeatId, message: ChatPlayerMessage) {
+    switch (message.type) {
+      case "chat": return takeChat(seat, message);
+      case "chatCopies": return takeCopies(seat, message);
+      case "chatNotice": return takeNotice(seat, message);
+      default:
+        message satisfies never;
+        return undefined;
+    }
   }
 
   /**
@@ -110,21 +115,20 @@ export function openRoomChats(
    * write to each other now is not asked, because they might when the message arrived.
    */
   function takeNotice(
-    page: SeatedPage,
+    from: SeatId,
     { gameNumber, to, handOvers }: Extract<ChatPlayerMessage, { type: "chatNotice" }>,
-  ) {
+  ): undefined {
     if (gameNumber !== game.gameNumber) return;
     const isSeen = game.chatSettings.players.noticedBy === "everyone";
     const occupants = occupantsOf(game.seats);
     const isAnotherPlayer =
-      to !== page.seat && isStillSeated(occupants, { seat: to, handOvers });
+      to !== from && isStillSeated(occupants, { seat: to, handOvers });
     if (!isSeen || !isAnotherPlayer) return;
     // only now, so that no count is kept for a receiver that is none
-    if (!mayGiveNotice(`${page.seat} ${to}`)) return;
-    const envelope = { from: page.seat, to };
+    if (!mayGiveNotice(`${from} ${to}`)) return;
+    const envelope = { from, to };
     envelopes.show(envelope);
-    pages.filter((other) => welcomed.has(other))
-      .forEach((other) => other.send({ type: "envelope", envelope }));
+    tellNews({ message: { type: "envelope", envelope }, isFor: () => true });
   }
 
   /**
@@ -133,34 +137,34 @@ export function openRoomChats(
    * page is told that they were taken as well, so that it does not send them again.
    */
   function takeCopies(
-    page: SeatedPage,
+    from: SeatId,
     { gameNumber, messages }: Extract<ChatPlayerMessage, { type: "chatCopies" }>,
-  ) {
-    if (!maySendCopies(page.seat)) return;
-    const senderName = playerNameAt(game.seats, page.seat);
+  ): ChatModeratorMessage | undefined {
+    if (!maySendCopies(from)) return undefined;
+    const senderName = playerNameAt(game.seats, from);
     const occupants = occupantsOf(game.seats);
     const current = messages.filter(({ to, handOvers }) =>
       gameNumber === game.gameNumber && isStillSeated(occupants, { seat: to, handOvers }));
     const now = clock.now();
     const copies = current.map(({ handOvers: _, age, ...copy }): ChatMessage =>
-      ({ ...copy, confirmedAt: now - age, from: page.seat, senderName }));
+      ({ ...copy, confirmedAt: now - age, from, senderName }));
     change({ type: "copies", messages: copies });
     const ids = messages.map(({ id }) => id);
-    page.send({ type: "chatCopiesTaken", ids });
+    return { type: "chatCopiesTaken", ids };
   }
 
   function takeChat(
-    page: SeatedPage, { id, to, text }: Extract<ChatPlayerMessage, { type: "chat" }>,
-  ) {
-    if (!mayWrite(page.seat)) return;
-    const known = messageIn(kept.messages, page.seat, to, id);
+    from: SeatId, { id, to, text }: Extract<ChatPlayerMessage, { type: "chat" }>,
+  ): ChatModeratorMessage | undefined {
+    if (!mayWrite(from)) return undefined;
+    const known = messageIn(kept.messages, from, to, id);
     if (known === undefined) {
-      const senderName = playerNameAt(game.seats, page.seat);
-      add({ id, from: page.seat, to, senderName, text });
-    } else if (known.from === page.seat) {
-      // written again, because the confirmation may have been lost
-      page.send({ type: "chat", message: known });
+      const senderName = playerNameAt(game.seats, from);
+      add({ id, from, to, senderName, text });
+      return undefined;
     }
+    // written again, because the confirmation may have been lost
+    return known.from === from ? { type: "chat", message: known } : undefined;
   }
 
   function write(to: ChatPartner, typed: string) {
@@ -176,8 +180,7 @@ export function openRoomChats(
     if (lockByRules(table, written.from, written.to) !== undefined) return;
     const message: ChatMessage = { ...written, phase: table.phase };
     change({ type: "message", message });
-    pages.filter((page) => welcomed.has(page) && isSentTo(message, page.seat))
-      .forEach((page) => page.send({ type: "chat", message }));
+    tellNews({ message: { type: "chat", message }, isFor: (seat) => isKnownTo(message, seat) });
   }
 
   function markRead(partner: ChatPartner) {
@@ -187,11 +190,11 @@ export function openRoomChats(
   return {
     // the Moderator's own messages are kept at once, so that none is ever undelivered
     own: { chats, write, writeAgain: () => {}, markRead, onEnvelope: envelopes.onEnvelope },
-    followGame,
-    followPages: (next) => {
-      pages = next;
+    keptFor: (seat) => kept.messages.filter((message) => isKnownTo(message, seat)),
+    onNews: (listener) => {
+      tellNews = listener;
     },
-    welcome,
     take,
+    followGame,
   };
 }

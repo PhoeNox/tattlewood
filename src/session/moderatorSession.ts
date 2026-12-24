@@ -11,15 +11,12 @@ import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAc
 import {
   abortVoteInTurn, closeVoteInTime, runningTimetable, type StartVote,
 } from "../table/nomination";
-import { occupantsOf } from "../table/occupant";
-import { theModerator } from "../table/person";
 import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
 import { withoutConnection } from "../talk/directConnection";
-import type { TalkAction } from "../talk/talkAction";
 import { atNextStep } from "./atNextStep";
 import type { ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
@@ -28,7 +25,7 @@ import { openPagePlace } from "./pagePlace";
 import { writable, type Readable } from "./readable";
 import { openRoomChats } from "./roomChats";
 import { openRoomTalks } from "./roomTalks";
-import { openSeatedPages } from "./seatedPages";
+import { openSeatedPages, type SeatedGame } from "./seatedPages";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
 import type { TalkControls } from "./talkControls";
 
@@ -69,14 +66,15 @@ export function openModeratorSession(
   const tableTime = writable(clock.steadyNow());
   let cancelStep = () => {};
   const presence = crypto.randomUUID();
-  const occupants = () => occupantsOf(current.seats);
-  const seatedGame = { viewOf, occupants, giveSeat: giveSeatTo, act: actAsPlayer };
-  const talks = openRoomTalks(clock);
+  const seatedGame: SeatedGame = {
+    current: () => current, viewOf, giveSeat: giveSeatTo, act: actAsPlayer,
+  };
+  const talks = openRoomTalks(clock, seatedGame.current);
   const chats = openRoomChats(storage, clock);
   const pages = openSeatedPages(
     presence, storage, clock, turnRelaySetting, seatedGame, talks, chats,
   );
-  const links = openSeatLinks(room, clock, pages, talks, chats);
+  const links = openSeatLinks(room, clock, pages);
   const mesh = openMediaMesh(presence, pages.meshTransport, media, clock);
   const place = openPagePlace(mesh);
 
@@ -116,8 +114,6 @@ export function openModeratorSession(
     storage.keepGame(current);
     tableTime.set(now);
     game.set(current);
-    talks.followGame(current);
-    chats.followGame(current);
     followGame();
     pages.showGame();
     followTimetable(now);
@@ -168,14 +164,8 @@ export function openModeratorSession(
     talks.followMissingConnections(missing);
   }
 
-  function talk(action: TalkAction) {
-    talks.act(theModerator, action);
-  }
-
-  talks.own.subscribe(place.followTalks);
+  talks.own.talks.subscribe(place.followTalks);
   mesh.others.subscribe(followConnections);
-  talks.followGame(current);
-  chats.followGame(current);
   followGame();
 
   return {
@@ -185,8 +175,7 @@ export function openModeratorSession(
     arrivals: links.arrivals,
     connectedSeats: pages.connectedSeats,
     mesh,
-    talks: talks.own,
-    talk,
+    ...talks.own,
     ...chats.own,
     admit,
     act: (action) => change((game, now) => {
@@ -196,14 +185,12 @@ export function openModeratorSession(
     leave: () => {
       cancelStep();
       mesh.close();
-      talks.close();
       storage.forgetRoom();
       links.sayFarewell();
     },
     close: () => {
       cancelStep();
       mesh.close();
-      talks.close();
       links.close();
     },
   };

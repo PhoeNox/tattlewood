@@ -1,68 +1,72 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Game } from "../table/game";
+import type { Game, SeatId } from "../table/game";
 import { theModerator, type PersonId } from "../table/person";
 import {
-  nextLapseOf, noPrivateTalks, privateTalksAfter, talksViewOf, type TalkEvent,
+  nextLapseOf, noPrivateTalks, privateTalksAfter, talksViewOf, type TalkEvent, type TalkPage,
 } from "../talk/privateTalks";
 import type { TalkAction } from "../talk/talkAction";
-import { nothingOfTalks, type TalksView } from "../talk/talksView";
+import type { TalksView } from "../talk/talksView";
+import { allowance, type Limit } from "./allowance";
 import type { Clock } from "./clock";
-import { writeMessage, type ModeratorMessage } from "./messages";
-import { writable, type Readable } from "./readable";
-import type { SeatedPage } from "./seatedPages";
+import { writable } from "./readable";
+import type { TalkControls } from "./talkControls";
 
-/**
- * Tells each person what they may know of the Private Talks, whenever something has changed about
- * them, also when only time has passed.
- */
-export interface RoomTalks {
-  /** The Moderator's own. */
-  readonly own: Readable<TalksView>;
+/** What a Seat may know of the Private Talks, and what its Player may do in them. */
+export interface SeatedTalks {
+  readonly viewOf: (seat: SeatId) => TalksView;
+  /** Calls the listener after each change of the talks, also when only time has passed. */
+  readonly onChange: (listener: () => void) => void;
   /**
    * An action that changes nothing makes no work, so that a changed page cannot cause any without
    * limit.
    */
-  readonly act: (by: PersonId, action: TalkAction) => void;
-  readonly followGame: (game: Game) => void;
-  /** Takes all pages that take part now. One that does so again is told everything anew. */
-  readonly followPages: (pages: readonly SeatedPage[]) => void;
-  /** Takes everyone to whom the Moderator's page has no direct connection now. */
-  readonly followMissingConnections: (people: readonly PersonId[]) => void;
+  readonly act: (seat: SeatId, action: TalkAction) => void;
+  /**
+   * Tells what a change of the game makes of the talks. They go by the new game before that as
+   * well, so that what comes in between can tell nobody of the old one again.
+   */
+  readonly followGame: () => void;
+  /** Takes all pages that take part now. */
+  readonly followPages: (pages: readonly TalkPage[]) => void;
   /** Ends all talks without telling anyone, for the end of the Moderator's session. */
   readonly close: () => void;
 }
 
-export function openRoomTalks(clock: Clock): RoomTalks {
+export interface RoomTalks extends SeatedTalks {
+  /** The Moderator's own. */
+  readonly own: TalkControls;
+  /** Takes everyone to whom the Moderator's page has no direct connection now. */
+  readonly followMissingConnections: (people: readonly PersonId[]) => void;
+}
+
+/** How many Talk Requests a Seat may send, so that a changed page cannot flood the others. */
+const TALK_REQUEST_LIMIT: Limit = { uses: 10, milliseconds: 10_000 };
+
+export function openRoomTalks(clock: Clock, currentGame: () => Game): RoomTalks {
   let talks = noPrivateTalks;
-  let pages: readonly SeatedPage[] = [];
-  /** The last message on each page; a page that got none knows nothing. */
-  const told = new WeakMap<SeatedPage, string>();
-  const nothingTold = writeMessage({ type: "talks", view: nothingOfTalks });
-  const own = writable(talksViewOf(talks, theModerator));
+  const ownView = writable(viewOf(theModerator));
+  const maySendRequest = allowance<SeatId>(clock, TALK_REQUEST_LIMIT);
+  let tellSeats = () => {};
   let cancelLapse = () => {};
 
-  function tellEveryone() {
-    pages.forEach(tell);
-    const ownView = talksViewOf(talks, theModerator);
-    own.set(ownView);
+  function viewOf(person: PersonId) {
+    return talksViewOf(talks, person);
   }
 
-  function tell(page: SeatedPage) {
-    const view = talksViewOf(talks, page.seat);
-    const message: ModeratorMessage = { type: "talks", view };
-    const text = writeMessage(message);
-    if (text !== (told.get(page) ?? nothingTold)) {
-      told.set(page, text);
-      page.send(message);
-    }
+  function tellEveryone() {
+    tellSeats();
+    const view = viewOf(theModerator);
+    ownView.set(view);
   }
 
   function talksAfter(event: TalkEvent) {
     const now = clock.steadyNow();
-    const newId = () => crypto.randomUUID();
-    return privateTalksAfter(talks, event, { now, newId });
+    const moment = { now, newId: () => crypto.randomUUID() };
+    const game = currentGame();
+    const inGame = privateTalksAfter(talks, { type: "game", game }, moment);
+    return privateTalksAfter(inGame, event, moment);
   }
 
   function change(event: TalkEvent) {
@@ -87,11 +91,9 @@ export function openRoomTalks(clock: Clock): RoomTalks {
     awaitLapse();
   }
 
-  function followPages(next: readonly SeatedPage[]) {
-    const gone = pages.filter((page) => !next.includes(page));
-    gone.forEach((page) => told.delete(page));
-    pages = next;
-    change({ type: "pages", pages });
+  function act(seat: SeatId, action: TalkAction) {
+    if (action.type === "ask" && !maySendRequest(seat)) return;
+    change({ type: "action", by: seat, action });
   }
 
   function close() {
@@ -100,10 +102,17 @@ export function openRoomTalks(clock: Clock): RoomTalks {
   }
 
   return {
-    own,
-    act: (by, action) => change({ type: "action", by, action }),
-    followGame: (game) => change({ type: "game", game }),
-    followPages,
+    own: {
+      talks: ownView,
+      talk: (action) => change({ type: "action", by: theModerator, action }),
+    },
+    viewOf,
+    onChange: (listener) => {
+      tellSeats = listener;
+    },
+    act,
+    followGame: () => change({ type: "time" }),
+    followPages: (pages) => change({ type: "pages", pages }),
     followMissingConnections: (people) => change({ type: "unreached", people }),
     close,
   };

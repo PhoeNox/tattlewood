@@ -3,16 +3,13 @@
 
 import type { HostedRoom, PeerLink } from "../connection/room";
 import type { SeatId } from "../table/game";
-import type { TalkAction } from "../talk/talkAction";
-import { allowance, type Limit } from "./allowance";
+import { allowance } from "./allowance";
 import type { Clock } from "./clock";
 import { QUESTION_LIMIT } from "./commonTime";
 import {
   readPlayerMessage, writeMessage, type ModeratorMessage, type PlayerMessage,
 } from "./messages";
 import { writable, type Readable } from "./readable";
-import type { RoomChats } from "./roomChats";
-import type { RoomTalks } from "./roomTalks";
 import type { PlayerPage, SeatedPage, SeatedPages } from "./seatedPages";
 
 export type ArrivalId = number;
@@ -40,9 +37,6 @@ export interface SeatLinks {
 /** How long a Player gets to take the news of a closed Room before the link is cut. */
 export const FAREWELL_LIMIT_MS = 5_000;
 
-/** How many Talk Requests a Seat may send, so that a changed page cannot flood the others. */
-export const TALK_REQUEST_LIMIT: Limit = { uses: 10, milliseconds: 10_000 };
-
 /** What a link is to the Moderator. */
 type Place =
   /** The page is there once the Player has introduced themselves. */
@@ -50,17 +44,10 @@ type Place =
   /** The page is missing if it came back to a Seat that is not theirs any more. */
   | { kind: "admitted"; page?: SeatedPage };
 
-export function openSeatLinks(
-  room: HostedRoom,
-  clock: Clock,
-  pages: SeatedPages,
-  talks: Pick<RoomTalks, "act">,
-  chats: Pick<RoomChats, "take">,
-): SeatLinks {
+export function openSeatLinks(room: HostedRoom, clock: Clock, pages: SeatedPages): SeatLinks {
   const arrivals = writable<readonly Arrival[]>([]);
   const places = new Map<PeerLink, Place>();
   const mayAskTime = allowance<PeerLink>(clock, QUESTION_LIMIT);
-  const maySendTalkRequest = allowance<SeatId>(clock, TALK_REQUEST_LIMIT);
   let waiting: readonly Arrival[] = [];
   let lastId = 0;
   /** A link may still open after the farewell, from a knock answered just before. */
@@ -116,8 +103,8 @@ export function openSeatLinks(
       case "askTime": return tellTime(link, message.askedAt);
       case "act": return pages.act(page, message.number, message.action);
       case "signal": return pages.passOn(page, message.to, message.signal);
-      case "talk": return takeTalkAction(page, message.action);
-      default: return chats.take(page, message);
+      case "talk": return pages.talk(page, message.action);
+      default: return pages.takeChat(page, message);
     }
   }
 
@@ -125,12 +112,6 @@ export function openSeatLinks(
     if (!mayAskTime(link)) return;
     const moderatorTime = clock.steadyNow();
     send(link, { type: "time", askedAt, moderatorTime });
-  }
-
-  function takeTalkAction(page: SeatedPage, action: TalkAction) {
-    if (!pages.takesPart(page)) return;
-    if (action.type === "ask" && !maySendTalkRequest(page.seat)) return;
-    talks.act(page.seat, action);
   }
 
   function forget(link: PeerLink) {

@@ -7,13 +7,16 @@ import { islandPair } from "../content/testing/islandContent";
 import type { PresenceId } from "../media/presence";
 import { chooseGame } from "../table/chooseGame";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
-import { occupantsOf } from "../table/occupant";
+import { theModerator } from "../table/person";
 import { viewFor } from "../table/playerView";
 import { deleteSeat, giveSeat, moveSeat, seatPlayer } from "../table/seats";
+import { nothingOfTalks } from "../talk/talksView";
 import { SIGNAL_LIMIT } from "./directSignals";
 import type { SeatProof } from "./gameStorage";
 import type { ModeratorMessage } from "./messages";
 import { writable } from "./readable";
+import { openRoomChats } from "./roomChats";
+import { openRoomTalks } from "./roomTalks";
 import {
   openSeatedPages, type PlayerPage, type SeatedGame, type SeatedPage,
 } from "./seatedPages";
@@ -35,16 +38,16 @@ function openTable() {
     return hasSeat(seat) ? viewFor(game, seat, now) : undefined;
   };
   const seatedGame: SeatedGame = {
+    current: () => game,
     viewOf,
-    occupants: () => occupantsOf(game.seats),
     giveSeat: (seat, playerName) => {
       const newSeat = emptySeat(seat, playerName);
       change(hasSeat(seat) ? giveSeat(game, seat, playerName) : seatPlayer(game, newSeat));
     },
     act: () => false,
   };
-  const talks = { followPages: () => {} };
-  const chats = { followPages: () => {}, welcome: () => {} };
+  const talks = openRoomTalks(clock, seatedGame.current);
+  const chats = openRoomChats(storage, clock);
   const pages = openSeatedPages(
     "moderator", storage, clock, turnRelaySetting, seatedGame, talks, chats,
   );
@@ -119,9 +122,17 @@ function rosterOf(...seated: { id: PresenceId; seat: SeatId; handOvers: number }
   return { type: "roster", roster: { presences: [{ id: "moderator" }, ...seated] } };
 }
 
+/** What everyone at the table is told by day while nobody talks in private. */
+function talksAmong(...seats: SeatId[]) {
+  const connected = [theModerator, ...seats];
+  const view = { ...nothingOfTalks, camerasHidden: false, running: [], connected, mayAsk: true };
+  return { type: "talks", view };
+}
+
+const noChats = { type: "chats", messages: [] };
 const seatProof = { type: "seatProof", proof: expect.any(String) as string };
 
-test("a new page gets the proof of its Seat, the Role Set, the view and the Roster", () => {
+test("a new page gets the proof of its Seat, the Role Set, the view, the kept Chats, the Roster and the Private Talks", () => {
   const { change, admit, shownAt } = openTable();
   change(chooseIsland);
 
@@ -129,10 +140,11 @@ test("a new page gets the proof of its Seat, the Role Set, the view and the Rost
 
   const { roleSet, view } = shownAt("first");
   expect(roleSet.roleSet?.roles).toHaveLength(8);
-  expect(received).toEqual([seatProof, roleSet, view, rosterOf({ ...anna, handOvers: 0 })]);
+  const roster = rosterOf({ ...anna, handOvers: 0 });
+  expect(received).toEqual([seatProof, roleSet, view, noChats, roster, talksAmong("first")]);
 });
 
-test("a page that returns is told everything anew, and last the latest signal of each sender", () => {
+test("a page that returns is told everything anew, and of the signals held back the latest of each sender", () => {
   const { change, admit, comeBack, sendAsModerator, shownAt } = openTable();
   change(chooseIsland);
   const annasPage = admit(anna);
@@ -151,21 +163,24 @@ test("a page that returns is told everything anew, and last the latest signal of
   const everything = [
     roleSet,
     view,
+    noChats,
     rosterOf(...[anna, ben, clara].map((seated) => ({ ...seated, handOvers: 0 }))),
     { type: "signal", from: "anna", signal: "from Anna" },
     { type: "signal", from: "moderator", signal: "from the Moderator" },
     { type: "signal", from: "clara", signal: "from Clara" },
+    talksAmong("first", "third", "second"),
   ];
   expect(returned.received).toEqual(everything);
   comeBack("anna", annasPage.proof);
-  expect(returned.received).toEqual(everything);
+  expect(returned.received).toEqual([...everything, talksAmong("third", "second", "first")]);
 });
 
 test("a page is shown each change of the game, but the Role Set and the Roster only when they are new to it", () => {
   const { change, admit, shownAt, turnRelaySetting } = openTable();
   const { received } = admit(anna);
   const roster = rosterOf({ ...anna, handOvers: 0 });
-  expect(received).toEqual([seatProof, shownAt("first").view, roster]);
+  const { view } = shownAt("first");
+  expect(received).toEqual([seatProof, view, noChats, roster, talksAmong("first")]);
   received.length = 0;
 
   change(chooseIsland);
@@ -201,8 +216,11 @@ test("a Seat given to someone else dismisses its Occupant so far, and the others
   const newRoster = rosterOf(seatedBen, { id: "dora", seat: "first", handOvers: 1 });
   const { roleSet, view } = shownAt("first");
   expect(view.view.seats[0]).toMatchObject({ playerName: "Player dora", handOvers: 1 });
-  expect(dorasPage.received).toEqual([seatProof, roleSet, view, newRoster]);
-  expect(bensPage.received).toEqual([rosterOf(seatedBen), shownAt("second").view, newRoster]);
+  const newTalks = talksAmong("second", "first");
+  expect(dorasPage.received).toEqual([seatProof, roleSet, view, noChats, newRoster, newTalks]);
+  expect(bensPage.received).toEqual([
+    rosterOf(seatedBen), shownAt("second").view, newRoster, newTalks,
+  ]);
   change((game) => moveSeat(game, { type: "moveSeat", seat: "first", direction: "clockwise" }));
   expect(annasPage.received).toEqual([{ type: "seatDeleted" }]);
   const annaAgain = comeBack("anna", annasPage.proof);
@@ -221,7 +239,8 @@ test("a page whose Seat is deleted is dismissed, and the others learn that its P
   change((game) => moveSeat(game, { type: "moveSeat", seat: "second", direction: "clockwise" }));
 
   expect(annasPage.received).toEqual([{ type: "seatDeleted" }]);
-  expect(bensPage.received).toEqual([view, rosterOf({ ...ben, handOvers: 0 }), view]);
+  const roster = rosterOf({ ...ben, handOvers: 0 });
+  expect(bensPage.received).toEqual([view, roster, talksAmong("second"), view]);
   const annaAgain = comeBack("anna", annasPage.proof);
   expect(annaAgain.received).toEqual([{ type: "seatDeleted" }]);
 });
