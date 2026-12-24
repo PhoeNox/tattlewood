@@ -73,15 +73,6 @@ export interface Chats {
   readonly lastRead: Partial<Record<ChatPartner, MessageId>>;
 }
 
-/** Whether the one belongs to an earlier game or an earlier seating than the other. */
-export function isOlder(
-  one: Pick<Chats, "gameNumber" | "seatingNumber">,
-  other: Pick<Chats, "gameNumber" | "seatingNumber">,
-): boolean {
-  if (one.gameNumber !== other.gameNumber) return one.gameNumber < other.gameNumber;
-  return one.seatingNumber < other.seatingNumber;
-}
-
 /** Whether the message is in the Chat that this person has with the partner. */
 export function isInChat(
   { from, to }: ChatMessage, person: PersonId, partner: ChatPartner,

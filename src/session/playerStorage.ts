@@ -18,8 +18,9 @@ export interface KeptNotes {
   readonly notes: PrivateNotes;
 }
 
-/** The Chats that the tabs with the same Seat share. */
-export interface SeatChats {
+/** Where the tabs with the same Seat keep their Chats. */
+export interface StoredChats {
+  /** Cheap, and the same object, as long as nothing else has been stored. */
   readonly read: () => Chats | undefined;
   readonly keep: (chats: Chats) => void;
   readonly forget: () => void;
@@ -41,7 +42,7 @@ export interface PlayerStorage {
    * Two tabs may have different Seats, so each Seat has its own Chats. The proof stands for the
    * Seat, because a page knows it before it is told anything else, also if the Seat is gone.
    */
-  readonly chatsOf: (seat: SeatProof) => SeatChats;
+  readonly chatsOf: (seat: SeatProof) => StoredChats;
   readonly forgetAllChats: () => void;
 }
 
@@ -59,8 +60,16 @@ export function playerStorage(storage: BrowserStorage, roomSecret: string): Play
     onNotesChangedElsewhere: (listener) => storage.onChangeElsewhere(notesKey, listener),
     chatsOf: (seat) => {
       const key = `${chatsPrefix}${seat}`;
+      let lastText = "";
+      let lastChats: Chats | undefined;
+      const read = () => {
+        const text = storage.read(key) ?? "";
+        if (text !== lastText) lastChats = parseJson(text) as Chats | undefined;
+        lastText = text;
+        return lastChats;
+      };
       return {
-        read: () => parseJson(storage.read(key) ?? "") as Chats | undefined,
+        read,
         keep: (chats) => storage.write(key, JSON.stringify(chats)),
         forget: () => storage.remove(key),
         onChangedElsewhere: (listener) => storage.onChangeElsewhere(key, listener),
