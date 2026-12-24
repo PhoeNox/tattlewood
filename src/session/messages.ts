@@ -149,7 +149,8 @@ export function readPlayerMessage(text: string): PlayerMessage | undefined {
   if (!isRecord(message)) {
     return undefined;
   }
-  switch (message.type) {
+  const kind = message.type as PlayerMessage["type"];
+  switch (kind) {
     case "hello": return readHello(message);
     case "act": return readAct(message);
     case "askTime": return readAskTime(message);
@@ -158,7 +159,10 @@ export function readPlayerMessage(text: string): PlayerMessage | undefined {
     case "chat": return readChat(message);
     case "chatCopies": return readChatCopies(message);
     case "chatNotice": return readChatNotice(message);
-    default: return undefined;
+    default:
+      // anything may arrive here; `never` only means that no kind is left without a case
+      kind satisfies never;
+      return undefined;
   }
 }
 
