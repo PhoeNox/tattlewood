@@ -82,12 +82,12 @@ test("the Cameras return at night once a winner is entered, and go again when it
   expect(media.picturesReceived()).toEqual([]);
 });
 
-test("the camera device stays on at night, and the owner is told that nobody sees it", async () => {
+test("the camera device stays on at night, but shows its owner no picture", async () => {
   const { moderator, players: [anna], media } = await tableWithCameras();
 
   await showRoles(moderator);
 
-  expect(get(anna.mesh.own)).toMatchObject({ takesPart: true, camera: "on", unseen: true });
+  expect(get(anna.mesh.own)).toMatchObject({ takesPart: true, camera: "on", picture: undefined });
   expect(get(anna.mesh.camerasHidden)).toBe(true);
   expect(get(moderator.mesh.camerasHidden)).toBe(true);
   expect(media.cameras.map(({ isReleased }) => isReleased)).toEqual([false, false, false]);
@@ -100,13 +100,12 @@ test("a Camera turned on at night sends nothing until the morning, one turned of
   await turnCamera(anna, false);
   await turnCamera(ben, false);
   await turnCamera(ben, true);
-  expect([anna, ben].map((player) => get(player.mesh.own).unseen)).toEqual([false, true]);
+  expect([anna, ben].map((player) => get(player.mesh.own).camera)).toEqual(["off", "on"]);
   expect(camerasSeenBy(moderator, moderator)).toEqual([]);
   expect(media.picturesReceived()).toEqual([]);
 
   await act(moderator, { type: "nextPhase" });
 
-  expect(get(ben.mesh.own).unseen).toBe(false);
   expect(camerasSeenBy(moderator, moderator)).toEqual(["Ben"]);
   expect(camerasSeenBy(ben, moderator)).toEqual(["Moderator"]);
   expect(get(anna.mesh.own).camera).toBe("off");

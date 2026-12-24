@@ -47,7 +47,6 @@ function meshOfEveryone(): MediaMesh {
   const picture = new MediaStream();
   const own: OwnMedia = {
     takesPart: true, replaced: false, microphone: "on", camera: "on", speaking: false, picture,
-    unseen: false,
   };
   const status = { microphoneOn: true, sendsPicture: true, speaking: false, camerasHidden: false };
   const others = everyone.filter((person) => person !== ownSeat).map((person): OtherMedia => ({

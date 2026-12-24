@@ -10,7 +10,7 @@ import type { OtherMedia, OwnMedia } from "./mesh";
 export function fakeMesh(own: Partial<OwnMedia> = {}, others: readonly OtherMedia[] = []) {
   const initial: OwnMedia = {
     takesPart: true, replaced: false, microphone: "off", camera: "off", speaking: false,
-    unseen: false, ...own,
+    ...own,
   };
   const ownStore = writable(initial);
   return {

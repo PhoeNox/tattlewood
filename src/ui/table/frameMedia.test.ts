@@ -20,7 +20,6 @@ const inTalk: FramePlace = { at: "talk", separatedFrom: [] };
 
 const ownLoud: OwnMedia = {
   takesPart: true, replaced: false, microphone: "on", camera: "on", speaking: true, picture,
-  unseen: false,
 };
 const loud: MediaStatus = {
   microphoneOn: true, sendsPicture: true, speaking: true, camerasHidden: false,
@@ -61,7 +60,7 @@ function ownFrame(viewer: PersonId, place: FramePlace, media: Partial<OwnMedia> 
   return frameMedia(viewer, { viewer, own: { ...ownLoud, ...media }, others: [] }, place);
 }
 
-const pictureHidden = { picture: undefined, unseen: true };
+const pictureHidden = { picture: undefined };
 
 test.each([
   { when: "by day at the table", place: byDay, viewer: anna, media: {}, shown: { picture, speaking: true } },

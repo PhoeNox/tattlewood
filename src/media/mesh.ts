@@ -32,8 +32,6 @@ export interface OwnMedia {
   readonly speaking: boolean;
   /** Only while the Camera is on; by night only in a Private Talk, whose people see it. */
   readonly picture?: MediaStream;
-  /** The Camera is on, but nobody sees it because Cameras are hidden. */
-  readonly unseen: boolean;
 }
 
 /** What this page has of another Presence. */
@@ -251,15 +249,13 @@ export function openMediaMesh(
 
   function ownNow(): OwnMedia {
     const ownPlace = ownTalk === undefined ? "sameTable" : "sameTalk";
-    const hidesPicture = hidesPictureAt(ownPlace);
     return {
       takesPart: isPresent,
       replaced: isReplaced(self, ownSeat, lastRoster),
       microphone: microphoneNow.deviceState,
       camera: cameraNow.deviceState,
       speaking: isSpeaking,
-      picture: hidesPicture ? undefined : cameraNow.device?.picture,
-      unseen: hidesPicture && cameraNow.deviceState === "on",
+      picture: hidesPictureAt(ownPlace) ? undefined : cameraNow.device?.picture,
     };
   }
 

@@ -530,14 +530,14 @@ test("by night those in the talk see each other and their microphones, while the
   expect(shownTo(anna)).toEqual({ pictures: [undefined], microphonesOn: [undefined] });
   expect(shownTo(moderator).pictures).toEqual([seatOf(anna)]);
   expect(shownTo(ben)).toEqual({ pictures: [], microphonesOn: [] });
-  expect(get(anna.mesh.own)).toMatchObject({ picture: sent.annas.picture, unseen: false });
-  expect(get(ben.mesh.own)).toMatchObject({ picture: undefined, unseen: true });
+  expect(get(anna.mesh.own)).toMatchObject({ picture: sent.annas.picture });
+  expect(get(ben.mesh.own)).toMatchObject({ picture: undefined });
   expect([moderator, anna].map((person) => get(person.mesh.camerasHidden))).toEqual([true, true]);
 
   await talk(anna, { type: "leave" });
 
   expect(shownTo(anna)).toEqual({ pictures: [], microphonesOn: [] });
-  expect(get(anna.mesh.own)).toMatchObject({ picture: undefined, unseen: true });
+  expect(get(anna.mesh.own)).toMatchObject({ picture: undefined });
 });
 
 /**

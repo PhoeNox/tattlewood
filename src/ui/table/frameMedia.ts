@@ -57,7 +57,7 @@ interface PersonMedia {
   readonly isFirstAttempt: boolean;
   readonly microphoneOff: boolean;
   readonly speaking: boolean;
-  readonly unseen: boolean;
+  readonly isOwnCameraOn: boolean;
 }
 
 export function frameMedia(person: PersonId, page: PageMedia, place: FramePlace): FrameMedia {
@@ -76,7 +76,7 @@ function ownMedia(own: OwnMedia): PersonMedia {
     isFirstAttempt: false,
     microphoneOff: own.takesPart && own.microphone !== "on",
     speaking: own.speaking,
-    unseen: own.unseen,
+    isOwnCameraOn: own.camera === "on",
   };
 }
 
@@ -90,7 +90,7 @@ function otherMedia(person: PersonId, others: readonly OtherMedia[]): PersonMedi
     isFirstAttempt: other?.connection === "connecting" && other.isRetry !== true,
     microphoneOff: other?.status?.microphoneOn === false,
     speaking: other?.status?.speaking === true,
-    unseen: false,
+    isOwnCameraOn: false,
   };
 }
 
@@ -100,9 +100,8 @@ function shownAtTable(
   const isAway = away.has(person);
   // by night a microphone would tell Players whom the Moderator speaks with in private
   const mayKnowMicrophone = viewer === theModerator || !camerasHidden;
-  // by night the page may have a picture all the same, but only for its Private Talk
-  const isKeptForTalk = camerasHidden && media.picture !== undefined;
   return {
+    // by night the page may have a picture all the same, but only for its Private Talk
     picture: isAway || camerasHidden ? undefined : media.picture,
     mirrored: media.isOwn,
     away: isAway,
@@ -110,7 +109,7 @@ function shownAtTable(
     connecting: false,
     microphoneOff: mayKnowMicrophone && media.microphoneOff,
     speaking: !isAway && media.speaking,
-    unseen: media.unseen || (media.isOwn && !isAway && isKeptForTalk),
+    unseen: media.isOwnCameraOn && camerasHidden && !isAway,
   };
 }
 
@@ -127,7 +126,7 @@ function shownInTalk(
     connecting: media.isFirstAttempt,
     microphoneOff: media.microphoneOff,
     speaking: media.speaking,
-    unseen: media.unseen,
+    unseen: false,
   };
 }
 
