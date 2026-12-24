@@ -3,17 +3,21 @@
 
 <script lang="ts">
   import type { ChatPartner } from "../../chat/chats";
+  import { isListed } from "../../chat/chatsView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { chatTexts as texts } from "./chatTexts";
   import { pageChats } from "./pageChats";
 
   const { partner }: { partner: ChatPartner } = $props();
   const page = pageChats();
+  const chat = $derived(page.chats.own.find((other) => other.partner === partner));
 </script>
 
-<button type="button" onclick={() => page.opened.write(partner)}>
-  {texts.write[currentLanguage.value]}
-</button>
+{#if chat && isListed(chat)}
+  <button type="button" onclick={() => page.opened.write(partner)}>
+    {texts.write[currentLanguage.value]}
+  </button>
+{/if}
 
 <style>
   button {

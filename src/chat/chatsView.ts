@@ -20,6 +20,14 @@ export interface OwnChat {
   readonly unread: number;
 }
 
+/**
+ * Whether the list shows the Chat. One that is only closed for a while stays, so that the list does
+ * not change with each Phase.
+ */
+export function isListed({ messages, lock }: OwnChat): boolean {
+  return lock !== "off" || messages.length > 0;
+}
+
 /** Whom this page reaches now. */
 export interface Reach {
   readonly moderator: boolean;

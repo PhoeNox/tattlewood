@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { changeChatSettings, type ChangeChatSettings } from "./changeChatSettings";
 import { changeLife, type ChangeLife } from "./changeLife";
 import { chooseGame, type ChooseGame } from "./chooseGame";
 import { chooseWinner, type ChooseWinner } from "./chooseWinner";
@@ -44,7 +45,8 @@ export type ModeratorAction =
   | StartVote
   | CloseVote
   | AbortVote
-  | ChangeVote;
+  | ChangeVote
+  | ChangeChatSettings;
 
 type Apply<Action extends ModeratorAction> = (game: Game, action: Action, random: Random) => Game;
 type ActionOf<Type> = Extract<ModeratorAction, { type: Type }>;
@@ -72,6 +74,7 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   closeVote,
   abortVote,
   changeVote,
+  changeChatSettings,
 };
 
 /** Takes the random numbers from outside, so that a test can repeat a deal. */

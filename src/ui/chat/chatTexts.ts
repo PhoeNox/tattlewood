@@ -3,6 +3,7 @@
 
 import type { ChatLock } from "../../chat/chatRules";
 import type { ChatPartner } from "../../chat/chats";
+import type { ChatSettings } from "../../content/chatSettings";
 import type { Language } from "../../language";
 import type { Texts } from "../texts";
 
@@ -17,6 +18,18 @@ export const chatTexts = {
   notDelivered: { de: "Nicht zugestellt", en: "Not delivered" },
   sendAgain: { de: "Erneut senden", en: "Send again" },
 } satisfies Texts;
+
+/** Which rule holds for the Public Chat, for a Player to read. */
+export const publicRuleTexts: Record<ChatSettings["public"], Record<Language, string>> = {
+  none: { de: "Öffentlicher Chat: aus", en: "Public Chat: off" },
+  byDay: { de: "Öffentlicher Chat: nur am Tag offen", en: "Public Chat: open by day only" },
+  always: { de: "Öffentlicher Chat: immer offen", en: "Public Chat: always open" },
+};
+
+export const moderatorRuleTexts: Record<ChatSettings["moderator"], Record<Language, string>> = {
+  none: { de: "Chat mit der Spielleitung: aus", en: "Moderator Chat: off" },
+  always: { de: "Chat mit der Spielleitung: immer offen", en: "Moderator Chat: always open" },
+};
 
 /** Why nobody can write now, in the words for the Public Chat. */
 const lockTexts: Record<ChatLock, Record<Language, string>> = {

@@ -3,13 +3,16 @@
 
 <script lang="ts">
   import type { ChatPartner } from "../../chat/chats";
+  import type { ChatSettings } from "../../content/chatSettings";
   import { playerNameAt } from "../../table/game";
   import { theModerator } from "../../table/person";
   import { currentLanguage } from "../currentLanguage.svelte";
   import ChatSection from "./ChatSection.svelte";
-  import { chatTexts as texts } from "./chatTexts";
+  import { chatTexts as texts, moderatorRuleTexts, publicRuleTexts } from "./chatTexts";
   import { pageChats } from "./pageChats";
 
+  /** For a Player, who is told the rules; the Moderator has their own section. */
+  const { rules }: { rules?: ChatSettings } = $props();
   const page = pageChats();
   const { chats, seats } = $derived(page);
   const titleId = $props.id();
@@ -29,6 +32,12 @@
 
 <section aria-labelledby={titleId}>
   <h2 id={titleId}>{texts.chats[currentLanguage.value]}</h2>
+  {#if rules}
+    <div class="soft">
+      <p>{publicRuleTexts[rules.public][currentLanguage.value]}</p>
+      <p>{moderatorRuleTexts[rules.moderator][currentLanguage.value]}</p>
+    </div>
+  {/if}
   {#each chats.own as chat (keyOf(chat.partner))}
     <ChatSection {chat} title={titleOf(chat.partner)} />
   {/each}

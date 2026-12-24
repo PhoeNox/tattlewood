@@ -138,7 +138,7 @@
     {/snippet}
     {#snippet right()}
       <TalkList />
-      <ChatPanel />
+      <ChatPanel rules={view.chatSettings} />
       {#if view.roleSet}
         <RoleList roleSet={view.roleSet} />
       {/if}

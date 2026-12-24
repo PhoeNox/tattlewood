@@ -4,10 +4,12 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import type { ChatPartner } from "../chat/chats";
+import { defaultChatSettings, type ChatSettings } from "../content/chatSettings";
 import { islandPair } from "../content/testing/islandContent";
 import { theModerator } from "../table/person";
 import { act, admitEveryone, cuttable, tableOf, type Person } from "./mediaTable.fixtures";
 import { writeMessage, type ModeratorMessage, type PlayerMessage } from "./messages";
+import type { ModeratorSession } from "./moderatorSession";
 import { DELIVERY_LIMIT_MS } from "./playerChats";
 import { CHAT_LIMIT } from "./roomChats";
 import {
@@ -30,6 +32,12 @@ function chatOf(person: Person, partner: ChatPartner) {
 
 function publicChatOf(person: Person) {
   return chatOf(person, "table");
+}
+
+async function setChats(moderator: ModeratorSession, changed: Partial<ChatSettings>) {
+  const { chatSettings } = get(moderator.game);
+  const settings = { ...chatSettings, ...changed };
+  await act(moderator, { type: "changeChatSettings", settings });
 }
 
 /** Each message as "sender: text", the Moderator's without a name. */
@@ -534,4 +542,62 @@ test("each Chat counts its own unread messages, also after a reload", async () =
 
   expect(unreadOfModerator(returned)).toEqual([1, 1, 0]);
   expect(unreadOfAnna(annaAgain)).toEqual([1, 0]);
+});
+
+test("a change of the settings holds at once for everyone in a running game, and a Chat turned on again goes on with its messages", async () => {
+  const { moderator, players: [anna] } = await tableOf("Anna");
+  beginFirstDay(moderator);
+  const annasSeat = seatOf(anna);
+  await write(anna, "Good morning");
+  await writeTo(anna, theModerator, "May I?");
+
+  await setChats(moderator, { public: "none", moderator: "none" });
+  await write(anna, "Still there?");
+  await write(moderator, "Quiet now");
+  await writeTo(anna, theModerator, "Hello?");
+  await writeTo(moderator, annasSeat, "No");
+
+  for (const chat of [
+    publicChatOf(moderator), publicChatOf(anna),
+    chatOf(moderator, annasSeat), chatOf(anna, theModerator),
+  ]) {
+    expect(chat.lock).toBe("off");
+    expect(chat.messages).toHaveLength(1);
+  }
+
+  await setChats(moderator, { public: "byDay", moderator: "always" });
+  await write(anna, "Back again");
+  await writeTo(anna, theModerator, "Thank you");
+
+  expect(linesOf(moderator)).toEqual(["Anna: Good morning", "Anna: Back again"]);
+  expect(linesOf(anna)).toEqual(linesOf(moderator));
+  expect(linesOf(moderator, annasSeat)).toEqual(["Anna: May I?", "Anna: Thank you"]);
+  expect(linesOf(anna, theModerator)).toEqual(linesOf(moderator, annasSeat));
+});
+
+test("the settings survive a reload of the Moderator's page", async () => {
+  const { moderator, players: [anna], host } = await tableOf("Anna");
+  await setChats(moderator, { public: "always", moderator: "none" });
+  moderator.close();
+  await everythingDelivered();
+
+  const returned = host();
+  await everythingDelivered();
+
+  const { chatSettings } = get(returned.game);
+  expect(chatSettings).toMatchObject({ public: "always", moderator: "none" });
+  expect(get(anna.view)?.chatSettings).toEqual(chatSettings);
+  expect(chatOf(anna, theModerator).lock).toBe("off");
+});
+
+test("the settings can be changed before a game is chosen, and a new game without a Rulebook goes back to the defaults", async () => {
+  const { moderator, players: [anna] } = await tableOf("Anna");
+  await setChats(moderator, { public: "none", moderator: "none" });
+  expect(publicChatOf(anna).lock).toBe("off");
+
+  await act(moderator, { type: "newGame" });
+
+  expect(get(anna.view)?.chatSettings).toEqual(defaultChatSettings);
+  expect(publicChatOf(anna).lock).toBeUndefined();
+  expect(chatOf(anna, theModerator).lock).toBeUndefined();
 });

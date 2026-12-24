@@ -40,6 +40,7 @@
   import WinnerLine from "../table/WinnerLine.svelte";
   import TopBar from "../TopBar.svelte";
   import ArrivalList from "./ArrivalList.svelte";
+  import ChatSettings from "./ChatSettings.svelte";
   import ChooseGameScreen from "./ChooseGameScreen.svelte";
   import GameEnd from "./GameEnd.svelte";
   import HistoryPanel from "./HistoryPanel.svelte";
@@ -166,6 +167,7 @@
       {#if stage.kind === "running"}
         <GameEnd game={$game} rulebook={stage.rulebook} onact={session.act} />
       {/if}
+      <ChatSettings settings={$game.chatSettings} onact={session.act} />
       <VotePaceSettings />
       <TurnRelaySettings onchange={session.turnRelayChanged} />
       <LeaveRoom onleave={leave} />

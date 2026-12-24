@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { OwnChat } from "../../chat/chatsView";
+  import { isListed, type OwnChat } from "../../chat/chatsView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import ChatField from "./ChatField.svelte";
   import ChatMessages from "./ChatMessages.svelte";
@@ -35,7 +35,8 @@
 
 <svelte:document bind:visibilityState />
 
-<section aria-labelledby={titleId}>
+<!-- Only hidden while it is not listed, so that what was typed in it stays. -->
+<section aria-labelledby={titleId} hidden={!isListed(chat)}>
   <details bind:open={() => isOpen, (open) => page.opened.fold(chat.partner, open)}>
     <summary>
       <h3 id={titleId}>{title}</h3>
