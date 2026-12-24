@@ -4,21 +4,16 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { PersonId } from "../../table/person";
-  import type { TalkAction } from "../../talk/talkAction";
   import type { RunningTalk } from "../../talk/talks";
-  import { acceptanceOf, talkChanges, type TalkChange, type TalksView } from "../../talk/talksView";
+  import { acceptanceOf, talkChanges, type TalkChange } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { pageTalks } from "./pageTalks";
   import { personName, type NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
-  interface Props {
-    talks: TalksView;
-    seats: readonly NamedSeat[];
-    ontalk: (action: TalkAction) => void;
-  }
-
-  const { talks, seats, ontalk }: Props = $props();
+  const page = pageTalks();
+  const { talks, seats, ontalk } = $derived(page);
 
   /** How long it is told that someone joined or left. */
   const NEWS_MS = 5_000;

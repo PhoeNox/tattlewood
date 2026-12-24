@@ -2,25 +2,18 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { MediaMesh } from "../../media/mesh";
   import type { PersonId } from "../../table/person";
-  import type { TalkAction } from "../../talk/talkAction";
-  import { mayBeAsked, isConnected, runningTalkOf, type TalksView } from "../../talk/talksView";
+  import { mayBeAsked, isConnected, runningTalkOf } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import NoConnectionHint from "./NoConnectionHint.svelte";
   import OpenRequest from "./OpenRequest.svelte";
-  import { personName, type NamedSeat } from "./personName";
+  import { pageTalks } from "./pageTalks";
+  import { personName } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
-  interface Props {
-    person: PersonId;
-    seats: readonly NamedSeat[];
-    talks: TalksView;
-    mesh: MediaMesh;
-    ontalk: (action: TalkAction) => void;
-  }
-
-  const { person, seats, talks, mesh, ontalk }: Props = $props();
+  const { person }: { person: PersonId } = $props();
+  const page = pageTalks();
+  const { talks, seats, ontalk } = $derived(page);
 
   const talk = $derived(runningTalkOf(talks, person));
   const companions = $derived(
@@ -37,10 +30,10 @@
   <p>{texts.talkingWith[currentLanguage.value](companions)}</p>
 {/if}
 {#if talks.asked.includes(person)}
-  <OpenRequest {person} {ontalk} />
+  <OpenRequest {person} />
 {:else if mayBeAsked(talks, person)}
   {#if isConnected(talks, person)}
-    <NoConnectionHint {person} {mesh} />
+    <NoConnectionHint {person} />
   {/if}
   <button
     type="button"

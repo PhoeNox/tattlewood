@@ -2,24 +2,14 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { MediaMesh } from "../../media/mesh";
-  import { theModerator, type PersonId } from "../../table/person";
-  import type { TalkAction } from "../../talk/talkAction";
-  import type { TalksView } from "../../talk/talksView";
+  import { theModerator } from "../../table/person";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { pageTalks } from "./pageTalks";
   import PeopleList from "./PeopleList.svelte";
-  import type { NamedSeat } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
-  interface Props {
-    ownPerson: PersonId;
-    seats: readonly NamedSeat[];
-    talks: TalksView;
-    mesh: MediaMesh;
-    ontalk: (action: TalkAction) => void;
-  }
-
-  const { ownPerson, seats, talks, mesh, ontalk }: Props = $props();
+  const page = pageTalks();
+  const { talks, ownPerson, ontalk } = $derived(page);
   const titleId = $props.id();
 
   const running = $derived(talks.running ?? []);
@@ -31,7 +21,7 @@
     <ul>
       {#each running as { id, people } (id)}
         <li>
-          <PeopleList {people} {ownPerson} {seats} {talks} {mesh} {ontalk} />
+          <PeopleList {people} />
           {#if ownPerson === theModerator && id !== talks.ownTalk?.id}
             <button type="button" onclick={() => ontalk({ type: "join", talk: id })}>
               {texts.join[currentLanguage.value]}

@@ -1,15 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { emptyGame } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import type { Snapshot } from "../../table/snapshot";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { besidesView } from "./playerScreen.fixtures";
-import PlayerScreen from "./PlayerScreen.svelte";
+import { renderPlayer } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -35,7 +34,7 @@ function screenWith(snapshotOfAnna: Snapshot | undefined) {
     { id: "s2", playerName: "Ben" },
   ];
   const view = viewFor({ ...emptyGame, seats }, "s1", 0);
-  return render(PlayerScreen, { view, ...besidesView });
+  return renderPlayer({ view });
 }
 
 function rowsOf(dialog: HTMLElement): string[][] {

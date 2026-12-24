@@ -3,16 +3,17 @@
 
 <script lang="ts">
   import type { PersonId } from "../../table/person";
-  import type { TalkAction } from "../../talk/talkAction";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { pageTalks } from "./pageTalks";
   import { talkTexts as texts } from "./talkTexts";
 
   /** The own Talk Request to this person while it is open. */
-  const { person, ontalk }: { person: PersonId; ontalk: (action: TalkAction) => void } = $props();
+  const { person }: { person: PersonId } = $props();
+  const page = pageTalks();
 </script>
 
 <p role="status">{texts.asked[currentLanguage.value]}</p>
-<button type="button" onclick={() => ontalk({ type: "withdraw", to: person })}>
+<button type="button" onclick={() => page.ontalk({ type: "withdraw", to: person })}>
   {texts.withdraw[currentLanguage.value]}
 </button>
 

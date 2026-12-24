@@ -2,28 +2,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { MediaMesh } from "../../media/mesh";
   import type { PersonId } from "../../table/person";
-  import type { TalkAction } from "../../talk/talkAction";
-  import { mayBeAsked, isConnected, type TalksView } from "../../talk/talksView";
+  import { mayBeAsked, isConnected } from "../../talk/talksView";
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import NoConnectionHint from "./NoConnectionHint.svelte";
   import OpenRequest from "./OpenRequest.svelte";
-  import { personName, type NamedSeat } from "./personName";
+  import { pageTalks } from "./pageTalks";
+  import { personName } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
-  interface Props {
-    people: readonly PersonId[];
-    /** Who looks at the list. */
-    ownPerson: PersonId;
-    seats: readonly NamedSeat[];
-    talks: TalksView;
-    mesh: MediaMesh;
-    ontalk: (action: TalkAction) => void;
-  }
-
-  const { people, ownPerson, seats, talks, mesh, ontalk }: Props = $props();
+  const { people }: { people: readonly PersonId[] } = $props();
+  const page = pageTalks();
+  const { talks, ownPerson, seats, ontalk } = $derived(page);
 </script>
 
 <ul>
@@ -41,9 +32,9 @@
           {playerName}
         </button>
         {#if talks.asked.includes(person)}
-          <OpenRequest {person} {ontalk} />
+          <OpenRequest {person} />
         {:else if isConnected(talks, person)}
-          <NoConnectionHint {person} {mesh} />
+          <NoConnectionHint {person} />
         {/if}
       {:else}
         <span>{playerName}</span>

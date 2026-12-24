@@ -3,7 +3,6 @@
 
 <script lang="ts">
   import type { Snapshot } from "../../table/snapshot";
-  import type { RunningTalk } from "../../talk/talks";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { onNewcomer } from "../talk/onNewcomer.svelte";
   import { snapshotButtonTexts as texts } from "./snapshotButtonTexts";
@@ -12,17 +11,15 @@
   interface Props {
     snapshot: Snapshot;
     class?: string;
-    /** The Private Talk of whoever looks. */
-    ownTalk?: RunningTalk;
   }
 
-  const { snapshot, class: className, ownTalk }: Props = $props();
+  const { snapshot, class: className }: Props = $props();
 
   let isOpen = $state(false);
   let openButton = $state<HTMLButtonElement>();
 
   // the sheet would hide who hears this person now
-  onNewcomer(() => ownTalk, () => (isOpen = false));
+  onNewcomer(() => (isOpen = false));
 
   function close() {
     isOpen = false;

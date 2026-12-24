@@ -3,12 +3,9 @@
 
 <script lang="ts">
   import { textIn } from "../../content/text";
-  import type { MediaMesh } from "../../media/mesh";
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import type { PublicRoleSet } from "../../table/roleView";
-  import type { TalkAction } from "../../talk/talkAction";
-  import type { TalksView } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PersonTalk from "../talk/PersonTalk.svelte";
   import { seatNotesTexts as texts } from "./seatNotesTexts";
@@ -16,16 +13,12 @@
   interface Props {
     /** Without one the Player is told how to choose one. */
     seat: PublicSeat | undefined;
-    seats: readonly PublicSeat[];
     roleSet: PublicRoleSet | undefined;
     notes: PrivateNotes;
-    talks: TalksView;
-    mesh: MediaMesh;
     onnote: (change: NoteChange) => void;
-    ontalk: (action: TalkAction) => void;
   }
 
-  const { seat, seats, roleSet, notes, talks, mesh, onnote, ontalk }: Props = $props();
+  const { seat, roleSet, notes, onnote }: Props = $props();
   const fieldId = $props.id();
 </script>
 
@@ -34,7 +27,7 @@
 {:else}
   <section aria-labelledby="{fieldId}-title">
     <h2 id="{fieldId}-title">{seat.playerName}</h2>
-    <PersonTalk person={seat.id} {seats} {talks} {mesh} {ontalk} />
+    <PersonTalk person={seat.id} />
     {#if roleSet}
       <label for="{fieldId}-guess">{texts.guess[currentLanguage.value]}</label>
       <select

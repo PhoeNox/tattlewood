@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import { beforeEach, expect, test } from "vitest";
 import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { besidesView } from "./playerScreen.fixtures";
-import PlayerScreen from "./PlayerScreen.svelte";
+import { renderPlayer } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -22,7 +21,7 @@ test("a Player sees who is dead, but no Pending Death", () => {
   };
 
   const view = viewFor(game, "s1", 0);
-  render(PlayerScreen, { view, ...besidesView });
+  renderPlayer({ view });
 
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
   expect(seats.map((seat) => seat.textContent?.replace(/\s+/g, " ").trim())).toEqual([

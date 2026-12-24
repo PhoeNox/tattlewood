@@ -18,6 +18,7 @@
   import { publicNomination } from "../../table/nominationView";
   import { theModerator } from "../../table/person";
   import { stageOf } from "../../table/stage";
+  import { withoutConnection } from "../../talk/directConnection";
   import { awayFromTable } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -30,6 +31,7 @@
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import { onNewcomer } from "../talk/onNewcomer.svelte";
+  import { providePageTalks } from "../talk/pageTalks";
   import TalkCover from "../talk/TalkCover.svelte";
   import TalkList from "../talk/TalkList.svelte";
   import TalkNotices from "../talk/TalkNotices.svelte";
@@ -70,7 +72,16 @@
     room, storage, systemClock, Math.random, media, rememberedTurnRelay,
   ));
   const { game, tableTime, connectedSeats, mesh, talks } = session;
+  const { others } = mesh;
   const entry = new NominationEntry(game, session.act);
+
+  providePageTalks({
+    ownPerson: theModerator,
+    ontalk: session.talk,
+    get talks() { return $talks; },
+    get seats() { return $game.seats; },
+    get withoutDirectConnection() { return withoutConnection($others); },
+  });
 
   let selectedSeatId = $state<SeatId>();
   let isChoosingGame = $state(false);
@@ -84,7 +95,7 @@
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
   // the choice would hide who hears the Moderator now; hidden, it keeps what was chosen
-  onNewcomer(() => $talks.ownTalk, () => (isChoosingGame = false));
+  onNewcomer(() => (isChoosingGame = false));
 
   /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
   function clickSeat(seat: SeatId) {
@@ -110,7 +121,7 @@
 
 <PhaseGround {phase} />
 <TopBar>
-  <TalkNotices talks={$talks} seats={$game.seats} ontalk={session.talk} />
+  <TalkNotices />
   <MediaControls {mesh} />
 </TopBar>
 <div hidden={isChoosingGame} {@attach droppingDoubleClicks}>
@@ -127,7 +138,7 @@
         <NominationPanel game={$game} now={$tableTime} {entry} onact={session.act} />
       {/if}
       {#if stage.kind === "running"}
-        <HistoryPanel game={$game} ownTalk={$talks.ownTalk} />
+        <HistoryPanel game={$game} />
       {/if}
       <InvitationPanel invitation={session.invitation} />
       <ArrivalList arrivals={session.arrivals} onadmit={session.admit} />
@@ -150,13 +161,7 @@
       <LeaveRoom onleave={leave} />
     {/snippet}
     {#snippet table()}
-      <TalkCover
-        talks={$talks}
-        ownPerson={theModerator}
-        seats={$game.seats}
-        {mesh}
-        ontalk={session.talk}
-      >
+      <TalkCover {mesh}>
         <TableCircle
           seats={$game.seats}
           {mesh}
@@ -207,22 +212,13 @@
       </TalkCover>
     {/snippet}
     {#snippet right()}
-      <TalkList
-        ownPerson={theModerator}
-        seats={$game.seats}
-        talks={$talks}
-        {mesh}
-        ontalk={session.talk}
-      />
+      <TalkList />
       {#key selectedSeat?.id}
         <SeatPanel
           seat={selectedSeat}
           game={$game}
-          talks={$talks}
-          {mesh}
           connected={selectedSeat !== undefined && $connectedSeats.has(selectedSeat.id)}
           onact={session.act}
-          ontalk={session.talk}
         />
       {/key}
       {#if selectedSeat !== undefined && !$connectedSeats.has(selectedSeat.id)}

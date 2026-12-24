@@ -3,9 +3,11 @@
 
 <script lang="ts">
   import type { PlayerSession, PlayerState } from "../../session/playerSession";
+  import { withoutConnection } from "../../talk/directConnection";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PlayerScreen from "../player/PlayerScreen.svelte";
   import MediaControls from "../table/MediaControls.svelte";
+  import { providePageTalks } from "../talk/pageTalks";
   import TalkNotices from "../talk/TalkNotices.svelte";
   import TopBar from "../TopBar.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
@@ -13,6 +15,7 @@
 
   const { session }: { session: PlayerSession } = $props();
   const { state: playerState, view, clickCameTooLate, notes, mesh, talks } = $derived(session);
+  const { others } = $derived(mesh);
 
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
     seatDeleted: "seatDeletedHeading",
@@ -21,11 +24,19 @@
   const heading = $derived(headings[$playerState] ?? "heading");
   const hasEnded = $derived($playerState === "seatDeleted" || $playerState === "roomClosed");
   const seenTable = $derived(hasEnded ? undefined : $view);
+
+  providePageTalks({
+    get talks() { return $talks; },
+    get ownPerson() { return seenTable?.ownSeat; },
+    get seats() { return seenTable?.seats ?? []; },
+    get withoutDirectConnection() { return withoutConnection($others); },
+    get ontalk() { return session.talk; },
+  });
 </script>
 
 <TopBar>
   {#if seenTable !== undefined}
-    <TalkNotices talks={$talks} seats={seenTable.seats} ontalk={session.talk} />
+    <TalkNotices />
     <MediaControls {mesh} />
   {/if}
 </TopBar>
@@ -36,10 +47,8 @@
     clickCameTooLate={$clickCameTooLate}
     notes={$notes}
     {mesh}
-    talks={$talks}
     onnote={session.note}
     onact={session.act}
-    ontalk={session.talk}
   />
 {:else}
   <main class="message-screen">

@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import { beforeEach, expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { besidesView } from "./playerScreen.fixtures";
-import PlayerScreen from "./PlayerScreen.svelte";
+import { renderPlayer } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -35,7 +34,7 @@ function seatOf(playerName: string): HTMLElement {
 test("a Player sees their Believed Role with its Ability and their Believed Team", () => {
   const view = viewFor(islandGame(true), "s1", 0);
 
-  render(PlayerScreen, { view, ...besidesView });
+  renderPlayer({ view });
 
   const ownRole = within(screen.getByRole("region", { name: "Your Role" }));
   expect(ownRole.getByRole("heading", { name: "Tide Reader" })).toBeVisible();
@@ -49,7 +48,7 @@ test("a Player sees their Believed Role with its Ability and their Believed Team
 test("a Player whose Seat got no Role is told so once the Roles are shown", () => {
   const view = viewFor({ ...islandGame(true), seats: [{ id: "s1", playerName: "Anna" }] }, "s1", 0);
 
-  render(PlayerScreen, { view, ...besidesView });
+  renderPlayer({ view });
 
   const ownRole = within(screen.getByRole("region", { name: "Your Role" }));
   expect(ownRole.getByRole("heading", { name: "No Role" })).toBeVisible();
@@ -59,9 +58,7 @@ test("a Player whose Seat got no Role is told so once the Roles are shown", () =
 test("at the end a Player sees the winner and, once shown, every Role and Team", async () => {
   const ended: Game = { ...islandGame(true), winner: "wreckers" };
 
-  const { rerender } = render(
-    PlayerScreen, { view: viewFor(ended, "s2", 0), ...besidesView },
-  );
+  const { rerender } = renderPlayer({ view: viewFor(ended, "s2", 0) });
 
   expect(screen.getByText("Team Wreckers wins")).toBeVisible();
   expect(within(seatOf("Anna")).queryByText(/Muddled Cooper|Tide Reader|Islanders/)).toBeNull();
@@ -81,7 +78,7 @@ test("at the end a Player sees the winner and, once shown, every Role and Team",
 test("a Player looks up every Role of the Role Set by Role Type", () => {
   const view = viewFor(islandGame(false), "s1", 0);
 
-  render(PlayerScreen, { view, ...besidesView });
+  renderPlayer({ view });
 
   expect(screen.queryByRole("region", { name: "Your Role" })).toBeNull();
   const allRoles = within(screen.getByRole("region", { name: "All Roles" }));

@@ -2,18 +2,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { MediaMesh } from "../../media/mesh";
   import type { PersonId } from "../../table/person";
-  import { withoutConnection } from "../../talk/directConnection";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { pageTalks } from "./pageTalks";
   import { talkTexts as texts } from "./talkTexts";
 
   /** For whoever is about to send this person a Talk Request; empty while they are connected. */
-  const { person, mesh }: { person: PersonId; mesh: MediaMesh } = $props();
-  const { others } = $derived(mesh);
+  const { person }: { person: PersonId } = $props();
+  const page = pageTalks();
 </script>
 
-{#if withoutConnection($others).includes(person)}
+{#if page.withoutDirectConnection.includes(person)}
   <p>{texts.noConnection[currentLanguage.value]}</p>
 {/if}
 

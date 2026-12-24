@@ -9,8 +9,7 @@
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import type { SeenView } from "../../table/viewAt";
-  import type { TalkAction } from "../../talk/talkAction";
-  import { awayFromTable, type TalksView } from "../../talk/talksView";
+  import { awayFromTable } from "../../talk/talksView";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
@@ -21,6 +20,7 @@
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
+  import { pageTalks } from "../talk/pageTalks";
   import TalkCover from "../talk/TalkCover.svelte";
   import TalkList from "../talk/TalkList.svelte";
   import HandButton from "./HandButton.svelte";
@@ -40,15 +40,12 @@
     clickCameTooLate: boolean;
     notes: PrivateNotes;
     mesh: MediaMesh;
-    talks: TalksView;
     onnote: (change: NoteChange) => void;
     onact: (action: PlayerAction) => void;
-    ontalk: (action: TalkAction) => void;
   }
 
-  const {
-    view, moderatorAway, clickCameTooLate, notes, mesh, talks, onnote, onact, ontalk,
-  }: Props = $props();
+  const { view, moderatorAway, clickCameTooLate, notes, mesh, onnote, onact }: Props = $props();
+  const page = pageTalks();
 
   let selectedPerson = $state<PersonId>();
 
@@ -61,7 +58,7 @@
   const highlighted = $derived(
     isModeratorSelected ? theModerator : selectedSeat?.id ?? view.ownSeat,
   );
-  const away = $derived(awayFromTable(talks));
+  const away = $derived(awayFromTable(page.talks));
 </script>
 
 <PhaseGround phase={view.phase} />
@@ -81,25 +78,16 @@
         <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} />
       {/if}
       {#if view.snapshot}
-        <PlayerSnapshot snapshot={view.snapshot} ownTalk={talks.ownTalk} />
+        <PlayerSnapshot snapshot={view.snapshot} />
       {/if}
       {#if isModeratorSelected}
-        <ModeratorPanel seats={view.seats} {talks} {mesh} {ontalk} />
+        <ModeratorPanel />
       {:else if view.seats.length > 1}
-        <SeatNotes
-          seat={selectedSeat}
-          seats={view.seats}
-          roleSet={view.roleSet}
-          {notes}
-          {talks}
-          {mesh}
-          {onnote}
-          {ontalk}
-        />
+        <SeatNotes seat={selectedSeat} roleSet={view.roleSet} {notes} {onnote} />
       {/if}
     {/snippet}
     {#snippet table()}
-      <TalkCover {talks} ownPerson={view.ownSeat} seats={view.seats} {mesh} {ontalk}>
+      <TalkCover {mesh}>
         <TableCircle
           seats={view.seats}
           ownSeat={view.ownSeat}
@@ -148,7 +136,7 @@
       </TalkCover>
     {/snippet}
     {#snippet right()}
-      <TalkList ownPerson={view.ownSeat} seats={view.seats} {talks} {mesh} {ontalk} />
+      <TalkList />
       {#if view.roleSet}
         <RoleList roleSet={view.roleSet} />
       {/if}

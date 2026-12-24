@@ -6,8 +6,7 @@
   import type { MediaMesh } from "../../media/mesh";
   import { personOf } from "../../media/presence";
   import { theModerator, type PersonId } from "../../table/person";
-  import type { TalkAction } from "../../talk/talkAction";
-  import type { OwnTalk, TalksView } from "../../talk/talksView";
+  import type { OwnTalk } from "../../talk/talksView";
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
@@ -16,24 +15,22 @@
   import { tableTexts } from "../table/tableTexts";
   import { largestPictureWidth } from "./largestPictureWidth";
   import { onNewcomer } from "./onNewcomer.svelte";
+  import { pageTalks } from "./pageTalks";
   import PeopleList from "./PeopleList.svelte";
-  import { personName, type NamedSeat } from "./personName";
+  import { personName } from "./personName";
   import { talkTexts as texts } from "./talkTexts";
 
   interface Props {
     talk: OwnTalk;
-    talks: TalksView;
-    /** Who looks at it, as one of those in the talk. */
-    ownPerson: PersonId;
-    seats: readonly NamedSeat[];
     mesh: MediaMesh;
-    ontalk: (action: TalkAction) => void;
     isSmall: boolean;
     /** Asks for the other one of the two sizes. */
     onresize: () => void;
   }
 
-  const { talk, talks, ownPerson, seats, mesh, ontalk, isSmall, onresize }: Props = $props();
+  const { talk, mesh, isSmall, onresize }: Props = $props();
+  const page = pageTalks();
+  const { talks, ownPerson, seats, ontalk } = $derived(page);
   const { own, others } = $derived(mesh);
   const titleId = $props.id();
 
@@ -53,7 +50,7 @@
    * that is done can it be told whether the keyboard focus went with it; a field someone types in
    * elsewhere keeps it.
    */
-  onNewcomer(() => talk, () => void tick().then(takeLostFocus));
+  onNewcomer(() => void tick().then(takeLostFocus));
 
   function takeLostFocus() {
     const focused = document.activeElement;
@@ -114,7 +111,7 @@
       {#if !isSmall && talks.mayAsk && outside.length > 0}
         <div class="ask-more">
           <h3>{texts.askMore[currentLanguage.value]}</h3>
-          <PeopleList people={outside} {ownPerson} {seats} {talks} {mesh} {ontalk} />
+          <PeopleList people={outside} />
         </div>
       {/if}
       <div class="buttons">

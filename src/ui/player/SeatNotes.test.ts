@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
@@ -9,8 +9,7 @@ import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { changeNotes, noNotes, type NoteChange } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { besidesView } from "./playerScreen.fixtures";
-import PlayerScreen from "./PlayerScreen.svelte";
+import { renderPlayer } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -34,9 +33,7 @@ test("a Player notes a Guess and a note for another Seat, both shown at that Sea
     notes = changeNotes(notes, change);
     void rerender({ notes });
   };
-  const { rerender } = render(PlayerScreen, {
-    view: viewFor(game, "s1", 0), ...besidesView, notes, onnote,
-  });
+  const { rerender } = renderPlayer({ view: viewFor(game, "s1", 0), notes, onnote });
   expect(screen.getByText("Click a Seat to note a Guess or a note.")).toBeVisible();
 
   await userEvent.click(within(seatOf("Ben")).getByRole("button"));
