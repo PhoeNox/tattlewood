@@ -3,6 +3,7 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
+import { nothingOfChats } from "../chat/chatsView";
 import { createRoomIdentity } from "../connection/invitation";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { PeerLink } from "../connection/room";
@@ -27,17 +28,22 @@ test("a Moderator who leaves the Room closes it for every Player, and no browser
   await everythingDelivered();
   const [, ben] = get(moderator.game).seats.map((seat) => seat.id);
   anna.note({ seat: ben, note: "Watches the harbour" });
+  anna.write("table", "Good evening");
+  await everythingDelivered();
+  expect(gameStorage.chats()?.messages).toHaveLength(1);
 
   moderator.leave();
   await everythingDelivered();
 
   expect([anna, dora].map((player) => get(player.state))).toEqual(["roomClosed", "roomClosed"]);
   expect(get(anna.notes)).toEqual(noNotes);
+  expect(get(anna.chats)).toEqual(nothingOfChats);
   expect(annaStorage.seat()).toBeUndefined();
   expect(annaStorage.notes()).toBeUndefined();
   expect(gameStorage.room()).toBeUndefined();
   expect(gameStorage.game()).toBeUndefined();
   expect(gameStorage.seatProofs()).toEqual({});
+  expect(gameStorage.chats()).toBeUndefined();
 
   const later = moderatorOf(room.host(), emptyGameStorage());
   await everythingDelivered();
@@ -85,7 +91,7 @@ test("a seated Player gets nothing more after the news of the closed Room", asyn
   moderator.turnRelayChanged();
   await everythingDelivered();
 
-  expect(received).toEqual(["seatProof", "roster", "talks", "view", "roomClosed"]);
+  expect(received).toEqual(["seatProof", "roster", "talks", "view", "chats", "roomClosed"]);
 });
 
 test("the Moderator cuts the link of a Player who does not take the news of the closed Room", async () => {

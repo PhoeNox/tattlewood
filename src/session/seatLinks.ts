@@ -17,6 +17,7 @@ import { readPlayerMessage, writeMessage, type ModeratorMessage } from "./messag
 import { writable, type Readable } from "./readable";
 import { openRoomPresences, type SeatedPage } from "./roomPresences";
 import type { RoomTalks } from "./roomTalks";
+import type { RoomChats } from "./roomChats";
 import { openSeatActions } from "./seatActions";
 
 export type ArrivalId = number;
@@ -83,6 +84,7 @@ export function openSeatLinks(
   clock: Clock,
   game: SeatedGame,
   talks: RoomTalks,
+  chats: Omit<RoomChats, "own" | "followGame">,
   moderator: PresenceId,
   currentTurnRelay: () => TurnRelay | undefined,
 ): SeatLinks {
@@ -140,6 +142,10 @@ export function openSeatLinks(
       if (presences.takesPart(place)) takeTalkAction(place.seat, message.action);
       return;
     }
+    if (message?.type === "chat" && place?.kind === "seated") {
+      chats.take(place, message);
+      return;
+    }
     if (place?.kind !== "arriving" || message?.type !== "hello" || place.claim !== undefined) {
       return;
     }
@@ -163,14 +169,16 @@ export function openSeatLinks(
       dismiss(link);
       return;
     }
-    seatPage(link, seat, claim);
-    showGameTo(link, seat);
+    const page = seatPage(link, seat, claim);
+    showGameTo(link, page);
     followPlaces();
   }
 
   function seatPage(link: PeerLink, seat: SeatId, claim: PresenceClaim | undefined) {
     const sendToLink = (message: ModeratorMessage) => send(link, message);
-    places.set(link, { kind: "seated", seat, claim, send: sendToLink });
+    const page = { kind: "seated" as const, seat, claim, send: sendToLink };
+    places.set(link, page);
+    return page;
   }
 
   function seatedPages() {
@@ -180,6 +188,7 @@ export function openSeatLinks(
   function followPlaces() {
     const pages = seatedPages();
     presences.follow(pages);
+    chats.followPages(pages);
     followTalkers();
     showConnectedSeats();
   }
@@ -207,7 +216,7 @@ export function openSeatLinks(
   function showGame() {
     for (const [link, place] of places) {
       if (place.kind === "seated") {
-        showGameTo(link, place.seat);
+        showGameTo(link, place);
       }
     }
     presences.end((seat) => game.viewOf(seat) === undefined);
@@ -217,12 +226,12 @@ export function openSeatLinks(
   function answer(link: PeerLink) {
     const place = places.get(link);
     if (place?.kind === "seated") {
-      showGameTo(link, place.seat);
+      showGameTo(link, place);
     }
   }
 
-  function showGameTo(link: PeerLink, seat: SeatId) {
-    const playerView = game.viewOf(seat);
+  function showGameTo(link: PeerLink, page: SeatedPage) {
+    const playerView = game.viewOf(page.seat);
     if (playerView === undefined) {
       dismiss(link);
       return;
@@ -232,6 +241,7 @@ export function openSeatLinks(
     const lastAction = actions.lastOn(link);
     const moderatorTime = clock.steadyNow();
     send(link, { type: "view", view, lastAction, moderatorTime });
+    chats.welcome(page);
   }
 
   function tellRoleSet(link: PeerLink, roleSet: PlayerView["roleSet"]) {

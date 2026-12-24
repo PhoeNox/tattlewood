@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { PlayerSession, PlayerState } from "../../session/playerSession";
   import { withoutConnection } from "../../talk/directConnection";
+  import { providePageChats } from "../chat/pageChats";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PlayerScreen from "../player/PlayerScreen.svelte";
   import MediaControls from "../table/MediaControls.svelte";
@@ -14,7 +15,7 @@
   import { joinScreenTexts as texts } from "./joinScreenTexts";
 
   const { session }: { session: PlayerSession } = $props();
-  const { state: playerState, view, clickCameTooLate, notes, mesh, talks } = $derived(session);
+  const { state: playerState, view, clickCameTooLate, notes, mesh, talks, chats } = $derived(session);
   const { others } = $derived(mesh);
 
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
@@ -31,6 +32,10 @@
     get seats() { return seenTable?.seats ?? []; },
     get withoutDirectConnection() { return withoutConnection($others); },
     get ontalk() { return session.talk; },
+  });
+  providePageChats({
+    get chats() { return $chats; },
+    get onwrite() { return session.write; },
   });
 </script>
 

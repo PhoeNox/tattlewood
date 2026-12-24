@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { ChatMessage, ChatPartner, MessageId } from "../chat/chats";
+import { chatText } from "../chat/chatText";
 import { isRecord, parseJson } from "../json";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
+import { printable } from "../printable";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { TalkAction } from "../talk/talkAction";
@@ -20,7 +23,16 @@ export type PlayerMessage =
   | { type: "askTime"; askedAt: number }
   /** For another Presence, to connect with it directly. */
   | { type: "signal"; to: PresenceId; signal: string }
-  | { type: "talk"; action: TalkAction };
+  | { type: "talk"; action: TalkAction }
+  | ChatPlayerMessage;
+
+/** Leaves out what the Moderator's browser knows itself: the sender, their name and the Phase. */
+export interface ChatPlayerMessage {
+  readonly type: "chat";
+  readonly id: MessageId;
+  readonly to: ChatPartner;
+  readonly text: string;
+}
 
 /** The view without the Role Set, whose long texts seldom change. */
 type ChangingView = Omit<PlayerView, "roleSet">;
@@ -42,8 +54,16 @@ export type ModeratorMessage =
   | { type: "signal"; from: PresenceId; signal: string }
   /** Kept apart from the view, which goes to everyone and so would tell of a talk by night. */
   | { type: "talks"; view: TalksView }
+  | ChatModeratorMessage
   | { type: "seatDeleted" }
   | { type: "roomClosed" };
+
+/** Kept apart from the view as well, which goes out again with each change. */
+export type ChatModeratorMessage =
+  /** All that is kept for this page, once on each link after the first view. */
+  | { readonly type: "chats"; readonly messages: readonly ChatMessage[] }
+  /** Each later one, to its sender as well. */
+  | { readonly type: "chat"; readonly message: ChatMessage };
 
 export function writeMessage(message: PlayerMessage | ModeratorMessage): string {
   return JSON.stringify(message);
@@ -55,6 +75,8 @@ export const LONGEST_PLAYER_NAME = 40;
 export const LONGEST_SIGNAL = 50_000;
 /** More than a random id needs; everyone at the table receives it. */
 const LONGEST_PRESENCE_ID = 100;
+/** As crypto.randomUUID() writes it. */
+const randomId = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
 
 export function readPlayerMessage(text: string): PlayerMessage | undefined {
   const message = parseJson(text);
@@ -67,6 +89,7 @@ export function readPlayerMessage(text: string): PlayerMessage | undefined {
     case "askTime": return readAskTime(message);
     case "signal": return readSignal(message);
     case "talk": return readTalk(message);
+    case "chat": return readChat(message);
     default: return undefined;
   }
 }
@@ -80,7 +103,7 @@ function readHello(message: Record<string, unknown>): PlayerMessage | undefined 
   ) {
     return undefined;
   }
-  const playerName = shortened(message.playerName.trim());
+  const playerName = shortened(printable(message.playerName).trim());
   const seatProof = message.seatProof as SeatProof | undefined;
   return playerName === "" ? undefined : { type: "hello", playerName, seatProof, presence };
 }
@@ -144,6 +167,19 @@ function readTalkAction(action: Record<string, unknown>): TalkAction | undefined
     return { type, talk, from };
   }
   return type === "leave" ? { type } : undefined;
+}
+
+function readChat({ id, to, text: typed }: Record<string, unknown>): PlayerMessage | undefined {
+  if (
+    typeof id !== "string"
+    || !randomId.test(id)
+    || to !== "table"
+    || typeof typed !== "string"
+  ) {
+    return undefined;
+  }
+  const text = chatText(typed);
+  return text === undefined ? undefined : { type: "chat", id, to, text };
 }
 
 /** Checks only the frame, because the Player accepts a link only from the Moderator's key. */

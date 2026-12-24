@@ -10,6 +10,7 @@
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import type { SeenView } from "../../table/viewAt";
   import { awayFromTable } from "../../talk/talksView";
+  import ChatPanel from "../chat/ChatPanel.svelte";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
@@ -137,6 +138,7 @@
     {/snippet}
     {#snippet right()}
       <TalkList />
+      <ChatPanel />
       {#if view.roleSet}
         <RoleList roleSet={view.roleSet} />
       {/if}

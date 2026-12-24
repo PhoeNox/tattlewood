@@ -5,6 +5,7 @@ import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { ConnectionFailed, type PeerLink } from "../connection/room";
+import { defaultChatSettings } from "../content/chatSettings";
 import { islandPair } from "../content/testing/islandContent";
 import type { Game } from "../table/game";
 import { tonightsOrder } from "../table/nightOrder";
@@ -227,8 +228,10 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
         ownSeat: seat.id,
         rolesShown: false,
         seats: [{ id: seat.id, playerName: "Anna", alive: true, canVote: true }],
+        chatSettings: defaultChatSettings,
       },
     },
+    { type: "chats", messages: [] },
     { type: "seatDeleted" },
   ]);
   expect(waitingNames(moderator)).toEqual([]);
@@ -333,7 +336,7 @@ test("the Moderator sends nothing more to a Player whose Seat went to someone el
   moderator.act({ type: "moveSeat", seat: seat.id, direction: "clockwise" });
   await everythingDelivered();
 
-  expect(received).toEqual(["seatProof", "roster", "talks", "view", "seatDeleted"]);
+  expect(received).toEqual(["seatProof", "roster", "talks", "view", "chats", "seatDeleted"]);
 });
 
 test("a Player whose Seat was deleted while away is told so on return", async () => {
@@ -375,9 +378,11 @@ test("a game kept by an earlier version gains the fields it lacks", () => {
   const earlierGame = { seats: [{ id: "s1", playerName: "Anna" }], rolesShown: false };
   storage.keepGame(earlierGame as unknown as Game);
   const moderator = moderatorOf(inMemoryRoom().host(), storage);
+  const opened = get(moderator.game);
 
   moderator.act({ type: "newGame" });
 
+  expect(opened.chatSettings).toEqual(defaultChatSettings);
   expect(get(moderator.game)).toMatchObject({ gameNumber: 2, everythingRevealed: false });
 });
 
@@ -398,6 +403,7 @@ test("a stored game opens on the day it had reached and goes on from there", () 
     }],
     voteAttempt: 1,
     history: [],
+    chatSettings: defaultChatSettings,
   } as const;
   storage.keepGame(secondDay);
 

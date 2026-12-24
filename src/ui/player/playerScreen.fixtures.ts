@@ -5,6 +5,7 @@ import { render } from "@testing-library/svelte";
 import type { ComponentProps } from "svelte";
 import { fakeMesh } from "../../media/fakeMesh.fixtures";
 import { noNotes } from "../../table/privateNotes";
+import { contextOfChats } from "../chat/pageChats.fixtures";
 import { contextOfTalks } from "../talk/pageTalks.fixtures";
 import PlayerScreen from "./PlayerScreen.svelte";
 
@@ -24,6 +25,6 @@ export function renderPlayer(
   given: Pick<PlayerScreenProps, "view"> & Partial<PlayerScreenProps>,
 ) {
   const props = { ...besidesView, ...given };
-  const context = contextOfTalks();
+  const context = new Map([...contextOfTalks(), ...contextOfChats()] as [symbol, unknown][]);
   return render(PlayerScreen, { props, context });
 }

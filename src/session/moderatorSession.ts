@@ -20,10 +20,12 @@ import { isBeforeFirstLock, type Timetable } from "../table/timetable";
 import { withoutConnection } from "../talk/directConnection";
 import type { TalkAction } from "../talk/talkAction";
 import { atNextStep } from "./atNextStep";
+import type { ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
 import { openPagePlace } from "./pagePlace";
 import { writable, type Readable } from "./readable";
+import { openRoomChats } from "./roomChats";
 import { openRoomTalks } from "./roomTalks";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
 import type { TalkControls } from "./talkControls";
@@ -31,7 +33,7 @@ import type { TalkControls } from "./talkControls";
 /** The session itself sets the time at which a vote starts. */
 export type TableAction = Exclude<ModeratorAction, StartVote> | Omit<StartVote, "start">;
 
-export interface ModeratorSession extends TalkControls {
+export interface ModeratorSession extends TalkControls, ChatControls {
   readonly invitation: string;
   readonly game: Readable<Game>;
   /** When the game, the countdown or the Pointer last changed, by the steady clock. */
@@ -68,8 +70,9 @@ export function openModeratorSession(
   const presence = crypto.randomUUID();
   const seatedGame = { viewOf, act: actAsPlayer };
   const talks = openRoomTalks(clock);
+  const chats = openRoomChats(storage, clock);
   const links = openSeatLinks(
-    room, storage, clock, seatedGame, talks, presence, currentTurnRelay,
+    room, storage, clock, seatedGame, talks, chats, presence, currentTurnRelay,
   );
   const mesh = openMediaMesh(presence, links.meshTransport, media, clock);
   const place = openPagePlace(mesh);
@@ -111,6 +114,7 @@ export function openModeratorSession(
     tableTime.set(now);
     game.set(current);
     talks.followGame(current);
+    chats.followGame(current);
     followGame();
     links.showGame();
     followTimetable(now);
@@ -167,6 +171,7 @@ export function openModeratorSession(
   talks.own.subscribe(place.followTalks);
   mesh.others.subscribe(followConnections);
   talks.followGame(current);
+  chats.followGame(current);
   followGame();
 
   return {
@@ -178,6 +183,7 @@ export function openModeratorSession(
     mesh,
     talks: talks.own,
     talk,
+    ...chats.own,
     turnRelayChanged: links.turnRelayChanged,
     admit,
     act: (action) => change((game, now) => {

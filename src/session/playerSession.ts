@@ -14,10 +14,12 @@ import type { NoteChange, PrivateNotes } from "../table/privateNotes";
 import type { SeenView } from "../table/viewAt";
 import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
+import type { ChatControls } from "./chatControls";
 import type { Clock } from "./clock";
 import { readModeratorMessage, writeMessage, type PlayerMessage } from "./messages";
 import { openOwnNotes } from "./ownNotes";
 import { openPagePlace } from "./pagePlace";
+import { openPlayerChats } from "./playerChats";
 import type { PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 import { openSeenTable } from "./seenTable";
@@ -30,7 +32,7 @@ import { reportSeparations, type TalkControls } from "./talkControls";
 export type PlayerState =
   | "connecting" | "waiting" | "seated" | ConnectionFailure | "seatDeleted" | "roomClosed";
 
-export interface PlayerSession extends TalkControls {
+export interface PlayerSession extends TalkControls, ChatControls {
   readonly state: Readable<PlayerState>;
   /**
    * Shows the own hand as clicked, before the Moderator has answered. Its timetable goes by the
@@ -61,6 +63,7 @@ export function openPlayerSession(
   /** Shown with the next view, so that the page never has a Role without its text. */
   let roleSet: PlayerView["roleSet"];
   const ownNotes = openOwnNotes(storage);
+  const chats = openPlayerChats(say);
   let link: PeerLink | undefined;
   let open = true;
   const presence: PresenceClaim = { id: crypto.randomUUID(), openedAt: clock.now() };
@@ -119,6 +122,7 @@ export function openPlayerSession(
     await link.closed;
     table.moderatorLeft();
     place.followTalks(nothingOfTalks);
+    chats.followModerator(false);
   }
 
   function receive(text: string) {
@@ -131,6 +135,8 @@ export function openPlayerSession(
       table.show(view, message.lastAction, message.moderatorTime);
       const facts = gameFacts(message.view);
       place.followGame(facts);
+      chats.followTable(message.view);
+      chats.followModerator(true);
       state.set("seated");
     } else if (message?.type === "time") {
       table.takeTime(message);
@@ -142,9 +148,12 @@ export function openPlayerSession(
       takeSignal(message.from, message.signal);
     } else if (message?.type === "talks") {
       place.followTalks(message.view);
+    } else if (message?.type === "chats" || message?.type === "chat") {
+      chats.take(message);
     } else if (message?.type === "seatDeleted" || message?.type === "roomClosed") {
       storage.forgetSeat();
       ownNotes.forget();
+      chats.forget();
       state.set(message.type);
       close();
     }
@@ -177,6 +186,8 @@ export function openPlayerSession(
     mesh,
     talks,
     talk,
+    chats: chats.chats,
+    write: chats.write,
     act,
     note: ownNotes.note,
     close,

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { flushSync, mount } from "svelte";
+import { nothingOfChats } from "../../src/chat/chatsView";
 import type { MediaMesh, OtherMedia, OwnMedia } from "../../src/media/mesh";
 import type { PlayerSession, PlayerState } from "../../src/session/playerSession";
 import { writable } from "../../src/session/readable";
@@ -75,6 +76,8 @@ function sessionInTalk(): PlayerSession {
     mesh: meshOfEveryone(),
     talks,
     talk: () => {},
+    chats: writable(nothingOfChats),
+    write: () => {},
     act: () => {},
     note: () => {},
     close: () => {},

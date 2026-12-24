@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { BrowserStorage } from "../browserStorage";
+import type { Chats } from "../chat/chats";
 import type { RoomIdentity } from "../connection/invitation";
 import { parseJson } from "../json";
 import type { Game, SeatId } from "../table/game";
@@ -25,12 +26,17 @@ export interface GameStorage {
   /** Lets the direct connections between Players outlive a reload of the Moderator's page. */
   readonly presences: () => KeptPresences;
   readonly keepPresences: (presences: KeptPresences) => void;
+  readonly chats: () => Chats | undefined;
+  readonly keepChats: (chats: Chats) => void;
 }
 
 const ROOM = "tattlewood.room";
 const GAME = "tattlewood.game";
 const SEAT_PROOFS = "tattlewood.seatProofs";
 const PRESENCES = "tattlewood.presences";
+const CHATS = "tattlewood.chats";
+/** All that belongs to one Room. */
+const OF_ROOM = [GAME, SEAT_PROOFS, PRESENCES, CHATS];
 
 export function gameStorage(storage: BrowserStorage): GameStorage {
   const read = <T>(key: string) => parseJson(storage.read(key) ?? "") as T | undefined;
@@ -38,17 +44,17 @@ export function gameStorage(storage: BrowserStorage): GameStorage {
   return {
     room: () => read<RoomIdentity>(ROOM),
     keepRoom: (identity) => {
-      storage.remove(GAME);
-      storage.remove(SEAT_PROOFS);
-      storage.remove(PRESENCES);
+      OF_ROOM.forEach((key) => storage.remove(key));
       write(ROOM, identity);
     },
-    forgetRoom: () => [ROOM, GAME, SEAT_PROOFS, PRESENCES].forEach((key) => storage.remove(key)),
+    forgetRoom: () => [ROOM, ...OF_ROOM].forEach((key) => storage.remove(key)),
     game: () => read<Game>(GAME),
     keepGame: (game) => write(GAME, game),
     seatProofs: () => read<SeatProofs>(SEAT_PROOFS) ?? {},
     keepSeatProofs: (proofs) => write(SEAT_PROOFS, proofs),
     presences: () => read<KeptPresences>(PRESENCES) ?? { current: [], known: [] },
     keepPresences: (presences) => write(PRESENCES, presences),
+    chats: () => read<Chats>(CHATS),
+    keepChats: (chats) => write(CHATS, chats),
   };
 }

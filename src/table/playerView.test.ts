@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
+import { defaultChatSettings } from "../content/chatSettings";
 import { emptyGame, type Game, type Seat } from "./game";
 import { viewFor } from "./playerView";
 
@@ -22,6 +23,7 @@ test("a Player sees every Seat in order and which one is theirs", () => {
       { id: "s1", playerName: "Anna", alive: true, canVote: true },
       { id: "s2", playerName: "Ben", alive: true, canVote: true },
     ],
+    chatSettings: defaultChatSettings,
   });
 });
 

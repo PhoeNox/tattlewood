@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { defaultChatSettings, type ChatSettings } from "../content/chatSettings";
 import type { TeamId } from "../content/rulebook";
 import type { GameContent } from "./chooseGame";
 import type { HistoryRecord } from "./history";
@@ -29,6 +30,7 @@ export interface Game extends GameContent, PhaseState, NominationRecord, History
   readonly winner?: TeamId;
   /** Every Player then sees the Roles and Teams of every Seat. */
   readonly everythingRevealed: boolean;
+  readonly chatSettings: ChatSettings;
 }
 
 export const emptyGame: Game = {
@@ -40,6 +42,7 @@ export const emptyGame: Game = {
   nominations: [],
   voteAttempt: 0,
   history: [],
+  chatSettings: defaultChatSettings,
 };
 
 /** The same game when there is no such Seat. */

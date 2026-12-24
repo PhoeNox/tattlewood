@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { ChatSettings } from "../content/chatSettings";
 import { endViewFor, type EndView } from "./endView";
 import type { Game, Seat, SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
@@ -31,6 +32,7 @@ export interface PlayerView extends RoleView, EndView {
   /** Only ever the Player's own. */
   readonly snapshot?: Snapshot;
   readonly nomination?: PublicNomination;
+  readonly chatSettings: ChatSettings;
 }
 
 /** Names each field a Player may see, so that a new secret field stays with the Moderator. */
@@ -42,6 +44,7 @@ export function viewFor(game: Game, seat: SeatId, now: number): PlayerView {
     phase: phaseThatCounts(game),
     snapshot: game.seats.find((other) => other.id === seat)?.snapshot,
     nomination: publicNomination(game, now),
+    chatSettings: game.chatSettings,
     ...roleViewFor(game, seat),
     ...endViewFor(game),
   };

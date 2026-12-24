@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { getContext, setContext } from "svelte";
+import type { ChatPartner } from "../../chat/chats";
+import type { ChatsView } from "../../chat/chatsView";
+
+/**
+ * What the page of one person knows and does about Chats. The values change while the page is open,
+ * so a screen provides them as getters.
+ */
+export interface PageChats {
+  readonly chats: ChatsView;
+  readonly onwrite: (to: ChatPartner, text: string) => void;
+}
+
+/** For tests, which provide without a screen. */
+export const pageChatsKey = Symbol("page chats");
+
+/** Once per screen, for all components below it. */
+export function providePageChats(page: PageChats): void {
+  setContext(pageChatsKey, page);
+}
+
+export function pageChats(): PageChats {
+  const page = getContext<PageChats | undefined>(pageChatsKey);
+  if (page === undefined) {
+    throw new Error("Chats need a screen above them that calls providePageChats().");
+  }
+  return page;
+}

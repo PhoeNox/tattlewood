@@ -109,5 +109,5 @@ test("a new game clears everything but the Seats once the Moderator confirms it"
   expect(seats.map((seat) => seat.querySelector(".role"))).toEqual([null, null, null]);
   await vi.waitFor(() => expect(viewsOf(players).map((view) => view?.gameNumber)).toEqual([3, 3, 3]));
   expect(Object.keys(viewsOf(players)[0] ?? {}).sort())
-    .toEqual(["gameNumber", "ownSeat", "rolesShown", "seats"]);
+    .toEqual(["chatSettings", "gameNumber", "ownSeat", "rolesShown", "seats"]);
 });

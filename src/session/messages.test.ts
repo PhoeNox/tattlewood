@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { LONGEST_PLAYER_NAME, readPlayerMessage } from "./messages";
 
 const presence = { id: "page", openedAt: 7 };
+const messageId = "3f0c2a1e-9b47-4d58-8c61-7e2d5a90b4f3";
 const raising = { type: "raiseHand", raised: true, attempt: 1 };
 
 test.each([
@@ -14,6 +15,7 @@ test.each([
   JSON.stringify({ type: "hello", presence }),
   JSON.stringify({ type: "hello", playerName: 7, presence }),
   JSON.stringify({ type: "hello", playerName: "  ", presence }),
+  JSON.stringify({ type: "hello", playerName: " \u0000 ", presence }),
   JSON.stringify({ type: "hello", playerName: "Anna", seatProof: 7, presence }),
   JSON.stringify({ type: "hello", playerName: "Anna" }),
   JSON.stringify({ type: "hello", playerName: "Anna", presence: { ...presence, id: 7 } }),
@@ -38,6 +40,13 @@ test.each([
   JSON.stringify({ type: "talk", action: { type: "join" } }),
   JSON.stringify({ type: "talk", action: { type: "reportSeparation", from: "s1" } }),
   JSON.stringify({ type: "talk", action: { type: "reportSeparation", talk: "t1" } }),
+  JSON.stringify({ type: "chat", to: "table", text: "Hello" }),
+  JSON.stringify({ type: "chat", id: "m1", to: "table", text: "Hello" }),
+  JSON.stringify({ type: "chat", id: `${messageId}\u0000`, to: "table", text: "Hello" }),
+  JSON.stringify({ type: "chat", id: messageId, text: "Hello" }),
+  JSON.stringify({ type: "chat", id: messageId, to: "s2", text: "Hello" }),
+  JSON.stringify({ type: "chat", id: messageId, to: "table", text: 7 }),
+  JSON.stringify({ type: "chat", id: messageId, to: "table", text: " " }),
 ])("the message %j of a Player is not accepted", (text) => {
   expect(readPlayerMessage(text)).toBeUndefined();
 });
@@ -53,6 +62,7 @@ test.each([
   { typed: "x".repeat(LONGEST_PLAYER_NAME), taken: "x".repeat(LONGEST_PLAYER_NAME) },
   { typed: "x".repeat(LONGEST_PLAYER_NAME + 1), taken: "x".repeat(LONGEST_PLAYER_NAME) },
   { typed: `${"x".repeat(LONGEST_PLAYER_NAME - 1)}🐺`, taken: "x".repeat(LONGEST_PLAYER_NAME - 1) },
+  { typed: `${"\u0000".repeat(LONGEST_PLAYER_NAME)} Anna\uD83D`, taken: "Anna" },
 ])("the name $typed is taken as $taken", ({ typed, taken }) => {
   const text = JSON.stringify({ type: "hello", playerName: typed, presence });
 
@@ -63,4 +73,12 @@ test("an action passes with nothing but its own fields", () => {
   const text = JSON.stringify({ type: "act", number: 1, action: { ...raising, seat: "s2" } });
 
   expect(readPlayerMessage(text)).toEqual({ type: "act", number: 1, action: raising });
+});
+
+test("a message to the table passes without a sender, a name or a Phase", () => {
+  const chat = { type: "chat", id: messageId, to: "table", text: "Hello" };
+  const posing = { from: "moderator", senderName: "Ben", phase: { kind: "day", number: 1 } };
+  const text = JSON.stringify({ ...chat, ...posing });
+
+  expect(readPlayerMessage(text)).toEqual(chat);
 });

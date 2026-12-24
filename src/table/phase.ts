@@ -20,9 +20,10 @@ export interface PhaseState {
 }
 
 /**
- * Cameras return even by night once a winner is entered, because the group then talks it through.
+ * Whether the table is under the rules of the night, which hide the Cameras. Once a winner is
+ * entered those of the day hold even by night, because the group then talks it through.
  */
-export function areCamerasHidden(
+export function isNightAtTable(
   { phase, winner }: { readonly phase?: Phase; readonly winner?: TeamId },
 ): boolean {
   return phase?.kind === "night" && winner === undefined;

@@ -20,6 +20,8 @@
   import { stageOf } from "../../table/stage";
   import { withoutConnection } from "../../talk/directConnection";
   import { awayFromTable } from "../../talk/talksView";
+  import ChatPanel from "../chat/ChatPanel.svelte";
+  import { providePageChats } from "../chat/pageChats";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatSpace } from "../table/circleLayout";
@@ -71,7 +73,7 @@
   const session = untrack(() => openModeratorSession(
     room, storage, systemClock, Math.random, media, rememberedTurnRelay,
   ));
-  const { game, tableTime, connectedSeats, mesh, talks } = session;
+  const { game, tableTime, connectedSeats, mesh, talks, chats } = session;
   const { others } = mesh;
   const entry = new NominationEntry(game, session.act);
 
@@ -81,6 +83,10 @@
     get talks() { return $talks; },
     get seats() { return $game.seats; },
     get withoutDirectConnection() { return withoutConnection($others); },
+  });
+  providePageChats({
+    onwrite: session.write,
+    get chats() { return $chats; },
   });
 
   let selectedSeatId = $state<SeatId>();
@@ -213,6 +219,7 @@
     {/snippet}
     {#snippet right()}
       <TalkList />
+      <ChatPanel />
       {#key selectedSeat?.id}
         <SeatPanel
           seat={selectedSeat}

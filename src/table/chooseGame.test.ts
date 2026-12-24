@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
+import { defaultChatSettings } from "../content/chatSettings";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { applyModeratorAction } from "./moderatorAction";
@@ -43,6 +44,7 @@ test("choosing another game starts a new one that keeps only the Seats and their
     phase: { kind: "day", number: 3 },
     nightProgress: [0],
     history: [{ event: { type: "died", playerName: "Anna" }, closedVotes: 0 }],
+    chatSettings: { ...defaultChatSettings, public: "always" },
   };
   const { rulebook, roleSet } = islandPair();
   const other = { rulebook: { ...rulebook, id: "other-rules" }, roleSet };
@@ -60,5 +62,12 @@ test("choosing another game starts a new one that keeps only the Seats and their
     nightProgress: [],
     nominations: [],
     history: [],
+    chatSettings: {
+      public: "byDay",
+      moderator: "always",
+      players: {
+        between: "everyone", open: "byDay", readBy: "moderatorToo", noticedBy: "nobody",
+      },
+    },
   });
 });
