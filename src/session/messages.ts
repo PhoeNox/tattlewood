@@ -58,16 +58,6 @@ export type ChatPlayerMessage =
     readonly handOvers: number;
   };
 
-const chatPlayerMessageTypes = {
-  chat: true,
-  chatCopies: true,
-  chatNotice: true,
-} satisfies Record<ChatPlayerMessage["type"], true>;
-
-export function isChatPlayerMessage(message: PlayerMessage): message is ChatPlayerMessage {
-  return Object.hasOwn(chatPlayerMessageTypes, message.type);
-}
-
 /** One message between two Players; the link tells who sent it. */
 export interface ChatCopy {
   readonly id: MessageId;

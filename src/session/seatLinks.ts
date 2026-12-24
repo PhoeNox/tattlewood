@@ -2,26 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { HostedRoom, PeerLink } from "../connection/room";
-import type { TurnRelay } from "../connection/turnRelay";
-import type { MeshTransport } from "../media/mesh";
-import type { PresenceClaim, PresenceId } from "../media/presence";
 import type { SeatId } from "../table/game";
-import type { Occupants } from "../table/occupant";
-import type { PlayerAction } from "../table/playerAction";
-import type { PlayerView } from "../table/playerView";
 import type { TalkAction } from "../talk/talkAction";
 import { allowance, type Limit } from "./allowance";
 import type { Clock } from "./clock";
 import { QUESTION_LIMIT } from "./commonTime";
-import type { GameStorage, SeatProof } from "./gameStorage";
 import {
-  isChatPlayerMessage, readPlayerMessage, writeMessage, type ModeratorMessage,
+  readPlayerMessage, writeMessage, type ModeratorMessage, type PlayerMessage,
 } from "./messages";
 import { writable, type Readable } from "./readable";
 import type { RoomChats } from "./roomChats";
-import { openRoomPresences, type SeatedPage } from "./roomPresences";
 import type { RoomTalks } from "./roomTalks";
-import { openSeatActions } from "./seatActions";
+import type { PlayerPage, SeatedPage, SeatedPages } from "./seatedPages";
 
 export type ArrivalId = number;
 
@@ -31,35 +23,11 @@ export interface Arrival {
   readonly playerName: string;
 }
 
-/** What the links need to know of the game. */
-export interface SeatedGame {
-  /** Undefined for a Seat that is gone. */
-  readonly viewOf: (seat: SeatId) => PlayerView | undefined;
-  /**
-   * Returns whether the action changed the game, which then everyone has been shown; otherwise
-   * nobody has been.
-   */
-  readonly act: (seat: SeatId, action: PlayerAction) => boolean;
-  readonly occupants: () => Occupants;
-}
-
-/** Knows which link belongs to which Seat, from the arrival of a Player to the farewell. */
+/** Takes what comes in on each link, from the arrival of a Player to the farewell. */
 export interface SeatLinks {
   readonly arrivals: Readable<readonly Arrival[]>;
-  readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
-  /** For the Moderator's own page. */
-  readonly meshTransport: MeshTransport;
-  /**
-   * Gives the Seat to the arrival, dismisses its Occupant so far and returns the name of its new
-   * Player, or undefined if the arrival is gone. The Player sees the table with the next showGame,
-   * and only then the others learn of their Presence, after the view that tells of the hand-over.
-   */
-  readonly admit: (arrival: ArrivalId, seat: SeatId) => string | undefined;
-  /**
-   * Sends every seated Player their view, preceded by the Role Set if it is new to them, and
-   * dismisses those whose Seat is gone.
-   */
-  readonly showGame: () => void;
+  /** Gives the Seat to the arrival, unless they are gone. */
+  readonly admit: (arrival: ArrivalId, seat: SeatId) => void;
   /** Closes the Room for good and tells every connected Player, also one who connects later. */
   readonly sayFarewell: () => void;
   /**
@@ -75,37 +43,24 @@ export const FAREWELL_LIMIT_MS = 5_000;
 /** How many Talk Requests a Seat may send, so that a changed page cannot flood the others. */
 export const TALK_REQUEST_LIMIT: Limit = { uses: 10, milliseconds: 10_000 };
 
-/** What a link is to the Moderator; a dismissed one gets nothing more. */
+/** What a link is to the Moderator. */
 type Place =
-  /** The claim is there once the Player has introduced themselves. */
-  | { kind: "arriving"; arrival: ArrivalId; claim?: PresenceClaim }
-  | ({ kind: "seated" } & SeatedPage)
-  | { kind: "dismissed" };
+  /** The page is there once the Player has introduced themselves. */
+  | { kind: "arriving"; arrival: ArrivalId; page?: PlayerPage }
+  /** The page is missing if it came back to a Seat that is not theirs any more. */
+  | { kind: "admitted"; page?: SeatedPage };
 
 export function openSeatLinks(
   room: HostedRoom,
-  storage: Pick<GameStorage, "seatProofs" | "keepSeatProofs" | "presences" | "keepPresences">,
   clock: Clock,
-  game: SeatedGame,
-  talks: RoomTalks,
-  chats: Omit<RoomChats, "own" | "followGame">,
-  moderator: PresenceId,
-  turnRelaySetting: Readable<TurnRelay | undefined>,
+  pages: SeatedPages,
+  talks: Pick<RoomTalks, "act">,
+  chats: Pick<RoomChats, "take">,
 ): SeatLinks {
-  let seatProofs = storage.seatProofs();
   const arrivals = writable<readonly Arrival[]>([]);
-  const noSeats: ReadonlySet<SeatId> = new Set();
-  const connectedSeats = writable(noSeats);
   const places = new Map<PeerLink, Place>();
-  /** The last message about the Role Set on each link. */
-  const toldRoleSets = new WeakMap<PeerLink, string>();
-  const noRoleSet = writeMessage({ type: "roleSet" });
   const mayAskTime = allowance<PeerLink>(clock, QUESTION_LIMIT);
   const maySendTalkRequest = allowance<SeatId>(clock, TALK_REQUEST_LIMIT);
-  const presences = openRoomPresences(
-    moderator, storage, clock, turnRelaySetting, game.occupants,
-  );
-  const actions = openSeatActions(clock, game.act, answer);
   let waiting: readonly Arrival[] = [];
   let lastId = 0;
   /** A link may still open after the farewell, from a knock answered just before. */
@@ -130,78 +85,52 @@ export function openSeatLinks(
   function receive(link: PeerLink, text: string) {
     const place = places.get(link);
     const message = readPlayerMessage(text);
-    if (message?.type === "askTime" && place !== undefined && place.kind !== "dismissed") {
-      if (mayAskTime(link)) {
-        send(link, { type: "time", askedAt: message.askedAt, moderatorTime: clock.steadyNow() });
-      }
-      return;
+    if (place === undefined || message === undefined) return;
+    if (place.kind === "arriving") {
+      if (message.type === "askTime") tellTime(link, message.askedAt);
+      if (message.type === "hello" && place.page === undefined) introduce(link, place, message);
+    } else if (place.page !== undefined && pages.includes(place.page)) {
+      takeFromSeat(link, place.page, message);
     }
-    if (message?.type === "act" && place?.kind === "seated") {
-      actions.take(link, place.seat, message.number, message.action);
-      return;
-    }
-    if (message?.type === "signal" && place?.kind === "seated") {
-      presences.passOn(place, message.to, message.signal);
-      return;
-    }
-    if (message?.type === "talk" && place?.kind === "seated") {
-      if (presences.takesPart(place)) takeTalkAction(place.seat, message.action);
-      return;
-    }
-    if (message !== undefined && isChatPlayerMessage(message) && place?.kind === "seated") {
-      chats.take(place, message);
-      return;
-    }
-    if (place?.kind !== "arriving" || message?.type !== "hello" || place.claim !== undefined) {
-      return;
-    }
-    if (message.seatProof === undefined) {
-      const arrival = { id: place.arrival, playerName: message.playerName };
-      places.set(link, { ...place, claim: message.presence });
+  }
+
+  function introduce(
+    link: PeerLink,
+    place: Extract<Place, { kind: "arriving" }>,
+    { playerName, seatProof, presence }: Extract<PlayerMessage, { type: "hello" }>,
+  ) {
+    const page: PlayerPage = { claim: presence, send: (message) => send(link, message) };
+    if (seatProof === undefined) {
+      const arrival = { id: place.arrival, playerName };
+      places.set(link, { ...place, page });
       setWaiting([...waiting, arrival]);
     } else {
-      returnToSeat(link, message.seatProof, message.presence);
+      const seatedPage = pages.returnToSeat(page, seatProof);
+      places.set(link, { kind: "admitted", page: seatedPage });
     }
   }
 
-  function takeTalkAction(seat: SeatId, action: TalkAction) {
-    if (action.type === "ask" && !maySendTalkRequest(seat)) return;
-    talks.act(seat, action);
-  }
-
-  function returnToSeat(link: PeerLink, proof: SeatProof, claim: PresenceClaim) {
-    const seat = Object.keys(seatProofs).find((other) => seatProofs[other] === proof);
-    if (seat === undefined) {
-      dismiss(link);
-      return;
+  function takeFromSeat(link: PeerLink, page: SeatedPage, message: PlayerMessage) {
+    switch (message.type) {
+      case "hello": return;
+      case "askTime": return tellTime(link, message.askedAt);
+      case "act": return pages.act(page, message.number, message.action);
+      case "signal": return pages.passOn(page, message.to, message.signal);
+      case "talk": return takeTalkAction(page, message.action);
+      default: return chats.take(page, message);
     }
-    const page = seatPage(link, seat, claim);
-    showGameTo(link, page);
-    followPlaces();
   }
 
-  function seatPage(link: PeerLink, seat: SeatId, claim: PresenceClaim | undefined) {
-    const sendToLink = (message: ModeratorMessage) => send(link, message);
-    const page = { kind: "seated" as const, seat, claim, send: sendToLink };
-    places.set(link, page);
-    return page;
+  function tellTime(link: PeerLink, askedAt: number) {
+    if (!mayAskTime(link)) return;
+    const moderatorTime = clock.steadyNow();
+    send(link, { type: "time", askedAt, moderatorTime });
   }
 
-  function seatedPages() {
-    return [...places.values()].filter((place) => place.kind === "seated");
-  }
-
-  function followPlaces() {
-    const pages = seatedPages();
-    presences.follow(pages);
-    chats.followPages(pages);
-    followTalkers();
-    showConnectedSeats();
-  }
-
-  function followTalkers() {
-    const pages = seatedPages().filter(presences.takesPart);
-    talks.followPages(pages);
+  function takeTalkAction(page: SeatedPage, action: TalkAction) {
+    if (!pages.takesPart(page)) return;
+    if (action.type === "ask" && !maySendTalkRequest(page.seat)) return;
+    talks.act(page.seat, action);
   }
 
   function forget(link: PeerLink) {
@@ -209,58 +138,9 @@ export function openSeatLinks(
     places.delete(link);
     if (place?.kind === "arriving") {
       setWaiting(waiting.filter((arrival) => arrival.id !== place.arrival));
+    } else if (place?.page !== undefined) {
+      pages.leave(place.page);
     }
-    followPlaces();
-  }
-
-  function showConnectedSeats() {
-    const seats = seatedPages().map(({ seat }) => seat);
-    const distinctSeats = new Set(seats);
-    connectedSeats.set(distinctSeats);
-  }
-
-  function showGame() {
-    for (const [link, place] of places) {
-      if (place.kind === "seated") {
-        showGameTo(link, place);
-      }
-    }
-    presences.end((seat) => game.viewOf(seat) === undefined);
-    followPlaces();
-  }
-
-  function answer(link: PeerLink) {
-    const place = places.get(link);
-    if (place?.kind === "seated") {
-      showGameTo(link, place);
-    }
-  }
-
-  function showGameTo(link: PeerLink, page: SeatedPage) {
-    const playerView = game.viewOf(page.seat);
-    if (playerView === undefined) {
-      dismiss(link);
-      return;
-    }
-    const { roleSet, ...view } = playerView;
-    tellRoleSet(link, roleSet);
-    const lastAction = actions.lastOn(link);
-    const moderatorTime = clock.steadyNow();
-    send(link, { type: "view", view, lastAction, moderatorTime });
-    chats.welcome(page);
-  }
-
-  function tellRoleSet(link: PeerLink, roleSet: PlayerView["roleSet"]) {
-    const text = writeMessage({ type: "roleSet", roleSet });
-    if (text !== (toldRoleSets.get(link) ?? noRoleSet)) {
-      toldRoleSets.set(link, text);
-      link.send(text);
-    }
-  }
-
-  function dismiss(link: PeerLink) {
-    places.set(link, { kind: "dismissed" });
-    send(link, { type: "seatDeleted" });
   }
 
   function send(link: PeerLink, message: ModeratorMessage) {
@@ -272,36 +152,24 @@ export function openSeatLinks(
     const arrival = waiting.find((other) => other.id === arrivalId);
     const [link, place] = [...places].find(([, other]) =>
       other.kind === "arriving" && other.arrival === arrivalId) ?? [];
-    if (arrival === undefined || link === undefined || place?.kind !== "arriving") {
-      return undefined;
+    if (
+      arrival === undefined || link === undefined
+      || place?.kind !== "arriving" || place.page === undefined
+    ) {
+      return;
     }
-    dismissOccupantOf(seat);
-    presences.end((other) => other === seat);
-    const proof = crypto.randomUUID();
-    seatProofs = { ...seatProofs, [seat]: proof };
-    storage.keepSeatProofs(seatProofs);
-    seatPage(link, seat, place.claim);
     setWaiting(waiting.filter((other) => other !== arrival));
-    send(link, { type: "seatProof", proof });
-    return arrival.playerName;
-  }
-
-  function dismissOccupantOf(seat: SeatId) {
-    for (const [link, place] of places) {
-      if (place.kind === "seated" && place.seat === seat) {
-        dismiss(link);
-      }
-    }
+    const page = pages.admit(place.page, seat, arrival.playerName);
+    places.set(link, { kind: "admitted", page });
   }
 
   function sayFarewell() {
     isRoomClosed = true;
-    presences.close();
+    pages.close();
     room.close();
     places.forEach((_, link) => sayFarewellTo(link));
     places.clear();
     setWaiting([]);
-    showConnectedSeats();
   }
 
   /** Closing at once could drop the news, which the Player closes the link on. */
@@ -312,22 +180,12 @@ export function openSeatLinks(
   }
 
   function close() {
-    presences.close();
+    pages.close();
     room.close();
     places.forEach((_, link) => link.close());
   }
 
-  // an older page of a Seat may take part again without any news of a link
-  presences.meshTransport.roster.subscribe(followTalkers);
   room.onArrival(welcome);
 
-  return {
-    arrivals,
-    connectedSeats,
-    meshTransport: presences.meshTransport,
-    admit,
-    showGame,
-    sayFarewell,
-    close,
-  };
+  return { arrivals, admit, sayFarewell, close };
 }

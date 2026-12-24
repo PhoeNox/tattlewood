@@ -10,12 +10,12 @@ import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import { ANSWER_LIMIT } from "../media/mesh";
 import type { PresenceId } from "../media/presence";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
+import { SIGNAL_LIMIT } from "./directSignals";
 import { admitEveryone, cuttable, nameAt, neverDismissed, tableOf } from "./mediaTable.fixtures";
 import { LONGEST_SIGNAL, writeMessage, type ModeratorMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import { writable } from "./readable";
-import { SIGNAL_LIMIT } from "./roomPresences";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
   emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf,

@@ -11,7 +11,7 @@ import { nothingOfTalks, type TalksView } from "../talk/talksView";
 import type { Clock } from "./clock";
 import { writeMessage, type ModeratorMessage } from "./messages";
 import { writable, type Readable } from "./readable";
-import type { SeatedPage } from "./roomPresences";
+import type { SeatedPage } from "./seatedPages";
 
 /**
  * Tells each person what they may know of the Private Talks, whenever something has changed about

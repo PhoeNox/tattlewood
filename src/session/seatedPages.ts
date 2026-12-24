@@ -1,0 +1,259 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { get } from "svelte/store";
+import type { TurnRelay } from "../connection/turnRelay";
+import type { MeshTransport } from "../media/mesh";
+import type { PresenceClaim, PresenceId } from "../media/presence";
+import type { SeatId } from "../table/game";
+import type { Occupants } from "../table/occupant";
+import type { PlayerAction } from "../table/playerAction";
+import type { PlayerView } from "../table/playerView";
+import type { Clock } from "./clock";
+import { openDirectSignals } from "./directSignals";
+import type { GameStorage, SeatProof } from "./gameStorage";
+import { writeMessage, type ActionNumber, type ModeratorMessage } from "./messages";
+import { writable, type Readable } from "./readable";
+import type { RoomChats } from "./roomChats";
+import type { RoomTalks } from "./roomTalks";
+import { openSeatActions } from "./seatActions";
+import { openSeatPresences } from "./seatPresences";
+
+/** A page of a Player with a game connection. */
+export interface PlayerPage {
+  readonly claim: PresenceClaim;
+  readonly send: (message: ModeratorMessage) => void;
+}
+
+/** The same object from the moment a page gets its Seat, or returns to it, until it loses it. */
+export interface SeatedPage extends PlayerPage {
+  readonly seat: SeatId;
+}
+
+/** What a Seat may know of the game, and what its Player may do in it. */
+export interface SeatedGame {
+  /** Undefined for a Seat that is gone. */
+  readonly viewOf: (seat: SeatId) => PlayerView | undefined;
+  readonly occupants: () => Occupants;
+  /** Makes this Player the Occupant of the Seat, new or not, and then shows everyone the game. */
+  readonly giveSeat: (seat: SeatId, playerName: string) => void;
+  /**
+   * Returns whether the action changed the game, which then everyone has been shown; otherwise
+   * nobody has been.
+   */
+  readonly act: (seat: SeatId, action: PlayerAction) => boolean;
+}
+
+/**
+ * Knows which pages have a Seat and what each of them was told, and tells each what its Seat may
+ * know: the proof of a Seat it has just got, then the Role Set, the view and the Roster, and last
+ * the signals held back for it. Except for the view, it is told only what is new to it.
+ */
+export interface SeatedPages {
+  readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
+  /** For the Moderator's own page. */
+  readonly meshTransport: MeshTransport;
+  /**
+   * Hands the Seat, new or not, to the Player of this page and dismisses its Occupant so far. The
+   * others learn of the new Presence after the view that tells of the hand-over.
+   */
+  readonly admit: (page: PlayerPage, seat: SeatId, playerName: string) => SeatedPage;
+  /** Dismisses the page if the proof belongs to no Seat, and returns undefined then. */
+  readonly returnToSeat: (page: PlayerPage, proof: SeatProof) => SeatedPage | undefined;
+  /** False once the page was dismissed; it gets nothing more then. */
+  readonly includes: (page: SeatedPage) => boolean;
+  /** For a page that has lost its game connection. */
+  readonly leave: (page: SeatedPage) => void;
+  /** Shows everyone the game as it is now, and dismisses the pages whose Seat is gone. */
+  readonly showGame: () => void;
+  /** Takes the action and sees to it that the page gets an answer. */
+  readonly act: (page: SeatedPage, number: ActionNumber, action: PlayerAction) => void;
+  /** Names the sender, so that no Player can pose as someone else. */
+  readonly passOn: (page: SeatedPage, to: PresenceId, signal: string) => void;
+  /**
+   * True for one page of a Seat at most. False for one replaced by a later one, one whose claim is
+   * refused because it belongs to another Seat, and an old connection of a page that has returned
+   * before its loss was noticed.
+   */
+  readonly takesPart: (page: SeatedPage) => boolean;
+  /** Tells nobody anything from then on, and keeps who took part for when the Room opens again. */
+  readonly close: () => void;
+}
+
+export function openSeatedPages(
+  moderator: PresenceId,
+  storage: Pick<GameStorage, "seatProofs" | "keepSeatProofs" | "presences" | "keepPresences">,
+  clock: Clock,
+  turnRelaySetting: Readable<TurnRelay | undefined>,
+  game: SeatedGame,
+  talks: Pick<RoomTalks, "followPages">,
+  chats: Pick<RoomChats, "followPages" | "welcome">,
+): SeatedPages {
+  let seatProofs = storage.seatProofs();
+  /** Each with the last message of every kind that is not repeated. */
+  const pages = new Map<SeatedPage, Map<ModeratorMessage["type"], string>>();
+  const noSeats: ReadonlySet<SeatId> = new Set();
+  const connectedSeats = writable(noSeats);
+  const noRoleSet = writeMessage({ type: "roleSet" });
+  const presences = openSeatPresences(
+    moderator, storage, clock, turnRelaySetting, game.occupants,
+  );
+  const signals = openDirectSignals(moderator, clock, presences, latestPageOf);
+  const actions = openSeatActions(clock, game.act, answer);
+
+  function admit(page: PlayerPage, seat: SeatId, playerName: string) {
+    dismissOccupantOf(seat);
+    presences.end((other) => other === seat);
+    const proof = crypto.randomUUID();
+    seatProofs = { ...seatProofs, [seat]: proof };
+    storage.keepSeatProofs(seatProofs);
+    const seatedPage = takeSeat(page, seat);
+    seatedPage.send({ type: "seatProof", proof });
+    game.giveSeat(seat, playerName);
+    return seatedPage;
+  }
+
+  function seatedPages() {
+    return [...pages.keys()];
+  }
+
+  function dismissOccupantOf(seat: SeatId) {
+    seatedPages().filter((page) => page.seat === seat).forEach(dismiss);
+  }
+
+  function returnToSeat(page: PlayerPage, proof: SeatProof) {
+    const seat = Object.keys(seatProofs).find((other) => seatProofs[other] === proof);
+    if (seat === undefined) {
+      page.send({ type: "seatDeleted" });
+      return undefined;
+    }
+    const seatedPage = takeSeat(page, seat);
+    showGameTo(seatedPage);
+    followPages();
+    return seatedPage;
+  }
+
+  function takeSeat({ claim, send }: PlayerPage, seat: SeatId) {
+    const page: SeatedPage = { seat, claim, send };
+    // a page that was told of no Role Set knows that there is none
+    pages.set(page, new Map([["roleSet", noRoleSet]]));
+    return page;
+  }
+
+  function dismiss(page: SeatedPage) {
+    pages.delete(page);
+    page.send({ type: "seatDeleted" });
+  }
+
+  function leave(page: SeatedPage) {
+    if (pages.delete(page)) followPages();
+  }
+
+  function showGame() {
+    seatedPages().forEach(showGameTo);
+    presences.end((seat) => game.viewOf(seat) === undefined);
+    followPages();
+  }
+
+  function answer(page: SeatedPage) {
+    if (pages.has(page)) showGameTo(page);
+  }
+
+  function showGameTo(page: SeatedPage) {
+    const playerView = game.viewOf(page.seat);
+    if (playerView === undefined) {
+      dismiss(page);
+      return;
+    }
+    const { roleSet, ...view } = playerView;
+    tellIfNew(page, { type: "roleSet", roleSet });
+    const lastAction = actions.lastOf(page);
+    const moderatorTime = clock.steadyNow();
+    page.send({ type: "view", view, lastAction, moderatorTime });
+    chats.welcome(page);
+  }
+
+  function followPages() {
+    const now = seatedPages();
+    const claims = now.map(({ seat, claim }) => ({ ...claim, seat }));
+    presences.follow(claims);
+    // also when it stayed as it was, for a page that is new to it
+    tellRoster();
+    signals.sendHeld();
+    chats.followPages(now);
+    followTalkers();
+    const seats = now.map(({ seat }) => seat);
+    const distinctSeats = new Set(seats);
+    connectedSeats.set(distinctSeats);
+  }
+
+  function tellRoster() {
+    const roster = get(presences.roster);
+    seatedPages().forEach((page) => tellIfNew(page, { type: "roster", roster }));
+  }
+
+  function followTalkers() {
+    const talkers = seatedPages().filter(takesPart);
+    talks.followPages(talkers);
+  }
+
+  function tellIfNew(page: SeatedPage, message: ModeratorMessage) {
+    const text = writeMessage(message);
+    const told = pages.get(page);
+    if (told === undefined || told.get(message.type) === text) return;
+    told.set(message.type, text);
+    page.send(message);
+  }
+
+  /**
+   * Undefined for a page replaced by a later one, or one whose claim is refused because it belongs
+   * to another Seat.
+   */
+  function presenceAt({ seat, claim }: SeatedPage): PresenceId | undefined {
+    return presences.includesAt(claim.id, seat) ? claim.id : undefined;
+  }
+
+  function latestPageOf(id: PresenceId) {
+    return seatedPages().findLast((page) => presenceAt(page) === id);
+  }
+
+  function takesPart(page: SeatedPage) {
+    const id = presenceAt(page);
+    return id !== undefined && latestPageOf(id) === page;
+  }
+
+  function passOn(page: SeatedPage, to: PresenceId, signal: string) {
+    const from = presenceAt(page);
+    if (from !== undefined) signals.passOn(page.seat, { to, from, signal });
+  }
+
+  function close() {
+    presences.close();
+    pages.clear();
+    connectedSeats.set(noSeats);
+  }
+
+  // an older page of a Seat may take part again without any news of a page
+  presences.roster.subscribe(() => {
+    tellRoster();
+    followTalkers();
+  });
+
+  return {
+    connectedSeats,
+    meshTransport: {
+      roster: presences.roster,
+      sendSignal: (to, signal) => signals.send({ to, from: moderator, signal }),
+      onSignal: signals.onSignalToModerator,
+    },
+    admit,
+    returnToSeat,
+    includes: (page) => pages.has(page),
+    leave,
+    showGame,
+    act: actions.take,
+    passOn,
+    takesPart,
+    close,
+  };
+}

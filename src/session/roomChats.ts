@@ -18,7 +18,7 @@ import { openEnvelopes } from "./envelopes";
 import type { GameStorage } from "./gameStorage";
 import type { ChatPlayerMessage } from "./messages";
 import { writable } from "./readable";
-import type { SeatedPage } from "./roomPresences";
+import type { SeatedPage } from "./seatedPages";
 
 /**
  * Keeps the Chats that go through the Moderator's browser, and tells the pages of them. Keeps the

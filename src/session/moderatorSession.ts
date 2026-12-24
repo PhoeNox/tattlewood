@@ -28,6 +28,7 @@ import { openPagePlace } from "./pagePlace";
 import { writable, type Readable } from "./readable";
 import { openRoomChats } from "./roomChats";
 import { openRoomTalks } from "./roomTalks";
+import { openSeatedPages } from "./seatedPages";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
 import type { TalkControls } from "./talkControls";
 
@@ -68,13 +69,15 @@ export function openModeratorSession(
   const tableTime = writable(clock.steadyNow());
   let cancelStep = () => {};
   const presence = crypto.randomUUID();
-  const seatedGame = { viewOf, act: actAsPlayer, occupants: () => occupantsOf(current.seats) };
+  const occupants = () => occupantsOf(current.seats);
+  const seatedGame = { viewOf, occupants, giveSeat: giveSeatTo, act: actAsPlayer };
   const talks = openRoomTalks(clock);
   const chats = openRoomChats(storage, clock);
-  const links = openSeatLinks(
-    room, storage, clock, seatedGame, talks, chats, presence, turnRelaySetting,
+  const pages = openSeatedPages(
+    presence, storage, clock, turnRelaySetting, seatedGame, talks, chats,
   );
-  const mesh = openMediaMesh(presence, links.meshTransport, media, clock);
+  const links = openSeatLinks(room, clock, pages, talks, chats);
+  const mesh = openMediaMesh(presence, pages.meshTransport, media, clock);
   const place = openPagePlace(mesh);
 
   function hasSeat(seat: SeatId) {
@@ -116,7 +119,7 @@ export function openModeratorSession(
     talks.followGame(current);
     chats.followGame(current);
     followGame();
-    links.showGame();
+    pages.showGame();
     followTimetable(now);
   }
 
@@ -150,12 +153,13 @@ export function openModeratorSession(
       return;
     }
     const seatId = seat ?? crypto.randomUUID();
-    const playerName = links.admit(arrival, seatId);
-    if (playerName === undefined) {
-      return;
-    }
-    change((game) => seat === undefined
-      ? seatPlayer(game, emptySeat(seatId, playerName))
+    links.admit(arrival, seatId);
+  }
+
+  function giveSeatTo(seat: SeatId, playerName: string) {
+    const isNew = !hasSeat(seat);
+    change((game) => isNew
+      ? seatPlayer(game, emptySeat(seat, playerName))
       : giveSeat(game, seat, playerName));
   }
 
@@ -179,7 +183,7 @@ export function openModeratorSession(
     game,
     tableTime,
     arrivals: links.arrivals,
-    connectedSeats: links.connectedSeats,
+    connectedSeats: pages.connectedSeats,
     mesh,
     talks: talks.own,
     talk,
