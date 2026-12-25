@@ -14,14 +14,35 @@ const leastTableWidth = 860;
 export class OpenDrawers {
   left = $state<string>();
   right = $state<string>();
+  readonly #asked: Partial<Record<DrawerSide, string>> = {};
+  #timesAsked = 0;
+
+  /**
+   * What the side was last asked to show, by hand or by code. Unlike `left` and `right` it stays
+   * when a drawer gives way to one at the other side.
+   */
+  askedFor(side: DrawerSide): string | undefined {
+    return this.#asked[side];
+  }
+
+  /** How often a drawer was asked to open or close, by hand or by code. */
+  get timesAsked(): number {
+    return this.#timesAsked;
+  }
 
   toggle(side: DrawerSide, id: string) {
-    if (this[side] === id) this[side] = undefined;
+    if (this[side] === id) this.close(side);
     else this.open(side, id);
   }
 
+  close(side: DrawerSide) {
+    this.#timesAsked++;
+    this[side] = this.#asked[side] = undefined;
+  }
+
   open(side: DrawerSide, id: string) {
-    this[side] = id;
+    this.#timesAsked++;
+    this[side] = this.#asked[side] = id;
     if (hasRoomForBoth()) return;
     const otherSide = side === "left" ? "right" : "left";
     this[otherSide] = undefined;

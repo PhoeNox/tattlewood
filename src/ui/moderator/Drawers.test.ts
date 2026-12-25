@@ -4,12 +4,12 @@
 import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
-import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { theModerator } from "../../table/person";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openDrawer, openerNamed } from "../table/drawers.fixtures";
+import { openDrawer, openerNamed, openTabs, useWindowOf } from "../table/drawers.fixtures";
 import { byDay, renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -21,16 +21,6 @@ function renderDay() {
   const room = inMemoryRoom();
   const hosted = room.host();
   return { room, hosted, ...renderModerator(hosted, storage) };
-}
-
-function openTabs(): (string | undefined)[] {
-  return screen.getAllByRole("button", { expanded: true }).map((tab) => tab.textContent?.trim());
-}
-
-function useWindowOf(width: number) {
-  const usualWidth = window.innerWidth;
-  window.innerWidth = width;
-  onTestFinished(() => void (window.innerWidth = usualWidth));
 }
 
 test("a click on a tab opens, changes and closes the drawer of its side", async () => {

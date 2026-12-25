@@ -11,6 +11,8 @@
     readonly content: Snippet;
     /** A number at the tab, and what it says in words. */
     readonly badge?: { readonly count: number; readonly text: string };
+    /** Whenever it changes, the drawer starts anew, scrolled to its top. */
+    readonly renewedBy?: string;
   }
 </script>
 
@@ -44,15 +46,18 @@
     {/each}
   </div>
   <!-- A closed one is only hidden, so that whatever was begun in it stays. -->
-  {#each drawers as { id, content } (id)}
-    <div
-      id="{sideId}-{id}"
-      class="drawer"
-      hidden={opened[side] !== id}
-      style:width="{drawerWidth}px"
-    >
-      {@render content()}
-    </div>
+  {#each drawers as { id, content, renewedBy } (id)}
+    <!-- A browser keeps how far a hidden element was scrolled, so only a new one is at its top. -->
+    {#key renewedBy}
+      <div
+        id="{sideId}-{id}"
+        class="drawer"
+        hidden={opened[side] !== id}
+        style:width="{drawerWidth}px"
+      >
+        {@render content()}
+      </div>
+    {/key}
   {/each}
 </aside>
 

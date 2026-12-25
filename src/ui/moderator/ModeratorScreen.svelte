@@ -48,6 +48,7 @@
   import ModeratorMenu from "./ModeratorMenu.svelte";
   import { duringVote, moderatorSeatLabels } from "./moderatorSeatLabels";
   import ModeratorSeatMenu from "./ModeratorSeatMenu.svelte";
+  import { openNightOrderAtNightfall } from "./nightOrderAtNightfall.svelte";
   import NightOrderPanel from "./NightOrderPanel.svelte";
   import { nightOrderTexts } from "./nightOrderTexts";
   import { NominationEntry } from "./nominationEntry.svelte";
@@ -109,10 +110,16 @@
     const language = currentLanguage.value;
     const hasGame = stage.kind !== "noGame";
     const isRunning = stage.kind === "running";
-    // choosing the Roles to deal takes the place of the Night Order until they are shown
-    const nightTitle = isRunning ? drawerTexts.night : drawerTexts.deal;
     return [
-      { isOffered: hasGame, id: "night", title: nightTitle[language], content: night },
+      // choosing the Roles to deal takes the place of the Night Order until they are shown
+      {
+        isOffered: stage.kind === "preparing", id: "deal", title: drawerTexts.deal[language],
+        content: deal,
+      },
+      {
+        isOffered: isRunning, id: "night", title: drawerTexts.night[language], content: night,
+        renewedBy: phase?.kind,
+      },
       { isOffered: hasGame, id: "roles", title: drawerTexts.roles[language], content: roles },
       {
         isOffered: isRunning, id: "history", title: historyPanelTexts.history[language],
@@ -129,6 +136,8 @@
     roleSeatId = undefined;
     markerSeatId = undefined;
   });
+
+  openNightOrderAtNightfall(opened, () => phase?.kind);
 
   $effect(() => (isPicking ? closingOnEscape(entry.cancel) : undefined));
 
@@ -176,7 +185,7 @@
     session.act({ type: "chooseGame", ...pair });
     chosenRoles = [];
     isChoosingGame = false;
-    opened.open("right", "night");
+    opened.open("right", "deal");
   }
 
   function leave() {
@@ -187,7 +196,7 @@
   onDestroy(session.close);
 </script>
 
-{#snippet night()}
+{#snippet deal()}
   {#if stage.kind === "preparing"}
     <RoleSetup
       rulebook={stage.rulebook}
@@ -195,7 +204,10 @@
       seatCount={$game.seats.length}
       bind:chosen={chosenRoles}
     />
-  {:else if phase?.kind === "night"}
+  {/if}
+{/snippet}
+{#snippet night()}
+  {#if phase?.kind === "night"}
     <NightOrderPanel game={$game} onact={session.act} />
   {:else}
     <p class="soft">{nightOrderTexts.onlyAtNight[currentLanguage.value]}</p>
