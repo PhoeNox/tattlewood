@@ -342,7 +342,7 @@ test("a Player who was away during a new game returns to their Seat in the new g
   const [anna, ben] = players;
   const firstGame = get(anna.view)?.gameNumber;
   anna.note({ seat: seatIds[1], guess: "lantern-thief" });
-  ben.note({ seat: seatIds[0], note: "Quiet so far" });
+  ben.note({ seat: seatIds[0], addNote: "Quiet so far" });
   anna.close();
   await everythingDelivered();
 

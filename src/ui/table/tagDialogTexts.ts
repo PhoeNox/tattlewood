@@ -5,5 +5,5 @@ import type { Texts } from "../texts";
 
 export const tagDialogTexts = {
   placed: { de: "Auf diesem Platz", en: "On this Seat" },
-  add: { de: "Setzen", en: "Place" },
+  add: { de: "Hinzufügen", en: "Add" },
 } satisfies Texts;

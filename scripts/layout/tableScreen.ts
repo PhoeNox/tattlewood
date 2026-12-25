@@ -12,7 +12,7 @@ import { applyModeratorAction, type ModeratorAction } from "../../src/table/mode
 import { theModerator } from "../../src/table/person";
 import { applyPlayerAction } from "../../src/table/playerAction";
 import { viewFor } from "../../src/table/playerView";
-import { noNotes, type PrivateNotes } from "../../src/table/privateNotes";
+import type { PrivateNotes } from "../../src/table/privateNotes";
 import { goTime } from "../../src/table/timetable";
 import { viewAt, type SeenView } from "../../src/table/viewAt";
 import JoinedScreen from "../../src/ui/join/JoinedScreen.svelte";
@@ -29,11 +29,16 @@ const roles = [
   "tide-reader", "net-mender", "goat-keeper", "muddled-cooper", "false-pilot", "lantern-thief",
 ];
 
-/** A Guess for every Seat, and a Bluff of a long name. */
+/** A Guess and two short notes for every Seat, and a Bluff of a long name. */
 function fullNotes({ seats, ownSeat }: SeenView): PrivateNotes {
   const guesses = seats.map(({ id }, index) => [id, roles[index % roles.length]] as const);
   const bluffs = { [ownSeat]: "muddled-cooper" };
-  return { ...noNotes, guesses: Object.fromEntries(guesses), bluffs };
+  const short = [
+    { id: 1, text: "Behauptet viel" },
+    { id: 2, text: "Widerspricht Maximilian seit dem ersten Tag" },
+  ];
+  const notes = Object.fromEntries(seats.map(({ id }) => [id, short]));
+  return { guesses: Object.fromEntries(guesses), notes, bluffs };
 }
 
 /** As much on every Seat as there is room for, in all the ways it can be. */

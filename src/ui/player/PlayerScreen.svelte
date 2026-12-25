@@ -41,6 +41,8 @@
   import { playerScreenTexts as texts } from "./playerScreenTexts";
   import { playerSeatLabels } from "./playerSeatLabels";
   import PlayerSnapshot from "./PlayerSnapshot.svelte";
+  import SeatNoteDialog from "./SeatNoteDialog.svelte";
+  import { seatNoteTexts } from "./seatNoteTexts";
 
   interface Props {
     view: SeenView;
@@ -59,12 +61,17 @@
   let selectedPerson = $state<PersonId>();
   /** Whose disc a Guess or the Bluff is being chosen for. */
   let notedSeatId = $state<SeatId>();
+  /** Whose short notes the dialog is open for. */
+  let shortNoteSeatId = $state<SeatId>();
+  /** Short notes typed and not yet added, which stay while their dialog is closed. */
+  let noteDrafts = $state<Partial<Record<SeatId, string>>>({});
 
   const ownSeat = $derived(view.seats.find((seat) => seat.id === view.ownSeat));
   const otherSeats = $derived(view.seats.filter((seat) => seat.id !== view.ownSeat));
   const selectedSeat = $derived(otherSeats.find((seat) => seat.id === selectedPerson));
   const isModeratorSelected = $derived(selectedPerson === theModerator);
   const notedSeat = $derived(view.seats.find((seat) => seat.id === notedSeatId));
+  const shortNoteSeat = $derived(view.seats.find((seat) => seat.id === shortNoteSeatId));
   /** The own Seat while nobody else is selected. */
   const highlighted = $derived(
     isModeratorSelected ? theModerator : selectedSeat?.id ?? view.ownSeat,
@@ -86,15 +93,21 @@
     opened.open("right", "seat");
   }
 
-  // the dialog would hide who hears this Player now
-  onNewcomer(() => (notedSeatId = undefined));
+  function closeDialogs() {
+    notedSeatId = undefined;
+    shortNoteSeatId = undefined;
+  }
+
+  // either would hide who hears this Player now
+  onNewcomer(closeDialogs);
 
   const gameNumber = $derived(view.gameNumber);
 
   // otherwise a dialog open as a game is cleared comes back by itself with the next Role Set
   $effect(() => {
     void gameNumber;
-    notedSeatId = undefined;
+    closeDialogs();
+    noteDrafts = {};
   });
 </script>
 
@@ -115,7 +128,7 @@
   {/if}
 {/snippet}
 {#snippet notesOnSeats()}
-  <NotesPanel seats={otherSeats} {notes} {onnote} />
+  <NotesPanel seats={view.seats} {notes} />
 {/snippet}
 {#snippet selected()}
   {#if isModeratorSelected}
@@ -187,18 +200,25 @@
           {#snippet seat(
             { id, playerName, alive, canVote }: PublicSeat, place: SeatPlace, pictureTitle?: string,
           )}
+            {@const language = currentLanguage.value}
             <SeatToken
               {place}
               {pictureTitle}
               {playerName}
               life={alive ? "alive" : "dead"}
               {canVote}
-              labels={playerSeatLabels(view, notes, id, currentLanguage.value)}
+              labels={playerSeatLabels(view, notes, id, language)}
               hand={view.nomination?.hands.includes(id)}
               away={away.has(id)}
               selected={id === highlighted}
               onselect={() => select(id)}
               ondisc={view.roleSet && (() => (notedSeatId = id))}
+              tagging={{
+                addName: seatNoteTexts.add[language](playerName),
+                removeName: seatNoteTexts.remove[language],
+                onopen: () => (shortNoteSeatId = id),
+                onremove: (note: number) => onnote({ seat: id, removeNote: note }),
+              }}
             />
           {/snippet}
         </TableCircle>
@@ -218,6 +238,16 @@
     footer={handInDialog}
     {onnote}
     onclose={() => (notedSeatId = undefined)}
+  />
+{/if}
+{#if shortNoteSeat}
+  <SeatNoteDialog
+    seat={shortNoteSeat}
+    {notes}
+    bind:draft={noteDrafts[shortNoteSeat.id]}
+    footer={handInDialog}
+    {onnote}
+    onclose={() => (shortNoteSeatId = undefined)}
   />
 {/if}
 

@@ -2,18 +2,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import { changeNotes, noNotes, type PrivateNotes } from "./privateNotes";
+import { changeNotes, noNotes, withShortNotes, type PrivateNotes } from "./privateNotes";
 
-test("no Guess and an empty note take the entry of the Seat away", () => {
-  const notes: PrivateNotes = {
-    guesses: { s2: "lantern-thief", s3: "tide-reader" },
-    notes: { s2: "Quiet", s3: "Loud" },
-  };
+test("no Guess takes the entry of the Seat away", () => {
+  const notes: PrivateNotes = { ...noNotes, guesses: { s2: "lantern-thief", s3: "tide-reader" } };
 
   const withoutGuess = changeNotes(notes, { seat: "s2", guess: undefined });
-  const withoutNote = changeNotes(withoutGuess, { seat: "s3", note: "" });
 
-  expect(withoutNote).toEqual({ guesses: { s3: "tide-reader" }, notes: { s2: "Quiet" } });
+  expect(withoutGuess.guesses).toEqual({ s3: "tide-reader" });
+});
+
+test("a Seat takes several short notes, each removed on its own", () => {
+  const first = changeNotes(noNotes, { seat: "s1", addNote: "Quiet" });
+  const second = changeNotes(first, { seat: "s1", addNote: "Quiet" });
+  const third = changeNotes(second, { seat: "s1", addNote: "Loud" });
+  const withoutOne = changeNotes(third, { seat: "s1", removeNote: 2 });
+  const again = changeNotes(withoutOne, { seat: "s1", addNote: "Loud" });
+  const without = [1, 3, 4].reduce(
+    (notes, removeNote) => changeNotes(notes, { seat: "s1", removeNote }), again,
+  );
+
+  expect(again.notes).toEqual({
+    s1: [{ id: 1, text: "Quiet" }, { id: 3, text: "Loud" }, { id: 4, text: "Loud" }],
+  });
+  expect(without.notes).toEqual({});
+});
+
+test("a note stored as one text for a Seat becomes one short note, and a blank one none", () => {
+  const notes = {
+    s1: "Watches the harbour\n", s2: " \n ", s3: [{ id: 2, text: "Already short" }],
+  };
+
+  const taken = withShortNotes({ guesses: { s1: "tide-reader" }, notes });
+
+  expect(taken).toEqual({
+    guesses: { s1: "tide-reader" },
+    notes: {
+      s1: [{ id: 1, text: "Watches the harbour" }],
+      s3: [{ id: 2, text: "Already short" }],
+    },
+  });
 });
 
 test("a Bluff replaces the one before at its Seat, and no Bluff takes it away", () => {

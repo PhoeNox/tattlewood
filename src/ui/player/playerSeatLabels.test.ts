@@ -35,9 +35,11 @@ const game: Game = {
   rolesShown: true,
 };
 
+const [me, quiet, loud] = ["Me", "Quiet", "Loud"].map((text) => ({ id: 1, text }));
+
 const notesOnEverySeat: PrivateNotes = {
   guesses: { s1: "goat-keeper", s2: "net-mender", s3: "kelp-farmer" },
-  notes: { s1: "Me", s2: "Quiet", s3: "Loud" },
+  notes: { s1: [me], s2: [quiet], s3: [loud] },
   bluffs: { s1: "pebble-painter" },
 };
 
@@ -68,23 +70,31 @@ test("a Player sees revealed Roles and Teams before their own Seat, and that bef
     caption: "Bluff",
     told: [toldOwn, toldBluff],
     notes: ["Tide Reader", "you"],
+    tags: [me],
   });
   expect(other).toEqual({
-    role: "Net Mender?", team: islanders, isNoted: true, told: [toldGuess], notes: ["note"],
+    role: "Net Mender?",
+    team: islanders,
+    isNoted: true,
+    told: [toldGuess],
+    notes: [],
+    tags: [quiet],
   });
   expect(ownRevealed).toEqual({
     role: "Muddled Cooper",
     team: islanders,
     told: [told("muddled-cooper", "islanders")],
     notes: ["believes Tide Reader", "Islanders"],
+    tags: [me],
   });
   expect(otherRevealed).toEqual({
     role: "Lantern Thief",
     team: wreckers,
     told: [told("lantern-thief", "wreckers")],
     notes: ["Wreckers"],
+    tags: [quiet],
   });
-  expect(withoutRole).toEqual({ role: undefined, told: [], notes: [] });
+  expect(withoutRole).toEqual({ role: undefined, told: [], notes: [], tags: [loud] });
 });
 
 test("a Seat the Player noted nothing for shows neither Role nor notes", () => {

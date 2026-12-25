@@ -182,48 +182,66 @@ test("the Bluff of one Seat does not show on the disc of another", async () => {
   expect(discOf("Ben")).toHaveAccessibleName("Role of Ben: No Role");
 });
 
-test("no choice of a Guess opens by itself in the game after a cleared one", async () => {
-  const user = userEvent.setup();
-  const game = islandGame(true);
-  const { rerender } = renderPlayer({ view: viewFor(game, "s1", 0) });
-  await user.click(discOf("Ben"));
+/** The dialogs a Player opens at another Seat, each with the field that is typed in. */
+const dialogsAtBen = [
+  {
+    dialogName: "choice of a Guess",
+    opener: () => discOf("Ben"),
+    field: { role: "searchbox", name: "Search" },
+  },
+  {
+    dialogName: "dialog for a short note",
+    opener: () => screen.getByRole("button", { name: "Add a note for Ben" }),
+    field: { role: "textbox", name: "New note" },
+  },
+];
 
-  const cleared = newGame(game);
-  await rerender({ view: viewFor(cleared, "s1", 0) });
-  const next = chooseGame(cleared, { type: "chooseGame", ...islandPair() });
-  await rerender({ view: viewFor(next, "s1", 0) });
+test.each(dialogsAtBen)(
+  "no $dialogName opens by itself in the game after a cleared one", async ({ opener }) => {
+    const user = userEvent.setup();
+    const game = islandGame(true);
+    const { rerender } = renderPlayer({ view: viewFor(game, "s1", 0) });
+    await user.click(opener());
 
-  expect(screen.queryByRole("dialog")).toBeNull();
-});
+    const cleared = newGame(game);
+    await rerender({ view: viewFor(cleared, "s1", 0) });
+    const next = chooseGame(cleared, { type: "chooseGame", ...islandPair() });
+    await rerender({ view: viewFor(next, "s1", 0) });
 
-test("the choice of a Guess offers the hand button while the Vote takes hands", async () => {
-  const user = userEvent.setup();
-  const game: Game = { ...islandGame(true), phase: { kind: "day", number: 1 } };
-  const onact = vi.fn();
-  const seen = (now: number, of: Game) => viewAt(viewFor(of, "s1", now), now);
-  const act = (before: Game, action: ModeratorAction) =>
-    applyModeratorAction(before, action, Math.random);
-  const { rerender } = renderPlayer({ view: seen(0, game), onact });
-  await user.click(discOf("Ben"));
-  await user.keyboard("lan");
-  const dialog = within(screen.getByRole("dialog"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  },
+);
 
-  const nominated = act(game, { type: "nominate", nominator: "s1", nominee: "s2" });
-  await rerender({ view: seen(0, nominated) });
-  expect(dialog.queryByRole("button", { name: "Raise hand" })).toBeNull();
+test.each(dialogsAtBen)(
+  "the $dialogName offers the hand button while the Vote takes hands", async ({ opener, field }) => {
+    const user = userEvent.setup();
+    const game: Game = { ...islandGame(true), phase: { kind: "day", number: 1 } };
+    const onact = vi.fn();
+    const seen = (now: number, of: Game) => viewAt(viewFor(of, "s1", now), now);
+    const act = (before: Game, action: ModeratorAction) =>
+      applyModeratorAction(before, action, Math.random);
+    const { rerender } = renderPlayer({ view: seen(0, game), onact });
+    await user.click(opener());
+    await user.keyboard("lan");
+    const dialog = within(screen.getByRole("dialog"));
 
-  const voting = act(nominated, { type: "startVote", pace: 1000, start: 0 });
-  await rerender({ view: seen(0, voting) });
-  await user.click(dialog.getByRole("button", { name: "Raise hand" }));
+    const nominated = act(game, { type: "nominate", nominator: "s1", nominee: "s2" });
+    await rerender({ view: seen(0, nominated) });
+    expect(dialog.queryByRole("button", { name: "Raise hand" })).toBeNull();
 
-  const attempt = voting.voteAttempt;
-  expect(onact).toHaveBeenCalledExactlyOnceWith({ type: "raiseHand", raised: true, attempt });
-  expect(screen.getByRole("dialog")).toBeVisible();
-  expect(dialog.getByRole("searchbox", { name: "Search" })).toHaveValue("lan");
+    const voting = act(nominated, { type: "startVote", pace: 1000, start: 0 });
+    await rerender({ view: seen(0, voting) });
+    await user.click(dialog.getByRole("button", { name: "Raise hand" }));
 
-  await rerender({ view: seen(60_000, voting) });
-  expect(dialog.getByText("Your vote stands: hand not raised.")).toBeVisible();
-});
+    const attempt = voting.voteAttempt;
+    expect(onact).toHaveBeenCalledExactlyOnceWith({ type: "raiseHand", raised: true, attempt });
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(dialog.getByRole(field.role, { name: field.name })).toHaveValue("lan");
+
+    await rerender({ view: seen(60_000, voting) });
+    expect(dialog.getByText("Your vote stands: hand not raised.")).toBeVisible();
+  },
+);
 
 test("at the end a Player sees the winner and, once shown, every Role and Team", async () => {
   const ended: Game = { ...islandGame(true), winner: "wreckers" };

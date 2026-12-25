@@ -25,6 +25,6 @@ export interface SeatLabels {
   readonly told: readonly ToldRole[];
   /** Short lines under the name, such as "you". */
   readonly notes: readonly string[];
-  /** The Moderator's Markers, which no other table is passed. */
+  /** The Moderator's Markers, or the short notes of the Player who looks at the table. */
   readonly tags?: readonly SeatTag[];
 }

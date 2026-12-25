@@ -38,8 +38,8 @@
     onselect: () => void;
     /** At a click on the disc, which is a button only with it. */
     ondisc?: () => void;
-    /** For the inner side, which stays empty at a table without it. */
-    tagging?: Tagging;
+    /** For the inner side. */
+    tagging: Tagging;
   }
 
   const {
@@ -122,9 +122,7 @@
     style:font-size="{place.vote.width * 0.68}px"
     aria-hidden="true">🗳️</span>
 {/if}
-{#if tagging}
-  <SeatTags place={place.innerSide} tags={labels.tags ?? []} {tagging} {tipSide} {away} />
-{/if}
+<SeatTags place={place.innerSide} tags={labels.tags ?? []} {tagging} {tipSide} {away} />
 
 <style>
   .picture,

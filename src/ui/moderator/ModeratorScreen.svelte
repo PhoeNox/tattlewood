@@ -81,6 +81,8 @@
   let roleSeatId = $state<SeatId>();
   /** Whose Markers the dialog is open for. */
   let markerSeatId = $state<SeatId>();
+  /** Markers typed and not yet placed, which stay while their dialog is closed. */
+  let markerDrafts = $state<Partial<Record<SeatId, string>>>({});
   let isChoosingGame = $state(false);
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
@@ -122,6 +124,14 @@
     isChoosingGame = false;
     roleSeatId = undefined;
     markerSeatId = undefined;
+  });
+
+  const gameNumber = $derived($game.gameNumber);
+
+  // a cleared game keeps its Seats, but nothing that was typed for them
+  $effect(() => {
+    void gameNumber;
+    markerDrafts = {};
   });
 
   /** While a nomination is entered, a click on any part of a Seat picks it instead. */
@@ -309,6 +319,7 @@
   <SeatMarkerDialog
     seat={markerSeat}
     game={$game}
+    bind:draft={markerDrafts[markerSeat.id]}
     onact={session.act}
     onclose={() => (markerSeatId = undefined)}
   />

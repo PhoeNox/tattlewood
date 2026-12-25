@@ -9,6 +9,7 @@ import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openMenu } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -206,13 +207,36 @@ test("a double click removes only the Marker clicked, not the one that moves up"
   expect(markersAt("Ben")).toEqual(["Owes a favour"]);
 });
 
-test("an own Marker begun for one Seat is not carried over to the next", async () => {
+test("an own Marker begun for a Seat is offered again there only, until added", async () => {
   const user = dealtTable();
+  const field = () => dialog().getByLabelText("Own Marker");
   await user.click(plus("Ben"));
-  await user.type(dialog().getByLabelText("Own Marker"), "Owes a favour");
+  await user.type(field(), "Owes a");
+  await user.keyboard("{Escape}");
+  await user.click(plus("Anna"));
+  expect(field()).toHaveValue("");
   await user.keyboard("{Escape}");
 
-  await user.click(plus("Anna"));
+  await user.click(plus("Ben"));
+  expect(field()).toHaveValue("Owes a");
+  await user.type(field(), " favour{Enter}");
+
+  expect(markersAt("Ben")).toEqual(["Owes a favour"]);
+  await user.click(plus("Ben"));
+  expect(field()).toHaveValue("");
+});
+
+test("what was begun for a Marker goes with the game", async () => {
+  const user = dealtTable();
+  await user.click(plus("Ben"));
+  await user.type(dialog().getByLabelText("Own Marker"), "Owes a");
+  await user.keyboard("{Escape}");
+
+  await openMenu();
+  const gameEnd = within(screen.getByRole("region", { name: "End of the game" }));
+  await user.click(gameEnd.getByRole("button", { name: "New game" }));
+  await user.click(gameEnd.getByRole("button", { name: "Clear and start anew" }));
+  await user.click(plus("Ben"));
 
   expect(dialog().getByLabelText("Own Marker")).toHaveValue("");
 });
@@ -222,7 +246,7 @@ test("an empty own Marker is not placed", async () => {
   await user.click(plus("Anna"));
 
   await user.type(dialog().getByLabelText("Own Marker"), "   {Enter}");
-  await user.click(dialog().getByRole("button", { name: "Place" }));
+  await user.click(dialog().getByRole("button", { name: "Add" }));
 
   expect(markersAt("Anna")).toEqual([]);
 });

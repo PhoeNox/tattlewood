@@ -38,6 +38,12 @@ function seatPanel(playerName: string): HTMLElement {
 
 const overlay = () => screen.queryByRole("region", { name: "Private Talk" });
 
+/** Where a Player writes beside the table. */
+function publicMessage(): HTMLElement {
+  const chat = within(screen.getByRole("region", { name: "Public Chat" }));
+  return chat.getByRole("textbox", { name: "Message" });
+}
+
 async function beginTalk(asking: PlayerSession, asked: PlayerSession) {
   asking.talk({ type: "ask", to: seatOf(asked) });
   await vi.waitFor(() => expect(get(asked.talks).askedBy).toContain(seatOf(asking)));
@@ -131,10 +137,10 @@ test("a Player asks at the panel of a Seat, sees both in the overlay once it is 
   expect(videoOf("Anna")).toHaveClass("mirrored");
   expect(talk.queryByRole("group", { name: "Camera of Clara" })).toBeNull();
 
-  await openDrawer("Notes");
-  const note = screen.getByRole("textbox", { name: "Ben" });
-  await user.type(note, "Has a plan");
-  expect(note).toHaveValue("Has a plan");
+  await openDrawer("Chats");
+  const message = publicMessage();
+  await user.type(message, "Has a plan");
+  expect(message).toHaveValue("Has a plan");
   await user.click(screen.getByRole("button", { name: "Turn Camera off" }));
   expect(videoOf("Anna")).toBeNull();
 
@@ -471,16 +477,16 @@ test("the keyboard focus goes into the overlay when a talk closes the Snapshot t
 
 test("whoever types beside the table keeps the keyboard focus when a talk begins", async () => {
   const { user, ben, annasSeat } = await screenOfAnnaWhoAsked();
-  await openDrawer("Notes");
-  const note = screen.getByRole("textbox", { name: "Ben" });
-  await user.type(note, "Has");
+  await openDrawer("Chats");
+  const message = publicMessage();
+  await user.type(message, "Has");
 
   ben.talk({ type: "answer", from: annasSeat, accepted: true });
   await screen.findByRole("region", { name: "Private Talk" });
   await user.keyboard(" a plan");
 
-  expect(note).toHaveFocus();
-  expect(note).toHaveValue("Has a plan");
+  expect(message).toHaveFocus();
+  expect(message).toHaveValue("Has a plan");
 });
 
 test.each(["deleted", "given away"])("whoever left because their Seat is %s is told by name", async (event) => {
@@ -702,11 +708,14 @@ test("joining a talk closes the Moderator's open Snapshot, and one opened again 
     expect(screen.getByRole("region", { name: "Private Talk" })).toHaveFocus());
 });
 
-test("a talk that begins closes the Player's choice of a Guess, which would hide who is in it", async () => {
+test.each([
+  { opener: /^Role of Ben/, dialog: "Who is Ben?" },
+  { opener: "Add a note for Ben", dialog: "Note for Ben" },
+])("a talk that begins closes the Player's \"$dialog\", which would hide who is in it", async (at) => {
   const { user, moderator, ben, annasSeat } = await screenOfAnna();
   moderator.act({ type: "chooseGame", ...islandPair() });
-  await user.click(await screen.findByRole("button", { name: /^Role of Ben/ }));
-  expect(screen.getByRole("dialog", { name: "Who is Ben?" })).toBeVisible();
+  await user.click(await screen.findByRole("button", { name: at.opener }));
+  expect(screen.getByRole("dialog", { name: at.dialog })).toBeVisible();
 
   ben.talk({ type: "ask", to: annasSeat });
   await vi.waitFor(() => expect(get(ben.talks).asked).toContain(annasSeat));
@@ -714,6 +723,25 @@ test("a talk that begins closes the Player's choice of a Guess, which would hide
 
   await screen.findByRole("region", { name: "Private Talk" });
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a note half typed as a talk begins is offered again after the talk", async () => {
+  const { user, ben, annasSeat } = await screenOfAnna();
+  const plus = () => screen.getByRole("button", { name: "Add a note for Ben" });
+  const field = () => screen.getByRole("textbox", { name: "New note" });
+  await user.click(plus());
+  await user.type(field(), "Claims the");
+
+  ben.talk({ type: "ask", to: annasSeat });
+  await vi.waitFor(() => expect(get(ben.talks).asked).toContain(annasSeat));
+  await user.click(await screen.findByRole("button", { name: "Accept", hidden: true }));
+  const talk = within(await screen.findByRole("region", { name: "Private Talk" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(talk.getByRole("button", { name: "Back to the table" }));
+  await vi.waitFor(() => expect(overlay()).toBeNull());
+  await user.click(plus());
+
+  expect(field()).toHaveValue("Claims the");
 });
 
 const byNight = () => applyModeratorAction(byDay(), { type: "nextPhase" }, Math.random);

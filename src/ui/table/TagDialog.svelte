@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatTag } from "./seatLabels";
   import TableDialog from "./TableDialog.svelte";
@@ -23,20 +24,23 @@
     offered?: readonly OfferedTags[];
     /** Names the field for a text of one's own. */
     ownLabel: string;
+    /** What is typed there and not yet added, to be kept by whoever may close the dialog. */
+    draft: string | undefined;
     /** Says who learns of a tag. */
     advice: string;
+    /** As of a TableDialog. */
+    footer?: Snippet;
     onadd: (text: string) => void;
     onremove: (tag: number) => void;
     /** Also after anything is added or removed here. */
     onclose: () => void;
   }
 
-  const {
-    title, tags, removeName, offered = [], ownLabel, advice, onadd, onremove, onclose,
+  let {
+    title, tags, removeName, offered = [], ownLabel, draft = $bindable(), advice, footer, onadd,
+    onremove, onclose,
   }: Props = $props();
   const id = $props.id();
-
-  let own = $state("");
 
   const language = $derived(currentLanguage.value);
   const groups = $derived(offered.filter((group) => group.tags.length > 0));
@@ -48,12 +52,14 @@
 
   function addOwn(event: SubmitEvent) {
     event.preventDefault();
-    const text = own.trim();
-    if (text !== "") finish(() => onadd(text));
+    const text = (draft ?? "").trim();
+    if (text === "") return;
+    draft = undefined;
+    finish(() => onadd(text));
   }
 </script>
 
-<TableDialog {title} {onclose}>
+<TableDialog {title} {footer} {onclose}>
   {#if tags.length > 0}
     <div role="group" aria-labelledby="{id}-placed">
       <h3 id="{id}-placed">{texts.placed[language]}</h3>
@@ -88,7 +94,7 @@
     <label for="{id}-own">{ownLabel}</label>
     <!-- otherwise the dialog begins at a tag, which the next Enter would take away -->
     <!-- svelte-ignore a11y_autofocus -->
-    <input id="{id}-own" type="text" autofocus bind:value={own} />
+    <input id="{id}-own" type="text" autofocus bind:value={draft} />
     <button type="submit">{texts.add[language]}</button>
   </form>
   <p class="soft">{advice}</p>

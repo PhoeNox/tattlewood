@@ -17,7 +17,8 @@ interface SeatParts {
   readonly picture: Part;
   readonly disc: Part;
   readonly written: readonly Part[];
-  readonly markers: readonly Part[];
+  /** Markers, or the short notes of a Player. */
+  readonly tags: readonly Part[];
   readonly plus: readonly Part[];
   readonly signs: readonly Part[];
   /** What stands in the picture for want of a Camera. */
@@ -66,15 +67,15 @@ function partsOf(seat: HTMLElement, index: number): SeatParts {
     picture,
     disc,
     written: all(".plate", "name"),
-    markers: all(".inner-side .wooden-tag", "Marker"),
+    tags: all(".inner-side .wooden-tag", "tag"),
     plus: all(".inner-side .add", "plus"),
     signs: all(".sign", "sign"),
     messages: all(messageSelector, "message in the picture"),
   };
 }
 
-function allOf({ picture, disc, markers, plus, signs }: SeatParts): Part[] {
-  return [picture, disc, ...markers, ...plus, ...signs];
+function allOf({ picture, disc, tags, plus, signs }: SeatParts): Part[] {
+  return [picture, disc, ...tags, ...plus, ...signs];
 }
 
 /** A name plate grows with neither a long name nor a long second line. */
@@ -100,14 +101,14 @@ function fixedParts(main: HTMLElement): Part[] {
 }
 
 function ownFaults(
-  { picture, disc, written, markers, plus, signs, messages }: SeatParts,
+  { picture, disc, written, tags, plus, signs, messages }: SeatParts,
 ): string[] {
   return [
     ...overlaps(messages, [disc, ...written]),
-    ...overlaps([disc, ...signs], [...written, ...markers, ...plus]),
-    ...overlaps([...markers, ...plus], [picture, ...written]),
-    ...overlaps(markers.slice(0, 1), markers.slice(1)),
-    ...overlaps(plus, markers),
+    ...overlaps([disc, ...signs], [...written, ...tags, ...plus]),
+    ...overlaps([...tags, ...plus], [picture, ...written]),
+    ...overlaps(tags.slice(0, 1), tags.slice(1)),
+    ...overlaps(plus, tags),
   ];
 }
 

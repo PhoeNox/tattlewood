@@ -16,11 +16,13 @@
   interface Props {
     seat: Seat;
     game: Game;
+    /** As of a TagDialog. */
+    draft: string | undefined;
     onact: (action: ModeratorAction) => void;
     onclose: () => void;
   }
 
-  const { seat, game, onact, onclose }: Props = $props();
+  let { seat, game, draft = $bindable(), onact, onclose }: Props = $props();
 
   const language = $derived(currentLanguage.value);
   const placed = $derived(new Set(markersOf(seat).map(({ text }) => keyOf(text))));
@@ -52,6 +54,7 @@
   removeName={texts.remove[language]}
   {offered}
   ownLabel={texts.own[language]}
+  bind:draft
   advice={texts.secret[language]}
   onadd={place}
   onremove={remove}

@@ -3,34 +3,35 @@
 
 <script lang="ts">
   import type { PublicSeat } from "../../table/playerView";
-  import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
+  import type { PrivateNotes } from "../../table/privateNotes";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { notesPanelTexts as texts } from "./notesPanelTexts";
 
   interface Props {
-    /** All but the own one. */
     seats: readonly PublicSeat[];
     notes: PrivateNotes;
-    onnote: (change: NoteChange) => void;
   }
 
-  const { seats, notes, onnote }: Props = $props();
+  const { seats, notes }: Props = $props();
   const titleId = $props.id();
+
+  const noted = $derived(seats.filter((seat) => seat.id in notes.notes));
 </script>
 
 <section aria-labelledby={titleId}>
   <h2 id={titleId}>{texts.notes[currentLanguage.value]}</h2>
   <p class="soft">{texts.onlyHere[currentLanguage.value]}</p>
-  {#each seats as { id, playerName } (id)}
-    <label>
-      {playerName}
-      <textarea
-        rows="2"
-        placeholder={texts.placeholder[currentLanguage.value](playerName)}
-        value={notes.notes[id] ?? ""}
-        oninput={(event) => onnote({ seat: id, note: event.currentTarget.value })}
-      ></textarea>
-    </label>
+  {#each noted as { id, playerName } (id)}
+    <div role="group" aria-labelledby="{titleId}-{id}">
+      <h3 id="{titleId}-{id}">{playerName}</h3>
+      <ul>
+        {#each notes.notes[id] as note (note.id)}
+          <li>{note.text}</li>
+        {/each}
+      </ul>
+    </div>
+  {:else}
+    <p class="soft">{texts.none[currentLanguage.value]}</p>
   {/each}
 </section>
 
@@ -41,14 +42,13 @@
     overflow-wrap: anywhere;
   }
 
-  label {
-    display: grid;
-    gap: 4px;
-    font-weight: 700;
+  ul {
+    margin: 4px 0 0;
+    padding-inline-start: 1.2em;
   }
 
-  textarea {
-    font-weight: 400;
-    resize: vertical;
+  /* A note taken over from one text may be of several lines. */
+  li {
+    white-space: pre-line;
   }
 </style>

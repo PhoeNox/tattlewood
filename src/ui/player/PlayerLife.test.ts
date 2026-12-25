@@ -23,8 +23,9 @@ test("a Player sees who is dead, but no Pending Death", () => {
   const view = viewFor(game, "s1", 0);
   renderPlayer({ view });
 
-  const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("button");
-  expect(seats.map((seat) => seat.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+  const circle = within(screen.getByRole("list", { name: "Seats" }));
+  const pictures = circle.getAllByRole("button", { name: /^(Anna|Ben|Clara)/ });
+  expect(pictures.map((seat) => seat.textContent?.replace(/\s+/g, " ").trim())).toEqual([
     "Anna you",
     "Ben dead",
     "Clara",

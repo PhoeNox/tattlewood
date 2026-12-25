@@ -4,7 +4,7 @@
 import type { BrowserStorage } from "../browserStorage";
 import type { Chats } from "../chat/chats";
 import { parseJson } from "../json";
-import type { PrivateNotes } from "../table/privateNotes";
+import { withShortNotes, type PrivateNotes, type StoredNotes } from "../table/privateNotes";
 import type { SeatProof } from "./gameStorage";
 
 export interface KeptSeat {
@@ -54,7 +54,11 @@ export function playerStorage(storage: BrowserStorage, roomSecret: string): Play
     seat: () => parseJson(storage.read(seatKey) ?? "") as KeptSeat | undefined,
     keepSeat: (seat) => storage.write(seatKey, JSON.stringify(seat)),
     forgetSeat: () => storage.remove(seatKey),
-    notes: () => parseJson(storage.read(notesKey) ?? "") as KeptNotes | undefined,
+    notes: () => {
+      const stored = parseJson(storage.read(notesKey) ?? "") as
+        (Omit<KeptNotes, "notes"> & { readonly notes: StoredNotes }) | undefined;
+      return stored && { ...stored, notes: withShortNotes(stored.notes) };
+    },
     keepNotes: (notes) => storage.write(notesKey, JSON.stringify(notes)),
     forgetNotes: () => storage.remove(notesKey),
     onNotesChangedElsewhere: (listener) => storage.onChangeElsewhere(notesKey, listener),

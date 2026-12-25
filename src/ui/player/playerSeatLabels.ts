@@ -15,11 +15,17 @@ import { shownTeam } from "../table/shownTeam";
 import { tableTexts } from "../table/tableTexts";
 import { toldByItself, toldRole, type ToldRole } from "../table/toldRole";
 import { notedRoleTexts } from "./notedRoleTexts";
-import { notesPanelTexts } from "./notesPanelTexts";
 import { playerScreenTexts } from "./playerScreenTexts";
 
-/** Once everything is revealed, every Seat shows its Roles and Team and nothing that was noted. */
 export function playerSeatLabels(
+  view: PlayerView, notes: PrivateNotes, seat: SeatId, language: Language,
+): SeatLabels {
+  const labels = discLabels(view, notes, seat, language);
+  return { ...labels, tags: notes.notes[seat] };
+}
+
+/** Once everything is revealed, every disc shows its Role and Team and nothing that was noted. */
+function discLabels(
   view: PlayerView, notes: PrivateNotes, seat: SeatId, language: Language,
 ): SeatLabels {
   const revealed = view.revealedRoles?.find((other) => other.seat === seat);
@@ -69,15 +75,14 @@ function revealedLabels(
 }
 
 function guessedLabels(
-  { roleSet }: PlayerView, { guesses, notes }: PrivateNotes, seat: SeatId, language: Language,
+  { roleSet }: PlayerView, { guesses }: PrivateNotes, seat: SeatId, language: Language,
 ): SeatLabels {
-  const noted = seat in notes ? [notesPanelTexts.hasNote[language]] : [];
   const guess = roleSet?.roles.find(({ id }) => id === guesses[seat]);
-  if (roleSet === undefined || guess === undefined) return { told: [], notes: noted };
+  if (roleSet === undefined || guess === undefined) return { told: [], notes: [] };
   const told = toldByItself(guess, roleSet, language);
   const role = notedRoleTexts.guessOnDisc[language](told.name);
   const remark = notedRoleTexts.yourGuess[language];
-  return { role, team: told.team, isNoted: true, told: [{ ...told, remark }], notes: noted };
+  return { role, team: told.team, isNoted: true, told: [{ ...told, remark }], notes: [] };
 }
 
 function toldOf(

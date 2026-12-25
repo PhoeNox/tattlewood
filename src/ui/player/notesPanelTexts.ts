@@ -9,9 +9,8 @@ export const notesPanelTexts = {
     de: "Nur du siehst sie. Sie bleiben in deinem Browser.",
     en: "Only you see them. They stay in your browser.",
   },
-  placeholder: {
-    de: (playerName: string) => `Was hat ${playerName} behauptet?`,
-    en: (playerName: string) => `What did ${playerName} claim?`,
+  none: {
+    de: "Das Plus an einem Platz fügt eine hinzu.",
+    en: "The plus at a Seat adds one.",
   },
-  hasNote: { de: "Notiz", en: "note" },
 } satisfies Texts;

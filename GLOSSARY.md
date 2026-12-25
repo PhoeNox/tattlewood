@@ -173,6 +173,11 @@ A Role that a Player privately notes at their own Seat because they pretend to h
 It is forgotten when a new game begins, also by choosing a Rulebook and a Role Set.
 _Avoid_: Claim, Fake role, Cover
 
+**Short Note**:
+A few words of their own that a Player privately puts at a Seat, such as what was claimed there; like a Guess, nobody else ever sees them, not even the Moderator.
+It is forgotten when a new game begins, also by choosing a Rulebook and a Role Set.
+_Avoid_: Marker, Comment, Memo
+
 ### Identity
 
 **True Role**:

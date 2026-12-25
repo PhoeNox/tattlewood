@@ -4,5 +4,5 @@
 import type { Texts } from "../texts";
 
 export const seatTagsTexts = {
-  removes: { de: "Ein Klick entfernt ihn.", en: "A click removes it." },
+  removes: { de: "Zum Entfernen klicken.", en: "A click removes it." },
 } satisfies Texts;

@@ -29,7 +29,7 @@ test("a Moderator who leaves the Room closes it for every Player, and no browser
   const dora = playerOf(room.join(), "Dora");
   await everythingDelivered();
   const [, ben] = get(moderator.game).seats.map((seat) => seat.id);
-  anna.note({ seat: ben, note: "Watches the harbour" });
+  anna.note({ seat: ben, addNote: "Watches the harbour" });
   anna.write("table", "Good evening");
   await everythingDelivered();
   expect(gameStorage.chats()?.messages).toHaveLength(1);
