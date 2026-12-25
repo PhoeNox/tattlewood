@@ -6,7 +6,7 @@ import type { PointerPlace } from "./circleLayout";
 import { pointerSwing } from "./pointerSwing";
 
 function place(angle: number, left = 0): PointerPlace {
-  return { left, top: 20, angle, length: 5 };
+  return { left, top: 20, angle };
 }
 
 test("the Pointer rests for two thirds of each pace, and at the end of the last third it is there", () => {
@@ -16,11 +16,11 @@ test("the Pointer rests for two thirds of each pace, and at the end of the last 
     .map(({ offset, left, rotate, easing }) => [offset, left, rotate, easing]);
 
   expect(swing).toEqual([
-    [0, "10%", "0deg", "linear"],
-    [expect.closeTo(1 / 3), "10%", "0deg", "ease-in-out"],
-    [0.5, "40%", "90deg", "linear"],
-    [expect.closeTo(5 / 6), "40%", "90deg", "ease-in-out"],
-    [1, "70%", "90deg", "linear"],
+    [0, "10px", "0deg", "linear"],
+    [expect.closeTo(1 / 3), "10px", "0deg", "ease-in-out"],
+    [0.5, "40px", "90deg", "linear"],
+    [expect.closeTo(5 / 6), "40px", "90deg", "ease-in-out"],
+    [1, "70px", "90deg", "linear"],
   ]);
 });
 

@@ -3,269 +3,246 @@
 
 import { expect, test } from "vitest";
 import {
-  centreInset, circleCentre, envelopeSize, moderatorCamera, pointerThickness, realisticCaptionHeight,
-  seatPlace,
-  type CameraPlace, type SeatPlace,
+  circleLayout, nameHeight, pointerSize,
+  type Box, type CircleLayout, type Point, type SeatPlace, type Size,
 } from "./circleLayout";
 
-interface Rectangle {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
+const nothing: Size = { width: 0, height: 0 };
+const controls: Size = { width: 130, height: 54 };
 
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
+/** What the tabs and at most one drawer leave of a window, and what the controls cover of it. */
+const tables = {
+  "1280x720": { table: { width: 1196, height: 704 }, covered: controls },
+  "1280x720 with the left drawer": { table: { width: 876, height: 704 }, covered: controls },
+  "1280x720 with the right drawer": { table: { width: 876, height: 704 }, covered: nothing },
+  "1366x768": { table: { width: 1282, height: 752 }, covered: controls },
+  "1024x768": { table: { width: 940, height: 752 }, covered: controls },
+  "1600x900": { table: { width: 1516, height: 884 }, covered: controls },
+  "1600x900 with the left drawer": { table: { width: 1196, height: 884 }, covered: controls },
+  "2560x1440": { table: { width: 2476, height: 1424 }, covered: controls },
+  "1920x1080": { table: { width: 1836, height: 1064 }, covered: controls },
+  "1920x1080 with the left drawer": { table: { width: 1516, height: 1064 }, covered: controls },
+  "1920x1080 with the right drawer": { table: { width: 1516, height: 1064 }, covered: nothing },
+};
+type Window = keyof typeof tables;
 
 const everySeatCount = Array.from({ length: 20 }, (_, index) => index + 1);
+const windows = Object.keys(tables) as Window[];
+const everyTable = everySeatCount
+  .flatMap((seatCount) => windows.map((window) => ({ seatCount, window })));
 
-function tableOf(seatCount: number): SeatPlace[] {
-  return Array.from({ length: seatCount }, (_, index) => seatPlace(index, seatCount));
+function layoutOf(seatCount: number, window: Window): CircleLayout {
+  const { table, covered } = tables[window];
+  return circleLayout(seatCount, table, covered);
 }
 
-function frameOf({ left, top, width }: CameraPlace): Rectangle {
-  return { left, top, right: left + width, bottom: top + (width * 3) / 4 };
+/** A box, or with a radius a disc around the middle of it. */
+interface Part extends Box {
+  readonly name: string;
+  readonly radius?: number;
 }
 
-/** The name of a Role as wide as the layout allows it, on two lines. */
-function roleOf({ left, top, space }: SeatPlace): Rectangle {
-  return { left: left - space.labelWidth / 2, right: left + space.labelWidth / 2, top: top - 2, bottom: top + 2 };
+function middleOf({ left, top, width, height }: Box) {
+  return { x: left + width / 2, y: top + height / 2 };
 }
 
-/** The disc together with the name of a Role as wide as the layout allows it. */
-function discOf({ left, top, space }: SeatPlace): Rectangle {
-  const reach = Math.max(space.discSize, space.labelWidth) / 2;
-  return { left: left - reach, right: left + reach, top: top - space.discSize / 2, bottom: top + space.discSize / 2 };
+function disc(name: string, { left, top }: Point, size: number): Part {
+  const radius = size / 2;
+  return { name, left: left - radius, top: top - radius, width: size, height: size, radius };
 }
 
-function captionOf({ left, top, space }: SeatPlace): Rectangle {
-  const { side, gap, width } = space.caption;
-  const fromDisc = space.discSize / 2 + gap;
-  const column = { left: left - width / 2, right: left + width / 2 };
-  const rows = { top: top - realisticCaptionHeight / 2, bottom: top + realisticCaptionHeight / 2 };
-  if (side === "below") return { ...column, top: top + fromDisc, bottom: top + fromDisc + realisticCaptionHeight };
-  if (side === "above") return { ...column, top: top - fromDisc - realisticCaptionHeight, bottom: top - fromDisc };
-  if (side === "left") return { ...rows, left: left - fromDisc - width, right: left - fromDisc };
-  return { ...rows, left: left + fromDisc, right: left + fromDisc + width };
+const rounding = 1e-6;
+
+function overlap(a: Part, b: Part): boolean {
+  if (a.radius === undefined && b.radius === undefined) {
+    return a.left + rounding < b.left + b.width && b.left + rounding < a.left + a.width
+      && a.top + rounding < b.top + b.height && b.top + rounding < a.top + a.height;
+  }
+  const [round, other] = a.radius === undefined ? [b, a] : [a, b];
+  const { x, y } = middleOf(round);
+  if (other.radius !== undefined) {
+    const { x: otherX, y: otherY } = middleOf(other);
+    return Math.hypot(x - otherX, y - otherY) < round.radius! + other.radius;
+  }
+  const beside = Math.max(other.left - x, 0, x - other.left - other.width);
+  const above = Math.max(other.top - y, 0, y - other.top - other.height);
+  return Math.hypot(beside, above) < round.radius! - rounding;
 }
 
-/** From the tip to the other end, along the middle and both long sides. */
-function pointOnPointer({ pointer }: SeatPlace, fromTip: number, aside = 0): Point {
-  const radians = (pointer.angle * Math.PI) / 180;
-  const along = pointer.length * (0.5 - fromTip);
-  return {
-    x: pointer.left + Math.cos(radians) * along - Math.sin(radians) * aside,
-    y: pointer.top + Math.sin(radians) * along + Math.cos(radians) * aside,
-  };
+function nameOf({ picture, nameAt }: SeatPlace): Box {
+  const top = nameAt === "top" ? picture.top : picture.top + picture.height - nameHeight;
+  return { ...picture, top, height: nameHeight };
 }
 
-function outlineOfPointer(place: SeatPlace): Point[] {
-  const tip = pointOnPointer(place, 0);
-  const sides = [0.25, 0.5, 0.75, 1].flatMap((fromTip) => [-0.5, 0, 0.5]
-    .map((share) => pointOnPointer(place, fromTip, share * pointerThickness)));
-  return [tip, ...sides];
+/** As a row of discs, from the tip to the other end. */
+function pointerParts({ pointer: { left, top, angle } }: SeatPlace): Part[] {
+  const radians = (angle * Math.PI) / 180;
+  const size = pointerSize.height;
+  const reach = (pointerSize.width - size) / 2;
+  return [reach, 0, -reach].map((along) => disc("Pointer", {
+    left: left + Math.cos(radians) * along, top: top + Math.sin(radians) * along,
+  }, size));
 }
 
-function distance({ x, y }: Point, { left, top, right, bottom }: Rectangle): number {
-  return Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+function discOf(place: SeatPlace): Part {
+  return discIn("disc", place.disc);
 }
 
-function overlap(a: Rectangle, b: Rectangle): boolean {
-  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+function discIn(name: string, { left, top, width }: Box): Part {
+  return disc(name, { left: left + width / 2, top: top + width / 2 }, width);
 }
 
-const middleOfTable: Rectangle = {
-  left: centreInset, top: centreInset, right: 100 - centreInset, bottom: 100 - centreInset,
-};
-
-test.each(everySeatCount)("with %i Seats every frame has the same size and lies on the table", (seatCount) => {
-  const frames = [moderatorCamera, ...tableOf(seatCount).map(({ camera }) => camera)];
-
-  expect(new Set(frames.map(({ width }) => width)).size).toBe(1);
-  frames.map(frameOf).forEach(({ left, top, right, bottom }) => {
-    expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
-    expect(Math.max(right, bottom)).toBeLessThanOrEqual(100);
-  });
-});
-
-test("the Moderator's frame stands at the top left of the table", () => {
-  expect(moderatorCamera.left).toBeLessThan(2);
-  expect(moderatorCamera.top).toBeLessThan(2);
-});
-
-test.each(everySeatCount)("with %i Seats frames, discs and captions overlap none of each other", (seatCount) => {
-  const places = tableOf(seatCount);
-  const things = [
-    { name: "Moderator's frame", box: frameOf(moderatorCamera) },
-    ...places.flatMap((place, index) => [
-      { name: `frame of ${index}`, box: frameOf(place.camera) },
-      { name: `disc of ${index}`, box: discOf(place) },
-      { name: `caption of ${index}`, box: captionOf(place) },
-    ]),
+test.each(everyTable)("$seatCount Seats in $window: nothing covers anything else", ({ seatCount, window }) => {
+  const { table, covered } = tables[window];
+  const { seats, moderatorPicture, moderatorFree, middle, envelopeWidth } = layoutOf(seatCount, window);
+  const fixed: Part[] = [
+    { name: "picture of the Moderator", ...moderatorPicture },
+    { name: "middle", ...middle },
+    { name: "controls", ...covered, left: table.width - covered.width, top: 0 },
   ];
+  const partsOf = seats.map((place) => {
+    const { picture, innerSide, hand, vote, free, envelope } = place;
+    const envelopeHeight = (envelopeWidth * 2) / 3;
+    return {
+      solid: [{ name: "picture", ...picture }, discOf(place), { name: "Markers", ...innerSide }],
+      passing: pointerParts(place),
+      name: { name: "name", ...nameOf(place) },
+      signs: [discIn("hand", hand), discIn("vote", vote)],
+      free: { name: "free part", ...free },
+      envelope: {
+        name: "Envelope",
+        left: envelope.left - envelopeWidth / 2,
+        top: envelope.top - envelopeHeight / 2,
+        width: envelopeWidth,
+        height: envelopeHeight,
+      },
+    };
+  });
 
-  const touching = things.flatMap((thing, index) => things.slice(index + 1)
-    .filter((other) => overlap(thing.box, other.box) && !isOwnDiscAndCaption(thing.name, other.name))
-    .map((other) => `${thing.name} and ${other.name}`));
-
-  expect(touching).toEqual([]);
+  const faults: string[] = [];
+  const check = (index: number, part: Part, others: readonly Part[]) => {
+    faults.push(...others.filter((other) => overlap(part, other))
+      .map((other) => `${part.name} at Seat ${index + 1} and ${other.name}`));
+  };
+  partsOf.forEach(({ solid, passing, name, signs, free, envelope }, index) => {
+    const [, ownDisc, ownMarkers] = solid;
+    const elsewhere = partsOf.filter((_, other) => other !== index).flatMap((other) => other.solid);
+    [...solid, ...passing, ...signs].forEach((part) => check(index, part, [...elsewhere, ...fixed]));
+    passing.forEach((part) => check(index, part, [...solid, ...signs]));
+    signs.forEach((part) => check(index, part, [name, ownMarkers]));
+    check(index, ownDisc, [name, ownMarkers]);
+    check(index, ownMarkers, [solid[0]]);
+    check(index, free, [ownDisc, name]);
+    check(index, envelope, [ownDisc, { ...name, name: "own name", ...nameLineOf(seats[index]) }]);
+    [...solid, ...passing, ...signs].filter((part) => !isWithin(part, table))
+      .forEach((part) => faults.push(`${part.name} at Seat ${index + 1} stands outside`));
+  });
+  expect(faults).toEqual([]);
+  expect(Math.min(...seats.map(({ free }) => free.width))).toBeGreaterThan(50);
+  expect(Math.min(moderatorFree.height, ...seats.map(({ free }) => free.height)))
+    .toBeGreaterThan(17);
 });
 
-function isOwnDiscAndCaption(a: string, b: string): boolean {
-  return a.split(" of ")[1] === b.split(" of ")[1] && [a, b].some((name) => name.startsWith("disc"));
+/** What else is told below or above the name may be covered by an Envelope for a moment. */
+function nameLineOf(place: SeatPlace): Box {
+  const name = nameOf(place);
+  const height = 19;
+  return { ...name, height, top: place.nameAt === "top" ? name.top : name.top + name.height - height };
 }
 
-test.each(everySeatCount)("with %i Seats captions and discs stay on the table and out of its middle", (seatCount) => {
-  tableOf(seatCount).forEach((place) => {
-    [captionOf(place), discOf(place)].forEach((box) => {
-      expect(Math.min(box.left, box.top)).toBeGreaterThanOrEqual(0);
-      expect(Math.max(box.right, box.bottom)).toBeLessThanOrEqual(100);
-      expect(overlap(box, middleOfTable)).toBe(false);
-    });
-  });
-});
-
-test.each(everySeatCount)("with %i Seats the raised hand and the vote sign leave the corner for a symbol free", (seatCount) => {
-  tableOf(seatCount).forEach(({ left, top, camera, space }) => {
-    const frame = frameOf(camera);
-    const [block, inline] = camera.symbolCorner.split(" ") as ["top" | "bottom", "left" | "right"];
-    const corner = { x: frame[inline], y: frame[block] };
-    [space.handAt, space.voteAt].forEach((sign) => {
-      const toSign = Math.hypot(left + sign.x - corner.x, top + sign.y - corner.y);
-      expect(toSign).toBeGreaterThan(camera.width / 2);
-    });
-  });
-});
+function isWithin({ left, top, width, height }: Box, table: Size): boolean {
+  return left >= -rounding && top >= -rounding
+    && left + width <= table.width + rounding && top + height <= table.height + rounding;
+}
 
 test.each([
-  { tableWidth: 1064, smallest: 115 },
-  { tableWidth: 704, smallest: 75 },
-])("at 20 Seats a table $tableWidth px wide gives frames of at least $smallest px", ({ tableWidth, smallest }) => {
-  const { camera } = seatPlace(0, 20);
+  { seatCount: 5, window: "1280x720", least: 160 },
+  { seatCount: 10, window: "1280x720", least: 160 },
+  { seatCount: 15, window: "1280x720", least: 116 },
+  { seatCount: 20, window: "1280x720", least: 108 },
+  { seatCount: 5, window: "1280x720 with the left drawer", least: 114 },
+  { seatCount: 20, window: "1280x720 with the left drawer", least: 84 },
+  { seatCount: 20, window: "1280x720 with the right drawer", least: 84 },
+  { seatCount: 20, window: "1920x1080", least: 176 },
+  { seatCount: 20, window: "1920x1080 with the left drawer", least: 156 },
+] as const)("$seatCount Seats in $window have pictures at least $least px wide", ({ seatCount, window, least }) => {
+  const { seats } = layoutOf(seatCount, window);
 
-  expect((camera.width * tableWidth) / 100).toBeGreaterThanOrEqual(smallest);
+  const widths = new Set(seats.map(({ picture }) => picture.width));
+  expect(widths.size).toBe(1);
+  expect(Math.min(...widths)).toBeGreaterThanOrEqual(least);
 });
 
-test.each(everySeatCount)("with %i Seats the first Seat stands on the top edge and the rest follow clockwise", (seatCount) => {
-  const places = tableOf(seatCount);
+test.each(everySeatCount)("%i Seats stand clockwise around the middle, the first one at the top", (seatCount) => {
+  const { table } = tables["1280x720"];
+  const { seats } = layoutOf(seatCount, "1280x720");
 
-  expect(places[0]?.top).toBeLessThan(20);
-  const angles = places.map(({ left, top }) => (
-    (Math.atan2(top - circleCentre.top, left - circleCentre.left) * 180) / Math.PI
-  ));
-  const turns = angles.map((angle, index) => {
-    const next = angles[(index + 1) % seatCount] ?? angle;
-    return (((next - angle) % 360) + 360) % 360;
+  const [first] = seats;
+  expect(first.picture.top).toBeCloseTo(0);
+  expect(middleOf(first.picture).x).toBeCloseTo(table.width / 2);
+  const angles = seats.map(({ picture }) => {
+    const { x, y } = middleOf(picture);
+    return (Math.atan2(y - table.height / 2, x - table.width / 2) * 180) / Math.PI;
   });
-  expect(turns.reduce((sum, turn) => sum + turn, 0)).toBeCloseTo(seatCount === 1 ? 0 : 360);
+  const turns = angles.slice(1).map((angle, index) => (angle - angles[index] + 360) % 360);
+  expect(turns.every((turn) => turn > 0)).toBe(true);
+  expect(turns.reduce((sum, turn) => sum + turn, 0)).toBeLessThan(360);
 });
 
-test("signs on the disc hang on the side away from the middle line", () => {
-  const sides = tableOf(5).map(({ left, space }) => [left >= circleCentre.left, space.outwardSide]);
+test.each(everyTable)("$seatCount Seats in $window: the Pointer points at the disc of its Seat, and no other is as near to its tip", ({ seatCount, window }) => {
+  const { seats } = layoutOf(seatCount, window);
+  const discs = seats.map(discOf).map(middleOf);
 
-  expect(sides.map(([isRight, side]) => (isRight ? "right" : "left") === side)).toEqual(Array(5).fill(true));
-});
-
-test("the caption of a Seat stands on the side of the disc towards the middle of the table", () => {
-  const sides = tableOf(20).map(({ left, top, space }) => {
-    const { side } = space.caption;
-    if (side === "below") return top < 30;
-    if (side === "above") return top > 70;
-    if (side === "left") return left > 70;
-    return left < 30;
-  });
-
-  expect(sides.every(Boolean)).toBe(true);
-});
-
-test.each(everySeatCount)("with %i Seats the Pointer covers nothing at any Seat, nor the middle", (seatCount) => {
-  const places = tableOf(seatCount);
-  const discs = places.map(({ left, top, space }) => ({ x: left, y: top, radius: space.discSize / 2 }));
-  const obstacles = [
-    middleOfTable, frameOf(moderatorCamera),
-    ...places.flatMap((place) => [captionOf(place), roleOf(place), frameOf(place.camera)]),
-  ];
-
-  places.flatMap(outlineOfPointer).forEach((point) => {
-    expect(Math.min(...obstacles.map((box) => distance(point, box)))).toBeGreaterThan(0);
-    expect(Math.min(...discs.map(({ x, y, radius }) => Math.hypot(point.x - x, point.y - y) - radius)))
-      .toBeGreaterThan(0);
+  seats.forEach(({ pointer }, index) => {
+    const radians = (pointer.angle * Math.PI) / 180;
+    const ahead = (length: number) => ({
+      x: pointer.left + Math.cos(radians) * length, y: pointer.top + Math.sin(radians) * length,
+    });
+    const own = discs[index];
+    const hit = ahead(Math.hypot(own.x - pointer.left, own.y - pointer.top));
+    expect(Math.hypot(hit.x - own.x, hit.y - own.y)).toBeCloseTo(0);
+    const tip = ahead(pointerSize.width / 2);
+    const [nearest] = discs.toSorted((a, b) =>
+      Math.hypot(a.x - tip.x, a.y - tip.y) - Math.hypot(b.x - tip.x, b.y - tip.y));
+    expect(nearest).toBe(own);
   });
 });
 
-test.each(everySeatCount)("with %i Seats the Pointer points at the disc of its Seat, and no other is as near to its tip", (seatCount) => {
-  const places = tableOf(seatCount);
+test.each([4, 8, 12, 16, 20])("%i Seats at a very narrow table keep pictures and discs apart that can be told", (seatCount) => {
+  const { seats } = circleLayout(seatCount, { width: 396, height: 584 }, controls);
 
-  places.forEach((place, index) => {
-    const tip = pointOnPointer(place, 0);
-    const end = pointOnPointer(place, 1);
-    const fromTip = places.map(({ left, top }) => Math.hypot(left - tip.x, top - tip.y));
-    const own = fromTip[index] ?? Infinity;
-    const others = fromTip.filter((_, other) => other !== index);
-
-    expect(Math.hypot(place.left - end.x, place.top - end.y)).toBeCloseTo(own + place.pointer.length);
-    expect(own).toBeLessThan(Math.min(Infinity, ...others) - 2);
+  const parts = seats.map((place) => [{ name: "picture", ...place.picture }, discOf(place)]);
+  const covered = parts.flatMap((own, index) => {
+    const others = parts.slice(index + 1).flat();
+    return own.filter((part) => others.some((other) => overlap(part, other)));
   });
+  expect(covered).toEqual([]);
+  expect(seats[0].picture.width).toBeGreaterThan(50);
 });
 
-test.each([1064, 704, 634, 600])("a table %i px wide keeps \"Dorfbewohner?\" legible on one line of its label", (tableWidth) => {
-  const { labelWidth, labelFontSize, labelPadding } = seatPlace(0, 20).space;
-  const widthPerFontSize = 5.92;
-  const smallestLegible = 9;
-  const fontSize = (labelFontSize * tableWidth) / 100;
+test.each(everySeatCount)("%i Seats: a raised hand and a vote never stand at the same place, however narrow the table is", (seatCount) => {
+  const widths = [396, 507, 620, 716, 827, 1196];
 
-  expect(fontSize).toBeGreaterThanOrEqual(smallestLegible);
-  expect(labelFontSize * widthPerFontSize + 2 * labelPadding).toBeLessThanOrEqual(labelWidth);
-});
-
-test.each(everySeatCount)("with %i Seats the Moderator's frame stands further from the next one than the Players' from each other", (seatCount) => {
-  const lefts = tableOf(seatCount)
-    .filter(({ space }) => space.caption.side === "below")
-    .map(({ camera }) => camera.left)
-    .toSorted((a, b) => a - b);
-  const gaps = [moderatorCamera.left, ...lefts].slice(0, -1)
-    .map((left, index) => (lefts[index] ?? Infinity) - left - moderatorCamera.width);
-  const [besideModerator, ...betweenPlayers] = gaps;
-
-  expect(besideModerator).toBeGreaterThan(1.5 * Math.max(0, ...betweenPlayers));
-});
-
-test.each(everySeatCount)("with %i Seats the raised hand and the vote sign sit on corners of the frame nearest to the disc", (seatCount) => {
-  tableOf(seatCount).forEach(({ left, top, camera, space }) => {
-    const height = camera.width * 0.75;
-    const corners = [camera.left, camera.left + camera.width].flatMap((x) =>
-      [camera.top, camera.top + height].map((y) => ({ x: x - left, y: y - top })),
-    );
-    const nearestDistance = Math.min(...corners.map(({ x, y }) => Math.hypot(x, y)));
-
-    expect(Math.hypot(space.handAt.x, space.handAt.y)).toBeCloseTo(nearestDistance);
-    expect(corners.some(({ x, y }) => Math.abs(x - space.handAt.x) + Math.abs(y - space.handAt.y) < 1e-9)).toBe(true);
-    expect(corners.some(({ x, y }) => Math.abs(x - space.voteAt.x) + Math.abs(y - space.voteAt.y) < 1e-9)).toBe(true);
-    expect(space.voteAt).not.toEqual(space.handAt);
+  const shared = widths.flatMap((width) => {
+    const { seats } = circleLayout(seatCount, { width, height: 584 }, controls);
+    return seats.filter(({ hand, vote }) => hand.left === vote.left && hand.top === vote.top);
   });
+  expect(shared).toEqual([]);
 });
 
-function envelopeOf({ envelope: { left, top } }: SeatPlace): Rectangle {
-  const [halfWidth, halfHeight] = [envelopeSize.width / 2, envelopeSize.height / 2];
-  return { left: left - halfWidth, right: left + halfWidth, top: top - halfHeight, bottom: top + halfHeight };
-}
+test("a table too small for its Seats still has a place for each of them", () => {
+  const { seats } = circleLayout(20, { width: 400, height: 260 }, controls);
 
-test.each(everySeatCount)("with %i Seats an Envelope rests at its Seat, clear of every disc, of its own caption and of the middle", (seatCount) => {
-  const places = tableOf(seatCount);
-  const discs = places.map(discOf);
+  expect(seats).toHaveLength(20);
+  expect(seats.flatMap(({ picture, disc }) => [picture, disc])
+    .flatMap(({ left, top, width, height }) => [left, top, width, height])
+    .every(Number.isFinite)).toBe(true);
+});
 
-  places.forEach((place, index) => {
-    const envelope = envelopeOf(place);
-    const obstacles = [...discs, captionOf(place), middleOfTable];
-    const middle = { x: place.envelope.left, y: place.envelope.top };
-    const toDiscs = discs.map((disc) => distance(middle, disc));
+test("before anyone is seated there is room in the middle, clear of the Moderator's picture", () => {
+  const { seats, middle, moderatorPicture } = layoutOf(0, "1280x720");
 
-    expect(obstacles.filter((obstacle) => overlap(envelope, obstacle))).toEqual([]);
-    expect(envelope.top).toBeGreaterThan(0);
-    expect(envelope.bottom).toBeLessThan(100);
-    expect(toDiscs[index]).toBe(Math.min(...toDiscs));
-  });
+  expect(seats).toEqual([]);
+  expect(overlap({ name: "", ...middle }, { name: "", ...moderatorPicture })).toBe(false);
+  expect(middle.width).toBeGreaterThan(250);
 });

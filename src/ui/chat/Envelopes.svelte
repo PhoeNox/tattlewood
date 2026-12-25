@@ -6,28 +6,28 @@
   import type { Envelope } from "../../chat/chats";
   import type { SeatId } from "../../table/game";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { envelopeSize, seatPlace } from "../table/circleLayout";
+  import type { CircleLayout, Point } from "../table/circleLayout";
+  import { pointStyle } from "../table/placeStyle";
   import { chatTexts as texts } from "./chatTexts";
   import { pageChats } from "./pageChats.svelte";
 
   interface Props {
     /** Clockwise from the top. */
     seats: readonly { readonly id: SeatId; readonly playerName: string }[];
+    layout: CircleLayout;
   }
 
-  const { seats }: Props = $props();
+  const { seats, layout }: Props = $props();
   const page = pageChats();
 
   /** How long one flies, or else stands at both Seats. */
   const SHOWN_MS = 1_500;
-  /** In pixels, so that it can still be told from a dot at a small table. */
+  /** In pixels, so that it can still be told from a dot at a small picture. */
   const SMALLEST_WIDTH = 16;
 
   /** Where an Envelope sets out or arrives. */
-  interface Stop {
+  interface Stop extends Point {
     readonly playerName: string;
-    readonly left: number;
-    readonly top: number;
   }
 
   let shown = $state<{ readonly key: number; readonly from: Stop; readonly to: Stop }[]>([]);
@@ -44,12 +44,11 @@
 
   function stopAt(seat: SeatId): Stop {
     const index = seats.findIndex(({ id }) => id === seat);
-    const { envelope } = seatPlace(index, seats.length);
-    return { playerName: seats[index].playerName, ...envelope };
+    return { playerName: seats[index].playerName, ...layout.seats[index].envelope };
   }
 
   function positionOf({ left, top }: Stop) {
-    return { left: `${left}%`, top: `${top}%` };
+    return { left: `${left}px`, top: `${top}px` };
   }
 
   function flying(from: Stop, to: Stop) {
@@ -66,9 +65,8 @@
 {#snippet drawnEnvelope(stop: Stop, flight?: (envelope: Element) => () => void)}
   <svg
     viewBox="0 0 30 20"
-    style:left="{stop.left}%"
-    style:top="{stop.top}%"
-    style:width="max({SMALLEST_WIDTH}px, {envelopeSize.width}%)"
+    style={pointStyle(stop)}
+    style:width="{Math.max(SMALLEST_WIDTH, layout.envelopeWidth)}px"
     {@attach flight}
   >
     <rect x="1" y="1" width="28" height="18" rx="2" />

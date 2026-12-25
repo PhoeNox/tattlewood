@@ -11,7 +11,7 @@ import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
 import { seenFrom } from "../../table/viewAt.fixtures";
 import { stubAnimate } from "../animate.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { seatPlace } from "../table/circleLayout";
+import { renderedPlaces } from "../table/circleLayout.fixtures";
 import { nominationTexts } from "../table/nominationTexts";
 import { renderPlayer } from "./playerScreen.fixtures";
 
@@ -210,8 +210,8 @@ test("with reduced motion the Pointer jumps to the Seat it has reached, without 
   const { container, rerender } = renderPlayer({ view: seenFrom(game, "s1", 3999) });
   const pointer = container.querySelector<HTMLElement>(".table > div[aria-hidden]")!;
   const standsAt = (seat: number) => {
-    const { left, top, angle } = seatPlace(seat, 3).pointer;
-    return { left: `${left}%`, top: `${top}%`, rotate: `${angle}deg` };
+    const { left, top, angle } = renderedPlaces(3)[seat].pointer;
+    return { left: `${left}px`, top: `${top}px`, rotate: `${angle}deg` };
   };
   expect(pointer).toHaveStyle(standsAt(2));
 

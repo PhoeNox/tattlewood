@@ -57,6 +57,23 @@ test("the Moderator places offered and own Markers on a Seat and removes them", 
   expect(markersAt("Ben")).toEqual(["Owes a favour"]);
 });
 
+test("a Seat has room for two Markers, and names the others together when there are more", async () => {
+  const user = userEvent.setup();
+  dealtTable();
+  await user.click(seat("Ben"));
+  const field = screen.getByLabelText("Own Marker");
+
+  await user.type(field, "First{Enter}Second{Enter}");
+  expect(markersAt("Ben")).toEqual(["First", "Second"]);
+
+  await user.type(field, "Third{Enter}");
+  const [first, others] = within(seat("Ben")).getAllByRole("listitem");
+  expect(first).toHaveTextContent("First");
+  expect(others).toHaveTextContent("+2");
+  expect(others).toHaveTextContent("Second, Third");
+  expect(others).toHaveAttribute("title", "Second, Third");
+});
+
 test("a double click removes only the Marker clicked, not the one that moves up under the pointer", async () => {
   const user = userEvent.setup();
   dealtTable();

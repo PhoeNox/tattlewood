@@ -17,7 +17,7 @@ import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import JoinedScreen from "../join/JoinedScreen.svelte";
 import { renderModerator } from "../moderator/moderatorScreen.fixtures";
-import { seatPlace } from "../table/circleLayout";
+import { renderedPlaces } from "../table/circleLayout.fixtures";
 
 /** The Player writes to the other one as soon as their direct connection is there. */
 async function writeToPlayer(writer: PlayerSession, reader: PlayerSession) {
@@ -43,7 +43,7 @@ function envelopesNamed(name: string) {
 
 /** Where an Envelope rests at this one of two Seats. */
 function atSeat(index: number) {
-  const { left, top } = seatPlace(index, 2).envelope;
+  const { left, top } = renderedPlaces(2)[index].envelope;
   return rounded(left, top);
 }
 

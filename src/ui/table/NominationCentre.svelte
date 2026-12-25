@@ -45,13 +45,13 @@
         {count.reached}
       {/if}
     </h2>
-    <p class="soft">{count.needed}</p>
+    <p class="soft needed">{count.needed}</p>
   {/if}
   <p>{texts.nominates[language](nomination.nominatorName, nomination.nomineeName)}</p>
   {#if nomination.state !== "voting"}
     <p>{texts[nomination.state][language]}</p>
   {/if}
-  <p role="status" aria-label={texts.pointer[language]}>
+  <p class="pointer-name" role="status" aria-label={texts.pointer[language]}>
     {#if pointedName !== undefined}
       <strong>{texts.pointerAt[language](pointedName)}</strong>
     {/if}
@@ -75,7 +75,32 @@
   }
 
   p {
-    font-size: clamp(14px, 2.5cqi, 18px);
+    font-size: clamp(15px, 5cqi, 18px);
     overflow-wrap: anywhere;
+  }
+
+  /* In a low middle, what a Player can do about the vote matters more than large words. */
+  @container (height < 250px) {
+    div {
+      display: flex;
+      flex-wrap: wrap;
+      place-content: center;
+      align-items: baseline;
+      gap: 0 10px;
+    }
+
+    p {
+      font-size: 15px;
+    }
+
+    p:not(.needed) {
+      flex-basis: 100%;
+    }
+
+    /* The Pointer itself shows it. */
+    .pointer-name {
+      position: absolute;
+      clip-path: inset(50%);
+    }
   }
 </style>

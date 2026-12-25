@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import { createRawSnippet, tick } from "svelte";
 import { beforeEach, expect, test } from "vitest";
 import { fakeMesh } from "../../media/fakeMesh.fixtures";
@@ -35,6 +35,35 @@ test("there is a frame for the Camera of each Seat and of the Moderator, outside
     "Camera of Ben",
   ]);
   frames.forEach((frame) => expect(frame.closest("button")).toBeNull());
+});
+
+test("what the symbols in a picture mean is told where the Seat lies over it", () => {
+  const seatWithTitle = createRawSnippet((_seat: () => object, _place: () => object, title: () => string | undefined) =>
+    ({ render: () => `<button type="button">${title()}</button>` }));
+  const props = {
+    seats: [{ id: "s1", playerName: "Anna" }],
+    seat: seatWithTitle, centre, ownSeat: "s1", away: nobody,
+    mesh: fakeMesh(),
+  };
+
+  render(TableCircle, { props, context: contextOfChats() });
+
+  expect(screen.getByRole("button").textContent).toBe("Microphone off");
+});
+
+test("each Seat tells whether its Player speaks or is muted", () => {
+  const status = { microphoneOn: true, sendsPicture: false, speaking: true, camerasHidden: false };
+  const speaking = { ...other("connected", "s2"), status };
+  const muted = {
+    ...other("connected", "s3"), status: { ...status, microphoneOn: false, speaking: false },
+  };
+
+  renderCircle(["Anna", "Ben", "Clara"], fakeMesh({ microphone: "on" }, [speaking, muted]));
+
+  const circle = screen.getByRole("list", { name: "Seats" });
+  const told = within(circle).getAllByRole("listitem")
+    .map((seat) => within(seat).getByRole("group").textContent?.trim());
+  expect(told).toEqual(["", "Speaking", "Microphone off"]);
 });
 
 test("the frames are named in German as well", () => {

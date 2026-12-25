@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { Language } from "../../language";
 import type { OtherMedia, OwnMedia } from "../../media/mesh";
 import { personOf } from "../../media/presence";
 import { theModerator, type PersonId } from "../../table/person";
+import { tableTexts as texts } from "./tableTexts";
 
 /** What the frame of a person shows of their Camera and voice. */
 export interface FrameMedia {
@@ -134,3 +136,13 @@ const separatedInTalk: FrameMedia = {
   mirrored: false, away: false, disconnected: true, connecting: false, microphoneOff: false,
   speaking: false, unseen: false,
 };
+
+/** What the message and the symbols in a frame mean, for a pointer that rests on what covers it. */
+export function frameTitle(shown: FrameMedia, language: Language): string | undefined {
+  const parts = [
+    ...(shown.unseen ? [texts.unseenAtNightExplained[language]] : []),
+    ...(shown.disconnected ? [texts.disconnected[language]] : []),
+    ...(shown.microphoneOff ? [texts.microphoneOff[language]] : []),
+  ];
+  return parts.length === 0 ? undefined : parts.join("\n");
+}

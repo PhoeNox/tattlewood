@@ -3,18 +3,18 @@
 
 <script lang="ts">
   import { currentLanguage } from "../currentLanguage.svelte";
-  import type { SymbolCorner } from "./circleLayout";
   import type { FrameMedia } from "./frameMedia";
   import { tableTexts as texts } from "./tableTexts";
 
   interface Props extends FrameMedia {
     /** Whose Camera this is. */
     label: string;
-    symbolCorner: SymbolCorner;
+    /** The edge along which the sign for a microphone that is off stands. */
+    symbolAt?: "top" | "bottom";
   }
 
   const {
-    label, symbolCorner, picture, mirrored, away, disconnected, connecting, microphoneOff,
+    label, symbolAt = "bottom", picture, mirrored, away, disconnected, connecting, microphoneOff,
     speaking, unseen,
   }: Props = $props();
 
@@ -41,6 +41,11 @@
   {#if speaking}
     <span class="lit">{texts.speaking[currentLanguage.value]}</span>
   {/if}
+  {#if away}
+    <svg class="in-talk" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 5h11v8H9l-4 3v-3H4zM18 9h2v8h-1v3l-4-3h-5" />
+    </svg>
+  {/if}
   {#if disconnected}
     <svg class="disconnected" viewBox="0 0 24 24" role="img">
       <title>{texts.disconnected[currentLanguage.value]}</title>
@@ -48,7 +53,7 @@
     </svg>
   {/if}
   {#if microphoneOff}
-    <svg class="microphone-off {symbolCorner}" viewBox="0 0 24 24" role="img">
+    <svg class="microphone-off {symbolAt}" viewBox="0 0 24 24" role="img">
       <title>{texts.microphoneOff[currentLanguage.value]}</title>
       <path
         d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z
@@ -59,14 +64,19 @@
 </div>
 
 <style>
-  /* As wide as whatever it stands in. */
+  /*
+   * As wide as whatever it stands in. The message and the symbols are in the middle of what is not
+   * covered there.
+   */
   .camera {
     position: relative;
 
     /* what lies over the frame covers its symbols as well */
     isolation: isolate;
     display: grid;
+    grid-auto-rows: minmax(0, 1fr);
     place-items: center;
+    padding: var(--covered, 0);
     aspect-ratio: 4 / 3;
     border: 1px solid var(--line);
     border-radius: 6px;
@@ -110,15 +120,16 @@
   p {
     z-index: 1;
     margin: 0;
-    padding: 4px;
-    font-size: clamp(10px, 14cqi, 14px);
-    line-height: 1.2;
+    padding: 0 4px;
+    font-size: clamp(9px, 11cqi, 14px);
+    line-height: 1;
     text-align: center;
     color: var(--soft);
   }
 
   video {
     position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -134,15 +145,18 @@
     stroke-linecap: round;
   }
 
+  .in-talk,
   .disconnected {
     width: 40%;
+    max-height: 100%;
     stroke: var(--soft);
   }
 
   /* On a ground of its own, so that it can be told from any picture. */
   .microphone-off {
     position: absolute;
-    width: clamp(15px, 20cqi, 24px);
+    left: 2px;
+    width: 18px;
     padding: 1px;
     border-radius: 4px;
     background: var(--panel);
@@ -150,20 +164,11 @@
     z-index: 1;
   }
 
-  /* Clear of the ring of a lit frame. */
   .top {
-    top: 5px;
+    top: 1px;
   }
 
   .bottom {
-    bottom: 5px;
-  }
-
-  .left {
-    left: 5px;
-  }
-
-  .right {
-    right: 5px;
+    bottom: 1px;
   }
 </style>

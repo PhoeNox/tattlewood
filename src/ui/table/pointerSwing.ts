@@ -28,6 +28,6 @@ function turningTheShortWay(places: readonly PointerPlace[]): PointerPlace[] {
   });
 }
 
-function styleAt({ left, top, length, angle }: PointerPlace) {
-  return { left: `${left}%`, top: `${top}%`, width: `${length}%`, rotate: `${angle}deg` };
+function styleAt({ left, top, angle }: PointerPlace) {
+  return { left: `${left}px`, top: `${top}px`, rotate: `${angle}deg` };
 }

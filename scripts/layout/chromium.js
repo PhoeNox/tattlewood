@@ -17,7 +17,8 @@ export async function openChromium(folder, scale, signal) {
   const profile = join(folder, "profile");
   const flags = [
     "--headless", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--no-first-run",
-    "--disable-background-networking", `--force-device-scale-factor=${scale}`,
+    "--disable-background-networking", "--force-prefers-reduced-motion",
+    `--force-device-scale-factor=${scale}`,
   ];
   // The crash reporter writes there, whatever the profile is; with the profile below it, the cache
   // would end up in the home folder.

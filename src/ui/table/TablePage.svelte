@@ -91,6 +91,18 @@
     position: relative;
   }
 
+  /*
+   * What the controls cover of the table, unless notices or a drawer keep it clear of them. The
+   * tabs and the margin of the table keep the rest clear.
+   */
+  .page:not(
+    :has(.notices :global(.notice)),
+    :has(:global(.right .drawer:not([hidden])))
+  ) :global(main) {
+    --covered-width: calc(var(--controls-width) - 42px);
+    --covered-height: calc(var(--controls-height) - 8px);
+  }
+
   /* Leaves room for the controls, unless notices keep the drawer below them. */
   .page:not(:has(.notices :global(.notice))) :global(.right .drawer) {
     padding-top: var(--controls-height);

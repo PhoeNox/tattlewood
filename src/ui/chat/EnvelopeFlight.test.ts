@@ -8,7 +8,7 @@ import type { Envelope } from "../../chat/chats";
 import { fakeMesh } from "../../media/fakeMesh.fixtures";
 import { stubAnimate } from "../animate.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { seatPlace } from "../table/circleLayout";
+import { renderedPlaces } from "../table/circleLayout.fixtures";
 import TableCircle from "../table/TableCircle.svelte";
 import { contextOfChats } from "./pageChats.fixtures";
 
@@ -45,8 +45,8 @@ test("one Envelope flies from the Seat of the sender to that of the receiver", a
   const envelopes = screen.getByRole("img", { name: "Clara writes to Ben" }).querySelectorAll("svg");
   expect(envelopes).toHaveLength(1);
   const [from, to] = [2, 1].map((index) => {
-    const { left, top } = seatPlace(index, seats.length).envelope;
-    return { left: `${left}%`, top: `${top}%` };
+    const { left, top } = renderedPlaces(seats.length)[index].envelope;
+    return { left: `${left}px`, top: `${top}px` };
   });
   expect(Number.parseFloat(envelopes[0].style.left)).toBeCloseTo(Number.parseFloat(from.left), 2);
   expect(Number.parseFloat(envelopes[0].style.top)).toBeCloseTo(Number.parseFloat(from.top), 2);

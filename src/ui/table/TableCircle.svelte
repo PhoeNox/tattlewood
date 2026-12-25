@@ -10,18 +10,21 @@
   import Envelopes from "../chat/Envelopes.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "./CameraFrame.svelte";
-  import {
-    centreInset, centreSideInset, moderatorCamera, seatPlace, type CameraPlace, type SeatSpace,
-  } from "./circleLayout";
+  import { circleLayout, type SeatPlace } from "./circleLayout";
   import FrameButton from "./FrameButton.svelte";
-  import { frameMedia, type FramePlace } from "./frameMedia";
+  import { frameMedia, frameTitle, type FrameMedia, type FramePlace } from "./frameMedia";
+  import NamePlate from "./NamePlate.svelte";
+  import { boxStyle, freeStyle } from "./placeStyle";
   import { tableTexts as texts } from "./tableTexts";
   import TickingPointer from "./TickingPointer.svelte";
+
+  type PicturePlace = Pick<SeatPlace, "picture" | "free" | "nameAt">;
 
   interface Props {
     /** Clockwise from the top. */
     seats: readonly TableSeat[];
-    seat: Snippet<[TableSeat, SeatSpace]>;
+    /** The last one says what the symbols in the picture mean, which the Seat lies over. */
+    seat: Snippet<[TableSeat, SeatPlace, string | undefined]>;
     centre: Snippet;
     /** The Seat of this browser's Player; the Moderator has none. */
     ownSeat?: SeatId;
@@ -42,94 +45,150 @@
     onselectModerator,
   }: Props = $props();
 
+  let table: HTMLElement;
+  let width = $state(0);
+  let height = $state(0);
+  let coveredWidth = $state(0);
+  let coveredHeight = $state(0);
+
+  const layout = $derived.by(() => {
+    const controls = { width: coveredWidth, height: coveredHeight };
+    return circleLayout(seats.length, { width, height }, controls);
+  });
+
+  /** While the table is hidden, everything measures nothing. */
+  function measuredOr(kept: number, measured: number): number {
+    return table.clientWidth > 0 ? measured : kept;
+  }
+
   const { own, others, camerasHidden } = $derived(mesh);
 
   const media = $derived({ viewer: ownSeat ?? theModerator, own: $own, others: $others });
   const atTable = $derived<FramePlace>({ at: "table", camerasHidden: $camerasHidden, away });
 
+  const language = $derived(currentLanguage.value);
+  const moderatorMedia = $derived(frameMedia(theModerator, media, atTable));
+  const moderatorPlace = $derived<PicturePlace>({
+    picture: layout.moderatorPicture, free: layout.moderatorFree, nameAt: "top",
+  });
+
   /** Names the Moderator's button, and tells as a Seat does that they are away. */
   const moderatorLabel = $derived.by(() => {
-    const name = texts.moderator[currentLanguage.value];
-    return away.has(theModerator) ? `${name} ${texts.away[currentLanguage.value]}` : name;
+    const name = texts.moderator[language];
+    return away.has(theModerator) ? `${name} ${texts.away[language]}` : name;
   });
 </script>
 
-{#snippet camera(place: CameraPlace, label: string, person: PersonId)}
-  <div
-    class="camera-place"
-    style:left="{place.left}%"
-    style:top="{place.top}%"
-    style:width="{place.width}%"
-  >
-    <CameraFrame
-      {label}
-      symbolCorner={place.symbolCorner}
-      {...frameMedia(person, media, atTable)}
-    />
-    {#if person === theModerator && onselectModerator}
-      <FrameButton
-        aria-label={moderatorLabel}
-        aria-pressed={moderatorSelected}
-        onclick={onselectModerator}
-      />
-    {/if}
+{#snippet camera(place: PicturePlace, label: string, shown: FrameMedia)}
+  {@const { picture, free, nameAt } = place}
+  <div class="picture" style="{boxStyle(picture)}; {freeStyle(free, picture)}">
+    <CameraFrame {label} symbolAt={nameAt} {...shown} />
   </div>
 {/snippet}
 
-<div class="table">
-  <div class="centre" style:inset="{centreInset}% {centreSideInset(seats.length)}%">
-    {@render centre()}
-  </div>
-  {@render camera(moderatorCamera, texts.moderatorCamera[currentLanguage.value], theModerator)}
-  {#each seats as tableSeat, index (tableSeat.id)}
-    {@const { camera: place } = seatPlace(index, seats.length)}
-    {@const label = texts.camera[currentLanguage.value](tableSeat.playerName)}
-    {@render camera(place, label, tableSeat.id)}
-  {/each}
-  <!-- after the frames for the Cameras, so that an Envelope that rests at a Seat lies over them -->
-  <Envelopes {seats} />
-  <ol aria-label={texts.seats[currentLanguage.value]}>
-    {#each seats as tableSeat, index (tableSeat.id)}
-      {@const { left, top, space } = seatPlace(index, seats.length)}
-      <li
-        style:left="{left}%"
-        style:top="{top}%"
-        style:width="{space.discSize}cqi"
-        style:height="{space.discSize}cqi"
-      >
-        {@render seat(tableSeat, space)}
-      </li>
-    {/each}
-  </ol>
-  {#if pointer !== undefined}
-    <TickingPointer {seats} at={pointer} {timetable} />
+<!-- While the table is hidden it keeps its size, so that everything stands there afterwards. -->
+<div
+  class="table"
+  bind:this={table}
+  bind:clientWidth={() => width, (measured) => (width = measuredOr(width, measured))}
+  bind:clientHeight={() => height, (measured) => (height = measuredOr(height, measured))}
+>
+  <div
+    class="controls"
+    bind:offsetWidth={
+      () => coveredWidth, (measured) => (coveredWidth = measuredOr(coveredWidth, measured))
+    }
+    bind:offsetHeight={
+      () => coveredHeight, (measured) => (coveredHeight = measuredOr(coveredHeight, measured))
+    }
+  ></div>
+  {#if width > 0 && height > 0}
+    <div class="middle" style={boxStyle(layout.middle)}>
+      {@render centre()}
+    </div>
+    <div class="moderator">
+      {@render camera(moderatorPlace, texts.moderatorCamera[language], moderatorMedia)}
+      <div class="picture named" style={boxStyle(layout.moderatorPicture)}>
+        <NamePlate name={texts.moderator[language]} at="top" />
+        {#if onselectModerator}
+          <FrameButton
+            aria-label={moderatorLabel}
+            aria-pressed={moderatorSelected}
+            title={frameTitle(moderatorMedia, language)}
+            onclick={onselectModerator}
+          />
+        {/if}
+      </div>
+    </div>
+    <ol aria-label={texts.seats[language]}>
+      {#each seats as tableSeat, index (tableSeat.id)}
+        {@const place = layout.seats[index]}
+        {@const label = texts.camera[language](tableSeat.playerName)}
+        {@const shown = frameMedia(tableSeat.id, media, atTable)}
+        <li>
+          {@render seat(tableSeat, place, frameTitle(shown, language))}
+          {@render camera(place, label, shown)}
+        </li>
+      {/each}
+    </ol>
+    <!-- after the pictures, so that an Envelope that rests at a Seat lies over them -->
+    <Envelopes {seats} {layout} />
+    {#if pointer !== undefined}
+      <TickingPointer {seats} {layout} at={pointer} {timetable} />
+    {/if}
   {/if}
 </div>
 
 <style>
   .table {
     position: relative;
-    width: min(100cqw, 100cqh);
-    aspect-ratio: 1;
-    container-type: inline-size;
+    width: 100%;
+    height: 100%;
   }
 
-  .centre {
+  /* As large as what the controls of the page cover of the table, for the layout to avoid. */
+  .controls {
     position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--covered-width, 0);
+    height: var(--covered-height, 0);
+    visibility: hidden;
+  }
+
+  /* What is written there and does not fit is reached by scrolling, and never lies over a Seat. */
+  .middle {
+    position: absolute;
+    z-index: 1;
     display: grid;
     grid-auto-rows: max-content;
-    place-content: center;
+    place-content: safe center center;
     gap: 6px;
     text-align: center;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    container-type: size;
   }
 
-  .centre :global(h2) {
-    font-size: clamp(22px, 6cqi, 40px);
+  .middle :global(h2) {
+    font-size: clamp(22px, 10cqi, 40px);
   }
 
-  /* Outside the Seat, so that the frame is no part of the button. */
-  .camera-place {
+  .picture {
     position: absolute;
+  }
+
+  .named {
+    z-index: 1;
+  }
+
+  /* The sign for a microphone that is off stands at the start of the line with the name. */
+  :is(li, .moderator):has(:global(.microphone-off)) {
+    --plate-start: 20px;
+  }
+
+  :is(li, .moderator):has(:global(.speaking)) {
+    --plate-ring: var(--speaking);
   }
 
   ol {
@@ -138,32 +197,13 @@
     list-style: none;
   }
 
-  li {
-    position: absolute;
-    translate: -50% -50%;
-  }
-
-  /*
-   * Above the Envelopes, which pass behind all that is written. A long caption reaches into the
-   * middle and lies above it, because the Seats come later.
-   */
-  .centre,
-  li {
-    z-index: 1;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
-    .camera-place {
+    .picture {
       transition:
         left 0.4s ease-in-out,
         top 0.4s ease-in-out,
-        width 0.4s ease-in-out;
-    }
-
-    li {
-      transition:
-        left 0.4s ease-in-out,
-        top 0.4s ease-in-out;
+        width 0.4s ease-in-out,
+        height 0.4s ease-in-out;
     }
   }
 </style>

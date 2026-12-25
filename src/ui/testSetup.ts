@@ -20,3 +20,14 @@ HTMLMediaElement.prototype.play = () => Promise.resolve();
 
 /** Wide enough for two open drawers, so that a test may use what is in both. */
 window.innerWidth = 1920;
+
+/** jsdom lays nothing out, so the table takes the size it would have in a window of 1280x720. */
+Object.defineProperties(HTMLElement.prototype, {
+  clientWidth: { value: 1196 },
+  clientHeight: { value: 704 },
+});
+window.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};

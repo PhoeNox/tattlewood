@@ -14,7 +14,7 @@ const nothing: FrameMedia = {
 };
 
 function renderFrame(shown: Partial<FrameMedia>) {
-  render(CameraFrame, { label: "Camera", symbolCorner: "top left", ...nothing, ...shown });
+  render(CameraFrame, { label: "Camera", ...nothing, ...shown });
   return screen.getByRole("group", { name: "Camera" });
 }
 

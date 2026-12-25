@@ -1,0 +1,177 @@
+// SPDX-FileCopyrightText: 2026 Thomas Eggerling
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/** In pixels; less than this nobody sees. */
+const tolerance = 0.5;
+
+/** A part of the page as it is laid out; a round one fills the largest disc in its box. */
+interface Part {
+  readonly name: string;
+  readonly box: DOMRect;
+  readonly isRound?: boolean;
+}
+
+interface SeatParts {
+  readonly picture: Part;
+  readonly disc: Part;
+  readonly written: readonly Part[];
+  readonly markers: readonly Part[];
+  readonly signs: readonly Part[];
+  /** What stands in the picture for want of a Camera. */
+  readonly messages: readonly Part[];
+}
+
+const messageSelector = "[role='group'] > :is(p, svg:not(.microphone-off))";
+
+/** Everything at the table that covers something else or is cut off, in words. */
+export function tableFaults(): string[] {
+  const main = document.querySelector("main")!;
+  const middle = main.querySelector<HTMLElement>(".table > .middle")!;
+  const seats = [...main.querySelectorAll<HTMLElement>("ol[aria-label] > li")];
+  const seatParts = seats.map(partsOf);
+  const fixed = fixedParts(main);
+  const area = main.getBoundingClientRect();
+  const hasToScroll = middle.scrollHeight > middle.clientHeight;
+  return [
+    ...seatParts.flatMap((parts, index) => {
+      const others = seatParts.filter((_, other) => other !== index);
+      return [...ownFaults(parts), ...foreignFaults(parts, others, fixed)];
+    }),
+    ...pointerFaults(main, seatParts, fixed),
+    ...overlaps(
+      partsIn(main, `.moderator ${messageSelector}`, "message in the picture"),
+      partsIn(main, ".moderator .plate", "the Moderator's name"),
+    ),
+    ...seatParts.flatMap(allOf).filter(({ box }) => !isWithin(box, area))
+      .map(({ name }) => `${name} stands outside the table`),
+    ...seats.flatMap(roleFaults),
+    ...seats.flatMap(coveredFaults),
+    ...(hasToScroll ? ["what is in the middle has to be scrolled"] : []),
+  ];
+}
+
+function partsOf(seat: HTMLElement, index: number): SeatParts {
+  const all = (selector: string, name: string, isRound = false): Part[] =>
+    [...seat.querySelectorAll(selector)].map((element) => ({
+      name: `${name} of Seat ${index + 1}`, box: element.getBoundingClientRect(), isRound,
+    }));
+  const [picture] = all("[role='group']", "picture");
+  const [disc] = all(".disc", "disc", true);
+  return {
+    picture,
+    disc,
+    written: all(".plate", "name"),
+    markers: all(".marker", "Marker"),
+    signs: all(".sign", "sign"),
+    messages: all(messageSelector, "message in the picture"),
+  };
+}
+
+function allOf({ picture, disc, markers, signs }: SeatParts): Part[] {
+  return [picture, disc, ...markers, ...signs];
+}
+
+function partsIn(root: ParentNode, selector: string, name: string): Part[] {
+  return [...root.querySelectorAll(selector)]
+    .map((element) => ({ name, box: element.getBoundingClientRect() }));
+}
+
+/** What stands at the table besides the Seats. */
+function fixedParts(main: HTMLElement): Part[] {
+  return [
+    ...partsIn(main, ".table > .middle > *", "the middle").filter(({ box }) => box.height > 0),
+    ...partsIn(main, ".moderator [role='group']", "the Moderator's picture"),
+    ...partsIn(document, "header button", "a button at the top right"),
+    ...partsIn(document, ".tabs button", "a tab"),
+    ...partsIn(document, ".drawer:not([hidden])", "a drawer"),
+  ];
+}
+
+function ownFaults(
+  { picture, disc, written, markers, signs, messages }: SeatParts,
+): string[] {
+  return [
+    ...overlaps(messages, [disc, ...written]),
+    ...overlaps([disc, ...signs], [...written, ...markers]),
+    ...overlaps(markers, [picture, ...written]),
+    ...overlaps(markers.slice(0, 1), markers.slice(1)),
+  ];
+}
+
+function foreignFaults(
+  parts: SeatParts, others: readonly SeatParts[], fixed: readonly Part[],
+): string[] {
+  const foreign = others.flatMap(allOf);
+  return overlaps(allOf(parts), [...foreign, ...fixed]);
+}
+
+function pointerFaults(
+  main: HTMLElement, seats: readonly SeatParts[], fixed: readonly Part[],
+): string[] {
+  const pointer = main.querySelector(".pointer");
+  if (pointer === null) return [];
+  // turned, it does not fill the box around it, but always the disc in the middle of that
+  const { x, y, width, height } = pointer.getBoundingClientRect();
+  const size = (pointer as HTMLElement).offsetHeight;
+  const box = new DOMRect(x + (width - size) / 2, y + (height - size) / 2, size, size);
+  const pointed = { name: "the Pointer", box, isRound: true };
+  return overlaps([pointed], [...seats.flatMap(allOf), ...fixed]);
+}
+
+function overlaps(parts: readonly Part[], others: readonly Part[]): string[] {
+  return parts.flatMap((part) => others.filter((other) => overlap(part, other))
+    .map((other) => `${part.name} lies on ${other.name}`));
+}
+
+function overlap(part: Part, other: Part): boolean {
+  if (part.isRound && other.isRound) {
+    const [a, b] = [part, other].map(({ box }) => ({
+      x: box.x + box.width / 2, y: box.y + box.height / 2, radius: box.width / 2,
+    }));
+    return Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius - tolerance;
+  }
+  if (part.isRound || other.isRound) {
+    const [{ box: round }, { box }] = part.isRound ? [part, other] : [other, part];
+    const x = round.x + round.width / 2;
+    const y = round.y + round.height / 2;
+    const beside = Math.max(box.left - x, 0, x - box.right);
+    const above = Math.max(box.top - y, 0, y - box.bottom);
+    return Math.hypot(beside, above) < round.width / 2 - tolerance;
+  }
+  const [a, b] = [part.box, other.box];
+  return Math.min(a.right, b.right) - Math.max(a.left, b.left) > tolerance
+    && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > tolerance;
+}
+
+function isWithin(box: DOMRect, area: DOMRect): boolean {
+  return box.top >= area.top - tolerance
+    && box.bottom <= area.bottom + tolerance
+    && box.left >= area.left - tolerance
+    && box.right <= area.right + tolerance;
+}
+
+/** The name of the Role stays on the disc and below the mark of the Team. */
+function roleFaults(seat: HTMLElement, index: number): string[] {
+  const role = seat.querySelector<HTMLElement>(".role");
+  if (role === null) return [];
+  const box = role.getBoundingClientRect();
+  const disc = seat.querySelector(".disc")!.getBoundingClientRect();
+  const team = seat.querySelector(".team")?.getBoundingClientRect();
+  const faults: string[] = [];
+  if (role.scrollWidth > role.clientWidth + 1 || !isWithin(box, disc)) {
+    faults.push(`the Role of Seat ${index + 1} is wider than its disc`);
+  }
+  if (team !== undefined && team.bottom > box.top + 2) {
+    faults.push(`the Role of Seat ${index + 1} lies on the mark of the Team`);
+  }
+  return faults;
+}
+
+/** Asks the browser itself what is on top where something is written. */
+function coveredFaults(seat: HTMLElement, index: number): string[] {
+  return [...seat.querySelectorAll(".name, .role, .marker")].filter((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+    return !seat.contains(hit);
+  }).map((element) => `"${element.textContent.trim()}" of Seat ${index + 1} is covered`);
+}

@@ -2,370 +2,528 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * Where everything around the table stands and how large it may be. Without another unit, a number
- * is a length in percent of the table's width, which equals its height.
+ * Where everything around the table stands and how large it is, in pixels from the top left corner
+ * of the table.
  *
- * The Seats stand in this order, clockwise from the top, along the four edges of the table. The
- * outermost thing at a Seat is its frame for a Camera, then comes its disc, and what the disc says
- * (name, notes, Markers) stands further in, towards the middle: below the disc along the top edge,
- * above it along the bottom edge, and beside it along the sides. The Moderator's frame has the
- * top left corner.
+ * The Seats stand on an ellipse, clockwise from the top. The outermost thing at a Seat is its
+ * picture, with the name along the edge away from the middle. Then comes its disc, which reaches a
+ * little over the picture, and towards the middle its inner side, for Markers. The Moderator's
+ * picture has the top left corner.
+ *
+ * The pictures are the largest ones with which nothing touches anything else. Where the top and
+ * the bottom of the ellipse are too crowded for them, its sides become straighter.
  */
 
-export const circleCentre = { left: 50, top: 50 };
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
 
-/** What is written in the middle of the table keeps this far from each of its edges. */
-export const centreInset = 35;
-
-/** As far from the sides as this if no Seat stands there. */
-const widerCentreInset = 24;
-
-/** Frames keep this far from the edge of the table. */
-const tableMargin = 0.5;
-
-/** Between a frame and the disc of its Seat. */
-const cameraGap = 0.5;
-
-/**
- * Between the Moderator's frame and the next one, wider than between two Players so that it stands
- * apart.
- */
-const moderatorGap = 8;
-
-/** Frames have the proportions 4:3. */
-const cameraHeightPerWidth = 3 / 4;
-
-/** Big enough for 115 x 86 px at a table 1064 px wide and 75 x 55 px at one 704 px wide. */
-const cameraWidth = 10.9;
-const cameraHeight = cameraWidth * cameraHeightPerWidth;
-
-const discSize = 7.5;
-
-/**
- * The name of a Role on the disc is at most this wide, so it may reach a little beyond the disc.
- */
-const labelWidth = 10;
-/** They follow the width of the table, so that "Dorfbewohner?" stays on one line down to 600 px. */
-const labelFontSize = 1.5;
-const labelPadding = 0.25;
-const labelReach = Math.max(discSize, labelWidth) / 2;
-
-/**
- * Along the top and bottom edge a caption is at most this wide, and at least wide enough for a
- * name.
- */
-const widestRowCaption = 17;
-const rowCaptionMinimum = 12.5;
-
-/** Beside the disc a caption is this wide, and so reaches towards the middle of the table. */
-const sideCaptionWidth = 12.3;
-
-/** A caption of realistic height: a name, a note and a Marker or two. Longer ones are possible. */
-export const realisticCaptionHeight = 10;
-
-/** Between a disc and its caption. */
-const captionGap = 0.3;
-
-/** Seats along an edge keep at least this far apart, measured between their middles. */
-const rowSpacing = { least: 14.3, most: 16 };
-const columnSpacing = { least: 11, most: 14 };
-
-/**
- * The Pointer stands between two discs. Along the sides there is less room between them, so it is
- * tilted towards the captions, by this many degrees from the horizontal.
- */
-export const pointerThickness = 2.6;
-const longestPointer = 5;
-const pointerGap = 0.4;
-const sidePointerAngle = 65;
-
-/** An Envelope that flies from one Seat to another, in proportion to the table. */
-export const envelopeSize = { width: 3.4, height: (3.4 * 2) / 3 };
-/** Between a disc and the Envelope that rests at it. */
-const envelopeGap = 0.1;
-
-/** The place of a frame, from the top left corner of the table. Its height is 3/4 of its width. */
-export interface CameraPlace {
+export interface Point {
   readonly left: number;
   readonly top: number;
-  readonly width: number;
-  /** Away from the disc, whose raised hand and vote sign take the corners next to it. */
-  readonly symbolCorner: SymbolCorner;
 }
 
-export type SymbolCorner = "top left" | "bottom left" | "bottom right";
+/** By its top left corner. */
+export interface Box extends Point, Size {}
 
-/** From the centre of a disc. */
-export interface Offset {
-  readonly x: number;
-  readonly y: number;
-}
-
-/** Where the name, notes and Markers of a Seat stand, towards the middle of the table. */
-export interface CaptionPlace {
-  readonly side: "above" | "below" | "left" | "right";
-  /** From the edge of the disc, enough to clear the name of a Role that is wider than the disc. */
-  readonly gap: number;
-  /** The widest a line may be. */
-  readonly width: number;
-}
-
-/** What the circle leaves to the content of one Seat. */
-export interface SeatSpace {
-  readonly discSize: number;
-  /** The name of a Role on the disc may be this wide, and reach beyond a small disc. */
-  readonly labelWidth: number;
-  readonly labelFontSize: number;
-  /** On the left and on the right. */
-  readonly labelPadding: number;
-  readonly largestHand: number;
-  readonly largestVote: number;
-  /** Away from the middle line of the table, to tell which of two corners takes the raised hand. */
-  readonly outwardSide: "left" | "right";
-  /** The corner of the frame nearest to the disc takes the raised hand. */
-  readonly handAt: Offset;
-  /** The neighbouring corner along the same edge takes the vote sign of a dead Player. */
-  readonly voteAt: Offset;
-  readonly caption: CaptionPlace;
-}
-
-/** Where the Pointer stands when it points at a Seat. */
-export interface PointerPlace {
-  /** The middle of the Pointer. */
-  readonly left: number;
-  readonly top: number;
+/** Where the Pointer stands when it points at a Seat, by its middle. */
+export interface PointerPlace extends Point {
   /** In degrees clockwise from pointing to the right. */
   readonly angle: number;
-  readonly length: number;
+}
+
+/** What stands there begins at the disc. */
+export interface InnerSide extends Box {
+  readonly from: "top" | "middle" | "bottom";
+  readonly align: "left" | "center" | "right";
 }
 
 export interface SeatPlace {
-  /** The centre of the disc. */
-  readonly left: number;
-  readonly top: number;
-  readonly camera: CameraPlace;
+  readonly picture: Box;
+  /** The edge of the picture along which the name stands. */
+  readonly nameAt: "top" | "bottom";
+  readonly disc: Box;
+  readonly innerSide: InnerSide;
+  /** For the sign of a raised hand, on the edge of the disc. */
+  readonly hand: Box;
+  /** For the sign of a vote after death, likewise. */
+  readonly vote: Box;
   readonly pointer: PointerPlace;
-  /**
-   * The middle of an Envelope as it sets out or arrives, just outside the disc on the side away
-   * from the caption.
-   */
-  readonly envelope: { readonly left: number; readonly top: number };
-  readonly space: SeatSpace;
+  /** The largest part of the picture that neither the name plate nor the disc covers. */
+  readonly free: Box;
+  /** The middle of an Envelope as it sets out or arrives, over the picture. */
+  readonly envelope: Point;
 }
 
-/**
- * The Moderator's frame, in the top left corner of the table so that it is told apart from the
- * Players'.
- */
-export const moderatorCamera: CameraPlace = {
-  left: tableMargin, top: tableMargin, width: cameraWidth, symbolCorner: "bottom left",
+export interface CircleLayout {
+  readonly moderatorPicture: Box;
+  /** The part of the picture that the name plate leaves. */
+  readonly moderatorFree: Box;
+  /** Clear of all else, for what is written in the middle of the table. */
+  readonly middle: Box;
+  readonly envelopeWidth: number;
+  readonly seats: readonly SeatPlace[];
+}
+
+/** As large as a picture is sent to a table of few Seats. To a fuller one it is sent smaller. */
+const widestPicture = 240;
+const narrowestPicture = 40;
+const pictureStep = 2;
+const pictureHeightPerWidth = 3 / 4;
+/** The Moderator's picture is larger, so that it is told apart from the Players'. */
+const moderatorPerPicture = 1.1;
+
+/** For the name and a line of what else is told of the Player. */
+export const nameHeight = 34;
+const nameLineHeight = 19;
+
+const largestDisc = 108;
+const discPerPicture = 0.74;
+/** As much of a disc lies over the picture, unless it would cover the name. */
+const discOverPicture = 0.16;
+
+/** For two Markers. */
+const innerSideHeight = 43;
+const widestInnerSide = 104;
+const innerSidePerPicture = 0.86;
+
+/** For the raised hand and the sign for a vote. */
+const largestSign = 26;
+const signPerDisc = 0.36;
+export const pointerSize: Size = { width: 30, height: 16 };
+const envelopePerPicture = 0.3;
+export const envelopeHeightPerWidth = 2 / 3;
+
+interface Demand {
+  readonly middle: Size;
+  readonly narrowestPicture: number;
+  /**
+   * The Seats stand below the Moderator's picture and the controls. Markers, signs and the Pointer
+   * may lie on something else, but no picture or disc does.
+   */
+  readonly isCrowded?: boolean;
+}
+
+/** The first one that can be met counts. A table in a window of 1280x720 always meets the first. */
+const smallMiddle: Size = { width: 120, height: 80 };
+const demands: readonly Demand[] = [
+  { middle: { width: 250, height: 170 }, narrowestPicture: 80 },
+  { middle: smallMiddle, narrowestPicture: 60 },
+  { middle: smallMiddle, narrowestPicture, isCrowded: true },
+];
+/** Longer lines are hard to read. */
+const widestMiddle = 560;
+
+const farthestPointer = 40;
+/** In degrees from the direction towards the middle, both ways in turn. */
+const pointerTurns = Array.from({ length: 41 }, (_, index) =>
+  (index % 2 === 0 ? 5 : -5) * Math.ceil(index / 2));
+
+/** The superellipse with the exponent 2 is an ellipse; a larger one has straighter sides. */
+const exponents = [2, 2.3, 2.6, 3];
+/** The curve is measured in this many straight pieces. */
+const curvePieces = 240;
+
+const gaps = {
+  pictures: 5, discs: 3, innerSides: 2, moderator: 6, controls: 4, pointer: 2, middle: 6,
 };
 
-/** How far what is written in the middle keeps from the left and right edge of the table. */
-export function centreSideInset(seatCount: number): number {
-  const { left, right } = seatsPerEdge(seatCount);
-  return left + right === 0 ? widerCentreInset : centreInset;
-}
-
-/** Seats are counted from 0, clockwise from the top. */
-export function seatPlace(index: number, seatCount: number): SeatPlace {
-  const place = layoutOf(seatCount)[index];
-  if (place === undefined) throw new RangeError(`No Seat ${index} among ${seatCount}`);
-  return place;
-}
-
-const layouts = new Map<number, readonly SeatPlace[]>();
-
-function layoutOf(seatCount: number): readonly SeatPlace[] {
-  const known = layouts.get(seatCount);
-  if (known !== undefined) return known;
-  const places = slotsClockwise(seatCount).map(placeAt);
-  layouts.set(seatCount, places);
-  return places;
-}
-
-type Edge = "top" | "right" | "bottom" | "left";
-
-interface Slot {
-  readonly edge: Edge;
-  /** The middle of the frame. */
+interface Position {
   readonly x: number;
   readonly y: number;
-  /** To the next Seat along the edge. */
-  readonly spacing: number;
 }
 
-const rowCaptionRoom = rowCaptionMinimum / 2 + tableMargin;
-const frameLeftMiddle = tableMargin + cameraWidth / 2;
-const frameRightMiddle = 100 - frameLeftMiddle;
-const frameTopMiddle = tableMargin + cameraHeight / 2;
-const frameBottomMiddle = 100 - frameTopMiddle;
-const afterModerator = tableMargin + cameraWidth + moderatorGap + cameraWidth / 2;
+/** Of the length 1. */
+type Direction = Position;
 
-/** Below the captions along the top edge, and above those along the bottom edge. */
-const columnTop = tableMargin + cameraHeight + cameraGap + discSize + captionGap
-  + realisticCaptionHeight + 0.5 + realisticCaptionHeight / 2;
+/** By its middle, unlike a Box. */
+interface Rectangle extends Position, Size {}
 
-const ranges = {
-  top: { from: afterModerator, to: 100 - rowCaptionRoom },
-  bottom: { from: rowCaptionRoom, to: 100 - rowCaptionRoom },
-  right: { from: columnTop, to: 100 - columnTop },
-  left: { from: columnTop, to: 100 - columnTop },
-};
-
-const spacings = { top: rowSpacing, bottom: rowSpacing, right: columnSpacing, left: columnSpacing };
-
-function capacity(edge: Edge): number {
-  const { from, to } = ranges[edge];
-  return 1 + Math.floor((to - from) / spacings[edge].least);
+interface Disc extends Position {
+  readonly radius: number;
 }
 
-const symbolCorners: Record<Edge, SymbolCorner> = {
-  top: "top left", right: "bottom right", bottom: "bottom left", left: "bottom left",
-};
+interface PlacedSeat {
+  /** Towards the middle of the table, at a right angle to the ellipse. */
+  readonly inwards: Direction;
+  readonly picture: Rectangle;
+  readonly name: Rectangle;
+  readonly disc: Disc;
+  readonly innerSide: Rectangle;
+}
 
-const edges: readonly Edge[] = ["top", "right", "bottom", "left"];
+/** What stands at a disc once all Seats have their places. */
+interface Additions {
+  readonly hand: Disc;
+  readonly vote: Disc;
+  readonly pointer: PointerPlace;
+}
 
-/** Few Seats go to the top and the bottom, many fill every edge in proportion to what it holds. */
-function seatsPerEdge(seatCount: number): Record<Edge, number> {
-  if (seatCount <= 3) {
-    return { top: 1, right: 0, bottom: seatCount - 1, left: 0 };
-  }
-  const total = edges.reduce((sum, edge) => sum + capacity(edge), 0);
-  const shares = edges.map((edge) => ({ edge, share: (seatCount * capacity(edge)) / total }));
-  const floors = shares.map(({ edge, share }) => [edge, Math.floor(share)] as const);
-  const counts = Object.fromEntries(floors) as Record<Edge, number>;
-  const missing = seatCount - Object.values(counts).reduce((sum, count) => sum + count, 0);
-  const byRemainder = shares.toSorted((a, b) => (b.share % 1) - (a.share % 1));
-  byRemainder.slice(0, missing).forEach(({ edge }) => counts[edge]++);
-  return counts;
+interface PlacedTable {
+  readonly middle: Position;
+  readonly moderatorPicture: Rectangle;
+  readonly controls: Rectangle;
+  readonly seats: readonly PlacedSeat[];
 }
 
 /**
- * Evenly spaced, as far apart as the range allows, and in the middle of the table if the range
- * allows that.
+ * The controls of the page take a corner of the given size at the top right of the table. Where
+ * no demand can be met, the narrowest pictures are taken all the same and may touch each other.
  */
-function along(edge: Edge, count: number): { positions: number[]; spacing: number } {
-  const { from, to } = ranges[edge];
-  const { most } = spacings[edge];
-  const spacing = count > 1 ? Math.min(most, (to - from) / (count - 1)) : most;
-  const first = Math.max(from, circleCentre.left - (spacing * (count - 1)) / 2);
-  const positions = Array.from({ length: count }, (_, index) => first + index * spacing);
-  return { positions, spacing };
-}
-
-function slotsClockwise(seatCount: number): Slot[] {
-  const counts = seatsPerEdge(seatCount);
-  const top = along("top", counts.top);
-  const right = along("right", counts.right);
-  const bottom = along("bottom", counts.bottom);
-  const left = along("left", counts.left);
-  const topSlots = top.positions
-    .map((x) => ({ edge: "top" as const, x, y: frameTopMiddle, spacing: top.spacing }));
-  const rightSlots = right.positions
-    .map((y) => ({ edge: "right" as const, x: frameRightMiddle, y, spacing: right.spacing }));
-  const bottomSlots = bottom.positions.toReversed()
-    .map((x) => ({ edge: "bottom" as const, x, y: frameBottomMiddle, spacing: bottom.spacing }));
-  const leftSlots = left.positions.toReversed()
-    .map((y) => ({ edge: "left" as const, x: frameLeftMiddle, y, spacing: left.spacing }));
-  const clockwise = [...topSlots, ...rightSlots, ...bottomSlots, ...leftSlots];
-  const firstRightOfMiddle = Math.max(topSlots.findIndex(({ x }) => x >= circleCentre.left), 0);
-  return [...clockwise.slice(firstRightOfMiddle), ...clockwise.slice(0, firstRightOfMiddle)];
-}
-
-function placeAt({ edge, x, y, spacing }: Slot): SeatPlace {
-  const camera = {
-    left: x - cameraWidth / 2,
-    top: y - cameraHeight / 2,
-    width: cameraWidth,
-    symbolCorner: symbolCorners[edge],
-  };
-  const discFromFrameX = cameraWidth / 2 + cameraGap + labelReach;
-  const discFromFrameY = cameraHeight / 2 + cameraGap + discSize / 2;
-  const left = edge === "top" || edge === "bottom"
-    ? x
-    : edge === "right" ? x - discFromFrameX : x + discFromFrameX;
-  const top = edge === "left" || edge === "right"
-    ? y
-    : edge === "top" ? y + discFromFrameY : y - discFromFrameY;
-  const outwardSide = left >= circleCentre.left ? "right" : "left";
-  const fromDisc = discSize / 2 + envelopeGap + envelopeSize.height / 2;
-  return {
-    left,
-    top,
-    camera,
-    pointer: pointerAt(edge, { left, top }, spacing),
-    envelope: { left, top: edge === "bottom" ? top + fromDisc : top - fromDisc },
-    space: {
-      discSize,
-      labelWidth,
-      labelFontSize,
-      labelPadding,
-      largestHand: 0.43 * discSize,
-      largestVote: 0.33 * discSize,
-      outwardSide,
-      ...cornersNextToDisc(camera, { left, top }, outwardSide),
-      caption: captionOf(edge, x, spacing),
-    },
-  };
-}
-
-function captionOf(edge: Edge, x: number, spacing: number): CaptionPlace {
-  const sides = { top: "below", bottom: "above", right: "left", left: "right" } as const;
-  const side = sides[edge];
-  if (edge === "right" || edge === "left") {
-    return { side, gap: labelReach - discSize / 2 + captionGap, width: sideCaptionWidth };
+export function circleLayout(seatCount: number, table: Size, controls: Size): CircleLayout {
+  for (const demand of demands) {
+    for (let width = widestPicture; width >= demand.narrowestPicture; width -= pictureStep) {
+      for (const exponent of exponents) {
+        const placed = placedTable(seatCount, table, controls, width, exponent, demand.isCrowded);
+        const layout = completedLayout(placed, demand);
+        if (layout !== undefined) return layout;
+      }
+    }
   }
-  const toTableEdge = 2 * (50 - Math.abs(x - circleCentre.left) - tableMargin);
-  return { side, gap: captionGap, width: Math.min(widestRowCaption, spacing - 1, toTableEdge) };
+  const straightest = Math.max(...exponents);
+  const placed = placedTable(seatCount, table, controls, narrowestPicture, straightest, true);
+  const additions = placed.seats.map((seat) => additionsInCrowd(seat, placed));
+  return completed(placed, additions, smallMiddle);
 }
 
-function cornersNextToDisc(
-  camera: CameraPlace, disc: { left: number; top: number }, outwardSide: "left" | "right",
-): Pick<SeatSpace, "handAt" | "voteAt"> {
-  const height = camera.width * cameraHeightPerWidth;
-  const centre = {
-    x: camera.left + camera.width / 2 - disc.left,
-    y: camera.top + height / 2 - disc.top,
+/** Unless it does not meet the demand. */
+function completedLayout(placed: PlacedTable, demand: Demand): CircleLayout | undefined {
+  const { seats } = placed;
+  const isCrowded = demand.isCrowded ?? false;
+  if (!isClear(placed, isCrowded)) return undefined;
+  const additions = isCrowded
+    ? seats.map((seat) => additionsInCrowd(seat, placed))
+    : seats.flatMap((seat) => additionsTo(seat, placed) ?? []);
+  if (additions.length < seats.length) return undefined;
+  const room = roomInMiddle(placed, isCrowded ? [] : additions, demand);
+  return room && completed(placed, additions, room);
+}
+
+function placedTable(
+  seatCount: number, table: Size, controls: Size, width: number, exponent: number,
+  isCrowded = false,
+): PlacedTable {
+  const picture = { width, height: width * pictureHeightPerWidth };
+  const moderator = {
+    width: picture.width * moderatorPerPicture, height: picture.height * moderatorPerPicture,
   };
-  const outward = outwardSide === "right" ? 1 : -1;
-  const sideOfEdge = (from: number) => (Math.abs(from) < 1e-9 ? outward : Math.sign(from));
-  const towardDisc = { x: -sideOfEdge(centre.x), y: -sideOfEdge(centre.y) };
-  const nearest = {
-    x: centre.x + (towardDisc.x * camera.width) / 2,
-    y: centre.y + (towardDisc.y * height) / 2,
+  const top = isCrowded ? Math.max(moderator.height, controls.height) + gaps.moderator : 0;
+  const middle = { x: table.width / 2, y: (top + table.height) / 2 };
+  const reach = {
+    x: Math.max(1, middle.x - picture.width / 2),
+    y: Math.max(1, middle.y - top - picture.height / 2),
   };
-  const nearestEdgeIsHorizontal = Math.abs(centre.y) / height >= Math.abs(centre.x) / camera.width;
-  const neighbour = nearestEdgeIsHorizontal
-    ? { x: nearest.x - towardDisc.x * camera.width, y: nearest.y }
-    : { x: nearest.x, y: nearest.y - towardDisc.y * height };
-  return { handAt: nearest, voteAt: neighbour };
-}
-
-/**
- * Right beside the disc and pointing at its centre, on the side towards the middle of the edge,
- * where there is always room and never the raised hand.
- */
-function pointerAt(edge: Edge, disc: { left: number; top: number }, spacing: number): PointerPlace {
-  if (edge === "top" || edge === "bottom") {
-    const length = Math.min(longestPointer, spacing - 2 * labelReach - 2 * pointerGap);
-    const angle = disc.left >= circleCentre.left ? 0 : 180;
-    return pointerTowards(disc, angle, labelReach + pointerGap, length);
-  }
-  const downwards = disc.top >= circleCentre.top ? sidePointerAngle : -sidePointerAngle;
-  const angle = edge === "right" ? downwards : 180 - downwards;
-  return pointerTowards(disc, angle, discSize / 2 + pointerGap, longestPointer);
-}
-
-function pointerTowards(
-  disc: { left: number; top: number }, angle: number, tipFromDisc: number, length: number,
-): PointerPlace {
-  const radians = (angle * Math.PI) / 180;
-  const fromDisc = tipFromDisc + length / 2;
   return {
-    left: disc.left - Math.cos(radians) * fromDisc,
-    top: disc.top - Math.sin(radians) * fromDisc,
-    angle,
-    length,
+    middle,
+    moderatorPicture: { x: moderator.width / 2, y: moderator.height / 2, ...moderator },
+    controls: { x: table.width - controls.width / 2, y: controls.height / 2, ...controls },
+    seats: standsOnEllipse(seatCount, middle, reach, exponent)
+      .map(({ stand, inwards }) => placedSeat(stand, inwards, picture)),
   };
+}
+
+/** Equally far apart along the curve, clockwise from the top. */
+function standsOnEllipse(
+  count: number, middle: Position, reach: Position, exponent: number,
+): { stand: Position; inwards: Direction }[] {
+  const curve = Array.from({ length: curvePieces + 1 }, (_, index) => {
+    const turn = (index / curvePieces) * 2 * Math.PI;
+    return {
+      x: signedPower(Math.sin(turn), 2 / exponent) * reach.x,
+      y: -signedPower(Math.cos(turn), 2 / exponent) * reach.y,
+    };
+  });
+  const lengths = [0];
+  for (let index = 1; index < curve.length; index += 1) {
+    lengths.push(lengths[index - 1] + distance(curve[index - 1], curve[index]));
+  }
+  return Array.from({ length: count }, (_, index) => {
+    const wanted = (index / count) * lengths[curvePieces];
+    const after = Math.max(1, lengths.findIndex((length) => length >= wanted));
+    const [from, to] = [curve[after - 1], curve[after]];
+    const share = (wanted - lengths[after - 1]) / (lengths[after] - lengths[after - 1]);
+    const x = from.x + (to.x - from.x) * share;
+    const y = from.y + (to.y - from.y) * share;
+    const slope = {
+      x: signedPower(x / reach.x, exponent - 1) / reach.x,
+      y: signedPower(y / reach.y, exponent - 1) / reach.y,
+    };
+    const steepness = Math.hypot(slope.x, slope.y);
+    return {
+      stand: { x: middle.x + x, y: middle.y + y },
+      inwards: { x: -slope.x / steepness, y: -slope.y / steepness },
+    };
+  });
+}
+
+function signedPower(value: number, exponent: number): number {
+  return Math.sign(value) * Math.abs(value) ** exponent;
+}
+
+function placedSeat(stand: Position, inwards: Direction, size: Size): PlacedSeat {
+  const picture = { ...stand, ...size };
+  const fromPictureToName = (size.height - nameHeight) / 2;
+  const isNameAtTop = inwards.y > 0.02;
+  const name = {
+    x: stand.x,
+    y: stand.y + (isNameAtTop ? -fromPictureToName : fromPictureToName),
+    width: size.width,
+    height: nameHeight,
+  };
+
+  const diameter = Math.min(largestDisc, size.width * discPerPicture);
+  const radius = diameter / 2;
+  const toDisc = firstDistance(
+    reachOf(size, inwards) + radius - diameter * discOverPicture,
+    (tried) => !touches({ ...along(stand, inwards, tried), radius }, name),
+  );
+  const disc = { ...along(stand, inwards, toDisc), radius };
+
+  const innerSize = {
+    width: Math.min(widestInnerSide, size.width * innerSidePerPicture), height: innerSideHeight,
+  };
+  const toInnerSide = firstDistance(toDisc + radius, (tried) => {
+    const innerSide = { ...along(stand, inwards, tried), ...innerSize };
+    return !touches(disc, innerSide, gaps.discs) && !overlap(innerSide, picture, gaps.innerSides);
+  });
+  const innerSide = { ...along(stand, inwards, toInnerSide), ...innerSize };
+  return { inwards, picture, name, disc, innerSide };
+}
+
+function isClear(
+  { seats, moderatorPicture, controls }: PlacedTable, isCrowded: boolean,
+): boolean {
+  const isClearOfCorners = ({ picture, disc, innerSide }: PlacedSeat) =>
+    !overlap(picture, moderatorPicture, gaps.moderator)
+    && !overlap(picture, controls, gaps.controls)
+    && [moderatorPicture, controls].every((corner) => !touches(disc, corner, gaps.discs)
+      && (isCrowded || !overlap(innerSide, corner, gaps.innerSides)));
+  return seats.every((seat) => isClearOfCorners(seat) && seats.every((other) => other === seat
+    || (areApart(seat, other) && (isCrowded || isInnerSideClear(seat, other)))));
+}
+
+function areApart(seat: PlacedSeat, other: PlacedSeat): boolean {
+  return !overlap(seat.picture, other.picture, gaps.pictures)
+    && !touches(seat.disc, other.picture, gaps.discs)
+    && distance(seat.disc, other.disc) >= seat.disc.radius + other.disc.radius + gaps.discs;
+}
+
+function isInnerSideClear({ innerSide }: PlacedSeat, other: PlacedSeat): boolean {
+  return !overlap(innerSide, other.innerSide, gaps.innerSides)
+    && !overlap(innerSide, other.picture, gaps.innerSides)
+    && !touches(other.disc, innerSide, gaps.innerSides);
+}
+
+/** Clear of all else, unless there is no such place for one of them. */
+function additionsTo(seat: PlacedSeat, table: PlacedTable): Additions | undefined {
+  const corners = cornersOf(seat);
+  const [hand, vote] = freeOf(corners, seat, table);
+  if (vote === undefined) return undefined;
+  const pointer = pointerAt(seat, table, [hand, vote]);
+  return pointer && { hand, vote, pointer };
+}
+
+/** Whatever else stands there. */
+function additionsInCrowd(seat: PlacedSeat, table: PlacedTable): Additions {
+  const corners = cornersOf(seat);
+  const free = freeOf(corners, seat, table);
+  const covered = corners.filter((corner) => !free.includes(corner));
+  const [hand, vote] = [...free, ...covered];
+  const pointer = pointerAt(seat, table, [hand, vote]) ?? pointerFrom(seat, seat.inwards, 0);
+  return { hand, vote, pointer };
+}
+
+/** The corners clear of names, Markers, other Seats, the Moderator's picture and the controls. */
+function freeOf(
+  corners: readonly Disc[], seat: PlacedSeat, { seats, moderatorPicture, controls }: PlacedTable,
+): Disc[] {
+  const foreign = seats.filter((other) => other !== seat)
+    .flatMap((other) => [other.picture, squareAround(other.disc)]);
+  const innerSides = seats.map(({ innerSide }) => innerSide);
+  const obstacles = [seat.name, ...innerSides, ...foreign, moderatorPicture, controls];
+  return corners
+    .filter((corner) => obstacles.every((obstacle) => !touches(corner, obstacle)));
+}
+
+/** Where a sign can stand on the edge of the disc, the farthest from the middle first. */
+function cornersOf({ disc, inwards }: PlacedSeat): Disc[] {
+  const toCorner = disc.radius * Math.SQRT1_2;
+  const radius = Math.min(largestSign / 2, disc.radius * signPerDisc);
+  return [-1, 1].flatMap((x) => [-1, 1].map((y) => ({ x, y })))
+    .toSorted((a, b) => (a.x - b.x) * inwards.x + (a.y - b.y) * inwards.y)
+    .map(({ x, y }) => ({ x: disc.x + x * toCorner, y: disc.y + y * toCorner, radius }));
+}
+
+/** As near to the disc as anywhere around it, unless there is room only far from it. */
+function pointerAt(
+  seat: PlacedSeat, table: PlacedTable, signs: readonly Disc[],
+): PointerPlace | undefined {
+  for (let gap = gaps.pointer; gap <= farthestPointer; gap += 1) {
+    for (const turn of pointerTurns) {
+      const direction = turned(seat.inwards, turn);
+      const isClearHere = isPointerClear(seat, direction, gap, table, signs);
+      if (isClearHere) return pointerFrom(seat, direction, gap);
+    }
+  }
+  return undefined;
+}
+
+function isPointerClear(
+  { disc }: PlacedSeat, direction: Direction, gap: number,
+  { seats, moderatorPicture, controls }: PlacedTable, signs: readonly Disc[],
+): boolean {
+  const { width, height } = pointerSize;
+  const tip = along(disc, direction, disc.radius + gap);
+  const isOwnNearest = seats.every((seat) =>
+    seat.disc === disc || distance(tip, seat.disc) > distance(tip, disc));
+  const radius = height / 2;
+  return isOwnNearest && [radius, width / 2, width - radius].every((fromTip) => {
+    const part = { ...along(disc, direction, disc.radius + gap + fromTip), radius };
+    const isClearOf = (box: Rectangle) => !touches(part, box, gaps.pointer);
+    const isClearOfDisc = (other: Disc) =>
+      distance(part, other) >= radius + other.radius + gaps.pointer;
+    return [moderatorPicture, controls].every(isClearOf)
+      && signs.every(isClearOfDisc)
+      && seats.every(({ picture, innerSide, disc: other }) =>
+        isClearOf(picture) && isClearOf(innerSide) && isClearOfDisc(other));
+  });
+}
+
+/** On this side of the disc and pointing at its middle. */
+function pointerFrom({ disc }: PlacedSeat, direction: Direction, gap: number): PointerPlace {
+  const { x, y } = along(disc, direction, disc.radius + gap + pointerSize.width / 2);
+  return { left: x, top: y, angle: (Math.atan2(-direction.y, -direction.x) * 180) / Math.PI };
+}
+
+/** The largest room around the middle of the table that is clear of all else, if there is one. */
+function roomInMiddle(
+  { seats, moderatorPicture, controls, middle }: PlacedTable, additions: readonly Additions[],
+  { middle: smallest, isCrowded }: Demand,
+): Size | undefined {
+  const clearances = [
+    moderatorPicture, controls,
+    ...seats.flatMap(({ picture, disc }) => [picture, squareAround(disc)]),
+    ...(isCrowded ? [] : seats.map(({ innerSide }) => innerSide)),
+    ...additions.map(({ pointer: { left, top } }) =>
+      squareAround({ x: left, y: top, radius: pointerSize.width / 2 })),
+  ].map(({ x, y, width, height }) => ({
+    beside: Math.abs(x - middle.x) - width / 2 - gaps.middle,
+    above: Math.abs(y - middle.y) - height / 2 - gaps.middle,
+  }));
+  const rooms = [widestMiddle / 2, ...clearances.map(({ beside }) => beside)]
+    .filter((halfWidth) => halfWidth <= Math.min(widestMiddle / 2, middle.x))
+    .map((halfWidth) => {
+      const limiting = clearances.filter(({ beside }) => beside < halfWidth);
+      const halfHeight = Math.min(middle.y, ...limiting.map(({ above }) => above));
+      return { width: 2 * halfWidth, height: 2 * halfHeight };
+    })
+    .filter(({ width, height }) => width >= smallest.width && height >= smallest.height);
+  return rooms.toSorted((a, b) => b.width * b.height - a.width * a.height)[0];
+}
+
+function completed(
+  { seats, moderatorPicture, middle }: PlacedTable, additions: readonly Additions[], room: Size,
+): CircleLayout {
+  const moderatorPlate = { ...moderatorPicture, y: nameLineHeight / 2, height: nameLineHeight };
+  const moderatorFree = freePart(moderatorPicture, moderatorPlate);
+  return {
+    moderatorPicture: boxOf(moderatorPicture),
+    moderatorFree: boxOf(moderatorFree),
+    middle: boxOf({ ...middle, ...room }),
+    envelopeWidth: (seats[0]?.picture.width ?? 0) * envelopePerPicture,
+    seats: seats.map(({ inwards, picture, name, disc, innerSide }, index) => {
+      const { hand, vote, pointer } = additions[index];
+      const free = freePart(picture, name, disc);
+      return {
+        picture: boxOf(picture),
+        nameAt: name.y < picture.y ? "top" : "bottom",
+        disc: boxOf(squareAround(disc)),
+        innerSide: {
+          ...boxOf(innerSide),
+          from: inwards.y > 0.25 ? "top" : inwards.y < -0.25 ? "bottom" : "middle",
+          align: inwards.x > 0.7 ? "left" : inwards.x < -0.7 ? "right" : "center",
+        },
+        hand: boxOf(squareAround(hand)),
+        vote: boxOf(squareAround(vote)),
+        pointer,
+        free: boxOf(free),
+        envelope: { left: free.x, top: free.y },
+      };
+    }),
+  };
+}
+
+/** The larger one of what is left above or below the disc and what is left beside it. */
+function freePart(picture: Rectangle, name: Rectangle, disc?: Disc): Rectangle {
+  const isNameAtTop = name.y < picture.y;
+  const [left, right] = [picture.x - picture.width / 2, picture.x + picture.width / 2];
+  const top = isNameAtTop ? name.y + name.height / 2 : picture.y - picture.height / 2;
+  const bottom = isNameAtTop ? picture.y + picture.height / 2 : name.y - name.height / 2;
+  if (disc === undefined) return between(left, right, top, bottom);
+  const parts = [
+    isNameAtTop
+      ? between(left, right, top, Math.min(bottom, disc.y - disc.radius))
+      : between(left, right, Math.max(top, disc.y + disc.radius), bottom),
+    disc.x < picture.x
+      ? between(Math.max(left, disc.x + disc.radius), right, top, bottom)
+      : between(left, Math.min(right, disc.x - disc.radius), top, bottom),
+  ];
+  const [largest] = parts.toSorted((a, b) => b.width * b.height - a.width * a.height);
+  return largest;
+}
+
+/** Without a size where the edges have passed each other. */
+function between(left: number, right: number, top: number, bottom: number): Rectangle {
+  return {
+    x: (left + right) / 2,
+    y: (top + bottom) / 2,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
+  };
+}
+
+/** Tried by whole pixels. */
+function firstDistance(from: number, isFree: (distance: number) => boolean): number {
+  let tried = from;
+  while (!isFree(tried)) tried += 1;
+  return tried;
+}
+
+function turned({ x, y }: Direction, degrees: number): Direction {
+  const radians = (degrees * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(radians), Math.sin(radians)];
+  return { x: x * cos - y * sin, y: x * sin + y * cos };
+}
+
+function along(from: Position, direction: Direction, by: number): Position {
+  return { x: from.x + direction.x * by, y: from.y + direction.y * by };
+}
+
+/** From the middle of something of this size to its edge. */
+function reachOf({ width, height }: Size, direction: Direction): number {
+  return Math.min(width / 2 / Math.abs(direction.x), height / 2 / Math.abs(direction.y));
+}
+
+function distance(a: Position, b: Position): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function overlap(a: Rectangle, b: Rectangle, gap: number): boolean {
+  return Math.abs(a.x - b.x) < (a.width + b.width) / 2 + gap
+    && Math.abs(a.y - b.y) < (a.height + b.height) / 2 + gap;
+}
+
+function touches(disc: Disc, { x, y, width, height }: Rectangle, gap = 0): boolean {
+  const beside = Math.max(Math.abs(disc.x - x) - width / 2, 0);
+  const above = Math.max(Math.abs(disc.y - y) - height / 2, 0);
+  return Math.hypot(beside, above) < disc.radius + gap;
+}
+
+function squareAround({ x, y, radius }: Disc): Rectangle {
+  return { x, y, width: 2 * radius, height: 2 * radius };
+}
+
+function boxOf({ x, y, width, height }: Rectangle): Box {
+  return { left: x - width / 2, top: y - height / 2, width, height };
 }

@@ -33,7 +33,10 @@ export function pictureSizeFor(seatCount: number, peopleInTalk?: number): Pictur
     : { width: 320, height: 240, frameRate: 15, maxBitrate: 250_000 };
 }
 
-/** No larger than the table shows it, so that 20 Seats stay usable on a slow connection. */
+/**
+ * For many Seats it is smaller, even where the table shows it larger, so that 20 Seats stay
+ * usable on a slow connection.
+ */
 function tableSizeFor(seatCount: number): PictureSize {
   return seatCount <= MOST_SEATS_AT_FULL_SIZE
     ? { width: 240, height: 180, frameRate: 15, maxBitrate: 130_000 }

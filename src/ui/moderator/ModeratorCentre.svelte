@@ -82,29 +82,18 @@
 
 <style>
   p {
-    font-size: clamp(14px, 2.5cqi, 18px);
+    font-size: clamp(15px, 5cqi, 18px);
   }
 
-  /* Between the Seats along the top and the bottom edge, below what stands above it here. */
   .gathering {
     display: grid;
     gap: 14px;
-    max-height: calc(54cqi - 120px);
     margin-top: 6px;
     padding: 3px;
     font-size: 16px;
-    overflow-y: auto;
-    scrollbar-width: thin;
   }
 
   .gathering :global(h2) {
-    font-size: clamp(20px, 2.8cqi, 30px);
-  }
-
-  /* what to do with it goes without saying where there is no room to say it */
-  @container (width < 900px) {
-    .gathering :global(.advice) {
-      display: none;
-    }
+    font-size: clamp(20px, 6cqi, 30px);
   }
 </style>

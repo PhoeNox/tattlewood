@@ -49,12 +49,9 @@
 
   /*
    * The table is as large as what a small overlay leaves. However many it shows, it leaves the
-   * table its full width, or else most of the height, and scrolls instead.
+   * table most of the height, or as much as its width, and scrolls instead.
    */
   .table {
-    display: grid;
-    place-items: center;
     min-height: min(100cqw, 65cqh);
-    container-type: size;
   }
 </style>

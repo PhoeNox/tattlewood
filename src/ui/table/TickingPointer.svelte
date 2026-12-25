@@ -6,24 +6,26 @@
   import { onPageTimeline } from "../../session/clock";
   import type { SeatId } from "../../table/game";
   import { goTime, pointerRoute, travelTime, type Timetable } from "../../table/timetable";
-  import { pointerThickness, seatPlace } from "./circleLayout";
+  import { pointerSize, type CircleLayout } from "./circleLayout";
+  import { pointStyle } from "./placeStyle";
   import { pointerSwing } from "./pointerSwing";
 
   interface Props {
     seats: readonly { readonly id: SeatId }[];
+    layout: CircleLayout;
     /** One of the Seats. */
     at: SeatId;
     /** By the steady clock of this page. */
     timetable?: Timetable;
   }
 
-  const { seats, at, timetable }: Props = $props();
+  const { seats, layout, at, timetable }: Props = $props();
 
   const place = $derived(placeOf(at));
 
   function placeOf(seat: SeatId) {
     const index = seats.findIndex(({ id }) => id === seat);
-    return seatPlace(index, seats.length).pointer;
+    return layout.seats[index].pointer;
   }
 
   /**
@@ -43,11 +45,11 @@
 </script>
 
 <div
+  class="pointer"
   aria-hidden="true"
-  style:left="{place.left}%"
-  style:top="{place.top}%"
-  style:width="{place.length}%"
-  style:height="{pointerThickness}%"
+  style={pointStyle(place)}
+  style:width="{pointerSize.width}px"
+  style:height="{pointerSize.height}px"
   style:rotate="{place.angle}deg"
   {@attach swinging}
 ></div>

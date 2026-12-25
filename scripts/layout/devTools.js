@@ -37,7 +37,9 @@ export function connectDevTools(commands, answers) {
   commands.on("error", () => {});
 
   async function openTab(url) {
-    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+    // Beside others in a window, only the one in front would be drawn.
+    const target = { url: "about:blank", newWindow: true };
+    const { targetId } = await send("Target.createTarget", target);
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const { errorText } = await send("Page.navigate", { url }, sessionId);
     if (errorText !== undefined) throw new Error(`${url}: ${errorText}`);

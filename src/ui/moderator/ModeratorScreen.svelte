@@ -21,7 +21,7 @@
   import { awayFromTable } from "../../talk/talksView";
   import { providePageChats } from "../chat/pageChats.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import type { SeatSpace } from "../table/circleLayout";
+  import type { SeatPlace } from "../table/circleLayout";
   import ConversationDrawers from "../table/ConversationDrawers.svelte";
   import DrawerSide, { type Drawer } from "../table/DrawerSide.svelte";
   import { drawerTexts } from "../table/drawerTexts";
@@ -223,17 +223,18 @@
                 onchoosegame={() => (isChoosingGame = true)}
               />
             {/snippet}
-            {#snippet seat(tableSeat: Seat, space: SeatSpace)}
+            {#snippet seat(tableSeat: Seat, place: SeatPlace, pictureTitle?: string)}
               {@const connected = $connectedSeats.has(tableSeat.id)}
               {@const language = currentLanguage.value}
               <SeatToken
-                {space}
+                {place}
+                {pictureTitle}
                 playerName={tableSeat.playerName}
                 labels={moderatorSeatLabels($game, tableSeat, connected, language)}
                 life={lifeOf(tableSeat)}
                 canVote={canVote($game, tableSeat)}
                 hand={nomination?.hands.includes(tableSeat.id)}
-                faded={!connected}
+                absent={!connected}
                 away={away.has(tableSeat.id)}
                 selected={tableSeat.id === selectedSeatId}
                 onselect={() => clickSeat(tableSeat.id)}

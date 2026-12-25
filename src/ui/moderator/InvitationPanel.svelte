@@ -35,4 +35,25 @@
     display: grid;
     gap: 10px;
   }
+
+  /* In a low middle of the table, only what is needed to invite, in one line. */
+  @container (height < 420px) {
+    section {
+      grid-template-columns: 1fr auto;
+      gap: 4px 6px;
+    }
+
+    h2 {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+
+    .advice {
+      display: none;
+    }
+
+    [role="status"] {
+      grid-column: 1 / -1;
+    }
+  }
 </style>

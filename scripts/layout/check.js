@@ -16,7 +16,7 @@ const rootUrl = new URL("../..", import.meta.url);
 const root = fileURLToPath(rootUrl);
 const pageFolder = "/scripts/layout";
 
-const tabsPerBrowser = 2;
+const tabsPerPage = 2;
 const windows = [
   { width: 1920, height: 1080, scale: 1 },
   { width: 1920, height: 600, scale: 1 },
@@ -38,8 +38,28 @@ const sweeps = scales.map((scale) => ({
   window: { width: 1920, height: 1080, scale }, tableAreas,
 }));
 
-const jobs = [...windows.map((window) => ({ window })), ...sweeps].flatMap((job) =>
-  peopleCounts.flatMap((people) => overlaySizes.map((size) => ({ ...job, people, ...size }))));
+const talkJobs = [...windows.map((window) => ({ window })), ...sweeps].flatMap((job) =>
+  peopleCounts.flatMap((people) => overlaySizes.map(({ isSmall }) => {
+    const size = isSmall ? "small" : "large";
+    const subject = `${people === 1 ? "1 person" : `${people} people`}, ${size} overlay`;
+    return { ...job, page: "talkPage.ts", subject, people, isSmall };
+  })));
+
+const tableWindows = [
+  { width: 1280, height: 720, scale: 1 },
+  { width: 1920, height: 1080, scale: 1 },
+];
+const seatCounts = Array.from({ length: 20 }, (_, index) => index + 1);
+const viewers = ["moderator", "player", "player by night"];
+const tableJobs = tableWindows.flatMap((window) => seatCounts.flatMap((seatCount) =>
+  viewers.flatMap((viewer) => [undefined, "left", "right"].map((drawer) => {
+    const seats = seatCount === 1 ? "1 Seat" : `${seatCount} Seats`;
+    const open = drawer === undefined ? "no drawer" : `${drawer} drawer`;
+    const subject = `${seats}, page of the ${viewer}, ${open}`;
+    return { window, page: "tablePage.ts", subject, seatCount, viewer, drawer };
+  }))));
+
+const jobs = [...talkJobs, ...tableJobs];
 
 /** A Vite server of its own, which stops with the check. */
 async function serve(cacheDir) {
@@ -49,7 +69,7 @@ async function serve(cacheDir) {
     configFile: false,
     logLevel: "error",
     plugins: [svelte({ configFile: false })],
-    optimizeDeps: { entries: [`.${pageFolder}/page.ts`] },
+    optimizeDeps: { entries: [`.${pageFolder}/*Page.ts`] },
     // Its own HTTP server would end this process at SIGTERM before Chromium has stopped.
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   });
@@ -65,23 +85,24 @@ async function serve(cacheDir) {
   };
 }
 
-async function openCheckPage(chromium, address) {
+async function openCheckPage(chromium, address, page) {
   const tab = await chromium.openTab(`${address}${pageFolder}/page.html`);
   return async (job) => {
     await tab.resize(job.window);
     const argument = JSON.stringify(job);
     const findings = await tab.evaluate(
-      `import("${pageFolder}/page.ts").then(({ check }) => check(${argument}))`,
+      `import("${pageFolder}/${page}").then(({ check }) => check(${argument}))`,
     );
     return { ...job, findings };
   };
 }
 
-async function checkJobs(jobs, chromium, address) {
+/** The jobs of one page. */
+async function checkJobs(jobs, chromium, address, page) {
   const upcoming = jobs.values();
   const results = [];
-  const tabs = Array.from({ length: tabsPerBrowser }, async () => {
-    const checkJob = await openCheckPage(chromium, address);
+  const tabs = Array.from({ length: tabsPerPage }, async () => {
+    const checkJob = await openCheckPage(chromium, address, page);
     for (const job of upcoming) {
       const result = await checkJob(job);
       results.push(result);
@@ -105,9 +126,11 @@ async function checkAll(folder, signal) {
   const server = await serve(cacheDir);
   open.use(server);
 
-  const runs = browsers.map(({ scale, chromium }) => {
+  const runs = browsers.flatMap(({ scale, chromium }) => {
     const jobsAtScale = jobs.filter(({ window }) => window.scale === scale);
-    return checkJobs(jobsAtScale, chromium, server.address);
+    const byPage = Map.groupBy(jobsAtScale, ({ page }) => page);
+    return [...byPage].map(([page, ofPage]) =>
+      checkJobs(ofPage, chromium, server.address, page));
   });
   const results = await Promise.all(runs);
   return results.flat();

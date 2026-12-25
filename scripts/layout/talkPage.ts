@@ -1,18 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { overlayFaults } from "./faults";
+import { waitForWindow, type Size, type WindowSize } from "./openScreen";
+import { overlayFaults } from "./talkFaults";
 import { openTalkScreen, showTalk } from "./talkScreen";
-
-interface Size {
-  readonly width: number;
-  readonly height: number;
-}
-
-interface WindowSize extends Size {
-  /** Physical pixels for each CSS pixel. */
-  readonly scale: number;
-}
 
 /** One talk at one size of the overlay, in one window. */
 interface Job {
@@ -46,11 +37,4 @@ export async function check({ window, people, isSmall, tableAreas }: Job): Promi
   });
   main.style.width = main.style.height = circle.style.display = "";
   return findings;
-}
-
-/** Looks again and again, because a change of scale would not come with an event of its own. */
-async function waitForWindow({ width, height, scale }: WindowSize): Promise<void> {
-  while (innerWidth !== width || innerHeight !== height || devicePixelRatio !== scale) {
-    await new Promise((resolve) => setTimeout(resolve));
-  }
 }

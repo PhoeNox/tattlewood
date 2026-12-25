@@ -12,7 +12,7 @@
   import { awayFromTable } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import LanguageSwitch from "../LanguageSwitch.svelte";
-  import type { SeatSpace } from "../table/circleLayout";
+  import type { SeatPlace } from "../table/circleLayout";
   import ConversationDrawers from "../table/ConversationDrawers.svelte";
   import DrawerSide, { type Drawer } from "../table/DrawerSide.svelte";
   import { drawerTexts } from "../table/drawerTexts";
@@ -164,9 +164,12 @@
               <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
             {/if}
           {/snippet}
-          {#snippet seat({ id, playerName, alive, canVote }: PublicSeat, space: SeatSpace)}
+          {#snippet seat(
+            { id, playerName, alive, canVote }: PublicSeat, place: SeatPlace, pictureTitle?: string,
+          )}
             <SeatToken
-              {space}
+              {place}
+              {pictureTitle}
               {playerName}
               life={alive ? "alive" : "dead"}
               {canVote}
@@ -188,6 +191,6 @@
 
 <style>
   p {
-    font-size: clamp(14px, 2.5cqi, 18px);
+    font-size: clamp(15px, 5cqi, 18px);
   }
 </style>
