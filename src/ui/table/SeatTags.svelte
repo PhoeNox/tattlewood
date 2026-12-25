@@ -119,6 +119,7 @@
 
   .list > :global(:first-child) {
     flex-basis: 100%;
+    min-width: 0;
   }
 
   .list > :global(:nth-child(2)) {

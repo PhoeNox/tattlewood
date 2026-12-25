@@ -39,16 +39,15 @@ function fullNotes({ seats, ownSeat }: SeenView): PrivateNotes {
 /** As much on every Seat as there is room for, in all the ways it can be. */
 function fullSeat(seat: Seat, index: number): Seat {
   const text = (words: string) => ({ de: words, en: words });
+  const markers = [text("Fehlgeleitet"), text("Zweifelt laut an Maximilian")];
+  const inOrder = index % 4 < 2 ? markers : markers.toReversed();
   return {
     ...seat,
     trueRole: roles[index % roles.length],
     team: index % 2 === 0 ? "islanders" : "wreckers",
     believedRole: "tide-reader",
     life: (["dead", "alive", "pendingDeath"] as const)[index % 3],
-    markers: [
-      { id: 1, text: text("Fehlgeleitet") },
-      { id: 2, text: text("Zweifelt laut an Maximilian") },
-    ],
+    markers: inOrder.map((marker, place) => ({ id: place + 1, text: marker })),
   };
 }
 
