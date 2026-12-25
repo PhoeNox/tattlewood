@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { droppingDoubleClicks } from "../clickGuards";
+  import { closingOnClickBeside } from "../closingOnClickBeside";
   import { closingOnEscape } from "../closingOnEscape";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { onNewcomer } from "../talk/onNewcomer.svelte";
@@ -23,10 +24,9 @@
     if (isOpen) return closingOnEscape(close);
   });
 
-  /** In the capture phase, because a click may take away what was clicked. */
-  function closeOnClickBeside(event: MouseEvent) {
-    if (isOpen && !menu.contains(event.target as Node)) close();
-  }
+  $effect(() => {
+    if (isOpen) return closingOnClickBeside((target) => !menu.contains(target), close);
+  });
 
   /** Whatever else has taken the focus with that click keeps it. */
   function close() {
@@ -35,8 +35,6 @@
     if (focused === document.body || menu.contains(focused)) openButton.focus();
   }
 </script>
-
-<svelte:window onclickcapture={closeOnClickBeside} />
 
 <div bind:this={menu} class="menu">
   <button

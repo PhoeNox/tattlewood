@@ -5,6 +5,7 @@
   import { tick, type Snippet } from "svelte";
   import { on } from "svelte/events";
   import { droppingKeyRepeats } from "../clickGuards";
+  import { closingOnClickBeside } from "../closingOnClickBeside";
   import { closingOnEscape } from "../closingOnEscape";
   import { holdingShortcuts } from "./shortcuts.svelte";
   import type { TipSide } from "./tipTrigger.svelte";
@@ -30,6 +31,7 @@
   const steps: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 
   $effect(() => closingOnEscape(onclose));
+  $effect(() => closingOnClickBeside(isBeside, onclose));
 
   function controls(): HTMLElement[] {
     return [...menu.querySelectorAll<HTMLElement>("button, input, select")];
@@ -72,18 +74,12 @@
     return () => changes.disconnect();
   }
 
-  function isBeside(target: EventTarget | null): boolean {
-    return ![menu, picture].some((element) => element.contains(target as Node));
-  }
-
-  /** In the capture phase, because a click may take away what was clicked. */
-  function closeOnClickBeside({ target, detail }: MouseEvent) {
-    // the menu may have moved away from under a double click
-    if (detail <= 1 && isBeside(target)) onclose();
+  function isBeside(target: Node): boolean {
+    return ![menu, picture].some((element) => element.contains(target));
   }
 
   function closeOnFocusBeside({ target }: FocusEvent) {
-    if (isBeside(target)) onclose();
+    if (isBeside(target as Node)) onclose();
   }
 
   /**
@@ -103,7 +99,7 @@
   }
 </script>
 
-<svelte:window onclickcapture={closeOnClickBeside} onfocusin={closeOnFocusBeside} />
+<svelte:window onfocusin={closeOnFocusBeside} />
 
 <!-- A popover, because it has to lie over the drawers as well. -->
 <div

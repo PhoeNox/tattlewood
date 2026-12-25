@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
+import { drag } from "../clickBeside.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openMenu } from "../table/drawers.fixtures";
 import { byDay, renderModerator } from "./moderatorScreen.fixtures";
@@ -53,7 +54,10 @@ test("the menu closes with Escape, which gives the focus back, and with a click 
   expect(menu).toHaveFocus();
 
   await user.click(menu);
-  await user.click(screen.getByRole("heading", { name: "Day 1" }));
+  const beside = screen.getByRole("heading", { name: "Day 1" });
+  await drag(user, invitation()!, beside);
+  expect(menu).toHaveAttribute("aria-expanded", "true");
+  await user.click(beside);
 
   expect(menu).toHaveAttribute("aria-expanded", "false");
 });

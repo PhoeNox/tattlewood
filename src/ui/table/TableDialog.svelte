@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { droppingDoubleClicks } from "../clickGuards";
+  import { closingOnClickBeside } from "../closingOnClickBeside";
   import { closingOnEscape } from "../closingOnEscape";
 
   interface Props {
@@ -20,22 +21,23 @@
   const { title, tools, children, footer, onclose }: Props = $props();
   const titleId = $props.id();
 
+  let dialog: HTMLDialogElement;
+
   $effect(() => closingOnEscape(onclose));
+  // its content fills it, so what is clicked of the dialog itself lies beside it
+  $effect(() => closingOnClickBeside((target) => target === dialog, onclose));
 
   /** Until it is taken away, which gives the focus back to where it was opened. */
-  function openModally(dialog: HTMLDialogElement) {
+  function openModally() {
     const opener = document.activeElement as HTMLElement | null;
     dialog.showModal();
     return () => opener?.focus();
   }
 </script>
 
-<!-- Its content fills it, so what is clicked of the dialog itself lies beside it. -->
 <dialog
+  bind:this={dialog}
   aria-labelledby={titleId}
-  onclick={({ target, currentTarget }) => {
-    if (target === currentTarget) onclose();
-  }}
   {onclose}
   {@attach openModally}
   {@attach droppingDoubleClicks}

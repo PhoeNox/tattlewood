@@ -9,6 +9,7 @@ import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { emptyGame, type Seat } from "../../table/game";
+import { drag } from "../clickBeside.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
 import { discOf } from "../table/disc.fixtures";
@@ -107,8 +108,11 @@ test("Escape or a click beside the dialog closes it, and the focus returns to th
 
   await user.click(discOf("Anna"));
   await user.click(screen.getByRole("heading", { name: "Role of Anna" }));
-  expect(screen.getByRole("dialog")).toBeVisible();
-  await user.click(screen.getByRole("dialog"));
+  const dialog = screen.getByRole("dialog");
+  const search = screen.getByRole("searchbox");
+  await drag(user, search, dialog);
+  expect(dialog).toBeVisible();
+  await user.click(dialog);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(discOf("Anna")).toHaveFocus();
   expect(seatNow()).toEqual(anna);

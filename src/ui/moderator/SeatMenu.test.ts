@@ -9,6 +9,7 @@ import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import type { Game } from "../../table/game";
 import { applyModeratorAction } from "../../table/moderatorAction";
+import { drag } from "../clickBeside.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openSeatDetails, openSeatMenu, pictureOf, shownMenu } from "../table/seatMenu.fixtures";
 import { nominated, renderModerator } from "./moderatorScreen.fixtures";
@@ -102,7 +103,10 @@ test("a click beside the menu closes it, and the focus returns to the picture", 
   const { user } = showTable();
   await openSeatMenu(user, "Ben");
 
-  await user.click(screen.getByRole("heading", { name: "Ben" }));
+  const title = screen.getByRole("heading", { name: "Ben" });
+  const beside = pictureOf("Anna");
+  await user.click(title);
+  await drag(user, title, beside);
   expect(shownMenu("Ben")).toBeVisible();
   await user.click(document.body);
 
