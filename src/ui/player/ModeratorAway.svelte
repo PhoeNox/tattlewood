@@ -10,9 +10,8 @@
 
 <style>
   p {
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: var(--lantern);
-    color: var(--lantern-ink);
+    padding: 10px 12px;
+    border-left: 3px solid var(--ink);
+    background: var(--raised);
   }
 </style>

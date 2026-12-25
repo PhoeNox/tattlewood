@@ -71,15 +71,15 @@
   {/if}
   <div class="controls">
     {#if picking === undefined && current?.state === "entered"}
-      <button type="button" class="main" onclick={startVote}>{texts.startVote[language]}</button>
+      <button type="button" class="due" onclick={startVote}>{texts.startVote[language]}</button>
     {:else if picking === undefined && isPointerRunning}
-      <button type="button" class="main" onclick={endPointer}>{texts.endPointer[language]}</button>
+      <button type="button" class="due" onclick={endPointer}>{texts.endPointer[language]}</button>
     {:else if picking === undefined && current?.state === "voting"}
-      <button type="button" class="main" onclick={() => onact({ type: "closeVote" })}>
+      <button type="button" class="due" onclick={() => onact({ type: "closeVote" })}>
         {texts.closeVote[language]}
       </button>
     {:else if picking === undefined}
-      <button type="button" class="main" onclick={enter}>{texts.enter[language]}</button>
+      <button type="button" onclick={enter}>{texts.enter[language]}</button>
     {/if}
     {#if picking !== undefined || isOpen}
       <button type="button" onclick={cancel}>{texts.cancel[language]}</button>

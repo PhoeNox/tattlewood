@@ -27,7 +27,7 @@
         <li>
           <button
             type="button"
-            class="main"
+            class="due"
             onclick={() => onact({ type: "changeLife", seat: seat.id, life: "dead" })}
           >
             {texts.reveal[currentLanguage.value](seat.playerName)}

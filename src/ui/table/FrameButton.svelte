@@ -26,7 +26,7 @@
   }
 
   button[aria-pressed="true"] {
-    border-color: var(--lantern);
-    box-shadow: 0 0 0 4px var(--lantern);
+    border-color: var(--selection);
+    box-shadow: 0 0 0 4px var(--selection);
   }
 </style>

@@ -70,7 +70,7 @@
     aspect-ratio: 4 / 3;
     border: 1px solid var(--line);
     border-radius: 6px;
-    background: var(--panel);
+    background: var(--raised);
     overflow: hidden;
     container-type: inline-size;
   }

@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { Phase } from "../../table/phase";
 
-  /** Without a phase the ground stays dark. */
+  /** Without a Phase the clearing lies in the light of the night. */
   const { phase }: { phase: Phase | undefined } = $props();
 
   $effect(() => {

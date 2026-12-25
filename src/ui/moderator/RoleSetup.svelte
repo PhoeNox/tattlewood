@@ -92,7 +92,7 @@
   <p class="soft">{texts.dealAdvice[currentLanguage.value]}</p>
   <button
     type="button"
-    class:main={!isDealt}
+    class:due={!isDealt}
     disabled={chosen.length === 0}
     onclick={deal}
   >
@@ -100,7 +100,7 @@
   </button>
   {#if isDealt}
     <p class="soft">{texts.showAdvice[currentLanguage.value]}</p>
-    <button type="button" class="main" onclick={() => onact({ type: "showRoles" })}>
+    <button type="button" class="due" onclick={() => onact({ type: "showRoles" })}>
       {texts.show[currentLanguage.value]}
     </button>
   {/if}

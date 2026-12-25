@@ -18,7 +18,7 @@ function chosenGame(): Game {
   return { ...chosen, seats: [{ id: "s1", playerName: "Anna" }] };
 }
 
-test("a Player sees the phase once the Roles are shown, on a dark ground by night", async () => {
+test("a Player sees the phase once the Roles are shown, in the light of the night", async () => {
   const before = viewFor(chosenGame(), "s1", 0);
   const { rerender } = renderPlayer({ view: before });
   expect(screen.queryByRole("heading", { name: "Nacht 1" })).toBeNull();
@@ -32,7 +32,7 @@ test("a Player sees the phase once the Roles are shown, on a dark ground by nigh
   expect(document.body.dataset.phase).toBe("night");
 });
 
-test("by day the ground is light", () => {
+test("by day the table stands in daylight", () => {
   const shown = applyModeratorAction(chosenGame(), { type: "showRoles" }, Math.random);
   const day = applyModeratorAction(shown, { type: "nextPhase" }, Math.random);
 
@@ -44,7 +44,7 @@ test("by day the ground is light", () => {
   expect(document.body.dataset.phase).toBe("day");
 });
 
-test("the ground stays dark when a winner is entered at night", () => {
+test("the light of the night stays when a winner is entered at night", () => {
   const shown = applyModeratorAction(chosenGame(), { type: "showRoles" }, Math.random);
   const won = applyModeratorAction(shown, { type: "chooseWinner", team: "islanders" }, Math.random);
 

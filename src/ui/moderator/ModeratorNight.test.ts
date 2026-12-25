@@ -44,7 +44,7 @@ test("by night the Moderator's own Camera stays on but shows no picture, and the
   expect(media.cameras.map(({ isReleased }) => isReleased)).toEqual([false]);
 });
 
-test("once a winner is entered at night the picture returns, but the ground stays dark", async () => {
+test("once a winner is entered at night the picture returns, but the light of the night stays", async () => {
   const { user, media } = await nightWithCameraOn();
 
   const gameEnd = within(screen.getByRole("region", { name: "End of the game" }));

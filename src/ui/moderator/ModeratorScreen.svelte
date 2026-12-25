@@ -186,7 +186,11 @@
               <p>{textIn(stage.roleSet.name, currentLanguage.value)}</p>
             {/if}
             {#if stage.kind !== "running"}
-              <button type="button" class="main" onclick={() => (isChoosingGame = true)}>
+              <button
+                type="button"
+                class:due={stage.kind === "noGame"}
+                onclick={() => (isChoosingGame = true)}
+              >
                 {texts.chooseGame[currentLanguage.value]}
               </button>
             {/if}

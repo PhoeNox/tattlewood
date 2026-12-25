@@ -32,7 +32,7 @@
   </label>
   <p class="soft">{texts.addresses[currentLanguage.value]}</p>
   <p class="soft">{texts.relays[currentLanguage.value]}</p>
-  <button class="main">{texts.join[currentLanguage.value]}</button>
+  <button class="due">{texts.join[currentLanguage.value]}</button>
 </form>
 
 <style>

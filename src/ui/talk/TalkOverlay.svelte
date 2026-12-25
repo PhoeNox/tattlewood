@@ -113,7 +113,7 @@
         <button type="button" onkeydown={droppingKeyRepeats} onclick={onresize}>
           {resizeText}
         </button>
-        <button type="button" class="main" onclick={() => page.talk({ type: "leave" })}>
+        <button type="button" onclick={() => page.talk({ type: "leave" })}>
           {texts.returnToTable[currentLanguage.value]}
         </button>
       </div>
@@ -133,7 +133,7 @@
     grid-template: auto minmax(120px, 1fr) auto / minmax(0, 1fr);
     gap: 12px;
     padding: 16px;
-    background: var(--ground);
+    background: var(--panel);
     overflow-y: auto;
   }
 

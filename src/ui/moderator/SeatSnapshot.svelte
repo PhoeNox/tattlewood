@@ -33,7 +33,7 @@
   {#if isAsking}
     <p>{texts.question[currentLanguage.value](seat.playerName)}</p>
     <div class="choices">
-      <button type="button" class="main" onclick={send}>
+      <button type="button" class="due" onclick={send}>
         {texts.confirm[currentLanguage.value](seat.playerName)}
       </button>
       <button type="button" onclick={() => (isAsking = false)}>

@@ -153,7 +153,7 @@
 
   input[type="radio"] {
     flex: none;
-    accent-color: var(--lantern);
+    accent-color: var(--selection);
   }
 
   .import {
@@ -171,7 +171,7 @@
   }
 
   .import:has(:focus-visible) {
-    outline: 3px solid var(--lantern);
+    outline: 3px solid var(--selection);
     outline-offset: 2px;
   }
 

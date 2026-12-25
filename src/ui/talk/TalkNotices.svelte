@@ -75,7 +75,7 @@
       <span>{requestText(from)}</span>
       <button
         type="button"
-        class="main"
+        class="due"
         onclick={() => page.talk({ type: "answer", from, accepted: true })}
       >
         {texts.accept[currentLanguage.value]}
@@ -121,7 +121,7 @@
     gap: 8px;
     padding: 6px 6px 6px 12px;
     border: 1px solid var(--line);
-    border-left: 3px solid var(--lantern);
+    border-left: 3px solid var(--ink);
     background: var(--raised);
   }
 

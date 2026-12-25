@@ -99,8 +99,8 @@
   svg {
     position: absolute;
     translate: -50% -50%;
-    fill: var(--lantern);
-    stroke: var(--lantern-ink);
+    fill: var(--ink);
+    stroke: var(--panel);
     stroke-width: 2;
     stroke-linejoin: round;
   }

@@ -30,7 +30,7 @@
   <div role="group" aria-label={label}>
     <p>{question}</p>
     <button type="button" {@attach focus} onclick={() => (isConfirming = false)}>{keep}</button>
-    <button type="button" class="main" onclick={confirmed}>{confirm}</button>
+    <button type="button" class="due" onclick={confirmed}>{confirm}</button>
   </div>
 {:else}
   <button type="button" onclick={() => (isConfirming = true)}>{label}</button>
@@ -45,7 +45,7 @@
     display: grid;
     gap: 8px;
     padding: 12px;
-    border: 1px solid var(--lantern);
+    border: 1px solid var(--line);
     border-radius: 8px;
     overflow-wrap: anywhere;
   }

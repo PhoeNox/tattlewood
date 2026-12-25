@@ -54,7 +54,7 @@
       <input type="password" bind:value={credential} required autocomplete="off" />
     </label>
     <div class="actions">
-      <button class="main">{texts.save[currentLanguage.value]}</button>
+      <button>{texts.save[currentLanguage.value]}</button>
       <button type="button" onclick={remove} disabled={!isSet}>
         {texts.remove[currentLanguage.value]}
       </button>

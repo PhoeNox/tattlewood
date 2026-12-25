@@ -26,7 +26,7 @@
   <h2 id={headingId}>{texts.invitation[currentLanguage.value]}</h2>
   <p class="soft">{texts.invitationAdvice[currentLanguage.value]}</p>
   <input type="text" bind:this={field} value={invitation} readonly aria-labelledby={headingId} />
-  <button type="button" class="main" onclick={copy}>{texts.copy[currentLanguage.value]}</button>
+  <button type="button" onclick={copy}>{texts.copy[currentLanguage.value]}</button>
   <p role="status">{outcome === undefined ? "" : texts[outcome][currentLanguage.value]}</p>
 </section>
 

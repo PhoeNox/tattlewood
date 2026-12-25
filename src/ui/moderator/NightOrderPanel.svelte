@@ -87,12 +87,12 @@
   }
 
   [aria-current="step"] {
-    background: var(--lantern);
-    color: var(--lantern-ink);
+    background: var(--due);
+    color: var(--due-ink);
   }
 
   [aria-current="step"]:hover {
-    background: var(--lantern);
+    background: var(--due);
   }
 
   [aria-current="step"] .soft {

@@ -12,7 +12,7 @@
 
 <section>
   <p>{texts.received[currentLanguage.value]}</p>
-  <SnapshotButton {snapshot} class="main" />
+  <SnapshotButton {snapshot} />
 </section>
 
 <style>

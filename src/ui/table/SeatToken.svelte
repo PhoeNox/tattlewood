@@ -137,7 +137,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 3px solid var(--edge);
+    border: 3px solid var(--disc-edge);
     border-radius: 50%;
     background: var(--disc);
   }
@@ -159,6 +159,7 @@
 
   .disc.faded {
     border-style: dashed;
+    border-color: var(--disc);
     background: none;
   }
 
@@ -169,7 +170,9 @@
     outline-offset: 2px;
   }
 
+  /* The edge alone keeps the dark disc from vanishing into the ground, so no Team colours it. */
   .disc.dead {
+    border-color: var(--fallen-edge);
     background: var(--fallen);
   }
 
@@ -209,8 +212,8 @@
   }
 
   .selected .disc {
-    border-color: var(--lantern);
-    box-shadow: 0 0 0 4px var(--lantern);
+    border-color: var(--selection);
+    box-shadow: 0 0 0 4px var(--selection);
   }
 
   /*
@@ -267,7 +270,7 @@
     max-width: 100%;
     padding: 0 5px;
     border-radius: 4px;
-    background: var(--ground);
+    background: var(--panel);
     line-height: 1.1;
     overflow-wrap: break-word;
     pointer-events: auto;
@@ -297,10 +300,11 @@
 
   .marker {
     max-width: 100%;
-    padding: 0 6px 0 4px;
-    border-radius: 3px 9px 9px 3px;
-    background: var(--lantern);
-    color: var(--lantern-ink);
+    padding: 0 6px;
+    border: 1px solid var(--marker-edge);
+    border-radius: 3px;
+    background: var(--marker);
+    color: var(--marker-ink);
     font-size: clamp(12px, 1.6cqi, 14px);
     font-weight: 500;
     pointer-events: auto;

@@ -16,7 +16,7 @@
   </div>
   <p class="purpose">{texts.purpose[currentLanguage.value]}</p>
   <p class="how-it-works">{texts.howItWorks[currentLanguage.value]}</p>
-  <button type="button" class="main" onclick={onopenroom}>
+  <button type="button" class="due" onclick={onopenroom}>
     {texts.openRoom[currentLanguage.value]}
   </button>
   <p class="addresses">{texts.addresses[currentLanguage.value]}</p>

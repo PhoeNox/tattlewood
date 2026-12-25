@@ -1,0 +1,45 @@
+/* SPDX-FileCopyrightText: 2026 Thomas Eggerling */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/*
+ * The forest clearing behind everything, by night and over it by day. By day it is at most twice as
+ * light as by night, measured as the mean luminance of the whole window, so that daybreak blinds
+ * nobody.
+ */
+
+body {
+  background: #111c1c;
+}
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid transparent;
+
+  /* leaves in the corners and along the edges, dark and light ones that let the ground through */
+  border-image: url("leaves.svg") 240 / 34vmin round;
+}
+
+body::before {
+  background:
+    radial-gradient(ellipse 36% 42% at center, #d9a45a24, transparent),
+    radial-gradient(circle farthest-corner, #263d3d, #1c2f30 55%, #111c1c);
+}
+
+body::after {
+  background: radial-gradient(circle farthest-corner, #4a4f2d, #3a4026 55%, #242a18);
+  opacity: 0;
+}
+
+body[data-phase="day"]::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body::after {
+    transition: opacity 2.5s ease-in-out;
+  }
+}

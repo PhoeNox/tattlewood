@@ -24,7 +24,7 @@
 
   p {
     padding: 10px 24px;
-    border-top: 3px solid var(--lantern);
+    border-top: 3px solid var(--ink);
     background: var(--raised);
     text-align: center;
     text-wrap: balance;

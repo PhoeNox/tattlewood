@@ -58,7 +58,7 @@
     position: absolute;
     z-index: 1;
     translate: -50% -50%;
-    background: var(--lantern);
+    background: var(--due);
     clip-path: polygon(0 28%, 45% 28%, 45% 0, 100% 50%, 45% 100%, 45% 72%, 0 72%);
     pointer-events: none;
   }

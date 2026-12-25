@@ -81,8 +81,8 @@
     margin-left: 6px;
     padding: 1px 8px;
     border-radius: 999px;
-    background: var(--lantern);
-    color: var(--lantern-ink);
+    background: var(--ink);
+    color: var(--panel);
     font: 700 0.7em var(--text);
   }
 

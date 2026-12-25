@@ -37,7 +37,7 @@
   {/if}
   <button
     type="button"
-    class="main"
+    class="due"
     disabled={pair === undefined}
     onclick={() => pair && onchoose(pair)}
   >

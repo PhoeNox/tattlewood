@@ -91,7 +91,7 @@
   .on {
     border-color: var(--ink);
     background: var(--ink);
-    color: var(--ground);
+    color: var(--panel);
   }
 
   .starting {
@@ -124,7 +124,7 @@
     width: 258px;
     padding: 10px 12px;
     border: 1px solid var(--line);
-    border-left: 3px solid var(--lantern);
+    border-left: 3px solid var(--ink);
     background: var(--raised);
   }
 </style>

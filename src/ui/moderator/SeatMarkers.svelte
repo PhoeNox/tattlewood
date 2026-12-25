@@ -95,10 +95,10 @@
   }
 
   ul button {
-    border-color: var(--lantern);
-    border-radius: 3px 12px 12px 3px;
-    background: var(--lantern);
-    color: var(--lantern-ink);
+    border-color: var(--marker-edge);
+    border-radius: 3px;
+    background: var(--marker);
+    color: var(--marker-ink);
     font-weight: 500;
     overflow-wrap: anywhere;
   }

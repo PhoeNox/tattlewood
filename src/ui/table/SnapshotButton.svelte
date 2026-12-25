@@ -8,12 +8,7 @@
   import { snapshotButtonTexts as texts } from "./snapshotButtonTexts";
   import SnapshotSheet from "./SnapshotSheet.svelte";
 
-  interface Props {
-    snapshot: Snapshot;
-    class?: string;
-  }
-
-  const { snapshot, class: className }: Props = $props();
+  const { snapshot }: { snapshot: Snapshot } = $props();
 
   let isOpen = $state(false);
   let openButton = $state<HTMLButtonElement>();
@@ -27,7 +22,7 @@
   }
 </script>
 
-<button type="button" class={className} bind:this={openButton} onclick={() => (isOpen = true)}>
+<button type="button" bind:this={openButton} onclick={() => (isOpen = true)}>
   {texts.open[currentLanguage.value]}
 </button>
 {#if isOpen}

@@ -30,7 +30,7 @@
 
   p {
     padding: 10px 12px;
-    border-left: 3px solid var(--lantern);
+    border-left: 3px solid var(--ink);
     background: var(--raised);
   }
 </style>

@@ -21,7 +21,7 @@
 {#if hand === "canRaise" || hand === "canLower"}
   <button
     type="button"
-    class="main"
+    class:due={hand === "canRaise"}
     {...repeatable}
     onkeydown={droppingKeyRepeats}
     onclick={() => onact({ type: "raiseHand", raised: hand === "canRaise", attempt })}

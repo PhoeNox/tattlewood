@@ -50,7 +50,7 @@
   <div class="blocked-sound" role="alert">
     <button
       type="button"
-      class="main"
+      class="due"
       title={texts.blocked[currentLanguage.value]}
       onclick={turnOn}
     >

@@ -100,7 +100,6 @@
     flex-direction: column-reverse;
     max-height: 40vh;
     overflow-y: auto;
-    scrollbar-color: var(--edge) transparent;
     scrollbar-width: thin;
   }
 

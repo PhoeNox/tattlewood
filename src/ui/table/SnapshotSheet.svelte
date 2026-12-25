@@ -81,7 +81,7 @@
     max-height: 90vh;
     margin: 0 auto;
     padding: 22px 26px;
-    border: 3px solid var(--lantern);
+    border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--panel);
     color: var(--ink);
