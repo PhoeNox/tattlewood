@@ -22,7 +22,6 @@
   import { moderatorCentreTexts as texts } from "./moderatorCentreTexts";
   import NextStep from "./NextStep.svelte";
   import type { NominationEntry } from "./nominationEntry.svelte";
-  import { pickingQuestionTexts as questionTexts } from "./pickingQuestionTexts";
 
   interface Props {
     game: Game;
@@ -52,7 +51,7 @@
   const question = $derived.by(() => {
     if (nominator === undefined) return undefined;
     const name = playerNameAt(game.seats, nominator) ?? "";
-    return questionTexts.whomNominates[language](name);
+    return texts.whomNominates[language](name);
   });
   const leading = $derived.by(() => {
     // the closed votes count, whatever the time
@@ -117,7 +116,7 @@
   <h2>{texts.seatCount[language](game.seats.length)}</h2>
 {/if}
 {#if question !== undefined}
-  <p class="soft">{questionTexts.clickSeat[language]}</p>
+  <p class="soft">{texts.clickSeat[language]}</p>
 {:else if stage.kind !== "noGame" && nomination === undefined}
   <p>{textIn(stage.roleSet.name, language)}</p>
 {/if}

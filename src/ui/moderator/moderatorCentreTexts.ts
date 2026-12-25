@@ -10,4 +10,9 @@ export const moderatorCentreTexts = {
     en: (count: number) => (count === 1 ? "1 Seat" : `${count} Seats`),
   },
   chooseGame: { de: "Spiel wählen", en: "Choose a game" },
+  whomNominates: {
+    de: (nominator: string) => `Wen nominiert ${nominator}?`,
+    en: (nominator: string) => `Whom does ${nominator} nominate?`,
+  },
+  clickSeat: { de: "Klicke einen Platz an.", en: "Click a Seat." },
 } satisfies Texts;

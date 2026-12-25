@@ -9,6 +9,7 @@
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { seatIdentityTexts as texts } from "./seatIdentityTexts";
+  import { seatRoleDialogTexts as roleTexts } from "./seatRoleDialogTexts";
 
   interface Props {
     seat: Seat;
@@ -57,7 +58,7 @@
     )}
   </div>
   <p class="soft">
-    {texts[rolesShown ? "secretTruth" : "secretUntilShown"][currentLanguage.value]}
+    {(rolesShown ? texts.secretTruth : roleTexts.secretUntilShown)[currentLanguage.value]}
   </p>
 </section>
 
