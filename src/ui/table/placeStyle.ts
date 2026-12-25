@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Box, Point, SeatPlace } from "./circleLayout";
+import type { SeatPlace } from "./circleLayout";
+import type { Box, Point } from "./tableGeometry";
 import type { TipSide } from "./tipTrigger.svelte";
 
 /** Only a Seat has room for notes in its picture. */

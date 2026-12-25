@@ -3,10 +3,11 @@
 
 <script lang="ts">
   import { currentLanguage } from "../currentLanguage.svelte";
-  import type { Box, SeatPlace } from "./circleLayout";
+  import type { SeatPlace } from "./circleLayout";
   import type { NominationPart } from "./nominationPart";
   import { nominationTexts } from "./nominationTexts";
   import { boxStyle } from "./placeStyle";
+  import type { Box } from "./tableGeometry";
 
   interface Props {
     name: string;

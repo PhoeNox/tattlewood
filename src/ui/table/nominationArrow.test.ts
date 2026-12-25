@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import { circleLayout, type Box, type Point } from "./circleLayout";
+import { circleLayout } from "./circleLayout";
 import { controls, everyTable, layoutOf } from "./circleLayout.fixtures";
 import { arrowPath, arrowRoute } from "./nominationArrow";
+import type { Box, Point } from "./tableGeometry";
 
 /** Every fourth pixel of the way. */
 function pointsAlong(route: readonly Point[]): Point[] {

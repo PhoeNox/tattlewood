@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  gapBeforeMiddle, type ArrowEnd, type Box, type CircleLayout, type Point, type SeatPlace,
+  gapBeforeMiddle, type ArrowEnd, type CircleLayout, type SeatPlace,
 } from "./circleLayout";
+import type { Box, Point } from "./tableGeometry";
 
 /** Beyond the corners of a Box. */
 interface Edges {
@@ -118,7 +119,10 @@ function routeBetween(
   // where an end has less room, the way first has to get around the inner side of that Seat
   const exits = [{ seat: from, at: start }, { seat: to, at: end }]
     .filter(({ at }) => !isRoomy(at, obstacles))
-    .flatMap(({ seat }) => cornersOf(widened(seat.innerSide, tightest.ofSeats)))
+    .flatMap(({ seat }) => {
+      const around = widened(seat.innerSide, tightest.ofSeats);
+      return cornersOf(around);
+    })
     .filter((point) => isPassable(point, obstacles));
   const corners = inner.flatMap(([wide]) => cornersOf(wide))
     .filter((point) => isRoomy(point, obstacles));
@@ -133,7 +137,8 @@ function routeBetween(
   if (way === undefined) return undefined;
   const points = [{ ...from.arrowStart, deepestCut }, ...way, { ...tip, deepestCut }]
     .filter((point, index, all) => index === 0 || lengthOf(all[index - 1], point) > rounding);
-  const headLength = Math.max(shortestHead, Math.min(longestHead, lengthOf(way.at(-1)!, tip)));
+  const lastLength = lengthOf(way.at(-1)!, tip);
+  const headLength = Math.max(shortestHead, Math.min(longestHead, lastLength));
   return { points, tip, headLength };
 }
 
@@ -225,7 +230,9 @@ function shareBetween(
 /** Half the turn that the way makes there, by its sine. */
 function bendOf(before: Point, corner: Point, after: Point): number {
   const [back, on] = [towards(corner, before, 1), towards(corner, after, 1)];
-  return Math.max(rounding, lengthOf(corner, towardsMiddle(back, on)));
+  const between = towardsMiddle(back, on);
+  const sine = lengthOf(corner, between);
+  return Math.max(rounding, sine);
 }
 
 function towardsMiddle(a: Point, b: Point): Point {

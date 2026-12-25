@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Point } from "./circleLayout";
+import type { Point } from "./tableGeometry";
 
 /** Of each pace, before the Pointer swings to the next Seat. */
 const RESTING_SHARE = 2 / 3;

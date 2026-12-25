@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import {
-  circleLayout, nameHeight, type Box, type Point, type SeatPlace, type Size,
-} from "./circleLayout";
+import { circleLayout, type SeatPlace } from "./circleLayout";
 import { controls, everySeatCount, everyTable, layoutOf, lowTables, tables } from "./circleLayout.fixtures";
+import { nameHeight } from "./pictureParts";
+import type { Box, Point, Size } from "./tableGeometry";
 
 /** A box, or with a radius a disc around the middle of it. */
 interface Part extends Box {

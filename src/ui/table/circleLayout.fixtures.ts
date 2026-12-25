@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { circleLayout, type CircleLayout, type SeatPlace, type Size } from "./circleLayout";
+import { circleLayout, type CircleLayout, type SeatPlace } from "./circleLayout";
+import type { Size } from "./tableGeometry";
 
 const nothing: Size = { width: 0, height: 0 };
 export const controls: Size = { width: 130, height: 54 };
@@ -46,5 +47,6 @@ export function layoutOf(seatCount: number, window: Window): CircleLayout {
 /** Where the Seats of a rendered table stand, which has the size that testSetup.ts gives it. */
 export function renderedPlaces(seatCount: number): readonly SeatPlace[] {
   const { clientWidth: width, clientHeight: height } = document.body;
-  return circleLayout(seatCount, { width, height }, { width: 0, height: 0 }).seats;
+  const table = { width, height };
+  return circleLayout(seatCount, table, nothing).seats;
 }

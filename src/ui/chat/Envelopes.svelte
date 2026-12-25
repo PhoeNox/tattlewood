@@ -6,8 +6,9 @@
   import type { Envelope } from "../../chat/chats";
   import type { SeatId } from "../../table/game";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import type { CircleLayout, Point } from "../table/circleLayout";
+  import type { CircleLayout } from "../table/circleLayout";
   import { pointStyle } from "../table/placeStyle";
+  import type { Point } from "../table/tableGeometry";
   import { chatTexts as texts } from "./chatTexts";
   import { pageChats } from "./pageChats.svelte";
 
