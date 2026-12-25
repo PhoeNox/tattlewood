@@ -99,20 +99,18 @@
     padding-block: 2px;
   }
 
-  @container (height < 290px) {
-    li {
-      flex-wrap: nowrap;
-    }
+  :global(.low) li {
+    flex-wrap: nowrap;
+  }
 
-    .name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+  :global(.low) .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-    button {
-      font-size: 14px;
-    }
+  :global(.low) button {
+    font-size: 14px;
   }
 
   /* There is no room for both beside each other. */

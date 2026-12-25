@@ -85,7 +85,7 @@
       {#if further.length > 0}
         <SeatTag lines={further} {tipSide} {away} onclick={openFromFurther}>
           +{further.length}
-          <span class="hidden">{further.join(", ")}</span>
+          <span class="visually-hidden">{further.join(", ")}</span>
         </SeatTag>
       {/if}
     </span>
@@ -110,6 +110,7 @@
     align-content: center;
     align-items: center;
     gap: 2px;
+    transition: var(--movement);
   }
 
   /* Hands the alignment on to the tags, which lie in the flex box of the inner side itself. */
@@ -186,16 +187,6 @@
     }
   }
 
-  /* Told in words to assistive technology only. */
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   .away {
     --strength: 0.5;
 
@@ -203,14 +194,6 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .inner-side {
-      transition:
-        left 0.4s ease-in-out,
-        top 0.4s ease-in-out,
-        width 0.4s ease-in-out,
-        height 0.4s ease-in-out;
-    }
-
     .add {
       transition: opacity 0.15s;
     }

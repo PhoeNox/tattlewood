@@ -53,7 +53,7 @@
   <span class="note-line" style={boxStyle(noteLine)}>{@render noted()}</span>
 {/if}
 {#if hasHiddenNotes}
-  <span class="hidden">{told}</span>
+  <span class="visually-hidden">{told}</span>
 {/if}
 
 <style>
@@ -151,15 +151,5 @@
     background: var(--ink);
     color: var(--panel);
     font-weight: 700;
-  }
-
-  /* Told in words to assistive technology only. */
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 </style>

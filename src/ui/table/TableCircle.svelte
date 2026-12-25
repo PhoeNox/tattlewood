@@ -101,6 +101,9 @@
   const nominatorPlace = $derived(seatPlaceOf(nomination?.nominator, seats, layout));
   const nomineePlace = $derived(seatPlaceOf(nomination?.nominee, seats, layout));
 
+  const lowestAmpleMiddle = 290;
+  const isMiddleLow = $derived(layout.middle.height < lowestAmpleMiddle);
+
   const isModeratorMenuOpen = $derived(openMenu?.person === theModerator);
 
   function toggleModeratorMenu(event: ButtonClick) {
@@ -141,7 +144,7 @@
     {#if nominatorPlace && nomineePlace && nominatorPlace !== nomineePlace}
       <NominationArrow {layout} from={nominatorPlace} to={nomineePlace} />
     {/if}
-    <div class="middle" style={boxStyle(layout.middle)}>
+    <div class="middle" class:low={isMiddleLow} style={boxStyle(layout.middle)}>
       {@render centre()}
     </div>
     <div class="moderator">
@@ -204,6 +207,8 @@
 
   /* What is written there and does not fit is reached by scrolling, and never lies over a Seat. */
   .middle {
+    --told-size: clamp(15px, 5cqi, 18px);
+
     position: absolute;
     z-index: 1;
     display: grid;
@@ -217,12 +222,19 @@
     container-type: size;
   }
 
+  /* Whatever is shown there arranges itself more tightly. */
+  .low {
+    --told-size: 15px;
+    --told-line-height: 1.25;
+  }
+
   .middle :global(h2) {
     font-size: var(--headline-size, clamp(22px, 10cqi, 40px));
   }
 
   .picture {
     position: absolute;
+    transition: var(--movement);
   }
 
   .named {
@@ -255,8 +267,8 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .picture {
-      transition:
+    .table {
+      --movement:
         left 0.4s ease-in-out,
         top 0.4s ease-in-out,
         width 0.4s ease-in-out,

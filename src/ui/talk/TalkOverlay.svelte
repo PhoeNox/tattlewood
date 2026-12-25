@@ -99,7 +99,8 @@
 {/snippet}
 
 <section bind:this={overlay} class:small={isSmall} tabindex="-1" aria-labelledby={titleId}>
-  <h2 id={titleId}>{texts.privateTalk[currentLanguage.value]}</h2>
+  <!-- Small, the pictures speak for themselves; the title goes on naming the overlay. -->
+  <h2 id={titleId} class:visually-hidden={isSmall}>{texts.privateTalk[currentLanguage.value]}</h2>
   <div class="people" style:--picture-width={largestPictureWidth(inGrid.length)}>
     {#each inGrid as person (person)}
       {@render picture(person)}
@@ -239,15 +240,5 @@
 
   .small .buttons {
     flex-direction: column;
-  }
-
-  /* The pictures speak for themselves; the title goes on naming the overlay. */
-  .small h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 </style>

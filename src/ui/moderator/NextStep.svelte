@@ -192,16 +192,11 @@
 
   p {
     font-size: 15px;
+    line-height: var(--told-line-height, inherit);
   }
 
-  @container (height < 290px) {
-    p {
-      line-height: 1.25;
-    }
-
-    button {
-      padding: 3px 4px;
-      font-size: 14px;
-    }
+  :global(.low) button {
+    padding: 3px 4px;
+    font-size: 14px;
   }
 </style>

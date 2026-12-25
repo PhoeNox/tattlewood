@@ -40,6 +40,9 @@
   --team-6: #565b67;
   --display: "Grenze", georgia, serif;
   --text: "Alegreya Sans", "Segoe UI", sans-serif;
+
+  /* of what lies over the page */
+  --lying-over: 0 6px 24px #000a;
 }
 
 * {
@@ -159,6 +162,16 @@ summary .soft {
 
 .notice > button {
   flex: none;
+}
+
+/* Told in words to assistive technology only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .message-screen {

@@ -107,16 +107,16 @@
     notes={labels.notes}
   />
   {#if hand}
-    <span class="hidden">{nominationTexts.handRaised[language]}</span>
+    <span class="visually-hidden">{nominationTexts.handRaised[language]}</span>
   {/if}
   {#if life !== "alive"}
-    <span class="hidden">{lifeTexts[life][language]}</span>
+    <span class="visually-hidden">{lifeTexts[life][language]}</span>
   {/if}
   {#if hasVoteInDeath}
-    <span class="hidden">{lifeTexts.hasVote[language]}</span>
+    <span class="visually-hidden">{lifeTexts.hasVote[language]}</span>
   {/if}
   {#if away}
-    <span class="hidden">{tableTexts.away[language]}</span>
+    <span class="visually-hidden">{tableTexts.away[language]}</span>
   {/if}
 </button>
 <div class="disc-place" class:away style={boxStyle(place.disc)}>
@@ -158,6 +158,7 @@
 
     /* above the Envelopes, which pass behind all that is written */
     z-index: 1;
+    transition: var(--movement);
   }
 
   .picture {
@@ -220,27 +221,5 @@
     border: 1px solid var(--soft);
     border-radius: 50%;
     background: var(--panel);
-  }
-
-  /* Told in words to assistive technology only. */
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .picture,
-    .disc-place,
-    .sign {
-      transition:
-        left 0.4s ease-in-out,
-        top 0.4s ease-in-out,
-        width 0.4s ease-in-out,
-        height 0.4s ease-in-out;
-    }
   }
 </style>

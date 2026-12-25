@@ -150,19 +150,12 @@
 
 <style>
   p {
-    font-size: clamp(15px, 5cqi, 18px);
+    font-size: var(--told-size);
+    line-height: var(--told-line-height, inherit);
   }
 
-  @container (height < 290px) {
-    p {
-      font-size: 15px;
-      line-height: 1.25;
-    }
-
-    .waiting ~ h2,
-    .question {
-      --headline-size: 24px;
-    }
+  :global(.low) :is(.waiting ~ h2, .question) {
+    --headline-size: 24px;
   }
 
   .gathering {

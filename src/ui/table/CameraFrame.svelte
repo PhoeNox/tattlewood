@@ -39,7 +39,7 @@
     <p role="status">{texts.connecting[currentLanguage.value]}</p>
   {/if}
   {#if speaking}
-    <span class="lit">{texts.speaking[currentLanguage.value]}</span>
+    <span class="visually-hidden">{texts.speaking[currentLanguage.value]}</span>
   {/if}
   {#if away}
     <svg class="in-talk" viewBox="0 0 24 24" aria-hidden="true">
@@ -89,16 +89,6 @@
 
   .away {
     opacity: 0.5;
-  }
-
-  /* Told in words to assistive technology only; the ring tells everyone else. */
-  .lit {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   /*

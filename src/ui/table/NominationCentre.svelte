@@ -85,33 +85,27 @@
   }
 
   p {
-    font-size: clamp(15px, 5cqi, 18px);
+    font-size: var(--told-size);
+    line-height: var(--told-line-height, inherit);
     overflow-wrap: anywhere;
   }
 
   /* In a low middle, what a Player can do about the vote matters more than large words. */
-  @container (height < 290px) {
-    div {
-      display: flex;
-      flex-wrap: wrap;
-      place-content: center;
-      align-items: baseline;
-      gap: 0 10px;
-    }
+  :global(.low) div {
+    display: flex;
+    flex-wrap: wrap;
+    place-content: center;
+    align-items: baseline;
+    gap: 0 10px;
+  }
 
-    p {
-      font-size: 15px;
-      line-height: 1.25;
-    }
+  :global(.low) p:not(.short) {
+    flex-basis: 100%;
+  }
 
-    p:not(.short) {
-      flex-basis: 100%;
-    }
-
-    /* The Pointer itself shows it. */
-    .pointer-name {
-      position: absolute;
-      clip-path: inset(50%);
-    }
+  /* The Pointer itself shows it. */
+  :global(.low) .pointer-name {
+    position: absolute;
+    clip-path: inset(50%);
   }
 </style>

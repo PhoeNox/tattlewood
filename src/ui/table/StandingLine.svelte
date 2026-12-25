@@ -28,14 +28,8 @@
 
 <style>
   p {
-    font-size: clamp(15px, 5cqi, 18px);
+    font-size: var(--told-size);
+    line-height: var(--told-line-height, inherit);
     overflow-wrap: anywhere;
-  }
-
-  @container (height < 290px) {
-    p {
-      font-size: 15px;
-      line-height: 1.25;
-    }
   }
 </style>

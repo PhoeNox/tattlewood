@@ -270,13 +270,7 @@
 
 <style>
   p {
-    font-size: clamp(15px, 5cqi, 18px);
-  }
-
-  @container (height < 290px) {
-    p {
-      font-size: 15px;
-      line-height: 1.25;
-    }
+    font-size: var(--told-size);
+    line-height: var(--told-line-height, inherit);
   }
 </style>

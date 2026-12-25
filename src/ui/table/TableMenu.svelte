@@ -91,7 +91,7 @@
     border: 1px solid var(--line);
     border-radius: 9px;
     background: var(--panel);
-    box-shadow: 0 6px 24px #000a;
+    box-shadow: var(--lying-over);
     overflow-y: auto;
     scrollbar-width: thin;
   }
