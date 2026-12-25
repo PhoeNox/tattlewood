@@ -5,9 +5,11 @@ import { expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
 import type { Seat } from "../../table/game";
 import { shownTeam } from "../table/shownTeam";
+import { toldRole } from "../table/toldRole";
 import { moderatorSeatLabels } from "./moderatorSeatLabels";
 
 const pair = islandPair();
+const roleOf = (id: string) => pair.roleSet.roles.find((role) => role.id === id)!;
 
 test("the Moderator sees True Role, Team, differing Believed Role, absence and Markers", () => {
   const anna: Seat = {
@@ -25,6 +27,7 @@ test("the Moderator sees True Role, Team, differing Believed Role, absence and M
   expect(labels).toEqual({
     role: "Muddled Cooper",
     team: shownTeam(pair.rulebook.teams, "wreckers", "en"),
+    told: [toldRole(roleOf("muddled-cooper"), "wreckers", pair.rulebook, "en")],
     notes: ["believes Tide Reader", "offline"],
     markers: ["Muddled", "Owes a favour"],
   });
@@ -37,5 +40,6 @@ test("a connected Seat that believes its True Role has no notes", () => {
 
   const labels = moderatorSeatLabels(pair, ben, true, "en");
 
-  expect(labels).toEqual({ role: "Lantern Thief", notes: [], markers: [] });
+  const told = [toldRole(roleOf("lantern-thief"), undefined, pair.rulebook, "en")];
+  expect(labels).toEqual({ role: "Lantern Thief", told, notes: [], markers: [] });
 });

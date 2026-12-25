@@ -6,20 +6,14 @@
   import type { PublicRoleSet } from "../../table/roleView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { roleListTexts as texts } from "./roleListTexts";
+  import { rolesByType } from "./rolesByType";
   import { shownTeam } from "./shownTeam";
   import TeamMark from "./TeamMark.svelte";
 
   const { roleSet }: { roleSet: PublicRoleSet } = $props();
   const titleId = $props.id();
 
-  const groups = $derived(
-    roleSet.roleTypes
-      .map((roleType) => ({
-        roleType,
-        roles: roleSet.roles.filter((role) => role.roleType === roleType.id),
-      }))
-      .filter(({ roles }) => roles.length > 0),
-  );
+  const groups = $derived(rolesByType(roleSet));
 </script>
 
 <section aria-labelledby={titleId}>

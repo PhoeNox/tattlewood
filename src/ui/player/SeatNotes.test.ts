@@ -38,7 +38,7 @@ test("a Player notes a Guess and a note for another Seat, both shown at that Sea
   await openDrawer("Seat");
   expect(screen.getByText(/^Click another Seat to note a Guess/)).toBeVisible();
 
-  await userEvent.click(within(seatOf("Ben")).getByRole("button"));
+  await userEvent.click(within(seatOf("Ben")).getByRole("button", { name: /^Ben/ }));
   const ben = within(screen.getByRole("region", { name: "Ben" }));
   await userEvent.selectOptions(ben.getByLabelText("Your Guess"), "Lantern Thief");
   await openDrawer("Notes");

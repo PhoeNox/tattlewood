@@ -10,6 +10,7 @@ import { nameOf } from "../table/nameOf";
 import type { SeatLabels } from "../table/seatLabels";
 import { shownTeam } from "../table/shownTeam";
 import { tableTexts } from "../table/tableTexts";
+import { toldRole } from "../table/toldRole";
 import { moderatorSeatLabelsTexts } from "./moderatorSeatLabelsTexts";
 
 export function moderatorSeatLabels(
@@ -20,9 +21,11 @@ export function moderatorSeatLabels(
   const believedName = nameOf(roleSet?.roles, believedRole, language) ?? "";
   const believed = believedRole === undefined ? [] : [tableTexts.believes[language](believedName)];
   const offline = connected ? [] : [moderatorSeatLabelsTexts.offline[language]];
+  const trueRole = roleSet?.roles.find(({ id }) => id === seat.trueRole);
   return {
-    role: nameOf(roleSet?.roles, seat.trueRole, language),
+    role: trueRole && textIn(trueRole.name, language),
     team: shownTeam(rulebook?.teams ?? [], seat.team, language),
+    told: trueRole && rulebook ? [toldRole(trueRole, seat.team, rulebook, language)] : [],
     notes: [...believed, ...offline],
     markers: markersOf(seat).map(({ text }) => textIn(text, language)),
   };

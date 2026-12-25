@@ -25,19 +25,23 @@ function dealtTable() {
   renderModerator(inMemoryRoom().host(), storage);
 }
 
-function seat(name: string): HTMLElement {
+function picture(name: string): HTMLElement {
   const circle = screen.getByRole("list", { name: "Seats" });
-  return within(circle).getByRole("button", { name: new RegExp(name) });
+  return within(circle).getByRole("button", { name: new RegExp(`^${name}`) });
+}
+
+function markers(name: string): HTMLElement[] {
+  return within(picture(name).closest("li")!).queryAllByRole("listitem");
 }
 
 function markersAt(name: string): string[] {
-  return within(seat(name)).queryAllByRole("listitem").map((item) => item.textContent);
+  return markers(name).map((item) => item.textContent);
 }
 
 test("the Moderator places offered and own Markers on a Seat and removes them", async () => {
   const user = userEvent.setup();
   dealtTable();
-  await user.click(seat("Ben"));
+  await user.click(picture("Ben"));
   const section = screen.getByRole("region", { name: "Markers" });
   const offered = within(section).getByRole("group", { name: "Markers of the Roles in play" });
   expect(within(offered).getAllByRole("button").map((button) => button.textContent?.trim()))
@@ -60,24 +64,24 @@ test("the Moderator places offered and own Markers on a Seat and removes them", 
 test("a Seat has room for two Markers, and names the others together when there are more", async () => {
   const user = userEvent.setup();
   dealtTable();
-  await user.click(seat("Ben"));
+  await user.click(picture("Ben"));
   const field = screen.getByLabelText("Own Marker");
 
   await user.type(field, "First{Enter}Second{Enter}");
   expect(markersAt("Ben")).toEqual(["First", "Second"]);
 
   await user.type(field, "Third{Enter}");
-  const [first, others] = within(seat("Ben")).getAllByRole("listitem");
+  const [first, others] = markers("Ben");
   expect(first).toHaveTextContent("First");
   expect(others).toHaveTextContent("+2");
   expect(others).toHaveTextContent("Second, Third");
-  expect(others).toHaveAttribute("title", "Second, Third");
+  expect(within(others).getByRole("button")).toHaveAttribute("title", "Second, Third");
 });
 
 test("a double click removes only the Marker clicked, not the one that moves up under the pointer", async () => {
   const user = userEvent.setup();
   dealtTable();
-  await user.click(seat("Ben"));
+  await user.click(picture("Ben"));
   const section = screen.getByRole("region", { name: "Markers" });
   await user.type(within(section).getByLabelText("Own Marker"), "Asked twice{Enter}");
   await user.type(within(section).getByLabelText("Own Marker"), "Asked twice{Enter}");
@@ -95,10 +99,10 @@ test("a double click removes only the Marker clicked, not the one that moves up 
 test("an own Marker begun for one Seat is not carried over to the next", async () => {
   const user = userEvent.setup();
   dealtTable();
-  await user.click(seat("Ben"));
+  await user.click(picture("Ben"));
   await user.type(screen.getByLabelText("Own Marker"), "Owes a favour");
 
-  await user.click(seat("Anna"));
+  await user.click(picture("Anna"));
 
   expect(screen.getByLabelText("Own Marker")).toHaveValue("");
 });
@@ -106,7 +110,7 @@ test("an own Marker begun for one Seat is not carried over to the next", async (
 test("an empty own Marker is not placed", async () => {
   const user = userEvent.setup();
   dealtTable();
-  await user.click(seat("Anna"));
+  await user.click(picture("Anna"));
   const section = screen.getByRole("region", { name: "Markers" });
 
   await user.type(within(section).getByLabelText("Own Marker"), "   {Enter}");

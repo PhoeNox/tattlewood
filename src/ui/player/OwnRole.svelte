@@ -8,7 +8,7 @@
   import { nameOf } from "../table/nameOf";
   import { shownTeam } from "../table/shownTeam";
   import TeamMark from "../table/TeamMark.svelte";
-  import { roleTexts as texts } from "./roleTexts";
+  import { roleTexts as texts } from "../table/roleTexts";
 
   interface Props {
     roleSet: PublicRoleSet;

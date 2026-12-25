@@ -52,6 +52,7 @@
   import RoomProblems from "./RoomProblems.svelte";
   import SeatHandOver from "./SeatHandOver.svelte";
   import SeatPanel from "./SeatPanel.svelte";
+  import SeatRoleDialog from "./SeatRoleDialog.svelte";
   import { turnRelaySetting } from "./turnRelaySetting";
 
   interface Props {
@@ -74,9 +75,12 @@
   providePageChats(() => ({ session, isModerator: true, seats: $game.seats }));
 
   let selectedSeatId = $state<SeatId>();
+  /** Whose Role is being chosen in the dialog. */
+  let roleSeatId = $state<SeatId>();
   let isChoosingGame = $state(false);
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
+  const roleSeat = $derived($game.seats.find((seat) => seat.id === roleSeatId));
   const away = $derived(awayFromTable($talks));
   const stage = $derived(stageOf($game));
   const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
@@ -108,17 +112,28 @@
     ].filter(({ isOffered }) => isOffered);
   });
 
-  // the choice would hide who hears the Moderator now; hidden, it keeps what was chosen
-  onNewcomer(() => (isChoosingGame = false));
+  // either would hide who hears the Moderator now; the choice of a game keeps what was chosen
+  onNewcomer(() => {
+    isChoosingGame = false;
+    roleSeatId = undefined;
+  });
 
-  /** While a nomination is entered, a click on a Seat picks it instead of selecting it. */
-  function clickSeat(seat: SeatId) {
+  /** While a nomination is entered, a click on any part of a Seat picks it instead. */
+  function clickSeat(seat: SeatId, open: (seat: SeatId) => void) {
     if (picking === undefined) {
-      selectedSeatId = seat;
-      opened.open("right", "seat");
+      open(seat);
     } else {
       entry.pick(seat);
     }
+  }
+
+  function select(seat: SeatId) {
+    selectedSeatId = seat;
+    opened.open("right", "seat");
+  }
+
+  function chooseRole(seat: SeatId) {
+    roleSeatId = seat;
   }
 
   function chooseGame(pair: { rulebook: Rulebook; roleSet: RoleSet }) {
@@ -237,7 +252,11 @@
                 absent={!connected}
                 away={away.has(tableSeat.id)}
                 selected={tableSeat.id === selectedSeatId}
-                onselect={() => clickSeat(tableSeat.id)}
+                onselect={() => clickSeat(tableSeat.id, select)}
+                ondisc={stage.kind === "noGame"
+                  ? undefined
+                  : () => clickSeat(tableSeat.id, chooseRole)}
+                onmarker={() => clickSeat(tableSeat.id, select)}
               />
             {/snippet}
           </TableCircle>
@@ -256,6 +275,16 @@
     />
   </div>
 </TablePage>
+{#if roleSeat && stage.kind !== "noGame"}
+  <SeatRoleDialog
+    seat={roleSeat}
+    rulebook={stage.rulebook}
+    roleSet={stage.roleSet}
+    rolesShown={stage.kind === "running"}
+    onact={session.act}
+    onclose={() => (roleSeatId = undefined)}
+  />
+{/if}
 
 <style>
   .table {

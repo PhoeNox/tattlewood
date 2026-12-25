@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { currentLanguage } from "../../src/ui/currentLanguage.svelte";
+// In the order of main.ts, because of two rules of the same weight the later one counts.
+import "../../src/ui/App.svelte";
 import "../../src/ui/fonts/fonts.css";
 import "../../src/ui/base.css";
+import "../../src/ui/clearing.css";
+import { currentLanguage } from "../../src/ui/currentLanguage.svelte";
 
 export interface Size {
   readonly width: number;

@@ -31,7 +31,7 @@ function dealtTable() {
 
 async function select(name: string) {
   const circle = screen.getByRole("list", { name: "Seats" });
-  await userEvent.click(within(circle).getByRole("button", { name: new RegExp(name) }));
+  await userEvent.click(within(circle).getByRole("button", { name: new RegExp(`^${name}`) }));
 }
 
 function section(): HTMLElement {

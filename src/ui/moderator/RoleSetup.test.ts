@@ -15,7 +15,7 @@ import { dealRoles } from "../../table/dealRoles";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
-import { renderModerator } from "./moderatorScreen.fixtures";
+import { chooseRole, discOf, renderModerator } from "./moderatorScreen.fixtures";
 import RoleSetup from "./RoleSetup.svelte";
 
 beforeEach(() => {
@@ -43,8 +43,8 @@ function setup() {
   return within(screen.getByRole("region", { name: "Roles" }));
 }
 
-function seatButtons(): HTMLElement[] {
-  return within(screen.getByRole("list", { name: "Seats" })).getAllByRole("button");
+function seats(): HTMLElement[] {
+  return within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
 }
 
 test("the Moderator chooses, deals, adjusts and shows the Roles", { timeout: 15_000 }, async () => {
@@ -68,14 +68,13 @@ test("the Moderator chooses, deals, adjusts and shows the Roles", { timeout: 15_
 
   await user.click(setup().getByRole("button", { name: "Deal the Roles" }));
 
-  const dealt = seatButtons().map((seat) => seat.querySelector(".disc")?.textContent);
+  const dealt = seats().map((seat) => seat.querySelector(".disc")?.textContent);
   expect(dealt.sort()).toEqual(
     ["Lantern Thief", "Muddled Cooper", "Net Mender", "Tide Reader", "Tide Reader"],
   );
-  const muddled = seatButtons().find((seat) => seat.textContent.includes("Muddled Cooper"))!;
-  await user.click(muddled);
+  const muddled = seats().find((seat) => seat.textContent.includes("Muddled Cooper"))!;
   const playerName = names.find((name) => muddled.textContent.includes(name))!;
-  await user.selectOptions(screen.getByLabelText(`${playerName} sees as Role`), "Tide Reader");
+  await chooseRole(playerName, "Believed Role", "Tide Reader");
   expect(within(muddled).getByText("believes Tide Reader")).toBeVisible();
   expect(players.map((player) => get(player.view)?.believedRole)).toEqual(
     [undefined, undefined, undefined, undefined, undefined],
@@ -163,12 +162,12 @@ test("the Moderator changes Role and Team of a Seat each on its own", async () =
   await user.click(screen.getByRole("button", { name: "Play this game" }));
   await user.click(screen.getByRole("button", { name: "Anna" }));
 
-  await user.selectOptions(screen.getByLabelText("True Role"), "False Pilot");
+  await chooseRole("Anna", "True Role", "False Pilot");
   await user.selectOptions(screen.getByLabelText("Team"), "Islanders");
-  await user.selectOptions(screen.getByLabelText("True Role"), "Kelp Farmer");
+  await chooseRole("Anna", "True Role", "Kelp Farmer");
 
-  expect(within(seatButtons()[0]).getByRole("img", { name: "Islanders" })).toBeVisible();
-  expect(screen.getByLabelText("True Role")).toHaveDisplayValue("Kelp Farmer");
+  expect(within(seats()[0]).getByRole("img", { name: "Islanders" })).toBeVisible();
+  expect(discOf("Anna")).toHaveAccessibleName("Role of Anna: Kelp Farmer, Islanders");
   expect(screen.getByLabelText("Team")).toHaveDisplayValue("Islanders");
-  expect(screen.getByLabelText("Anna sees as Role")).toHaveDisplayValue("like the True Role");
+  expect(within(seats()[0]).queryByText(/^believes/)).toBeNull();
 });

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { flushSync } from "svelte";
+
 /** In pixels; less than this nobody sees. */
 const tolerance = 0.5;
 
@@ -46,6 +48,7 @@ export function tableFaults(): string[] {
       .map(({ name }) => `${name} stands outside the table`),
     ...seats.flatMap(roleFaults),
     ...seats.flatMap(coveredFaults),
+    ...seats.flatMap(tipFaults),
     ...(hasToScroll ? ["what is in the middle has to be scrolled"] : []),
   ];
 }
@@ -165,6 +168,27 @@ function roleFaults(seat: HTMLElement, index: number): string[] {
     faults.push(`the Role of Seat ${index + 1} lies on the mark of the Team`);
   }
   return faults;
+}
+
+/** What a disc tells of its Role stands beside it and within the window. */
+function tipFaults(seat: HTMLElement, index: number): string[] {
+  const disc = seat.querySelector<HTMLElement>("button.disc:has(.role)");
+  if (disc === null) return [];
+  disc.focus();
+  flushSync();
+  const tip = seat.querySelector("[role='tooltip']")?.getBoundingClientRect();
+  const { x, y, width, height } = disc.getBoundingClientRect();
+  disc.blur();
+  flushSync();
+  const name = `the tip of Seat ${index + 1}`;
+  if (tip === undefined) return [`${name} is missing`];
+  const page = new DOMRect(0, 0, innerWidth, innerHeight);
+  const told = { name, box: tip };
+  const round = { name: "its disc", box: new DOMRect(x, y, width, height), isRound: true };
+  return [
+    ...(isWithin(tip, page) ? [] : [`${name} reaches out of the window`]),
+    ...overlaps([told], [round]),
+  ];
 }
 
 /** Asks the browser itself what is on top where something is written. */

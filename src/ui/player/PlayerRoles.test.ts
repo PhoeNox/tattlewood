@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { tick } from "svelte";
 import { beforeEach, expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
+import { noNotes } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
 import { renderPlayer } from "./playerScreen.fixtures";
@@ -46,7 +49,34 @@ test("a Player sees their Believed Role with its Ability and their Believed Team
   expect(seats.getByText("Tide Reader")).toBeVisible();
   expect(seats.queryByText(/Muddled Cooper|Lantern Thief/)).toBeNull();
   const teams = seats.getAllByRole("img", { name: /Wreckers|Islanders/ });
-  expect(teams.map((team) => team.title)).toEqual(["Wreckers"]);
+  expect(teams.map((team) => team.getAttribute("aria-label"))).toEqual(["Wreckers"]);
+});
+
+test("a disc tells a Player their own Role as told to them, their Guess, and nothing else", async () => {
+  const user = userEvent.setup();
+  const seats = [...islandGame(true).seats, { id: "s3", playerName: "Clara", trueRole: "false-pilot" }];
+  const view = viewFor({ ...islandGame(true), seats }, "s1", 0);
+  renderPlayer({ view, notes: { ...noNotes, guesses: { s2: "net-mender" } } });
+  const disc = (name: RegExp) => screen.getByRole("button", { name });
+
+  await user.hover(disc(/^Role of Anna/));
+  const own = within(await screen.findByRole("tooltip"));
+  expect(own.getByText("Tide Reader")).toBeVisible();
+  expect(own.getByText("Team Wreckers, Resident")).toBeVisible();
+  expect(own.getByText("On the first night you learn one Role that is in play.")).toBeVisible();
+  await user.unhover(disc(/^Role of Anna/));
+
+  await user.hover(disc(/^Role of Ben/));
+  const guessed = within(await screen.findByRole("tooltip"));
+  expect(guessed.getByText("Net Mender")).toBeVisible();
+  expect(guessed.getByText("Your Guess")).toBeVisible();
+  expect(guessed.getByText("Team Islanders, Resident")).toBeVisible();
+  await user.unhover(disc(/^Role of Ben/));
+
+  expect(disc(/^Role of Clara/)).toHaveAccessibleName("Role of Clara");
+  disc(/^Role of Clara/).focus();
+  await tick();
+  expect(screen.queryByRole("tooltip")).toBeNull();
 });
 
 test("a Player whose Seat got no Role is told so once the Roles are shown", async () => {

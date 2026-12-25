@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
 import type { HostedRoom } from "../../connection/room";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage, moderatorName, sharedMedia } from "../../session/sessions.fixtures";
@@ -14,6 +15,22 @@ export function renderModerator(
 ) {
   const media = network.adaptersOf(moderatorName);
   return render(ModeratorScreen, { room, storage, media, onleave: () => {} });
+}
+
+export function discOf(playerName: string): HTMLElement {
+  const name = new RegExp(`^Role of ${playerName}`);
+  return screen.getByRole("button", { name });
+}
+
+/** At the disc of the Seat, in the dialog that it opens and that the choice closes. */
+export async function chooseRole(
+  playerName: string, kind: "True Role" | "Believed Role", role: string,
+): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(discOf(playerName));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.click(dialog.getByRole("button", { name: kind }));
+  await user.click(dialog.getByRole("button", { name: role }));
 }
 
 /** A running game in its first day. */

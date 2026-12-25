@@ -1,0 +1,149 @@
+<!-- SPDX-FileCopyrightText: 2026 Thomas Eggerling -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+<script lang="ts">
+  import type { Life } from "../../table/life";
+  import { droppingKeyRepeats } from "../clickGuards";
+  import { roleFontSize } from "./roleFontSize";
+  import RoleTip from "./RoleTip.svelte";
+  import type { ShownTeam } from "./shownTeam";
+  import TeamMark from "./TeamMark.svelte";
+  import { TipTrigger, type TipSide } from "./tipTrigger.svelte";
+  import type { ToldRole } from "./toldRole";
+
+  interface Props {
+    /** Names the button for assistive technology. */
+    label: string;
+    role?: string;
+    team?: ShownTeam;
+    /** What the tip beside it tells; without any there is none. */
+    told: readonly ToldRole[];
+    tipSide: TipSide;
+    /** In pixels, as large as what it stands in. */
+    size: number;
+    life?: Life;
+    /** Only where it is one of several to choose from. */
+    isChosen?: boolean;
+    /** Without it, the disc is no button. */
+    onclick?: () => void;
+  }
+
+  const {
+    label, role, team, told, tipSide, size, life = "alive", isChosen, onclick,
+  }: Props = $props();
+
+  const id = $props.id();
+  const tipId = `${id}-tip`;
+  const anchor = `--${id}-disc`;
+  const tip = new TipTrigger();
+  const hasTip = $derived(told.length > 0);
+
+  /** Not every browser gives a clicked button the focus, and what it opens returns it here. */
+  function click(event: MouseEvent & { currentTarget: HTMLElement }) {
+    event.currentTarget.focus();
+    tip.hide();
+    onclick?.();
+  }
+</script>
+
+{#snippet face()}
+  {#if role}<span
+      class="role"
+      style:font-size="{roleFontSize(role, size)}px"
+    >{role}</span>{/if}{#if team}<span
+      class="team"
+      role="img"
+      aria-label={team.name}
+      title={hasTip ? undefined : team.name}><TeamMark {team} /></span>{/if}
+{/snippet}
+
+{#if onclick}
+  <button
+    type="button"
+    class="disc"
+    class:pending-death={life === "pendingDeath"}
+    class:dead={life === "dead"}
+    class:chosen={isChosen}
+    aria-label={label}
+    aria-pressed={isChosen}
+    aria-describedby={tip.isShown ? tipId : undefined}
+    style:--team={team?.colour}
+    style:--disc-size="{size}px"
+    style:anchor-name={anchor}
+    onclick={click}
+    onkeydown={droppingKeyRepeats}
+    {@attach hasTip && tip.attach}
+  >{@render face()}</button>
+  {#if tip.isShown}
+    <RoleTip id={tipId} {told} {anchor} side={tipSide} onclose={tip.hide} />
+  {/if}
+{:else}
+  <span
+    class="disc"
+    class:pending-death={life === "pendingDeath"}
+    class:dead={life === "dead"}
+  >{@render face()}</span>
+{/if}
+
+<style>
+  .disc {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 3px solid var(--team, var(--disc-edge));
+    border-radius: 50%;
+    background: var(--disc);
+    color: var(--disc-ink);
+    line-height: inherit;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  button:hover {
+    box-shadow: 0 0 0 2px var(--selection);
+  }
+
+  .chosen,
+  .chosen:hover {
+    box-shadow: 0 0 0 4px var(--selection);
+  }
+
+  /* A word that is too long even in the smallest letters breaks. */
+  .role {
+    max-width: 92%;
+    font-family: var(--display);
+    font-weight: 600;
+    line-height: 1;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+
+  /* Clear of a name of three lines. */
+  .team {
+    position: absolute;
+    top: 1%;
+    font-size: calc(var(--disc-size) * 0.18);
+    line-height: 1;
+  }
+
+  .pending-death {
+    border: 4px solid var(--death);
+    outline: 2px dotted var(--death);
+    outline-offset: 1px;
+  }
+
+  /* The edge alone keeps the dark disc from vanishing into the ground, so no Team colours it. */
+  .dead {
+    border-color: var(--fallen-edge);
+    background: var(--fallen);
+    color: var(--ink);
+  }
+
+  button:focus-visible {
+    outline: 3px solid var(--selection);
+    outline-offset: 2px;
+  }
+</style>

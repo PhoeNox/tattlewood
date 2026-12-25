@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { RoleId } from "../../content/roles";
+import type { TeamId } from "../../content/rulebook";
 import type { Language } from "../../language";
 import type { RevealedRole } from "../../table/endView";
 import type { SeatId } from "../../table/game";
@@ -10,6 +12,7 @@ import { nameOf } from "../table/nameOf";
 import type { SeatLabels } from "../table/seatLabels";
 import { shownTeam } from "../table/shownTeam";
 import { tableTexts } from "../table/tableTexts";
+import { toldByItself, toldRole, type ToldRole } from "../table/toldRole";
 import { notesPanelTexts } from "./notesPanelTexts";
 import { otherSeatPanelTexts } from "./otherSeatPanelTexts";
 import { playerScreenTexts } from "./playerScreenTexts";
@@ -23,27 +26,41 @@ export function playerSeatLabels(
   if (seat === view.ownSeat) {
     const role = nameOf(view.roleSet?.roles, view.believedRole, language);
     const team = shownTeam(view.roleSet?.teams ?? [], view.believedTeam, language);
-    return { role, team, notes: [playerScreenTexts.you[language]] };
+    const told = toldOf(view, view.believedRole, view.believedTeam, language);
+    return { role, team, told, notes: [playerScreenTexts.you[language]] };
   }
   return notedLabels(view, notes, seat, language);
 }
 
 /** The note of the Team goes without "Team", because a longer line would wrap into the next Seat. */
 function revealedLabels(
-  { roleSet }: PlayerView, { trueRole, believedRole, team }: RevealedRole, language: Language,
+  view: PlayerView, { trueRole, believedRole, team }: RevealedRole, language: Language,
 ): SeatLabels {
+  const { roleSet } = view;
   const believedName = nameOf(roleSet?.roles, believedRole, language);
   const believed = believedName ? [tableTexts.believes[language](believedName)] : [];
   const shown = shownTeam(roleSet?.teams ?? [], team, language);
   const teams = shown ? [shown.name] : [];
   const role = nameOf(roleSet?.roles, trueRole, language);
-  return { role, team: shown, notes: [...believed, ...teams] };
+  const told = toldOf(view, trueRole, team, language);
+  return { role, team: shown, told, notes: [...believed, ...teams] };
 }
 
 function notedLabels(
   { roleSet }: PlayerView, { guesses, notes }: PrivateNotes, seat: SeatId, language: Language,
 ): SeatLabels {
-  const guess = nameOf(roleSet?.roles, guesses[seat], language);
-  const role = guess && otherSeatPanelTexts.guessOnSeat[language](guess);
-  return { role, notes: seat in notes ? [notesPanelTexts.hasNote[language]] : [] };
+  const noted = seat in notes ? [notesPanelTexts.hasNote[language]] : [];
+  const guess = roleSet?.roles.find(({ id }) => id === guesses[seat]);
+  if (roleSet === undefined || guess === undefined) return { told: [], notes: noted };
+  const told = toldByItself(guess, roleSet, language);
+  const role = otherSeatPanelTexts.guessOnSeat[language](told.name);
+  const remark = otherSeatPanelTexts.guess[language];
+  return { role, told: [{ ...told, remark }], notes: noted };
+}
+
+function toldOf(
+  { roleSet }: PlayerView, role: RoleId | undefined, team: TeamId | undefined, language: Language,
+): ToldRole[] {
+  const known = roleSet?.roles.find(({ id }) => id === role);
+  return roleSet && known ? [toldRole(known, team, roleSet, language)] : [];
 }

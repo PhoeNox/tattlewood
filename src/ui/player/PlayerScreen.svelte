@@ -178,6 +178,7 @@
               away={away.has(id)}
               selected={id === highlighted}
               onselect={() => select(id)}
+              ondisc={view.roleSet && (() => select(id))}
             />
           {/snippet}
         </TableCircle>

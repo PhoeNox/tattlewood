@@ -61,7 +61,6 @@
       <SeatIdentity
         {seat}
         rulebook={stage.rulebook}
-        roleSet={stage.roleSet}
         rolesShown={stage.kind === "running"}
         {onact}
       />

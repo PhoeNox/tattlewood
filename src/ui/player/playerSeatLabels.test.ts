@@ -6,7 +6,9 @@ import { islandPair } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { noNotes, type PrivateNotes } from "../../table/privateNotes";
+import { publicRoleSet } from "../../table/roleView";
 import { shownTeam } from "../table/shownTeam";
+import { toldRole } from "../table/toldRole";
 import { playerSeatLabels } from "./playerSeatLabels";
 
 const game: Game = {
@@ -47,18 +49,32 @@ test("a Player sees revealed Roles and Teams before their own Seat, and that bef
   const otherRevealed = playerSeatLabels(revealedView, notesOnEverySeat, "s2", "en");
   const withoutRole = playerSeatLabels(revealedView, notesOnEverySeat, "s3", "en");
 
-  const { teams } = islandPair().rulebook;
+  const { rulebook, roleSet } = islandPair();
+  const { teams } = rulebook;
+  const told = (id: string, team: string) => {
+    const role = publicRoleSet(roleSet, rulebook).roles.find((other) => other.id === id)!;
+    return toldRole(role, team, rulebook, "en");
+  };
+  const toldGuess = { ...told("net-mender", "islanders"), remark: "Your Guess" };
   const islanders = shownTeam(teams, "islanders", "en");
   const wreckers = shownTeam(teams, "wreckers", "en");
-  expect(own).toEqual({ role: "Tide Reader", team: wreckers, notes: ["you"] });
-  expect(other).toEqual({ role: "Net Mender?", notes: ["note"] });
+  expect(own).toEqual({
+    role: "Tide Reader", team: wreckers, told: [told("tide-reader", "wreckers")], notes: ["you"],
+  });
+  expect(other).toEqual({ role: "Net Mender?", told: [toldGuess], notes: ["note"] });
   expect(ownRevealed).toEqual({
-    role: "Muddled Cooper", team: islanders, notes: ["believes Tide Reader", "Islanders"],
+    role: "Muddled Cooper",
+    team: islanders,
+    told: [told("muddled-cooper", "islanders")],
+    notes: ["believes Tide Reader", "Islanders"],
   });
   expect(otherRevealed).toEqual({
-    role: "Lantern Thief", team: wreckers, notes: ["Wreckers"],
+    role: "Lantern Thief",
+    team: wreckers,
+    told: [told("lantern-thief", "wreckers")],
+    notes: ["Wreckers"],
   });
-  expect(withoutRole).toEqual({ role: undefined, notes: [] });
+  expect(withoutRole).toEqual({ role: undefined, told: [], notes: [] });
 });
 
 test("a Seat the Player noted nothing for shows neither Role nor notes", () => {
@@ -66,5 +82,5 @@ test("a Seat the Player noted nothing for shows neither Role nor notes", () => {
 
   const labels = playerSeatLabels(view, noNotes, "s2", "en");
 
-  expect(labels).toEqual({ role: undefined, notes: [] });
+  expect(labels).toEqual({ role: undefined, told: [], notes: [] });
 });

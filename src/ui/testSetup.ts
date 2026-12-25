@@ -18,6 +18,15 @@ window.matchMedia = (media) => Object.assign(new EventTarget(), {
 /** jsdom plays nothing; a browser that blocks the sound is a matter of single tests. */
 HTMLMediaElement.prototype.play = () => Promise.resolve();
 
+/** jsdom knows neither a modal dialog nor a popover, only their styles while they are closed. */
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+  this.querySelector<HTMLElement>("[autofocus]")?.focus();
+};
+HTMLElement.prototype.showPopover = function showPopover() {
+  this.style.display = "block";
+};
+
 /** Wide enough for two open drawers, so that a test may use what is in both. */
 window.innerWidth = 1920;
 

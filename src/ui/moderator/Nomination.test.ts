@@ -12,7 +12,7 @@ import { applyModeratorAction, type ModeratorAction } from "../../table/moderato
 import { applyPlayerAction } from "../../table/playerAction";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer, openMenu } from "../table/drawers.fixtures";
-import { renderModerator } from "./moderatorScreen.fixtures";
+import { discOf, renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -55,8 +55,9 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   expect(middle.getByText("Day 1")).toBeVisible();
   await user.click(seatButton("Anna"));
   expect(screen.getByRole("heading", { name: "Whom does Anna nominate?" })).toBeVisible();
-  await user.click(seatButton("Ben"));
+  await user.click(discOf("Ben"));
 
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getAllByText("Anna nominates Ben")).toHaveLength(2);
   expect(screen.getByRole("heading", { name: "2 votes needed" })).toBeVisible();
   expect(screen.queryByText(/0 of 2/)).toBeNull();
@@ -83,6 +84,45 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   expect(nominations().getByRole("listitem")).toHaveTextContent("Anna nominates Ben: 2 votes");
   expect(nominations().getByText("Anna 1")).toBeVisible();
   expect(nominations().getByText("Ben 1")).toBeVisible();
+});
+
+test("a click on a Marker picks its Seat as well while a nomination is entered", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  const mark: ModeratorAction = { type: "placeMarker", seat: "s2", marker: "Owes a favour" };
+  const marked = applyModeratorAction(dayOne(), mark, Math.random);
+  storage.keepGame(marked);
+  renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("Game");
+  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+
+  await user.click(screen.getByRole("button", { name: "Owes a favour" }));
+
+  expect(screen.getByRole("heading", { name: "Whom does Ben nominate?" })).toBeVisible();
+});
+
+test("a held Enter on any part of a Seat picks it only once", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  const marked = ["First", "Second", "Third"].reduce((game, marker) => {
+    const mark: ModeratorAction = { type: "placeMarker", seat: "s2", marker };
+    return applyModeratorAction(game, mark, Math.random);
+  }, dayOne());
+  storage.keepGame(marked);
+  renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("Game");
+  const seat = within(seatButton("Ben").closest("li")!);
+  const parts = seat.getAllByRole("button");
+  expect(parts).toHaveLength(4);
+
+  for (const part of parts) {
+    await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+    part.focus();
+    await user.keyboard("{Enter>3/}");
+
+    expect(screen.getByRole("heading", { name: "Whom does Ben nominate?" })).toBeVisible();
+    await user.click(nominations().getByRole("button", { name: "Cancel the nomination" }));
+  }
 });
 
 test("the Moderator sees a hand raised before the vote, and no count", async () => {
