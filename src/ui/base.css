@@ -27,6 +27,14 @@
   --fallen: #37322a;
   --fallen-edge: #aaa598;
   --death: #f0a19a;
+
+  /* in the order of the Teams, each dark enough for a mark in --ink and for the edge of a disc */
+  --team-1: #2a6177;
+  --team-2: #9c3b28;
+  --team-3: #74458b;
+  --team-4: #456526;
+  --team-5: #96356a;
+  --team-6: #565b67;
   --display: "Grenze", georgia, serif;
   --text: "Alegreya Sans", "Segoe UI", sans-serif;
 }

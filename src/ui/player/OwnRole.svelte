@@ -6,6 +6,8 @@
   import type { PublicRoleSet } from "../../table/roleView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nameOf } from "../table/nameOf";
+  import { shownTeam } from "../table/shownTeam";
+  import TeamMark from "../table/TeamMark.svelte";
   import { roleTexts as texts } from "./roleTexts";
 
   interface Props {
@@ -18,20 +20,32 @@
   const titleId = $props.id();
 
   const role = $derived(roleSet.roles.find((other) => other.id === believedRole));
-  const teamName = $derived(nameOf(roleSet.teams, believedTeam, currentLanguage.value));
+  const team = $derived(shownTeam(roleSet.teams, believedTeam, currentLanguage.value));
 </script>
+
+{#snippet mark()}
+  {#if team}
+    <TeamMark {team} />
+  {/if}
+{/snippet}
 
 <section aria-labelledby={titleId}>
   <p id={titleId} class="soft">{texts.yourRole[currentLanguage.value]}</p>
   {#if role}
     {@const roleType = nameOf(roleSet.roleTypes, role.roleType, currentLanguage.value) ?? ""}
     <h2>{textIn(role.name, currentLanguage.value)}</h2>
-    <p>{texts.teamAndType[currentLanguage.value](teamName ?? "–", roleType)}</p>
+    <p>
+      {@render mark()}
+      {texts.teamAndType[currentLanguage.value](team?.name ?? "–", roleType)}
+    </p>
     <p class="ability">{textIn(role.ability, currentLanguage.value)}</p>
   {:else}
     <h2>{texts.noRole[currentLanguage.value]}</h2>
-    {#if teamName}
-      <p>{texts.team[currentLanguage.value](teamName)}</p>
+    {#if team}
+      <p>
+        {@render mark()}
+        {texts.team[currentLanguage.value](team.name)}
+      </p>
     {/if}
   {/if}
 </section>

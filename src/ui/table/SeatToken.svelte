@@ -9,6 +9,7 @@
   import { nominationTexts } from "./nominationTexts";
   import type { SeatLabels } from "./seatLabels";
   import { tableTexts } from "./tableTexts";
+  import TeamMark from "./TeamMark.svelte";
 
   interface Props {
     /** What the circle leaves to this Seat; it stands in an element as wide as its disc. */
@@ -45,12 +46,17 @@
     class:dead={life === "dead"}
     style:width="{space.discSize}cqi"
     style:height="{space.discSize}cqi"
+    style:--team={labels.team?.colour}
   >
     {#if labels.role}<span
         class="role"
         style:max-width="{space.labelWidth}cqi"
         style:padding-inline="{space.labelPadding}cqi"
-        style:--font-size="{space.labelFontSize}cqi">{labels.role}</span>{/if}
+        style:--font-size="{space.labelFontSize}cqi">{labels.role}</span>{/if}{#if labels.team}<span
+        class="team"
+        role="img"
+        aria-label={labels.team.name}
+        title={labels.team.name}><TeamMark team={labels.team} /></span>{/if}
   </span>
   {#if hand}<span
       class="sign hand"
@@ -137,7 +143,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 3px solid var(--disc-edge);
+    border: 3px solid var(--team, var(--disc-edge));
     border-radius: 50%;
     background: var(--disc);
   }
@@ -155,6 +161,14 @@
     font: 600 clamp(9px, var(--font-size), 17px) / 1 var(--display);
     text-align: center;
     overflow-wrap: anywhere;
+  }
+
+  /* Clear of a name of two lines. */
+  .team {
+    position: absolute;
+    top: 2%;
+    font-size: clamp(11px, 1.7cqi, 18px);
+    line-height: 1;
   }
 
   .disc.faded {

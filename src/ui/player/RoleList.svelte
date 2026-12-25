@@ -5,7 +5,8 @@
   import { textIn } from "../../content/text";
   import type { PublicRoleSet } from "../../table/roleView";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { nameOf } from "../table/nameOf";
+  import { shownTeam } from "../table/shownTeam";
+  import TeamMark from "../table/TeamMark.svelte";
   import { roleTexts as texts } from "./roleTexts";
 
   const { roleSet }: { roleSet: PublicRoleSet } = $props();
@@ -25,9 +26,12 @@
   <h2 id={titleId}>{texts.allRoles[currentLanguage.value]}</h2>
   <p class="soft">{textIn(roleSet.name, currentLanguage.value)}</p>
   {#each groups as { roleType, roles } (roleType.id)}
+    {@const team = shownTeam(roleSet.teams, roleType.defaultTeam, currentLanguage.value)}
     <h3>
       {textIn(roleType.name, currentLanguage.value)}
-      <span class="team">{nameOf(roleSet.teams, roleType.defaultTeam, currentLanguage.value)}</span>
+      {#if team}
+        <span class="team"><TeamMark {team} />{team.name}</span>
+      {/if}
     </h3>
     <ul>
       {#each roles as role (role.id)}
@@ -52,6 +56,9 @@
   }
 
   .team {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
     color: var(--soft);
     font: 400 15px var(--text);
   }

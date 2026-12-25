@@ -8,6 +8,7 @@ import type { PlayerView } from "../../table/playerView";
 import type { PrivateNotes } from "../../table/privateNotes";
 import { nameOf } from "../table/nameOf";
 import type { SeatLabels } from "../table/seatLabels";
+import { shownTeam } from "../table/shownTeam";
 import { tableTexts } from "../table/tableTexts";
 import { playerScreenTexts } from "./playerScreenTexts";
 import { seatNotesTexts } from "./seatNotesTexts";
@@ -20,20 +21,22 @@ export function playerSeatLabels(
   if (revealed !== undefined) return revealedLabels(view, revealed, language);
   if (seat === view.ownSeat) {
     const role = nameOf(view.roleSet?.roles, view.believedRole, language);
-    return { role, notes: [playerScreenTexts.you[language]] };
+    const team = shownTeam(view.roleSet?.teams ?? [], view.believedTeam, language);
+    return { role, team, notes: [playerScreenTexts.you[language]] };
   }
   return notedLabels(view, notes, seat, language);
 }
 
-/** The Team goes without "Team", because a longer line would wrap into the next Seat. */
+/** The note of the Team goes without "Team", because a longer line would wrap into the next Seat. */
 function revealedLabels(
   { roleSet }: PlayerView, { trueRole, believedRole, team }: RevealedRole, language: Language,
 ): SeatLabels {
   const believedName = nameOf(roleSet?.roles, believedRole, language);
   const believed = believedName ? [tableTexts.believes[language](believedName)] : [];
-  const teamName = nameOf(roleSet?.teams, team, language);
-  const teams = teamName ? [teamName] : [];
-  return { role: nameOf(roleSet?.roles, trueRole, language), notes: [...believed, ...teams] };
+  const shown = shownTeam(roleSet?.teams ?? [], team, language);
+  const teams = shown ? [shown.name] : [];
+  const role = nameOf(roleSet?.roles, trueRole, language);
+  return { role, team: shown, notes: [...believed, ...teams] };
 }
 
 function notedLabels(

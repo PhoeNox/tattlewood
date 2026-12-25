@@ -43,6 +43,8 @@ test("a Player sees their Believed Role with its Ability and their Believed Team
   const seats = within(screen.getByRole("list", { name: "Seats" }));
   expect(seats.getByText("Tide Reader")).toBeVisible();
   expect(seats.queryByText(/Muddled Cooper|Lantern Thief/)).toBeNull();
+  const teams = seats.getAllByRole("img", { name: /Wreckers|Islanders/ });
+  expect(teams.map((team) => team.title)).toEqual(["Wreckers"]);
 });
 
 test("a Player whose Seat got no Role is told so once the Roles are shown", () => {

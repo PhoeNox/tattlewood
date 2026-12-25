@@ -4,12 +4,18 @@
 <script lang="ts">
   import type { Team } from "../../content/rulebook";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { nameOf } from "./nameOf";
+  import { shownTeam } from "./shownTeam";
   import { tableTexts as texts } from "./tableTexts";
+  import TeamMark from "./TeamMark.svelte";
 
   const { teams, winner }: { teams: readonly Team[]; winner: string } = $props();
 
-  const teamName = $derived(nameOf(teams, winner, currentLanguage.value) ?? winner);
+  const team = $derived(shownTeam(teams, winner, currentLanguage.value));
 </script>
 
-<h2>{texts.wins[currentLanguage.value](teamName)}</h2>
+<h2>
+  {#if team}
+    <TeamMark {team} />
+  {/if}
+  {texts.wins[currentLanguage.value](team?.name ?? winner)}
+</h2>

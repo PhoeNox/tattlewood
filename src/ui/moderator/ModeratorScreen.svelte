@@ -207,7 +207,7 @@
             <SeatToken
               {space}
               playerName={tableSeat.playerName}
-              labels={moderatorSeatLabels($game.roleSet, tableSeat, connected, language)}
+              labels={moderatorSeatLabels($game, tableSeat, connected, language)}
               life={lifeOf(tableSeat)}
               canVote={canVote($game, tableSeat)}
               hand={nomination?.hands.includes(tableSeat.id)}

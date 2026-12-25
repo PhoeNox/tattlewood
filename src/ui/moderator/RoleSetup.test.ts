@@ -163,6 +163,7 @@ test("the Moderator changes Role and Team of a Seat each on its own", async () =
   await user.selectOptions(screen.getByLabelText("Team"), "Islanders");
   await user.selectOptions(screen.getByLabelText("True Role"), "Kelp Farmer");
 
+  expect(within(seatButtons()[0]).getByRole("img", { name: "Islanders" })).toBeVisible();
   expect(screen.getByLabelText("True Role")).toHaveDisplayValue("Kelp Farmer");
   expect(screen.getByLabelText("Team")).toHaveDisplayValue("Islanders");
   expect(screen.getByLabelText("Anna sees as Role")).toHaveDisplayValue("like the True Role");
