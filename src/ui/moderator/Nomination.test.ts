@@ -11,10 +11,10 @@ import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { applyPlayerAction } from "../../table/playerAction";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openDrawer, openMenu } from "../table/drawers.fixtures";
+import { openMenu } from "../table/drawers.fixtures";
 import { discOf } from "../table/disc.fixtures";
-import { openSeatDetails } from "../table/seatMenu.fixtures";
-import { renderModerator } from "./moderatorScreen.fixtures";
+import { openSeatDetails, openSeatMenu, pictureOf, shownMenu } from "../table/seatMenu.fixtures";
+import { beginNomination, nextSteps, renderModerator, takeStep } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -35,38 +35,35 @@ function dayOne(): Game {
   );
 }
 
-function seatButton(name: string) {
-  const seats = within(screen.getByRole("list", { name: "Seats" }));
-  return seats.getByRole("button", { name: new RegExp(`^${name}`) });
+function middle() {
+  return within(screen.getByRole("main").querySelector<HTMLElement>(".middle")!);
 }
 
-function nominations() {
-  return within(screen.getByRole("region", { name: "Nominations" }));
-}
-
-test("the Moderator enters a nomination by clicking two Seats, runs the vote and sees who leads", async () => {
-  const user = userEvent.setup();
+function showDayOne(game = dayOne()) {
   const storage = emptyGameStorage();
-  storage.keepGame(dayOne());
+  storage.keepGame(game);
   renderModerator(inMemoryRoom().host(), storage);
-  await openDrawer("Game");
+  return { user: userEvent.setup(), storage };
+}
 
-  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
-  const middle = within(screen.getByRole("main"));
-  expect(screen.getByRole("heading", { name: "Who nominates?" })).toBeVisible();
-  expect(middle.getByText("Day 1")).toBeVisible();
-  await user.click(seatButton("Anna"));
+test("the Moderator enters a nomination at the two Seats, runs the vote and sees who leads", async () => {
+  const { user } = showDayOne();
+
+  await beginNomination(user, "Anna");
+  expect(shownMenu("Anna")).toBeUndefined();
   expect(screen.getByRole("heading", { name: "Whom does Anna nominate?" })).toBeVisible();
+  expect(middle().getByText("Day 1")).toBeVisible();
+  expect(nextSteps()).toEqual(["Cancel the nomination"]);
   await user.click(discOf("Ben"));
 
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getAllByText("Anna nominates Ben")).toHaveLength(2);
+  expect(screen.getByText("Anna nominates Ben")).toBeVisible();
   expect(screen.getByRole("heading", { name: "2 votes needed" })).toBeVisible();
   expect(screen.queryByText(/0 of 2/)).toBeNull();
-  expect(nominations().getByRole("listitem").textContent?.trim()).toBe("Anna nominates Ben");
-  await user.click(nominations().getByRole("button", { name: "Start the vote" }));
+  expect(nextSteps()).toEqual(["Start the vote", "Cancel the nomination"]);
+  await takeStep("Start the vote");
   expect(screen.getByRole("heading", { name: "0 of 2" })).toBeVisible();
-  expect(middle.getByText("Day 1")).toBeVisible();
+  expect(middle().getByText("Day 1")).toBeVisible();
 
   await openSeatDetails(user, "Clara");
   const votes = within(screen.getByRole("group", { name: "Day 1: Anna nominates Ben" }));
@@ -76,135 +73,151 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   await user.tab();
 
   expect(screen.getByRole("heading", { name: "2 of 2" })).toBeVisible();
-  expect(seatButton("Clara")).toHaveTextContent("hand raised");
-  await openDrawer("Game");
-  await user.click(nominations().getByRole("button", { name: "Close the vote" }));
+  expect(pictureOf("Clara")).toHaveTextContent("hand raised");
+  await takeStep("Close the vote");
 
-  expect(nominations().getByText(/Ben leads/).closest("p")).toHaveTextContent(
+  expect(middle().getByText(/Ben leads/).closest("p")).toHaveTextContent(
     "Ben leads with 2 votes. 2 votes needed. That is enough.",
   );
-  expect(nominations().getByRole("listitem")).toHaveTextContent("Anna nominates Ben: 2 votes");
-  expect(nominations().getByText("Anna 1")).toBeVisible();
-  expect(nominations().getByText("Ben 1")).toBeVisible();
+  expect(middle().getByText("Anna nominates Ben")).toBeVisible();
+  expect(nextSteps()).toEqual(["Begin Night 2"]);
+});
+
+test("the menu tells how often a Seat took part, and offers a Nomination only by day while none is open", async () => {
+  const { user } = showDayOne();
+  const nominate = { name: /^Nominates …/ };
+  const anna = await openSeatMenu(user, "Anna");
+  expect(anna.getByRole("button", nominate)).toHaveTextContent("Nominates … 0 of 1 today");
+  expect(anna.getByText(/^Was nominated/)).toHaveTextContent("Was nominated: 0 of 1 today");
+
+  await beginNomination(user, "Anna");
+  await user.click(pictureOf("Ben"));
+
+  let ben = await openSeatMenu(user, "Ben");
+  expect(ben.queryByRole("button", nominate)).toBeNull();
+  expect(ben.getByText(/^Nominated/)).toHaveTextContent("Nominated: 0 of 1 today");
+  expect(ben.getByText(/^Was nominated/)).toHaveTextContent("Was nominated: 1 of 1 today");
+  await takeStep("Start the vote");
+  await takeStep("Close the vote");
+  ben = await openSeatMenu(user, "Ben");
+  expect(ben.getByRole("button", nominate)).toBeVisible();
+
+  await takeStep("Begin Night 2");
+  ben = await openSeatMenu(user, "Ben");
+  expect(ben.queryByRole("button", nominate)).toBeNull();
+  expect(ben.queryByText(/ominated/)).toBeNull();
 });
 
 test("a click on a Marker picks its Seat as well while a nomination is entered", async () => {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
   const mark: ModeratorAction = { type: "placeMarker", seat: "s2", marker: "Owes a favour" };
   const marked = applyModeratorAction(dayOne(), mark, Math.random);
-  storage.keepGame(marked);
-  renderModerator(inMemoryRoom().host(), storage);
-  await openDrawer("Game");
-  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+  const { user } = showDayOne(marked);
+  await beginNomination(user, "Anna");
 
   await user.click(screen.getByRole("button", { name: "Remove Marker Owes a favour" }));
 
-  expect(screen.getByRole("heading", { name: "Whom does Ben nominate?" })).toBeVisible();
+  expect(screen.getByText("Anna nominates Ben")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Remove Marker Owes a favour" })).toBeVisible();
 });
 
 test("a held Enter on any part of a Seat picks it only once", async () => {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
   const marked = ["First", "Second", "Third"].reduce((game, marker) => {
     const mark: ModeratorAction = { type: "placeMarker", seat: "s2", marker };
     return applyModeratorAction(game, mark, Math.random);
   }, dayOne());
-  storage.keepGame(marked);
-  renderModerator(inMemoryRoom().host(), storage);
-  await openDrawer("Game");
-  const seat = within(seatButton("Ben").closest("li")!);
+  const { user } = showDayOne(marked);
+  const seat = within(pictureOf("Ben").closest("li")!);
   const parts = seat.getAllByRole("button");
   expect(parts).toHaveLength(5);
 
   for (const part of parts) {
-    await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+    await beginNomination(user, "Anna");
     part.focus();
     await user.keyboard("{Enter>3/}");
 
-    expect(screen.getByRole("heading", { name: "Whom does Ben nominate?" })).toBeVisible();
-    await user.click(nominations().getByRole("button", { name: "Cancel the nomination" }));
+    expect(screen.getByText("Anna nominates Ben")).toBeVisible();
+    expect(shownMenu("Ben")).toBeUndefined();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(seat.getAllByRole("button")).toContain(document.activeElement);
+    await takeStep("Cancel the nomination");
   }
 });
 
-test("the Moderator sees a hand raised before the vote, and no count", async () => {
-  const storage = emptyGameStorage();
+test("the Moderator sees a hand raised before the vote, and no count", () => {
   const nominate: ModeratorAction = { type: "nominate", nominator: "s1", nominee: "s2" };
   const nominated = applyModeratorAction(dayOne(), nominate, Math.random);
   const raising = { type: "raiseHand", raised: true, attempt: nominated.voteAttempt } as const;
   const raised = applyPlayerAction(nominated, "s3", raising, 0);
-  storage.keepGame(raised);
 
-  const host = inMemoryRoom().host();
-  renderModerator(host, storage);
-  await openDrawer("Game");
+  showDayOne(raised);
 
-  expect(seatButton("Clara")).toHaveTextContent("hand raised");
-  expect(seatButton("Dora")).not.toHaveTextContent("hand raised");
+  expect(pictureOf("Clara")).toHaveTextContent("hand raised");
+  expect(pictureOf("Dora")).not.toHaveTextContent("hand raised");
   expect(screen.queryByText(/1 of 2/)).toBeNull();
-  expect(nominations().getByRole("listitem").textContent?.trim()).toBe("Anna nominates Ben");
+  expect(screen.queryByText(/leads/)).toBeNull();
 });
 
-test("a change of Phase ends the entering of a nomination", async () => {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
-  storage.keepGame(dayOne());
-  renderModerator(inMemoryRoom().host(), storage);
-  await openDrawer("Game");
-  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
-  await user.click(seatButton("Anna"));
+test("a new game ends the entering of a nomination", async () => {
+  const { user, storage } = showDayOne();
+  await beginNomination(user, "Anna");
 
-  await user.click(screen.getByRole("button", { name: "Begin Night 2" }));
-  await user.click(seatButton("Ben"));
+  await openMenu();
+  await user.click(screen.getByRole("button", { name: "New game" }));
+  await user.click(screen.getByRole("button", { name: "Clear and start anew" }));
+  await user.click(pictureOf("Ben"));
 
-  expect(screen.getByRole("heading", { name: "Night 2" })).toBeVisible();
-  expect(seatButton("Ben")).toHaveAttribute("aria-expanded", "true");
+  expect(screen.queryByText(/Whom does/)).toBeNull();
+  expect(shownMenu("Ben")).toBeVisible();
+  expect(storage.game()?.nominations).toEqual([]);
 });
 
-test("a nomination can be cancelled while it is entered", async () => {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
-  storage.keepGame(dayOne());
-  renderModerator(inMemoryRoom().host(), storage);
-  await openDrawer("Game");
+test("a nomination can be cancelled while it is entered and until its vote ends", async () => {
+  const { user, storage } = showDayOne();
 
-  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
-  await user.click(nominations().getByRole("button", { name: "Cancel the nomination" }));
-  await user.click(seatButton("Anna"));
+  await beginNomination(user, "Anna");
+  expect(pictureOf("Anna")).toHaveFocus();
+  await takeStep("Cancel the nomination");
   expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
+  await user.click(pictureOf("Ben"));
+  expect(shownMenu("Ben")).toBeVisible();
 
-  await openDrawer("Game");
-  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
-  await user.click(seatButton("Anna"));
-  await user.click(seatButton("Ben"));
-  await user.click(nominations().getByRole("button", { name: "Cancel the nomination" }));
+  await beginNomination(user, "Anna");
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
+  expect(pictureOf("Anna")).toHaveFocus();
+
+  await beginNomination(user, "Anna");
+  await user.click(pictureOf("Ben"));
+  await takeStep("Start the vote");
+  await takeStep("Cancel the nomination");
 
   expect(screen.queryByText("Anna nominates Ben")).toBeNull();
-  expect(nominations().getAllByText("nobody yet")).toHaveLength(2);
+  expect(storage.game()?.nominations).toEqual([]);
 });
 
-test("the winner stays in the centre while a nomination is current or being entered", async () => {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
+test("a nomination is told as before once a winner is chosen, who stays in the centre", async () => {
   const nominate: ModeratorAction = { type: "nominate", nominator: "s1", nominee: "s2" };
   const nominated = applyModeratorAction(dayOne(), nominate, Math.random);
-  storage.keepGame(nominated);
-  const host = inMemoryRoom().host();
-  renderModerator(host, storage);
-  await openDrawer("Game");
+  const { user } = showDayOne(nominated);
   expect(screen.getByRole("heading", { name: "2 votes needed" })).toBeVisible();
 
   await openMenu();
   await user.selectOptions(screen.getByLabelText("Winning Team"), "Islanders");
 
   expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
-  expect(within(screen.getByRole("main")).getByText("Day 1")).toBeVisible();
+  expect(middle().getByText("Day 1")).toBeVisible();
   expect(screen.queryByRole("heading", { name: "2 votes needed" })).toBeNull();
+  expect(middle().getByText("Anna nominates Ben")).toBeVisible();
+  expect(middle().getByText("The vote begins soon.")).toBeVisible();
+  expect(middle().queryByText(/^0/)).toBeNull();
 
-  await user.click(nominations().getByRole("button", { name: "Start the vote" }));
-  await user.click(nominations().getByRole("button", { name: "Close the vote" }));
-  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+  await takeStep("Start the vote");
+  expect(middle().getByText("0 of 2")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "0 of 2" })).toBeNull();
+  await takeStep("Close the vote");
+  await beginNomination(user, "Clara");
 
   expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "Who nominates?" })).toBeNull();
+  expect(screen.getByText("Whom does Clara nominate?")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Whom does Clara nominate?" })).toBeNull();
 });

@@ -19,10 +19,12 @@ import JoinedScreen from "../../src/ui/join/JoinedScreen.svelte";
 import ModeratorScreen from "../../src/ui/moderator/ModeratorScreen.svelte";
 import { meshOf, playerSession, type MeshState } from "./playerSession";
 
-/** Whose page it is, during a vote unless it is night. */
-export type Viewer = "moderator" | "player" | "player by night";
+/** Whose page it is and when, during a vote unless it says something else. */
+export type Viewer = keyof typeof mounts;
 
 const pace = 1000;
+
+const island = islandPair();
 
 const names = ["Hannelore-Friederike", "Maximilian-Alexander", "Wilhelmina Charlotte", "Mo"];
 const roles = [
@@ -56,11 +58,19 @@ function fullSeat(seat: Seat, index: number): Seat {
   };
 }
 
+/** Dealt or not, with nothing shown yet. */
+function preparedGame(seatCount: number, isDealt: boolean): Game {
+  const game = startedGame(seatCount, island.rulebook);
+  const seats = game.seats.map(({ id, playerName }) => emptySeat(id, playerName));
+  const undealt = { ...game, seats, rolesShown: false };
+  return isDealt ? applying(undealt, [{ type: "dealRoles", roles }]) : undealt;
+}
+
 /** In its first night. */
 function startedGame(seatCount: number, rulebook: Rulebook): Game {
   const seats = Array.from({ length: seatCount }, (_, index) =>
     emptySeat(`s${index + 1}`, names[index % names.length]));
-  const { roleSet } = islandPair();
+  const { roleSet } = island;
   const game = applying({ ...emptyGame, seats }, [
     { type: "chooseGame", rulebook, roleSet },
     { type: "showRoles" },
@@ -68,19 +78,40 @@ function startedGame(seatCount: number, rulebook: Rulebook): Game {
   return { ...game, seats: game.seats.map(fullSeat) };
 }
 
+/** By day, after two votes that ended in a tie, unless there is only one Seat. */
+function dayGame(seatCount: number, isInTurn: boolean): Game {
+  const { rulebook } = island;
+  const game = startedGame(seatCount, isInTurn ? rulebook : votingAllAtOnce(rulebook));
+  const [first, last] = [game.seats[0].id, game.seats[seatCount - 1].id];
+  const nominees = game.seats.slice(0, 2).map(({ id }) => id);
+  const votes = nominees.flatMap((nominee, nomination): ModeratorAction[] => [
+    { type: "nominate", nominator: first, nominee },
+    { type: "startVote", pace, start: 0 },
+    { type: "changeVote", nomination, seat: last, raised: true, weight: 11 },
+    { type: "closeVote" },
+  ]);
+  return applying(game, [{ type: "nextPhase" }, ...votes]);
+}
+
+/** With the longest names there are. */
+function nominatedGame(seatCount: number, isInTurn: boolean): Game {
+  const game = dayGame(seatCount, isInTurn);
+  const [nominator, nominee] = [game.seats[0].id, game.seats[Math.min(1, seatCount - 1)].id];
+  return applying(game, [{ type: "nominate", nominator, nominee }]);
+}
+
 /** A vote runs in which every hand is raised. */
 function votingGame(seatCount: number, isInTurn: boolean): Game {
-  const { rulebook } = islandPair();
-  const game = startedGame(seatCount, isInTurn ? rulebook : votingAllAtOnce(rulebook));
+  const game = nominatedGame(seatCount, isInTurn);
   const { seats } = game;
-  const voting = applying(game, [
-    { type: "nextPhase" },
-    { type: "nominate", nominator: seats[0].id, nominee: seats[seatCount - 1].id },
-    { type: "startVote", pace, start: 0 },
-  ]);
+  const voting = applying(game, [{ type: "startVote", pace, start: 0 }]);
   return seats.reduce((game, { id }) => applyPlayerAction(
     game, id, { type: "raiseHand", raised: true, attempt: voting.voteAttempt }, 0,
   ), voting);
+}
+
+function won(game: Game): Game {
+  return applying(game, [{ type: "chooseWinner", team: "wreckers" }]);
 }
 
 function applying(start: Game, actions: readonly ModeratorAction[]): Game {
@@ -89,9 +120,8 @@ function applying(start: Game, actions: readonly ModeratorAction[]): Game {
   );
 }
 
-function mountModerator(seatCount: number) {
+function mountModerator(game: Game) {
   const storage = emptyGameStorage();
-  const game = votingGame(seatCount, false);
   storage.keepGame(game);
   const room = inMemoryRoom().host();
   const media = sharedMedia.adaptersOf("Moderator");
@@ -99,9 +129,33 @@ function mountModerator(seatCount: number) {
   return mount(ModeratorScreen, { target: document.body, props });
 }
 
+/** Where the Moderator has clicked these buttons, one after the other. */
+function mountClicking(game: Game, ...buttons: string[]) {
+  const screen = mountModerator(game);
+  flushSync();
+  // past the pause in which a step that is offered anew takes no click
+  const now = Date.now();
+  buttons.forEach((text, index) => {
+    Date.now = () => now + (index + 1) * 1000;
+    clickButton(text);
+    flushSync();
+  });
+  return screen;
+}
+
+function clickButton(text: string) {
+  const button = [...document.querySelectorAll<HTMLElement>("main button")]
+    .find((other) => other.textContent.includes(text));
+  button!.click();
+}
+
 /** The Pointer has reached the Seat of the given place in the vote. */
 function mountVoter(seatCount: number, pointerPlace: number) {
-  const game = votingGame(seatCount, true);
+  return mountSeated(votingGame(seatCount, true), pointerPlace);
+}
+
+function mountSeated(game: Game, pointerPlace: number) {
+  const seatCount = game.seats.length;
   const { id: ownSeat } = game.seats[seatCount - 1];
   const now = goTime({ start: 0, pace, order: [] }) + (pointerPlace + 1) * pace;
   const received = viewFor(game, ownSeat, now);
@@ -111,7 +165,7 @@ function mountVoter(seatCount: number, pointerPlace: number) {
 
 /** Every picture has a message or a symbol instead of a Camera. */
 function mountPlayerByNight(seatCount: number) {
-  const { rulebook } = islandPair();
+  const { rulebook } = island;
   const game = startedGame(seatCount, rulebook);
   const received = viewFor(game, game.seats[seatCount - 1].id, 0);
   const view = viewAt(received, 0);
@@ -129,15 +183,46 @@ function mountPlayer(view: SeenView, state: MeshState) {
   return mount(JoinedScreen, { target: document.body, props: { session } });
 }
 
+const mounts = {
+  "moderator": (seatCount: number) => mountModerator(votingGame(seatCount, false)),
+  "moderator by night": (seatCount: number) =>
+    mountModerator(startedGame(seatCount, island.rulebook)),
+  "moderator by day": (seatCount: number) => {
+    const game = startedGame(seatCount, island.rulebook);
+    return mountModerator(applying(game, [{ type: "nextPhase" }]));
+  },
+  "moderator entering a nomination": (seatCount: number) =>
+    mountClicking(dayGame(seatCount, true), names[0], "Nominiert …"),
+  "moderator before the vote": (seatCount: number) =>
+    mountModerator(nominatedGame(seatCount, true)),
+  "moderator while the pointer runs": (seatCount: number) =>
+    mountClicking(nominatedGame(seatCount, true), "Abstimmung starten"),
+  "moderator after ending the pointer": (seatCount: number) => mountClicking(
+    nominatedGame(seatCount, true), "Abstimmung starten", "Zeiger vorzeitig beenden",
+  ),
+  "moderator after the vote": (seatCount: number) => mountModerator(dayGame(seatCount, true)),
+  "moderator before dealing": (seatCount: number) =>
+    mountModerator(preparedGame(seatCount, false)),
+  "moderator before showing the Roles": (seatCount: number) =>
+    mountModerator(preparedGame(seatCount, true)),
+  "moderator during the vote with a winner": (seatCount: number) =>
+    mountModerator(won(votingGame(seatCount, false))),
+  "moderator after ending the pointer with a winner": (seatCount: number) => mountClicking(
+    won(nominatedGame(seatCount, true)), "Abstimmung starten", "Zeiger vorzeitig beenden",
+  ),
+  "moderator entering a nomination with a winner": (seatCount: number) =>
+    mountClicking(won(dayGame(seatCount, true)), names[0], "Nominiert …"),
+  "player": mountVoter,
+  "player after the vote": (seatCount: number, pointerPlace: number) =>
+    mountSeated(dayGame(seatCount, true), pointerPlace),
+  "player by night": mountPlayerByNight,
+};
+
 /** Shows the table and returns what takes it away again. */
 export function showTable(
   viewer: Viewer, seatCount: number, drawer: "left" | "right" | undefined, pointerPlace: number,
 ): () => Promise<void> {
-  const screen = {
-    "moderator": () => mountModerator(seatCount),
-    "player": () => mountVoter(seatCount, pointerPlace),
-    "player by night": () => mountPlayerByNight(seatCount),
-  }[viewer]();
+  const screen = mounts[viewer](seatCount, pointerPlace);
   flushSync();
   if (drawer !== undefined) {
     document.querySelector<HTMLElement>(`aside.${drawer} .tabs button`)!.click();

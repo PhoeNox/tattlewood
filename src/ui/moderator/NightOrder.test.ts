@@ -61,7 +61,6 @@ test("the Moderator works through the Night Order and switches between night and
   expect(entries[1]).toHaveAttribute("aria-current", "step");
 
   vi.setSystemTime(start);
-  await openDrawer("Game");
   const phaseSwitch = screen.getByRole("button", { name: "Begin Day 1" });
   await user.click(phaseSwitch);
   await user.click(phaseSwitch);
@@ -70,7 +69,6 @@ test("the Moderator works through the Night Order and switches between night and
   expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
   await openDrawer("Night");
   expect(screen.queryByRole("region", { name: "Night Order" })).toBeNull();
-  await openDrawer("Game");
 
   vi.setSystemTime(start + 999);
   await user.click(phaseSwitch);

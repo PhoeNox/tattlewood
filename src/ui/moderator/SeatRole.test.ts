@@ -12,7 +12,7 @@ import { emptyGame, type Seat } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
 import { discOf } from "../table/disc.fixtures";
-import { chooseRole, renderModerator } from "./moderatorScreen.fixtures";
+import { chooseRole, renderModerator, takeStep } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -212,7 +212,7 @@ test("no tip opens by itself once a Role is dealt to a disc the mouse rests on",
   await pastEveryPause();
 
   await fireEvent.click(screen.getByRole("button", { name: "One more Tide Reader" }));
-  await fireEvent.click(screen.getByRole("button", { name: "Deal the Roles" }));
+  await takeStep("Deal the Roles");
 
   expect(seatNow()?.trueRole).toBe("tide-reader");
   expect(screen.queryByRole("tooltip")).toBeNull();

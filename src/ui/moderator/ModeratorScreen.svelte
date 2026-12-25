@@ -4,6 +4,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import type { HostedRoom } from "../../connection/room";
+  import type { RoleId } from "../../content/roles";
   import type { RoleSet } from "../../content/roleSet";
   import type { Rulebook } from "../../content/rulebook";
   import type { MediaAdapters } from "../../media/mediaLink";
@@ -20,6 +21,7 @@
   import { stageOf } from "../../table/stage";
   import { awayFromTable } from "../../talk/talksView";
   import { providePageChats } from "../chat/pageChats.svelte";
+  import { closingOnEscape } from "../closingOnEscape";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatPlace } from "../table/circleLayout";
   import ConversationDrawers from "../table/ConversationDrawers.svelte";
@@ -47,9 +49,6 @@
   import NightOrderPanel from "./NightOrderPanel.svelte";
   import { nightOrderTexts } from "./nightOrderTexts";
   import { NominationEntry } from "./nominationEntry.svelte";
-  import NominationPanel from "./NominationPanel.svelte";
-  import PendingDeaths from "./PendingDeaths.svelte";
-  import PhaseSwitch from "./PhaseSwitch.svelte";
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
   import SeatMarkerDialog from "./SeatMarkerDialog.svelte";
@@ -84,6 +83,10 @@
   /** Markers typed and not yet placed, which stay while their dialog is closed. */
   let markerDrafts = $state<Partial<Record<SeatId, string>>>({});
   let isChoosingGame = $state(false);
+  /** To be dealt. After a reload the Roles on the Seats are all that is left of the choice. */
+  let chosenRoles = $state.raw<readonly RoleId[]>(
+    untrack(() => $game.seats.flatMap((seat) => seat.trueRole ?? [])),
+  );
 
   const menuSeat = $derived($game.seats.find((seat) => seat.id === openMenu.person));
   const roleSeat = $derived($game.seats.find((seat) => seat.id === roleSeatId));
@@ -91,12 +94,10 @@
   const away = $derived(awayFromTable($talks));
   const stage = $derived(stageOf($game));
   const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
-  const picking = $derived(entry.picking);
+  const isPicking = $derived(entry.nominator !== undefined);
   const nomination = $derived(publicNomination($game, $tableTime));
-  const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
   /** Before a game they stand in the middle, unless a Private Talk covers it. */
   const areArrivalsNotices = $derived(stage.kind === "running" || $talks.ownTalk !== undefined);
-  const hasPendingDeath = $derived($game.seats.some((seat) => lifeOf(seat) === "pendingDeath"));
 
   const drawers = $derived.by((): Drawer[] => {
     const language = currentLanguage.value;
@@ -111,20 +112,19 @@
         isOffered: isRunning, id: "history", title: historyPanelTexts.history[language],
         content: history,
       },
-      {
-        isOffered: isRunning || hasPendingDeath, id: "game", title: drawerTexts.game[language],
-        content: running,
-      },
     ].filter(({ isOffered }) => isOffered);
   });
 
   // each would hide who hears the Moderator now; the choice of a game keeps what was chosen
   onNewcomer(() => {
     openMenu.close();
+    entry.cancel();
     isChoosingGame = false;
     roleSeatId = undefined;
     markerSeatId = undefined;
   });
+
+  $effect(() => (isPicking ? closingOnEscape(entry.cancel) : undefined));
 
   const gameNumber = $derived($game.gameNumber);
 
@@ -136,15 +136,18 @@
 
   /** While a nomination is entered, a click on any part of a Seat picks it instead. */
   function clickSeat(seat: SeatId, open: (seat: SeatId) => void) {
-    if (picking === undefined) {
-      open(seat);
-    } else {
-      entry.pick(seat);
-    }
+    if (isPicking) entry.pick(seat);
+    else open(seat);
   }
 
   function toggleMenu(seat: SeatId) {
     openMenu.toggle(seat);
+  }
+
+  /** The menu goes first, so that it gives the focus back to the picture. */
+  function nominateBy(seat: Seat) {
+    openMenu.close();
+    entry.start(seat);
   }
 
   function chooseRole(seat: SeatId) {
@@ -161,6 +164,7 @@
 
   function chooseGame(pair: { rulebook: Rulebook; roleSet: RoleSet }) {
     session.act({ type: "chooseGame", ...pair });
+    chosenRoles = [];
     isChoosingGame = false;
     opened.open("right", "night");
   }
@@ -175,15 +179,12 @@
 
 {#snippet night()}
   {#if stage.kind === "preparing"}
-    {#key stage.roleSet}
-      <RoleSetup
-        rulebook={stage.rulebook}
-        roleSet={stage.roleSet}
-        seatCount={$game.seats.length}
-        {dealtRoles}
-        onact={session.act}
-      />
-    {/key}
+    <RoleSetup
+      rulebook={stage.rulebook}
+      roleSet={stage.roleSet}
+      seatCount={$game.seats.length}
+      bind:chosen={chosenRoles}
+    />
   {:else if phase?.kind === "night"}
     <NightOrderPanel game={$game} onact={session.act} />
   {:else}
@@ -197,15 +198,6 @@
 {/snippet}
 {#snippet history()}
   <HistoryPanel game={$game} />
-{/snippet}
-{#snippet running()}
-  {#if phase}
-    <PhaseSwitch game={$game} onact={session.act} />
-  {/if}
-  <PendingDeaths seats={$game.seats} onact={session.act} />
-  {#if phase?.kind === "day"}
-    <NominationPanel game={$game} now={$tableTime} {entry} onact={session.act} />
-  {/if}
 {/snippet}
 
 <PhaseGround {phase} />
@@ -243,6 +235,7 @@
                   connected={$connectedSeats.has(id)}
                   arrivals={session.arrivals}
                   onact={session.act}
+                  onnominate={() => nominateBy(menuSeat)}
                   onhandover={(arrival: ArrivalId) => session.admit(arrival, id)}
                 />
               {/if}
@@ -251,10 +244,12 @@
               <ModeratorCentre
                 game={$game}
                 {nomination}
-                {picking}
+                {entry}
+                {chosenRoles}
                 invitation={session.invitation}
                 arrivals={areArrivalsNotices ? undefined : session.arrivals}
                 onadmit={session.admit}
+                onact={session.act}
                 onchoosegame={() => (isChoosingGame = true)}
               />
             {/snippet}

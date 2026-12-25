@@ -5,52 +5,63 @@
   import type { Snippet } from "svelte";
   import { playerNameAt, type SeatId } from "../../table/game";
   import type { PublicNomination } from "../../table/nominationView";
+  import type { Phase } from "../../table/phase";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts as texts } from "./nominationTexts";
+  import { phaseName } from "./phaseName";
 
   interface Props {
     nomination: PublicNomination;
     seats: readonly { readonly id: SeatId; readonly playerName: string }[];
+    phase: Phase;
+    /** The last attempt at its vote, which only the Moderator is told. */
+    isAborted?: boolean;
+    /** What matters more than the nomination, whose own headline is then plain text. */
+    headline?: Snippet;
     /** What a Player can do about the vote. */
     children?: Snippet;
   }
 
-  const { nomination, seats, children }: Props = $props();
+  const {
+    nomination, seats, phase, isAborted = false, headline, children,
+  }: Props = $props();
 
   const language = $derived(currentLanguage.value);
   const { needed, votes } = $derived(nomination);
-  const count = $derived(needed === undefined
-    ? { reached: texts.votes[language](votes), needed: texts.noMinimum[language] }
-    : {
-      reached: texts.votesOfNeeded[language](votes, needed),
-      needed: texts.needed[language](needed),
-    });
+  const { state } = $derived(nomination);
+  const neededText = $derived(
+    needed === undefined ? texts.noMinimum[language] : texts.needed[language](needed),
+  );
+  const count = $derived(
+    needed === undefined ? texts.votes[language](votes) : texts.votesOfNeeded[language](votes, needed),
+  );
   const countdown = $derived(nomination.pointer?.countdown);
+  const level = $derived(headline ? "p" : "h2");
   const pointerAt = $derived(nomination.pointer?.at);
   const pointedName = $derived(pointerAt && playerNameAt(seats, pointerAt));
 </script>
 
 <div>
-  {#if nomination.state === "entered"}
-    {#if needed === undefined}
-      <p class="soft">{count.needed}</p>
-    {:else}
-      <h2>{count.needed}</h2>
-    {/if}
-  {:else}
-    <h2>
+  <p class="soft short">{phaseName(phase, language)}</p>
+  {@render headline?.()}
+  {#if state !== "entered"}
+    <svelte:element this={level} class="short">
       {#if countdown !== undefined}
         <span class="countdown">{countdown === "go" ? texts.go[language] : countdown}</span>
       {:else}
-        {count.reached}
+        {count}
       {/if}
-    </h2>
-    <p class="soft needed">{count.needed}</p>
+    </svelte:element>
+  {:else if needed !== undefined}
+    <svelte:element this={level} class="short">{neededText}</svelte:element>
+  {/if}
+  {#if state === "voting" || (state === "entered" && needed === undefined)}
+    <p class="soft short">{neededText}</p>
+  {/if}
+  {#if state !== "voting"}
+    <p class="short">{texts[isAborted && state === "entered" ? "aborted" : state][language]}</p>
   {/if}
   <p>{texts.nominates[language](nomination.nominatorName, nomination.nomineeName)}</p>
-  {#if nomination.state !== "voting"}
-    <p>{texts[nomination.state][language]}</p>
-  {/if}
   <p class="pointer-name" role="status" aria-label={texts.pointer[language]}>
     {#if pointedName !== undefined}
       <strong>{texts.pointerAt[language](pointedName)}</strong>
@@ -80,7 +91,7 @@
   }
 
   /* In a low middle, what a Player can do about the vote matters more than large words. */
-  @container (height < 250px) {
+  @container (height < 290px) {
     div {
       display: flex;
       flex-wrap: wrap;
@@ -91,9 +102,10 @@
 
     p {
       font-size: 15px;
+      line-height: 1.25;
     }
 
-    p:not(.needed) {
+    p:not(.short) {
       flex-basis: 100%;
     }
 

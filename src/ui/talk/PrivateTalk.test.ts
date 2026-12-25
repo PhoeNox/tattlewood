@@ -19,7 +19,9 @@ import {
 import { seatOf } from "../../session/talkTable.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import JoinScreen from "../join/JoinScreen.svelte";
-import { byDay, renderModerator } from "../moderator/moderatorScreen.fixtures";
+import {
+  beginNomination, byDay, renderModerator, takeStep,
+} from "../moderator/moderatorScreen.fixtures";
 import { openDrawer } from "../table/drawers.fixtures";
 import { openSeatDetails, openSeatMenu, shownMenu } from "../table/seatMenu.fixtures";
 
@@ -620,7 +622,7 @@ test("the Moderator asks in the menu at a Seat, is told of a Talk Request, and a
   await vi.waitFor(() => expect(own.querySelector("video")).toHaveClass("mirrored"));
 });
 
-test("the Moderator joins a talk from the list, runs the game from the side panels, and returns", async () => {
+test("the Moderator joins a talk from the list, runs the game beside a small overlay, and returns", async () => {
   const { user, anna, ben } = await screenOfModerator();
   await beginTalk(anna, ben);
   await openDrawer("Talks");
@@ -640,8 +642,8 @@ test("the Moderator joins a talk from the list, runs the game from the side pane
   await user.click(list.getByRole("button", { name: "Join" }));
   await screen.findByRole("region", { name: "Private Talk" });
 
-  await openDrawer("Game");
-  await user.click(screen.getByRole("button", { name: /^Begin / }));
+  await user.click(screen.getByRole("button", { name: "Make small" }));
+  await takeStep("Begin Night 2");
 
   await vi.waitFor(() => expect(overlay()).toBeNull());
 });
@@ -660,6 +662,19 @@ test("a talk that begins while the Moderator chooses a game closes that choice, 
   expect(screen.queryByRole("heading", { name: "Choose a game" })).toBeNull();
   await vi.waitFor(() =>
     expect(screen.getByRole("region", { name: "Private Talk" })).toHaveFocus());
+});
+
+test("a talk that begins ends the entering of a nomination, which it would cover", async () => {
+  const { user, anna } = await screenOfModerator();
+  anna.talk({ type: "ask", to: theModerator });
+  const accept = await screen.findByRole("button", { name: "Accept" });
+  await beginNomination(user, "Anna");
+  expect(screen.getByRole("heading", { name: "Whom does Anna nominate?" })).toBeVisible();
+
+  await user.click(accept);
+
+  await screen.findByRole("region", { name: "Private Talk" });
+  expect(screen.queryByRole("heading", { name: "Whom does Anna nominate?" })).toBeNull();
 });
 
 test("a weight still being typed outlasts other news and counts once a talk closes the menu", async () => {

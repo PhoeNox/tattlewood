@@ -6,6 +6,9 @@ import { flushSync } from "svelte";
 /** In pixels; less than this nobody sees. */
 const tolerance = 0.5;
 
+/** In pixels, a line of the smallest text in the middle and a gap. */
+const hiddenLine = 23;
+
 /** A part of the page as it is laid out; a round one fills the largest disc in its box. */
 interface Part {
   readonly name: string;
@@ -27,15 +30,19 @@ interface SeatParts {
 
 const messageSelector = "[role='group'] > :is(p, svg:not(.microphone-off))";
 
-/** Everything at the table that covers something else or is cut off, in words. */
-export function tableFaults(): string[] {
+/**
+ * Everything at the table that covers something else or is cut off, in words. What opens beside a
+ * Seat takes most of the time, so it can be left out.
+ */
+export function tableFaults(
+  { opensSeats, hasWinner }: { opensSeats: boolean; hasWinner: boolean },
+): string[] {
   const main = document.querySelector("main")!;
   const middle = main.querySelector<HTMLElement>(".table > .middle")!;
   const seats = [...main.querySelectorAll<HTMLElement>("ol[aria-label] > li")];
   const seatParts = seats.map(partsOf);
   const fixed = fixedParts(main);
   const area = main.getBoundingClientRect();
-  const hasToScroll = middle.scrollHeight > middle.clientHeight;
   return [
     ...seatParts.flatMap((parts, index) => {
       const others = seatParts.filter((_, other) => other !== index);
@@ -51,10 +58,31 @@ export function tableFaults(): string[] {
     ...seatParts.flatMap(plateFaults),
     ...seats.flatMap(roleFaults),
     ...seats.flatMap(coveredFaults),
-    ...seats.flatMap(tipFaults),
-    ...picturesWithMenu(main).flatMap(menuFaults),
-    ...(hasToScroll ? ["what is in the middle has to be scrolled"] : []),
+    ...(opensSeats
+      ? [...seats.flatMap(tipFaults), ...picturesWithMenu(main).flatMap(menuFaults)]
+      : []),
+    ...middleFaults(middle, hasWinner),
   ];
+}
+
+/**
+ * The standing comes last, and of a tie between long names its last line may be hidden, below a
+ * winner its last two. Before a game only what comes ahead of the gathering has to be seen.
+ */
+function middleFaults(middle: HTMLElement, hasWinner: boolean): string[] {
+  const lastSeen = middle.querySelector(".gathering")?.previousElementSibling;
+  const hidden = lastSeen
+    ? hiddenHeight(lastSeen, middle)
+    : middle.scrollHeight - middle.clientHeight;
+  const hiddenLines = hasWinner ? 2 : 1;
+  const allowed = middle.lastElementChild?.matches(".standing") ? hiddenLines * hiddenLine : 0;
+  return hidden > allowed ? [`what is in the middle has to be scrolled by ${hidden} px`] : [];
+}
+
+function hiddenHeight(element: Element, middle: HTMLElement): number {
+  const { bottom } = element.getBoundingClientRect();
+  const hidden = bottom - middle.getBoundingClientRect().bottom;
+  return Math.max(0, Math.ceil(hidden));
 }
 
 function partsOf(seat: HTMLElement, index: number): SeatParts {
@@ -93,12 +121,23 @@ function partsIn(root: ParentNode, selector: string, name: string): Part[] {
 /** What stands at the table besides the Seats. */
 function fixedParts(main: HTMLElement): Part[] {
   return [
-    ...partsIn(main, ".table > .middle > *", "the middle").filter(({ box }) => box.height > 0),
+    ...middleParts(main),
     ...partsIn(main, ".moderator [role='group']", "the Moderator's picture"),
     ...partsIn(document, "header button", "a button at the top right"),
     ...partsIn(document, ".tabs button", "a tab"),
     ...partsIn(document, ".drawer:not([hidden])", "a drawer"),
   ];
+}
+
+/** As far as they are seen without scrolling. */
+function middleParts(main: HTMLElement): Part[] {
+  const { bottom } = main.querySelector(".table > .middle")!.getBoundingClientRect();
+  return partsIn(main, ".table > .middle > *", "the middle")
+    .map(({ name, box: { x, y, width, height } }) => {
+      const seen = Math.min(height, bottom - y);
+      return { name, box: new DOMRect(x, y, width, seen) };
+    })
+    .filter(({ box }) => box.height > 0);
 }
 
 function ownFaults(

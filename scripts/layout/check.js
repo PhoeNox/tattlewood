@@ -50,7 +50,15 @@ const tableWindows = [
   { width: 1920, height: 1080, scale: 1 },
 ];
 const seatCounts = Array.from({ length: 20 }, (_, index) => index + 1);
-const viewers = ["moderator", "player", "player by night"];
+const viewers = [
+  "moderator", "moderator by night", "moderator by day", "moderator entering a nomination",
+  "moderator before the vote", "moderator while the pointer runs",
+  "moderator after ending the pointer", "moderator after the vote",
+  "moderator before dealing", "moderator before showing the Roles",
+  "moderator during the vote with a winner", "moderator after ending the pointer with a winner",
+  "moderator entering a nomination with a winner",
+  "player", "player after the vote", "player by night",
+];
 const tableJobs = tableWindows.flatMap((window) => seatCounts.flatMap((seatCount) =>
   viewers.flatMap((viewer) => [undefined, "left", "right"].map((drawer) => {
     const seats = seatCount === 1 ? "1 Seat" : `${seatCount} Seats`;

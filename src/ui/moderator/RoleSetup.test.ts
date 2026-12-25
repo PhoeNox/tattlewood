@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -17,8 +17,7 @@ import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
 import { discOf } from "../table/disc.fixtures";
 import { openSeatDetails } from "../table/seatMenu.fixtures";
-import { chooseRole, renderModerator } from "./moderatorScreen.fixtures";
-import RoleSetup from "./RoleSetup.svelte";
+import { chooseRole, renderModerator, takeStep } from "./moderatorScreen.fixtures";
 
 beforeEach(() => {
   localStorage.clear();
@@ -68,7 +67,7 @@ test("the Moderator chooses, deals, adjusts and shows the Roles", { timeout: 15_
   expect(setup().getByText("Chosen 1, suggested 0")).toBeVisible();
   expect(setup().getByText("5 Roles for 5 Seats")).toBeVisible();
 
-  await user.click(setup().getByRole("button", { name: "Deal the Roles" }));
+  await takeStep("Deal the Roles");
 
   const dealt = seats().map((seat) => seat.querySelector(".disc")?.textContent);
   expect(dealt.sort()).toEqual(
@@ -82,8 +81,7 @@ test("the Moderator chooses, deals, adjusts and shows the Roles", { timeout: 15_
     [undefined, undefined, undefined, undefined, undefined],
   );
 
-  await openDrawer("Deal");
-  await user.click(setup().getByRole("button", { name: "Show the Roles" }));
+  await takeStep("Show the Roles");
 
   await vi.waitFor(() => {
     const believed = players.map((player) => get(player.view)?.believedRole);
@@ -124,23 +122,7 @@ test("quick clicks on a Role count each count", async () => {
   expect(setup().getByText("3 Roles for 5 Seats")).toBeVisible();
 });
 
-test("two quick clicks deal the Roles once", async () => {
-  const user = userEvent.setup();
-  const onact = vi.fn();
-  render(RoleSetup, { ...islandPair(), seatCount: 5, dealtRoles: [], onact });
-  vi.setSystemTime(Date.UTC(2026, 0, 1));
-  const deal = screen.getByRole("button", { name: "Deal the Roles" });
-  expect(deal).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: "One more Tide Reader" }));
-
-  await user.click(deal);
-  await user.click(deal);
-
-  expect(onact).toHaveBeenCalledOnce();
-});
-
 test("after a reload the Roles already dealt are still chosen and can be dealt again", async () => {
-  const user = userEvent.setup();
   const storage = emptyGameStorage();
   const seats = names.map((playerName) => ({ id: playerName, playerName }));
   const roles = ["tide-reader", "tide-reader", "lantern-thief"];
@@ -151,7 +133,7 @@ test("after a reload the Roles already dealt are still chosen and can be dealt a
   expect(setup().getByText("3 Roles for 5 Seats")).toBeVisible();
   expect(setup().getByText("Chosen 2, suggested 3")).toBeVisible();
 
-  await user.click(setup().getByRole("button", { name: "Deal again" }));
+  await takeStep("Deal again");
 
   const dealt = storage.game()?.seats.flatMap((seat) => seat.trueRole ?? []);
   expect(dealt?.sort()).toEqual(roles.sort());

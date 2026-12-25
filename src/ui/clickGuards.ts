@@ -7,12 +7,19 @@ const repeatPause = 1000;
 export function ignoringRepeats(action: () => void): () => void {
   let lastAccepted = -Infinity;
   return () => {
-    const now = Date.now();
-    const isTooSoon = now >= lastAccepted && now - lastAccepted < repeatPause;
-    if (isTooSoon) return;
-    lastAccepted = now;
+    if (isJustAfter(lastAccepted)) return;
+    lastAccepted = Date.now();
     action();
   };
+}
+
+/**
+ * Right after a button has taken the place of another one, a click on it was still meant for that
+ * one. Both moments are those of the computer's clock, in milliseconds.
+ */
+export function isJustAfter(moment: number): boolean {
+  const now = Date.now();
+  return now >= moment && now - moment < repeatPause;
 }
 
 /** Marks a control inside `droppingDoubleClicks` that is meant to be clicked quickly in a row. */

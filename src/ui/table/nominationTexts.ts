@@ -22,6 +22,10 @@ export const nominationTexts = {
   },
   noMinimum: { de: "kein Minimum", en: "no minimum" },
   entered: { de: "Gleich wird abgestimmt.", en: "The vote begins soon." },
+  aborted: {
+    de: "Abstimmung abgebrochen, sie zählt nicht.",
+    en: "The vote was aborted and did not count.",
+  },
   closed: { de: "Abstimmung beendet.", en: "The vote is closed." },
   handRaised: { de: "Hand gehoben", en: "hand raised" },
   raiseHand: { de: "Hand heben", en: "Raise hand" },

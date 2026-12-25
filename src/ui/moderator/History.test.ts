@@ -12,7 +12,7 @@ import { applyModeratorAction, type ModeratorAction } from "../../table/moderato
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer, openerNamed } from "../table/drawers.fixtures";
 import { openSeatDetails } from "../table/seatMenu.fixtures";
-import { renderModerator } from "./moderatorScreen.fixtures";
+import { renderModerator, takeStep } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -95,8 +95,7 @@ test("an opened Snapshot stays open while the History grows", async () => {
   await user.click(screen.getAllByRole("button", { name: "View Snapshot" })[0]);
   await user.click(screen.getByRole("button", { name: /^Ben/ }));
   await user.click(screen.getByRole("button", { name: "Dead" }));
-  await openDrawer("Game");
-  await user.click(screen.getByRole("button", { name: "Begin Day 2" }));
+  await takeStep("Begin Day 2");
 
   expect(screen.getByText("Ben died.")).toBeInTheDocument();
   const dialog = screen.getByRole("dialog", { name: "Snapshot" });

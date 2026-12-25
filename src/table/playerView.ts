@@ -5,13 +5,14 @@ import type { ChatSettings } from "../content/chatSettings";
 import { endViewFor, type EndView } from "./endView";
 import type { Game, Seat, SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
-import { canVote } from "./nomination";
+import { canVote, todaysNominations } from "./nomination";
 import { publicNomination, type PublicNomination } from "./nominationView";
 import { handOversOf } from "./occupant";
 import type { Phase } from "./phase";
 import { roleViewFor, type RoleView } from "./roleView";
 import type { Snapshot } from "./snapshot";
 import { phaseThatCounts } from "./stage";
+import { standing, type VoteStanding } from "./voteStanding";
 
 export interface PublicSeat {
   readonly id: SeatId;
@@ -37,11 +38,14 @@ export interface PlayerView extends RoleView, EndView {
   /** Only ever the Player's own. */
   readonly snapshot?: Snapshot;
   readonly nomination?: PublicNomination;
+  /** Of the closed votes of today. */
+  readonly standing?: VoteStanding;
   readonly chatSettings: ChatSettings;
 }
 
 /** Names each field a Player may see, so that a new secret field stays with the Moderator. */
 export function viewFor(game: Game, seat: SeatId, now: number): PlayerView {
+  const today = todaysNominations(game, now);
   return {
     gameNumber: game.gameNumber,
     ownSeat: seat,
@@ -50,6 +54,7 @@ export function viewFor(game: Game, seat: SeatId, now: number): PlayerView {
     phase: phaseThatCounts(game),
     snapshot: game.seats.find((other) => other.id === seat)?.snapshot,
     nomination: publicNomination(game, now),
+    standing: standing(today),
     chatSettings: game.chatSettings,
     ...roleViewFor(game, seat),
     ...endViewFor(game),

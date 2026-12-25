@@ -13,6 +13,11 @@ interface Job {
   readonly drawer?: "left" | "right";
 }
 
+/** The others see the same at the Seats and differ only in the middle. */
+const viewersOpeningSeats: ReadonlySet<Viewer> = new Set([
+  "moderator", "moderator by day", "player", "player by night",
+]);
+
 await prepareScreen();
 
 /** Asked by check.js for each job. */
@@ -24,7 +29,9 @@ export async function check(
   const pointerPlace = Math.floor(seatCount / 3);
   const hideTable = showTable(viewer, seatCount, drawer, pointerPlace);
   await afterLayout();
-  const faults = tableFaults();
+  const opensSeats = viewersOpeningSeats.has(viewer);
+  const hasWinner = viewer.endsWith("with a winner");
+  const faults = tableFaults({ opensSeats, hasWinner });
   await hideTable();
   return [{ faults }];
 }

@@ -17,15 +17,10 @@ export interface VoteStanding {
   readonly suffices: boolean;
 }
 
-/** For display only; the Rulebook's numbers block nothing. */
+/** How often a Seat took part; for display only, since the Rulebook's numbers block nothing. */
 export interface NominationsToday {
-  readonly asNominator: readonly NominationCount[];
-  readonly asNominee: readonly NominationCount[];
-}
-
-export interface NominationCount {
-  readonly playerName: string;
-  readonly count: number;
+  readonly asNominator: number;
+  readonly asNominee: number;
 }
 
 /** Undefined until one of the votes is closed. */
@@ -37,7 +32,7 @@ export function standing(today: readonly Nomination[]): VoteStanding | undefined
   const contenders = suffices ? sufficient : closed;
   const votes = Math.max(...contenders.map((nomination) => nomination.votes));
   const leading = contenders.filter((nomination) => nomination.votes === votes);
-  const leaders = countOf(leading, "nominee").map(({ playerName }) => playerName);
+  const leaders = nomineesOf(leading);
   const needs = leading.flatMap((nomination) => nomination.needed ?? []);
   const needed = needs.length === 0 ? undefined : Math.max(...needs);
   return { leaders, votes, needed, suffices };
@@ -47,22 +42,15 @@ function hasEnoughVotes({ votes, needed = 0 }: Nomination): boolean {
   return votes > 0 && votes >= needed;
 }
 
-export function nominationsToday(today: readonly Nomination[]): NominationsToday {
+export function nominationsToday(today: readonly Nomination[], seat: SeatId): NominationsToday {
   return {
-    asNominator: countOf(today, "nominator"),
-    asNominee: countOf(today, "nominee"),
+    asNominator: today.filter(({ nominator }) => nominator.seat === seat).length,
+    asNominee: today.filter(({ nominee }) => nominee.seat === seat).length,
   };
 }
 
-/** One entry for each Seat, because two Players may have the same name. */
-function countOf(
-  nominations: readonly Nomination[], part: "nominator" | "nominee",
-): NominationCount[] {
-  const counts = new Map<SeatId, NominationCount>();
-  for (const nomination of nominations) {
-    const { seat, playerName } = nomination[part];
-    const count = (counts.get(seat)?.count ?? 0) + 1;
-    counts.set(seat, { playerName, count });
-  }
-  return [...counts.values()];
+/** One name for each Seat, because two Players may have the same one. */
+function nomineesOf(nominations: readonly Nomination[]): string[] {
+  const names = nominations.map(({ nominee }) => [nominee.seat, nominee.playerName] as const);
+  return [...new Map(names).values()];
 }

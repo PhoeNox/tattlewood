@@ -8,9 +8,10 @@
   import SeatDetails from "./SeatDetails.svelte";
   import SeatLife from "./SeatLife.svelte";
   import type { SeatMenuProps } from "./seatMenuProps";
+  import SeatNominations from "./SeatNominations.svelte";
 
   const details: SeatMenuProps = $props();
-  const { seat, onact } = $derived(details);
+  const { seat, game, onact, onnominate } = $derived(details);
 
   let hasMore = $state(false);
 
@@ -28,6 +29,7 @@
   <SeatDetails {...details} />
 {:else}
   <PersonActions person={seat.id} />
+  <SeatNominations {seat} {game} {onnominate} />
   <hr />
   <SeatLife {seat} {onact} />
   <hr />

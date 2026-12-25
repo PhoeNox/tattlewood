@@ -191,7 +191,7 @@
     display: grid;
     grid-auto-rows: max-content;
     place-content: safe center center;
-    gap: 6px;
+    gap: 4px;
     text-align: center;
     overflow-y: auto;
     scrollbar-width: thin;
@@ -199,7 +199,7 @@
   }
 
   .middle :global(h2) {
-    font-size: clamp(22px, 10cqi, 40px);
+    font-size: var(--headline-size, clamp(22px, 10cqi, 40px));
   }
 
   .picture {

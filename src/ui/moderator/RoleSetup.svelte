@@ -2,14 +2,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import { untrack } from "svelte";
   import type { Role, RoleId } from "../../content/roles";
   import type { RoleSet } from "../../content/roleSet";
   import type { Rulebook } from "../../content/rulebook";
   import { textIn } from "../../content/text";
-  import type { ModeratorAction } from "../../table/moderatorAction";
   import { roleTypeCounts } from "../../table/roleCounts";
-  import { ignoringRepeats, repeatable } from "../clickGuards";
+  import { repeatable } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { roleSetupTexts as texts } from "./roleSetupTexts";
 
@@ -17,21 +15,13 @@
     rulebook: Rulebook;
     roleSet: RoleSet;
     seatCount: number;
-    /** The True Roles on the Seats. */
-    dealtRoles: readonly RoleId[];
-    onact: (action: ModeratorAction) => void;
+    /** A Role chosen several times stands here several times. */
+    chosen: readonly RoleId[];
   }
 
-  const { rulebook, roleSet, seatCount, dealtRoles, onact }: Props = $props();
+  let { rulebook, roleSet, seatCount, chosen = $bindable() }: Props = $props();
   const titleId = $props.id();
 
-  /**
-   * A Role chosen several times stands here several times. After a reload the dealt Roles are all
-   * that is left of the choice.
-   */
-  let chosen = $state<RoleId[]>(untrack(() => [...dealtRoles]));
-
-  const isDealt = $derived(dealtRoles.length > 0);
   const counts = $derived(roleTypeCounts(rulebook, roleSet, seatCount, chosen));
 
   function rolesOf(roleType: string): Role[] {
@@ -41,8 +31,6 @@
   function countOf(role: RoleId): number {
     return chosen.filter((other) => other === role).length;
   }
-
-  const deal = ignoringRepeats(() => onact({ type: "dealRoles", roles: [...chosen] }));
 
   function removeOne(role: RoleId) {
     const index = chosen.indexOf(role);
@@ -89,21 +77,10 @@
     </div>
   {/each}
   <p>{texts.total[currentLanguage.value](chosen.length, seatCount)}</p>
-  <p class="soft">{texts.dealAdvice[currentLanguage.value]}</p>
-  <button
-    type="button"
-    class:due={!isDealt}
-    disabled={chosen.length === 0}
-    onclick={deal}
-  >
-    {texts[isDealt ? "dealAgain" : "deal"][currentLanguage.value]}
-  </button>
-  {#if isDealt}
-    <p class="soft">{texts.showAdvice[currentLanguage.value]}</p>
-    <button type="button" class="due" onclick={() => onact({ type: "showRoles" })}>
-      {texts.show[currentLanguage.value]}
-    </button>
-  {/if}
+  <p class="soft">
+    {texts.dealAdvice[currentLanguage.value]}
+    {texts.showAdvice[currentLanguage.value]}
+  </p>
 </section>
 
 <style>
@@ -111,10 +88,6 @@
     display: grid;
     gap: 12px;
     overflow-wrap: anywhere;
-  }
-
-  section > button {
-    justify-self: start;
   }
 
   .role-type {

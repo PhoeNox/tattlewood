@@ -2,16 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Readable } from "../../session/readable";
-import type { Game, SeatId } from "../../table/game";
+import type { Game, Seat, SeatId } from "../../table/game";
 import type { ModeratorAction } from "../../table/moderatorAction";
+import { isStillSeated, occupantsOf, type Occupant } from "../../table/occupant";
 import { phaseThatCounts } from "../../table/stage";
 
-/** The Seats picked so far while the Moderator enters a nomination. */
-export type Picking = { readonly nominator?: SeatId };
-
-/** Never stops following the game, so the game must not outlive it. */
+/**
+ * Whom the Moderator is entering a nomination for, until the nominee is picked. Never stops
+ * following the game, so the game must not outlive it.
+ */
 export class NominationEntry {
-  #picking = $state<Picking>();
+  #nominator = $state.raw<Occupant>();
   #phaseKey: string | undefined;
   readonly #act: (action: ModeratorAction) => void;
 
@@ -21,35 +22,31 @@ export class NominationEntry {
   }
 
   /** None while no nomination is entered. */
-  get picking(): Picking | undefined {
-    return this.#picking;
+  get nominator(): SeatId | undefined {
+    return this.#nominator?.seat;
   }
 
-  start() {
-    this.#picking = {};
+  start({ id, handOvers }: Pick<Seat, "id" | "handOvers">) {
+    this.#nominator = { seat: id, handOvers };
   }
 
-  cancel() {
-    this.#picking = undefined;
+  readonly cancel = () => {
+    this.#nominator = undefined;
+  };
+
+  pick(nominee: SeatId) {
+    if (this.nominator === undefined) return;
+    this.#act({ type: "nominate", nominator: this.nominator, nominee });
+    this.cancel();
   }
 
-  /** The one who nominates first, then the one nominated, which enters the nomination. */
-  pick(seat: SeatId) {
-    if (this.#picking === undefined) return;
-    const { nominator } = this.#picking;
-    if (nominator === undefined) {
-      this.#picking = { nominator: seat };
-    } else {
-      this.#act({ type: "nominate", nominator, nominee: seat });
-      this.#picking = undefined;
-    }
-  }
-
+  /** What was begun for one Occupant and Phase does not go on for another one. */
   #follow(game: Game) {
     const phase = phaseThatCounts(game);
     const phaseKey = `${phase?.kind} ${phase?.number}`;
-    if (phaseKey === this.#phaseKey) return;
+    const occupants = occupantsOf(game.seats);
+    const isGone = this.#nominator !== undefined && !isStillSeated(occupants, this.#nominator);
+    if (phaseKey !== this.#phaseKey || isGone) this.cancel();
     this.#phaseKey = phaseKey;
-    this.#picking = undefined;
   }
 }

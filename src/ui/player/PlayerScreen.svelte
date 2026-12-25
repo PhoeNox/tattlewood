@@ -24,6 +24,7 @@
   import { phaseName } from "../table/phaseName";
   import RoleList from "../table/RoleList.svelte";
   import SeatToken from "../table/SeatToken.svelte";
+  import StandingLine from "../table/StandingLine.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import TablePage from "../table/TablePage.svelte";
@@ -68,7 +69,6 @@
   const notedSeat = $derived(view.seats.find((seat) => seat.id === notedSeatId));
   const shortNoteSeat = $derived(view.seats.find((seat) => seat.id === shortNoteSeatId));
   const away = $derived(awayFromTable(page.talks));
-  const isPhaseHeading = $derived(view.winner === undefined && view.nomination === undefined);
   const drawers = $derived.by((): Drawer[] => {
     const language = currentLanguage.value;
     const rolesDrawer = { id: "roles", title: drawerTexts.roles[language], content: roles };
@@ -155,18 +155,25 @@
             {/if}
           {/snippet}
           {#snippet centre()}
-            {#if view.phase && !isPhaseHeading}
-              <p class="soft">{phaseName(view.phase, currentLanguage.value)}</p>
-            {/if}
             {#if view.winner !== undefined}
+              {#if view.phase}
+                <p class="soft">{phaseName(view.phase, currentLanguage.value)}</p>
+              {/if}
               <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
-            {:else if view.nomination}
-              <NominationCentre nomination={view.nomination} seats={view.seats}>
+            {:else if view.phase && view.nomination}
+              <NominationCentre
+                nomination={view.nomination}
+                phase={view.phase}
+                seats={view.seats}
+              >
                 {@render handButton()}
                 <p role="status">
                   {#if clickCameTooLate}{texts.clickCameTooLate[currentLanguage.value]}{/if}
                 </p>
               </NominationCentre>
+              {#if view.standing}
+                <StandingLine standing={view.standing} />
+              {/if}
             {:else if view.phase}
               <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
             {:else if !view.rolesShown}
@@ -233,5 +240,12 @@
 <style>
   p {
     font-size: clamp(15px, 5cqi, 18px);
+  }
+
+  @container (height < 290px) {
+    p {
+      font-size: 15px;
+      line-height: 1.25;
+    }
   }
 </style>

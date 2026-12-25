@@ -175,6 +175,36 @@ test.each([
   expect(screen.getByText(text)).toBeVisible();
 });
 
+test("a Player sees the result and the standing of the day, also during the next vote", async () => {
+  const raised = applyPlayerAction(votingGame(), "s1", raising, 0);
+  const actions: ModeratorAction[] = [
+    { type: "closeVote" },
+    { type: "nominate", nominator: "s2", nominee: "s3" },
+    { type: "startVote", pace: 1000, start: 0 },
+    { type: "closeVote" },
+  ];
+  const [closed, , votingAgain, closedAgain] = actions.reduce<Game[]>((games, action) => {
+    const next = applyModeratorAction(games.at(-1) ?? raised, action, Math.random);
+    return [...games, next];
+  }, []);
+  const standing = () => screen.getByText(/leads|Tie/).closest("p");
+  const { rerender } = renderPlayer({ view: seenFrom(raised, "s1", 0) });
+  expect(screen.queryByText(/leads/)).toBeNull();
+
+  await rerender({ view: seenFrom(closed, "s1", 0) });
+  expect(screen.getByRole("heading", { name: "1 of 1" })).toBeVisible();
+  expect(standing()).toHaveTextContent("Ben leads with 1 vote. 1 vote needed. That is enough.");
+
+  await rerender({ view: seenFrom(votingAgain, "s1", 0) });
+  expect(screen.getByRole("button", { name: "Raise hand" })).toBeVisible();
+  expect(standing()).toHaveTextContent("Ben leads with 1 vote.");
+
+  const change = { type: "changeVote", nomination: 1, seat: "s2", raised: true } as const;
+  const tie = applyModeratorAction(closedAgain, change, Math.random);
+  await rerender({ view: seenFrom(tie, "s1", 0) });
+  expect(standing()).toHaveTextContent("Tie with 1 vote: Ben and Clara.");
+});
+
 /** Clara is nominated, so the Pointer reaches Anna 4 seconds after the start and then Ben. */
 function votingInTurn(): Game {
   const seats = ["Anna", "Ben", "Clara"].map((playerName, index) => ({

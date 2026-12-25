@@ -13,5 +13,7 @@ export interface SeatMenuProps {
   connected: boolean;
   arrivals: Readable<readonly Arrival[]>;
   onact: (action: ModeratorAction) => void;
+  /** Begins a Nomination by this Seat. */
+  onnominate: () => void;
   onhandover: (arrival: ArrivalId) => void;
 }

@@ -4,9 +4,9 @@
 import type { Texts } from "../texts";
 
 export const pickingQuestionTexts = {
-  whoNominates: { de: "Wer nominiert?", en: "Who nominates?" },
   whomNominates: {
     de: (nominator: string) => `Wen nominiert ${nominator}?`,
     en: (nominator: string) => `Whom does ${nominator} nominate?`,
   },
+  clickSeat: { de: "Klicke einen Platz an.", en: "Click a Seat." },
 } satisfies Texts;

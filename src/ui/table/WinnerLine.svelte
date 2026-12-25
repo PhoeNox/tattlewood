@@ -19,3 +19,12 @@
   {/if}
   {texts.wins[currentLanguage.value](team?.name ?? winner)}
 </h2>
+
+<style>
+  /* on one line, because in a low middle a vote may still be told below */
+  @container (height < 290px) {
+    h2 {
+      --headline-size: 20px;
+    }
+  }
+</style>

@@ -36,4 +36,10 @@
   button {
     justify-self: center;
   }
+
+  @container (height < 290px) {
+    button {
+      padding-block: 2px;
+    }
+  }
 </style>

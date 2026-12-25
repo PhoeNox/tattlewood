@@ -7,8 +7,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openDrawer, openMenu } from "../table/drawers.fixtures";
-import { nominated, renderModerator } from "./moderatorScreen.fixtures";
+import { openMenu } from "../table/drawers.fixtures";
+import { nextSteps, nominated, renderModerator, takeStep } from "./moderatorScreen.fixtures";
 import { rememberedVotePace, rememberVotePace } from "./votePaceSetting";
 
 beforeEach(() => {
@@ -19,10 +19,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-function nominations() {
-  return within(screen.getByRole("region", { name: "Nominations" }));
-}
 
 test("without a setting the pace is 0.8 seconds, which German writes with a comma", async () => {
   renderModerator(inMemoryRoom().host());
@@ -95,17 +91,36 @@ test("the Moderator sets the pace, starts the pointer and ends it early", async 
   await user.tab();
   expect(rememberedVotePace()).toBe(5000);
 
-  await openDrawer("Game");
-  await user.click(nominations().getByRole("button", { name: "Start the vote" }));
+  await takeStep("Start the vote");
   expect(storage.game()?.nominations[0].timetable).toMatchObject({ pace: 5000 });
   expect(screen.getByRole("heading", { name: "3" })).toBeVisible();
-  expect(nominations().queryByRole("button", { name: "Close the vote" })).toBeNull();
+  expect(nextSteps()).toEqual(["End the pointer early", "Cancel the nomination"]);
 
-  await user.click(nominations().getByRole("button", { name: "End the pointer early" }));
+  await takeStep("End the pointer early");
 
   expect(storage.game()?.nominations?.[0]).toMatchObject({ state: "entered", votes: [] });
-  expect(nominations().getByRole("button", { name: "Start the vote" })).toBeVisible();
-  expect(nominations().getByText(/did not count/)).toBeVisible();
+  expect(nextSteps()).toEqual(["Start the vote", "Cancel the nomination"]);
+  expect(screen.getByText(/did not count/)).toBeVisible();
+
+  await takeStep("Start the vote");
+  await takeStep("End the pointer early");
+  await takeStep("Cancel the nomination");
+  expect(screen.queryByText(/did not count/)).toBeNull();
+});
+
+test("a vote ended early is told as well once a winner is chosen", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame(nominated());
+  renderModerator(inMemoryRoom().host(), storage);
+  await openMenu();
+  await user.selectOptions(screen.getByLabelText("Winning Team"), "Islanders");
+
+  await takeStep("Start the vote");
+  await takeStep("End the pointer early");
+
+  expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
+  expect(screen.getByText(/did not count/)).toBeVisible();
 });
 
 test("the Moderator sees the countdown and then the Pointer reach the Seats, and only the hands reached are counted", async () => {
@@ -114,8 +129,7 @@ test("the Moderator sees the countdown and then the Pointer reach the Seats, and
   storage.keepGame(nominated());
   rememberVotePace(2000);
   renderModerator(inMemoryRoom().host(), storage);
-  await openDrawer("Game");
-  await fireEvent.click(nominations().getByRole("button", { name: "Start the vote" }));
+  await takeStep("Start the vote");
   const seats = within(screen.getByRole("list", { name: "Seats" }));
   await fireEvent.click(seats.getByRole("button", { name: /^Clara/ }));
   await fireEvent.click(screen.getByRole("button", { name: "More" }));
@@ -132,6 +146,5 @@ test("the Moderator sees the countdown and then the Pointer reach the Seats, and
 
   expect(screen.getByRole("status", { name: "Pointer" })).toHaveTextContent("Pointer at Clara");
   expect(screen.getByRole("heading", { name: "1 of 2" })).toBeVisible();
-  await openDrawer("Game");
-  expect(nominations().getByRole("listitem")).toHaveTextContent("Anna nominates Ben: 1 vote");
+  expect(screen.getByText("Anna nominates Ben")).toBeVisible();
 });

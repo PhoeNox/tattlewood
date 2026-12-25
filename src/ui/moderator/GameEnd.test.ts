@@ -15,7 +15,7 @@ import { emptyGame } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openMenu } from "../table/drawers.fixtures";
-import { renderModerator } from "./moderatorScreen.fixtures";
+import { renderModerator, takeStep } from "./moderatorScreen.fixtures";
 
 beforeEach(() => {
   localStorage.clear();
@@ -41,8 +41,8 @@ async function runningGame() {
   for (const role of ["Tide Reader", "Net Mender", "Lantern Thief"]) {
     await user.click(setup.getByRole("button", { name: `One more ${role}` }));
   }
-  await user.click(setup.getByRole("button", { name: "Deal the Roles" }));
-  await user.click(setup.getByRole("button", { name: "Show the Roles" }));
+  await takeStep("Deal the Roles");
+  await takeStep("Show the Roles");
   await openMenu();
   return { user, players };
 }
