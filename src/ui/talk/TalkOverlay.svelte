@@ -139,6 +139,9 @@
     padding: 16px;
     background: var(--panel);
     overflow-y: auto;
+
+    /* within the overlay, which reaches the edges of what it covers */
+    outline-offset: -3px;
   }
 
   h2 {
@@ -223,9 +226,6 @@
     align-items: center;
     gap: 8px;
     padding: 8px 0 0;
-
-    /* within the strip, so that it covers no name at the table */
-    outline-offset: -3px;
   }
 
   .small .people,
