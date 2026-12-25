@@ -23,9 +23,12 @@ A commit whose subject starts with `fixup! ` is made without the check.
 
 `npm run check:layout` is run by hand after a change to the table or to the overlay of a Private Talk.
 It opens both in headless Chromium.
-The table is shown to the Moderator and to a Player during a vote, and to a Player by night, with 1 to 20 Seats, in two window sizes, without a drawer and with one open; the check opens the menu at each picture too and says where something covers something else or is cut off.
+The table is shown with 1 to 20 Seats, in two window sizes, without a drawer and with one open at either side.
+The Moderator's page is shown from before the game, with and without Players waiting for a Seat, through night, day, Nomination and Vote to a winner; a Player's page is shown by night, during and after a Vote and in a Private Talk.
+The check says where something covers something else, is cut off, cannot be clicked or is hard to read.
+On the Moderator's page by day and during a Vote, and on a Player's page by night and during a Vote, it also opens the menu at each picture and the tip at each disc; the other pages have the same at the Seats.
 The overlay is shown at many window sizes and with 1 to 12 people; the check says where something is cut off, cannot be reached or stands in a wrong row.
-It needs a program named `chromium` and takes less than a minute.
+It needs a program named `chromium` and takes about three minutes.
 
 CI runs the checks and the build for `main` and for pull requests.
 The page is deployed to GitHub Pages only by starting the workflow "Deploy to GitHub Pages" by hand.
