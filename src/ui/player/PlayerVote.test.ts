@@ -57,6 +57,7 @@ test("a Player raises their hand and sees the hands, the count and the votes nee
   const { rerender } = renderPlayer({ view: seenFrom(game, "s1", 0), onact });
   expect(screen.getByRole("heading", { name: "0 of 1" })).toBeVisible();
   expect(screen.getByText("Anna nominates Ben")).toBeVisible();
+  expect(screen.getByText("Day 1")).toBeVisible();
 
   await user.click(screen.getByRole("button", { name: "Raise hand" }));
   await rerender({ view: seenFrom(game, "s1", 0) });

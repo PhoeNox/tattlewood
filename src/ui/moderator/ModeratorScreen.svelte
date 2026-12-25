@@ -90,6 +90,9 @@
   const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
   const picking = $derived(entry.picking);
   const nomination = $derived(publicNomination($game, $tableTime));
+  const isPhaseHeading = $derived(
+    $game.winner === undefined && picking === undefined && nomination === undefined,
+  );
   const dealtRoles = $derived($game.seats.flatMap((seat) => seat.trueRole ?? []));
 
   // the choice would hide who hears the Moderator now; hidden, it keeps what was chosen
@@ -169,6 +172,9 @@
           timetable={nomination?.timetable}
         >
           {#snippet centre()}
+            {#if phase && !isPhaseHeading}
+              <p class="soft">{phaseName(phase, currentLanguage.value)}</p>
+            {/if}
             {#if stage.kind !== "noGame" && $game.winner !== undefined}
               <WinnerLine teams={stage.rulebook.teams} winner={$game.winner} />
             {:else if picking !== undefined}

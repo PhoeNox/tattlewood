@@ -48,7 +48,9 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   renderModerator(inMemoryRoom().host(), storage);
 
   await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
+  const middle = within(screen.getByRole("main"));
   expect(screen.getByRole("heading", { name: "Who nominates?" })).toBeVisible();
+  expect(middle.getByText("Day 1")).toBeVisible();
   await user.click(seatButton("Anna"));
   expect(screen.getByRole("heading", { name: "Whom does Anna nominate?" })).toBeVisible();
   await user.click(seatButton("Ben"));
@@ -59,6 +61,7 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   expect(nominations().getByRole("listitem").textContent?.trim()).toBe("Anna nominates Ben");
   await user.click(nominations().getByRole("button", { name: "Start the vote" }));
   expect(screen.getByRole("heading", { name: "0 of 2" })).toBeVisible();
+  expect(middle.getByText("Day 1")).toBeVisible();
 
   await user.click(seatButton("Clara"));
   const votes = within(screen.getByRole("group", { name: "Day 1: Anna nominates Ben" }));
@@ -159,6 +162,7 @@ test("the winner stays in the centre while a nomination is current or being ente
   await user.selectOptions(screen.getByLabelText("Winning Team"), "Islanders");
 
   expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
+  expect(within(screen.getByRole("main")).getByText("Day 1")).toBeVisible();
   expect(screen.queryByRole("heading", { name: "2 votes needed" })).toBeNull();
 
   await user.click(nominations().getByRole("button", { name: "Start the vote" }));

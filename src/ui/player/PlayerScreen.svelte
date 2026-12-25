@@ -60,6 +60,7 @@
     isModeratorSelected ? theModerator : selectedSeat?.id ?? view.ownSeat,
   );
   const away = $derived(awayFromTable(page.talks));
+  const isPhaseHeading = $derived(view.winner === undefined && view.nomination === undefined);
 </script>
 
 <PhaseGround phase={view.phase} />
@@ -100,6 +101,9 @@
           onselectModerator={() => (selectedPerson = theModerator)}
         >
           {#snippet centre()}
+            {#if view.phase && !isPhaseHeading}
+              <p class="soft">{phaseName(view.phase, currentLanguage.value)}</p>
+            {/if}
             {#if view.winner !== undefined}
               <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
             {:else if view.nomination}

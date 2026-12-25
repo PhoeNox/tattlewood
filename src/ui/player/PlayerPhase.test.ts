@@ -51,5 +51,6 @@ test("the light of the night stays when a winner is entered at night", () => {
   renderPlayer({ view: viewFor(won, "s1", 0) });
 
   expect(screen.getByText(/^Team .* gewinnt$/)).toBeVisible();
+  expect(screen.getByText("Nacht 1")).toBeVisible();
   expect(document.body.dataset.phase).toBe("night");
 });
