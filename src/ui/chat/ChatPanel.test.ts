@@ -20,12 +20,13 @@ import { currentLanguage } from "../currentLanguage.svelte";
 import JoinScreen from "../join/JoinScreen.svelte";
 import { renderModerator } from "../moderator/moderatorScreen.fixtures";
 import { openDrawer } from "../table/drawers.fixtures";
+import { openSeatDetails, shownMenu } from "../table/seatMenu.fixtures";
 import ChatPanel from "./ChatPanel.svelte";
 import { contextOfChats } from "./pageChats.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
-/** Not the panel of the selected Seat, which has the name of its Player as well. */
+/** Not the menu at a Seat, which has the name of its Player as well. */
 const chat = (name = "Public Chat") => {
   const panel = within(screen.getByRole("region", { name: "Chats" }));
   return within(panel.getByRole("region", { name }));
@@ -337,18 +338,19 @@ test("what was typed for a Player does not stay for whoever gets their Seat", as
 
   anna.close();
   playerOf(room.join(), "Dora");
-  await user.click(screen.getByRole("button", { name: "Anna" }));
+  await openSeatDetails(user, "Anna");
   await user.click(await screen.findByRole("button", { name: "Hand the Seat over to Dora" }));
 
   expect(field("Dora")).toHaveValue("");
 });
 
-test("the Moderator begins a Chat from a selected Seat", async () => {
+test("the Moderator begins a Chat from the menu at a Seat", async () => {
   const { user, ben } = await screenOfTheModerator();
   await user.click(screen.getByRole("button", { name: "Ben" }));
 
   await user.click(screen.getByRole("button", { name: "Write" }));
   expect(field("Ben")).toHaveFocus();
+  expect(shownMenu("Ben")).toBeUndefined();
   await user.keyboard("You forgot something{Enter}");
 
   expect(isOpen("Ben")).toBe(true);
@@ -357,12 +359,12 @@ test("the Moderator begins a Chat from a selected Seat", async () => {
   ]));
 });
 
-test("a Player begins a Chat from the selected Moderator", async () => {
+test("a Player begins a Chat from the menu at the Moderator's picture", async () => {
   const { user, moderator, annasSeat } = await screenOfAnna();
   await user.click(screen.getByRole("button", { name: "Moderator" }));
-  const panel = within(screen.getByRole("region", { name: "Moderator" }));
+  const menu = within(screen.getByRole("region", { name: "Moderator" }));
 
-  await user.click(panel.getByRole("button", { name: "Write" }));
+  await user.click(menu.getByRole("button", { name: "Write" }));
   expect(field("Moderator Chat")).toHaveFocus();
   await user.keyboard("May the dead nominate?{Enter}");
 
@@ -373,13 +375,13 @@ test("a Player begins a Chat from the selected Moderator", async () => {
   ).toMatchObject([{ text: "May the dead nominate?" }]));
 });
 
-test("a Player begins a Player Chat from the selected Seat of the other one, but not from the own one", async () => {
+test("a Player begins a Player Chat from the menu at the Seat of the other one, but not from the own one", async () => {
   const { user, ben, annasSeat } = await screenOfAnna();
   await user.click(screen.getByRole("button", { name: /^Anna/ }));
   expect(screen.queryByRole("button", { name: "Write" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Ben" }));
 
-  await user.click(screen.getByRole("button", { name: "Write" }));
+  await user.click(await screen.findByRole("button", { name: "Write" }));
   await vi.waitFor(() => expect(field("Ben")).not.toHaveAttribute("readonly"));
   expect(field("Ben")).toHaveFocus();
   await user.keyboard("Meet me at the harbour{Enter}");
@@ -437,20 +439,23 @@ test("a Player reads in the panel which rules hold, as the Moderator changes the
 
 test("a Chat that is off and empty is not offered, and what was typed in it is there when it returns", async () => {
   const { user, moderator } = await screenOfAnna();
-  await user.click(screen.getByRole("button", { name: "Moderator" }));
-  const panel = within(screen.getByRole("region", { name: "Moderator" }));
-  await user.click(panel.getByRole("button", { name: "Write" }));
+  const picture = screen.getByRole("button", { name: "Moderator" });
+  await user.click(picture);
+  await user.click(screen.getByRole("button", { name: "Write" }));
   await user.keyboard("May the dead");
+  await user.click(picture);
+  const menu = within(screen.getByRole("region", { name: "Moderator" }));
+  expect(menu.getByRole("button", { name: "Write" })).toBeVisible();
 
   setChats(moderator, { moderator: "none" });
   await vi.waitFor(
-    () => expect(panel.queryByRole("button", { name: "Write" })).not.toBeInTheDocument(),
+    () => expect(menu.queryByRole("button", { name: "Write" })).not.toBeInTheDocument(),
   );
   expect(screen.queryByRole("region", { name: "Moderator Chat" })).not.toBeInTheDocument();
 
   setChats(moderator, { moderator: "always" });
   await vi.waitFor(() => expect(field("Moderator Chat")).toHaveValue("May the dead"));
-  expect(panel.getByRole("button", { name: "Write" })).toBeVisible();
+  expect(menu.getByRole("button", { name: "Write" })).toBeVisible();
 });
 
 function setReadBy(moderator: ModeratorSession, readBy: PlayerChatSettings["readBy"]) {

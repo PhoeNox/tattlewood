@@ -10,6 +10,7 @@ import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openSeatDetails } from "../table/seatMenu.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -45,7 +46,7 @@ test("the Moderator takes a last vote away and gives it back", async () => {
   expect(seat("Ben")).toHaveTextContent("has a vote");
   expect(seat("Clara")).not.toHaveTextContent("has a vote");
 
-  await user.click(seat("Ben"));
+  await openSeatDetails(user, "Ben");
   const lastVote = within(screen.getByRole("region", { name: "Last vote" }));
   expect(lastVote.getByRole("button", { name: "Available" })).toHaveAttribute("aria-pressed", "true");
   await user.click(lastVote.getByRole("button", { name: "Spent" }));
@@ -62,7 +63,7 @@ test("without a last vote in the Rulebook there is none to take away", async () 
   const user = userEvent.setup();
   showGame("unlimited");
 
-  await user.click(seat("Ben"));
+  await openSeatDetails(user, "Ben");
 
   expect(screen.queryByRole("region", { name: "Last vote" })).toBeNull();
   expect(seat("Ben")).toHaveTextContent("has a vote");

@@ -11,6 +11,7 @@ import { SPEECH_HOLD_MS } from "../../media/speechHold";
 import {
   emptyGameStorage, emptyPlayerStorage, fakeClock, playerOf,
 } from "../../session/sessions.fixtures";
+import { openSeatDetails, pictureOf, shownMenu } from "../table/seatMenu.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 afterEach(() => vi.useRealTimers());
@@ -85,7 +86,7 @@ test("the Moderator seats waiting Players, reorders and deletes Seats", async ()
   expect(waitingNames()).toEqual([]);
   expect(seatNames()).toEqual(["Anna", "Ben", "Clara"]);
 
-  await user.click(screen.getByRole("button", { name: "Anna" }));
+  await openSeatDetails(user, "Anna");
   expect(screen.getByRole("heading", { level: 2, name: "Anna" })).toBeVisible();
   vi.setSystemTime(start);
   await user.click(screen.getByRole("button", { name: "Move clockwise" }));
@@ -96,10 +97,10 @@ test("the Moderator seats waiting Players, reorders and deletes Seats", async ()
   expect(seatNames()).toEqual(["Ben", "Clara", "Anna"]);
   await user.click(screen.getByRole("button", { name: "Move counterclockwise" }));
   expect(seatNames()).toEqual(["Ben", "Anna", "Clara"]);
-  await user.click(screen.getByRole("button", { name: "Ben" }));
+  await openSeatDetails(user, "Ben");
   await user.click(screen.getByRole("button", { name: "Move counterclockwise" }));
   expect(seatNames()).toEqual(["Clara", "Anna", "Ben"]);
-  await user.click(screen.getByRole("button", { name: "Anna" }));
+  await openSeatDetails(user, "Anna");
   await vi.waitFor(() => {
     expect(get(anna.view)?.seats.map((seat) => seat.playerName)).toEqual(["Clara", "Anna", "Ben"]);
   });
@@ -132,7 +133,7 @@ test("the Moderator hands the Seat of an absent Player over to a waiting one", a
   renderModerator(room.host());
   const anna = playerOf(room.join(), "Anna");
   await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
-  await user.click(screen.getByRole("button", { name: "Anna" }));
+  await openSeatDetails(user, "Anna");
   expect(screen.queryByRole("region", { name: "Hand the Seat over" })).toBeNull();
 
   anna.close();
@@ -140,6 +141,8 @@ test("the Moderator hands the Seat of an absent Player over to a waiting one", a
   await user.click(await screen.findByRole("button", { name: "Hand the Seat over to Dora" }));
 
   expect(seatNames()).toEqual(["Dora"]);
+  expect(shownMenu("Dora")).toBeUndefined();
+  await vi.waitFor(() => expect(pictureOf("Dora")).toHaveFocus());
   expect(waitingNames()).toEqual([]);
   await vi.waitFor(() => expect(within(seats()[0]).queryByText("offline")).toBeNull());
 });

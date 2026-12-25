@@ -84,7 +84,7 @@ test("a Player sees revealed Roles and Teams before their own Seat, and that bef
     role: "Muddled Cooper",
     team: islanders,
     told: [told("muddled-cooper", "islanders")],
-    notes: ["believes Tide Reader", "Islanders"],
+    notes: ["believes Tide Reader", "Islanders", "you"],
     tags: [me],
   });
   expect(otherRevealed).toEqual({

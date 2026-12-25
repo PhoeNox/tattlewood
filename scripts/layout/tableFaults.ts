@@ -52,6 +52,7 @@ export function tableFaults(): string[] {
     ...seats.flatMap(roleFaults),
     ...seats.flatMap(coveredFaults),
     ...seats.flatMap(tipFaults),
+    ...picturesWithMenu(main).flatMap(menuFaults),
     ...(hasToScroll ? ["what is in the middle has to be scrolled"] : []),
   ];
 }
@@ -203,6 +204,46 @@ function tipFaults(seat: HTMLElement, index: number): string[] {
   return [
     ...(isWithin(tip, page) ? [] : [`${name} reaches out of the window`]),
     ...overlaps([told], [round]),
+  ];
+}
+
+/** Each with its own name, those of the Seats first. */
+function picturesWithMenu(main: HTMLElement): { name: string; picture: HTMLElement }[] {
+  const ofSeats = [...main.querySelectorAll<HTMLElement>("li > button[aria-expanded]")]
+    .map((picture, index) => ({ name: `Seat ${index + 1}`, picture }));
+  const ofModerator = [...main.querySelectorAll<HTMLElement>(".moderator button[aria-expanded]")]
+    .map((picture) => ({ name: "the Moderator", picture }));
+  return [...ofSeats, ...ofModerator];
+}
+
+/** The menu stands beside its picture and within the window, also with "Mehr" open. */
+function menuFaults({ name, picture }: { name: string; picture: HTMLElement }): string[] {
+  picture.click();
+  flushSync();
+  const menu = document.querySelector<HTMLElement>("[role='region'][popover]");
+  if (menu === null) return [`the menu of ${name} is missing`];
+  const faults = openMenuFaults(menu, `the menu of ${name}`, picture);
+  if (menu.scrollHeight > menu.clientHeight) faults.push(`the menu of ${name} has to be scrolled`);
+  const more = [...menu.querySelectorAll("button")]
+    .find((button) => button.textContent.includes("Mehr"));
+  if (more !== undefined) {
+    more.click();
+    flushSync();
+    faults.push(...openMenuFaults(menu, `"Mehr" of ${name}`, picture));
+  }
+  picture.click();
+  flushSync();
+  return faults;
+}
+
+function openMenuFaults(menu: HTMLElement, name: string, picture: HTMLElement): string[] {
+  const box = menu.getBoundingClientRect();
+  const page = new DOMRect(0, 0, innerWidth, innerHeight);
+  const opener = { name: "its picture", box: picture.getBoundingClientRect() };
+  return [
+    ...(isWithin(box, page) ? [] : [`${name} reaches out of the window`]),
+    ...(menu.scrollWidth > menu.clientWidth ? [`${name} is cut off at the side`] : []),
+    ...overlaps([{ name, box }], [opener]),
   ];
 }
 

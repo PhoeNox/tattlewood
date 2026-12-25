@@ -11,6 +11,7 @@ import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer, openerNamed } from "../table/drawers.fixtures";
+import { openSeatDetails } from "../table/seatMenu.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -80,7 +81,7 @@ test("a nomination by a Seat deleted since still names everyone who took part", 
   expect(second).toHaveTextContent("Clara nominates Anna: 0 votes nobody");
   expect(first).toHaveTextContent("Anna nominates Ben: 3 votes Clara ×2, Dora");
 
-  await user.click(screen.getByRole("button", { name: /^Anna/ }));
+  await openSeatDetails(user, "Anna");
   expect(screen.getByRole("group", { name: "Day 1: Clara nominates Anna" })).toBeVisible();
 });
 
@@ -114,7 +115,7 @@ async function renderWithOpenSnapshot() {
 
 test("a Snapshot closed after its drawer gives the focus to the tab of that drawer", async () => {
   const user = await renderWithOpenSnapshot();
-  await openDrawer("Seat");
+  await openDrawer("Roles");
 
   await user.click(screen.getByRole("button", { name: "Close" }));
 

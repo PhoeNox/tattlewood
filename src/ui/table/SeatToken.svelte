@@ -9,7 +9,7 @@
   import { lifeTexts } from "./lifeTexts";
   import NamePlate from "./NamePlate.svelte";
   import { nominationTexts } from "./nominationTexts";
-  import { boxStyle } from "./placeStyle";
+  import { boxStyle, menuAnchor, sideTowardsMiddle } from "./placeStyle";
   import RoleDisc from "./RoleDisc.svelte";
   import type { SeatLabels } from "./seatLabels";
   import SeatTags from "./SeatTags.svelte";
@@ -33,8 +33,9 @@
     absent?: boolean;
     /** Greyed out, because the Player is in a Private Talk. */
     away?: boolean;
-    selected?: boolean;
-    /** At a click on the picture. */
+    /** Beside the picture. */
+    isMenuOpen?: boolean;
+    /** At a click on the picture, which has the focus then. */
     onselect: () => void;
     /** At a click on the disc, which is a button only with it. */
     ondisc?: () => void;
@@ -44,7 +45,7 @@
 
   const {
     place, pictureTitle, playerName, labels, life = "alive", canVote = false, hand = false,
-    absent = false, away = false, selected = false, onselect, ondisc, tagging,
+    absent = false, away = false, isMenuOpen = false, onselect, ondisc, tagging,
   }: Props = $props();
 
   const language = $derived(currentLanguage.value);
@@ -60,12 +61,13 @@
       .filter((part) => part !== undefined);
     return shown.length > 0 ? `${roleOf}: ${shown.join(", ")}` : roleOf;
   });
-  /** Towards the middle of the table, where there is room. */
-  const tipSide = $derived.by(() => {
-    const { from, align } = place.innerSide;
-    if (from === "middle") return align === "left" ? "right" : "left";
-    return from === "top" ? "bottom" : "top";
-  });
+  const tipSide = $derived(sideTowardsMiddle(place));
+
+  /** Not every browser gives the focus to a button that is clicked. */
+  function select(event: MouseEvent & { currentTarget: HTMLElement }) {
+    event.currentTarget.focus();
+    onselect();
+  }
 </script>
 
 <!-- Each part of the Seat stands on its own on the table, and takes clicks for one thing. -->
@@ -75,9 +77,10 @@
   class:absent
   class:dead={life === "dead"}
   {title}
-  aria-pressed={selected}
+  aria-expanded={isMenuOpen}
   style={boxStyle(place.picture)}
-  onclick={onselect}
+  style:anchor-name={isMenuOpen ? menuAnchor : undefined}
+  onclick={select}
   onkeydown={droppingKeyRepeats}
 >
   <NamePlate name={playerName} at={place.nameAt} isDead={life === "dead"} notes={labels.notes} />
@@ -146,7 +149,7 @@
     box-shadow: 0 0 0 2px var(--ink);
   }
 
-  .picture[aria-pressed="true"] {
+  .picture[aria-expanded="true"] {
     box-shadow: 0 0 0 3px var(--selection);
   }
 

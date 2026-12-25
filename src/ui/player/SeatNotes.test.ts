@@ -11,6 +11,7 @@ import { viewFor } from "../../table/playerView";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { discOf } from "../table/disc.fixtures";
 import { openDrawer } from "../table/drawers.fixtures";
+import { openSeatMenu } from "../table/seatMenu.fixtures";
 import { renderNoting } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -62,7 +63,7 @@ function listed(): (string | null)[][] {
 test("a Player notes a Guess and short notes for other Seats, shown at those Seats", async () => {
   const user = userEvent.setup();
   const { rerender, noted } = renderNoting(viewFor(game, "s1", 0));
-  await openDrawer("Seat");
+  await openSeatMenu(user, "Anna");
   expect(screen.getByText(/^Click a disc to note a Guess/)).toBeVisible();
 
   await user.click(discOf("Ben"));

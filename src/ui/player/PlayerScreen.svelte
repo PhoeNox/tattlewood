@@ -5,7 +5,6 @@
   import { textIn } from "../../content/text";
   import type { MediaMesh } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
-  import { theModerator, type PersonId } from "../../table/person";
   import type { PlayerAction } from "../../table/playerAction";
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
@@ -19,6 +18,8 @@
   import { drawerTexts } from "../table/drawerTexts";
   import NominationCentre from "../table/NominationCentre.svelte";
   import { OpenDrawers } from "../table/openDrawers.svelte";
+  import { OpenMenu } from "../table/openMenu.svelte";
+  import PersonActions from "../table/PersonActions.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import { phaseName } from "../table/phaseName";
   import RoleList from "../table/RoleList.svelte";
@@ -32,12 +33,10 @@
   import TalkCover from "../talk/TalkCover.svelte";
   import HandButton from "./HandButton.svelte";
   import ModeratorAway from "./ModeratorAway.svelte";
-  import ModeratorPanel from "./ModeratorPanel.svelte";
   import NotedRoleDialog from "./NotedRoleDialog.svelte";
   import NotesPanel from "./NotesPanel.svelte";
   import { notesPanelTexts } from "./notesPanelTexts";
-  import OtherSeatPanel from "./OtherSeatPanel.svelte";
-  import OwnSeatPanel from "./OwnSeatPanel.svelte";
+  import OwnSeatHints from "./OwnSeatHints.svelte";
   import { playerScreenTexts as texts } from "./playerScreenTexts";
   import { playerSeatLabels } from "./playerSeatLabels";
   import PlayerSnapshot from "./PlayerSnapshot.svelte";
@@ -57,8 +56,8 @@
   const { view, moderatorAway, clickCameTooLate, notes, mesh, onnote, onact }: Props = $props();
   const page = pageTalks();
   const opened = new OpenDrawers();
+  const openMenu = new OpenMenu(() => view.seats);
 
-  let selectedPerson = $state<PersonId>();
   /** Whose disc a Guess or the Bluff is being chosen for. */
   let notedSeatId = $state<SeatId>();
   /** Whose short notes the dialog is open for. */
@@ -66,16 +65,8 @@
   /** Short notes typed and not yet added, which stay while their dialog is closed. */
   let noteDrafts = $state<Partial<Record<SeatId, string>>>({});
 
-  const ownSeat = $derived(view.seats.find((seat) => seat.id === view.ownSeat));
-  const otherSeats = $derived(view.seats.filter((seat) => seat.id !== view.ownSeat));
-  const selectedSeat = $derived(otherSeats.find((seat) => seat.id === selectedPerson));
-  const isModeratorSelected = $derived(selectedPerson === theModerator);
   const notedSeat = $derived(view.seats.find((seat) => seat.id === notedSeatId));
   const shortNoteSeat = $derived(view.seats.find((seat) => seat.id === shortNoteSeatId));
-  /** The own Seat while nobody else is selected. */
-  const highlighted = $derived(
-    isModeratorSelected ? theModerator : selectedSeat?.id ?? view.ownSeat,
-  );
   const away = $derived(awayFromTable(page.talks));
   const isPhaseHeading = $derived(view.winner === undefined && view.nomination === undefined);
   const drawers = $derived.by((): Drawer[] => {
@@ -84,22 +75,19 @@
     return [
       ...(view.roleSet ? [rolesDrawer] : []),
       { id: "notes", title: notesPanelTexts.notes[language], content: notesOnSeats },
-      { id: "seat", title: drawerTexts.seat[language], content: selected },
     ];
   });
-
-  function select(person: PersonId) {
-    selectedPerson = person;
-    opened.open("right", "seat");
-  }
 
   function closeDialogs() {
     notedSeatId = undefined;
     shortNoteSeatId = undefined;
   }
 
-  // either would hide who hears this Player now
-  onNewcomer(closeDialogs);
+  // each would hide who hears this Player now
+  onNewcomer(() => {
+    openMenu.close();
+    closeDialogs();
+  });
 
   const gameNumber = $derived(view.gameNumber);
 
@@ -130,21 +118,6 @@
 {#snippet notesOnSeats()}
   <NotesPanel seats={view.seats} {notes} />
 {/snippet}
-{#snippet selected()}
-  {#if isModeratorSelected}
-    <ModeratorPanel />
-  {:else if selectedSeat}
-    <OtherSeatPanel seat={selectedSeat} />
-  {:else}
-    <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} isWaiting={!view.rolesShown} />
-    {#if view.roleSet}
-      <p class="soft">{texts.chooseDisc[currentLanguage.value]}</p>
-    {/if}
-    {#if otherSeats.length > 0}
-      <p class="soft">{texts.chooseSeat[currentLanguage.value]}</p>
-    {/if}
-  {/if}
-{/snippet}
 
 <PhaseGround phase={view.phase} />
 <TablePage {mesh}>
@@ -172,9 +145,15 @@
           {away}
           pointer={view.nomination?.pointer?.at}
           timetable={view.nomination?.timetable}
-          moderatorSelected={isModeratorSelected}
-          onselectModerator={() => select(theModerator)}
+          {openMenu}
         >
+          {#snippet menu()}
+            {#if openMenu.person === view.ownSeat}
+              <OwnSeatHints {view} />
+            {:else if openMenu.person !== undefined}
+              <PersonActions person={openMenu.person} />
+            {/if}
+          {/snippet}
           {#snippet centre()}
             {#if view.phase && !isPhaseHeading}
               <p class="soft">{phaseName(view.phase, currentLanguage.value)}</p>
@@ -210,8 +189,8 @@
               labels={playerSeatLabels(view, notes, id, language)}
               hand={view.nomination?.hands.includes(id)}
               away={away.has(id)}
-              selected={id === highlighted}
-              onselect={() => select(id)}
+              isMenuOpen={id === openMenu.person}
+              onselect={() => openMenu.toggle(id)}
               ondisc={view.roleSet && (() => (notedSeatId = id))}
               tagging={{
                 addName: seatNoteTexts.add[language](playerName),

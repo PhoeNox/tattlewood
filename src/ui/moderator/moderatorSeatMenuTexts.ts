@@ -3,13 +3,9 @@
 
 import type { Texts } from "../texts";
 
-export const seatPanelTexts = {
-  chooseSeat: {
-    de: "Klicke einen Platz an, um ihn zu verschieben oder zu löschen.",
-    en: "Click a Seat to move or delete it.",
-  },
-  connected: { de: "verbunden", en: "connected" },
-  notConnected: { de: "nicht verbunden", en: "not connected" },
+export const moderatorSeatMenuTexts = {
+  more: { de: "Mehr", en: "More" },
+  back: { de: "Zurück", en: "Back" },
   moveCounterclockwise: { de: "Gegen den Uhrzeigersinn rücken", en: "Move counterclockwise" },
   moveClockwise: { de: "Im Uhrzeigersinn rücken", en: "Move clockwise" },
   deleteSeat: { de: "Platz löschen", en: "Delete Seat" },

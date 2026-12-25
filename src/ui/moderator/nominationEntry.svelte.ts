@@ -48,12 +48,8 @@ export class NominationEntry {
   #follow(game: Game) {
     const phase = phaseThatCounts(game);
     const phaseKey = `${phase?.kind} ${phase?.number}`;
-    const nominator = this.#picking?.nominator;
-    if (phaseKey !== this.#phaseKey) {
-      this.#phaseKey = phaseKey;
-      this.#picking = undefined;
-    } else if (nominator !== undefined && !game.seats.some((seat) => seat.id === nominator)) {
-      this.#picking = {};
-    }
+    if (phaseKey === this.#phaseKey) return;
+    this.#phaseKey = phaseKey;
+    this.#picking = undefined;
   }
 }

@@ -6,6 +6,7 @@
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { snapshotMoment } from "../table/snapshotMoment";
+  import ConfirmedButton from "./ConfirmedButton.svelte";
   import { seatSnapshotTexts as texts } from "./seatSnapshotTexts";
 
   interface Props {
@@ -16,11 +17,8 @@
   const { seat, onact }: Props = $props();
   const headingId = $props.id();
 
-  let isAsking = $state(false);
-
   function send() {
     onact({ type: "sendSnapshot", seat: seat.id, madeAt: Date.now() });
-    isAsking = false;
   }
 </script>
 
@@ -30,21 +28,13 @@
   {#if seat.snapshot}
     <p>{texts.held[currentLanguage.value](snapshotMoment(seat.snapshot, currentLanguage.value))}</p>
   {/if}
-  {#if isAsking}
-    <p>{texts.question[currentLanguage.value](seat.playerName)}</p>
-    <div class="choices">
-      <button type="button" class="due" onclick={send}>
-        {texts.confirm[currentLanguage.value](seat.playerName)}
-      </button>
-      <button type="button" onclick={() => (isAsking = false)}>
-        {texts.cancel[currentLanguage.value]}
-      </button>
-    </div>
-  {:else}
-    <button type="button" onclick={() => (isAsking = true)}>
-      {texts[seat.snapshot ? "sendNew" : "send"][currentLanguage.value]}
-    </button>
-  {/if}
+  <ConfirmedButton
+    label={texts[seat.snapshot ? "sendNew" : "send"][currentLanguage.value]}
+    question={texts.question[currentLanguage.value](seat.playerName)}
+    keep={texts.cancel[currentLanguage.value]}
+    confirm={texts.confirm[currentLanguage.value](seat.playerName)}
+    onconfirm={send}
+  />
 </section>
 
 <style>
@@ -52,15 +42,5 @@
     display: grid;
     gap: 8px;
     overflow-wrap: anywhere;
-  }
-
-  section > button {
-    justify-self: start;
-  }
-
-  .choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
   }
 </style>

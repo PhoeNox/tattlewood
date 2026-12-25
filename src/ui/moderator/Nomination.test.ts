@@ -13,6 +13,7 @@ import { applyPlayerAction } from "../../table/playerAction";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer, openMenu } from "../table/drawers.fixtures";
 import { discOf } from "../table/disc.fixtures";
+import { openSeatDetails } from "../table/seatMenu.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -67,7 +68,7 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   expect(screen.getByRole("heading", { name: "0 of 2" })).toBeVisible();
   expect(middle.getByText("Day 1")).toBeVisible();
 
-  await user.click(seatButton("Clara"));
+  await openSeatDetails(user, "Clara");
   const votes = within(screen.getByRole("group", { name: "Day 1: Anna nominates Ben" }));
   await user.click(votes.getByRole("checkbox", { name: "Hand raised" }));
   await user.clear(votes.getByRole("spinbutton", { name: "Weight" }));
@@ -144,23 +145,6 @@ test("the Moderator sees a hand raised before the vote, and no count", async () 
   expect(nominations().getByRole("listitem").textContent?.trim()).toBe("Anna nominates Ben");
 });
 
-test("another Seat is picked as nominator when the first one is deleted meanwhile", async () => {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
-  storage.keepGame(dayOne());
-  renderModerator(inMemoryRoom().host(), storage);
-  await user.click(seatButton("Anna"));
-  await openDrawer("Game");
-  await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
-  await user.click(seatButton("Anna"));
-
-  await openDrawer("Seat");
-  await user.click(screen.getByRole("button", { name: "Delete Seat" }));
-  await user.click(seatButton("Ben"));
-
-  expect(screen.getByRole("heading", { name: "Whom does Ben nominate?" })).toBeVisible();
-});
-
 test("a change of Phase ends the entering of a nomination", async () => {
   const user = userEvent.setup();
   const storage = emptyGameStorage();
@@ -174,7 +158,7 @@ test("a change of Phase ends the entering of a nomination", async () => {
   await user.click(seatButton("Ben"));
 
   expect(screen.getByRole("heading", { name: "Night 2" })).toBeVisible();
-  expect(seatButton("Ben")).toHaveAttribute("aria-pressed", "true");
+  expect(seatButton("Ben")).toHaveAttribute("aria-expanded", "true");
 });
 
 test("a nomination can be cancelled while it is entered", async () => {

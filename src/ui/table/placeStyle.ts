@@ -1,7 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Box, Point } from "./circleLayout";
+import type { Box, Point, SeatPlace } from "./circleLayout";
+import type { TipSide } from "./tipTrigger.svelte";
+
+/** Of the one picture whose menu is open. */
+export const menuAnchor = "--picture-with-menu";
 
 export function pointStyle({ left, top }: Point): string {
   return `left: ${left}px; top: ${top}px`;
@@ -20,4 +24,10 @@ export function freeStyle(free: Box, picture: Box): string {
   // rounding can make one of them negative, which would make all of them invalid
   const edges = [top, right, bottom, left].map((edge) => `${Math.max(0, edge)}px`);
   return `--covered: ${edges.join(" ")}`;
+}
+
+/** Where what opens at the Seat has room. */
+export function sideTowardsMiddle({ innerSide: { from, align } }: SeatPlace): TipSide {
+  if (from === "middle") return align === "left" ? "right" : "left";
+  return from === "top" ? "bottom" : "top";
 }

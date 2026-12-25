@@ -9,6 +9,7 @@ import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openSeatDetails } from "../table/seatMenu.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -29,11 +30,6 @@ function dealtTable() {
   return storage;
 }
 
-async function select(name: string) {
-  const circle = screen.getByRole("list", { name: "Seats" });
-  await userEvent.click(within(circle).getByRole("button", { name: new RegExp(`^${name}`) }));
-}
-
 function section(): HTMLElement {
   return screen.getByRole("region", { name: "Snapshot" });
 }
@@ -41,7 +37,7 @@ function section(): HTMLElement {
 test("the Moderator confirms the name of the receiver before a Snapshot is sent", async () => {
   const user = userEvent.setup();
   const storage = dealtTable();
-  await select("Ben");
+  await openSeatDetails(user, "Ben");
 
   await user.click(within(section()).getByRole("button", { name: "Send Snapshot" }));
   expect(within(section()).getByText("Really send it to Ben?")).toBeInTheDocument();
@@ -60,10 +56,10 @@ test("the Moderator confirms the name of the receiver before a Snapshot is sent"
 test("a question begun for one Seat is not carried over to the next", async () => {
   const user = userEvent.setup();
   dealtTable();
-  await select("Ben");
+  await openSeatDetails(user, "Ben");
   await user.click(within(section()).getByRole("button", { name: "Send Snapshot" }));
 
-  await select("Anna");
+  await openSeatDetails(user, "Anna");
 
   expect(within(section()).queryByRole("button", { name: /Send to/ })).not.toBeInTheDocument();
 });

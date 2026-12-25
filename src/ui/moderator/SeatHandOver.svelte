@@ -35,7 +35,6 @@
   section {
     display: grid;
     gap: 8px;
-    margin-top: 24px;
     overflow-wrap: anywhere;
   }
 

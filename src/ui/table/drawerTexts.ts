@@ -9,6 +9,5 @@ export const drawerTexts = {
   night: { de: "Nacht", en: "Night" },
   roles: { de: "Rollen", en: "Roles" },
   deal: { de: "Austeilen", en: "Deal" },
-  seat: { de: "Platz", en: "Seat" },
   game: { de: "Spiel", en: "Game" },
 } satisfies Texts;

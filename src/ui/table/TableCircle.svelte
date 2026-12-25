@@ -14,7 +14,9 @@
   import FrameButton from "./FrameButton.svelte";
   import { frameMedia, frameTitle, type FrameMedia, type FramePlace } from "./frameMedia";
   import NamePlate from "./NamePlate.svelte";
-  import { boxStyle, freeStyle } from "./placeStyle";
+  import type { OpenMenu } from "./openMenu.svelte";
+  import { boxStyle, freeStyle, menuAnchor, sideTowardsMiddle } from "./placeStyle";
+  import SeatMenu from "./SeatMenu.svelte";
   import { tableTexts as texts } from "./tableTexts";
   import TickingPointer from "./TickingPointer.svelte";
 
@@ -35,17 +37,18 @@
     pointer?: SeatId;
     /** By the steady clock of this page. */
     timetable?: Timetable;
-    moderatorSelected?: boolean;
-    /** Makes the Moderator's frame a button, as a Seat is one. */
-    onselectModerator?: () => void;
+    /** Beside the picture of the person it is open for. */
+    menu?: Snippet;
+    /** On the page of a Player it makes the Moderator's frame a button, as a Seat is one. */
+    openMenu?: OpenMenu;
   }
 
   const {
-    seats, seat, centre, ownSeat, mesh, away, pointer, timetable, moderatorSelected = false,
-    onselectModerator,
+    seats, seat, centre, ownSeat, mesh, away, pointer, timetable, menu, openMenu,
   }: Props = $props();
 
   let table: HTMLElement;
+  let circle = $state<HTMLElement>();
   let width = $state(0);
   let height = $state(0);
   let coveredWidth = $state(0);
@@ -71,6 +74,23 @@
   const moderatorPlace = $derived<PicturePlace>({
     picture: layout.moderatorPicture, free: layout.moderatorFree, nameAt: "top",
   });
+
+  const menuPlace = $derived.by(() => {
+    const person = openMenu?.person;
+    if (person === theModerator) {
+      return { title: texts.moderator[language], side: "right" as const };
+    }
+    const index = seats.findIndex(({ id }) => id === person);
+    if (index === -1) return undefined;
+    return { title: seats[index].playerName, side: sideTowardsMiddle(layout.seats[index]) };
+  });
+
+  const isModeratorMenuOpen = $derived(openMenu?.person === theModerator);
+
+  function toggleModeratorMenu(event: MouseEvent & { currentTarget: HTMLElement }) {
+    event.currentTarget.focus();
+    openMenu?.toggle(theModerator);
+  }
 
   /** Names the Moderator's button, and tells as a Seat does that they are away. */
   const moderatorLabel = $derived.by(() => {
@@ -110,17 +130,18 @@
       {@render camera(moderatorPlace, texts.moderatorCamera[language], moderatorMedia)}
       <div class="picture named" style={boxStyle(layout.moderatorPicture)}>
         <NamePlate name={texts.moderator[language]} at="top" />
-        {#if onselectModerator}
+        {#if openMenu && ownSeat !== undefined}
           <FrameButton
             aria-label={moderatorLabel}
-            aria-pressed={moderatorSelected}
+            aria-expanded={isModeratorMenuOpen}
+            style={isModeratorMenuOpen ? `anchor-name: ${menuAnchor}` : undefined}
             title={frameTitle(moderatorMedia, language)}
-            onclick={onselectModerator}
+            onclick={toggleModeratorMenu}
           />
         {/if}
       </div>
     </div>
-    <ol aria-label={texts.seats[language]}>
+    <ol bind:this={circle} aria-label={texts.seats[language]}>
       {#each seats as tableSeat, index (tableSeat.id)}
         {@const place = layout.seats[index]}
         {@const label = texts.camera[language](tableSeat.playerName)}
@@ -135,6 +156,13 @@
     <Envelopes {seats} {layout} />
     {#if pointer !== undefined}
       <TickingPointer {seats} {layout} at={pointer} {timetable} />
+    {/if}
+    {#if menu && openMenu && menuPlace}
+      {#key openMenu.person}
+        <SeatMenu {...menuPlace} anchor={menuAnchor} {circle} onclose={openMenu.close}>
+          {@render menu()}
+        </SeatMenu>
+      {/key}
     {/if}
   {/if}
 </div>

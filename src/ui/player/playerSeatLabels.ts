@@ -62,7 +62,7 @@ function ownLabels(view: PlayerView, noted: PrivateNotes, language: Language): S
 
 /** The note of the Team goes without "Team", because a longer line would wrap into the next Seat. */
 function revealedLabels(
-  view: PlayerView, { trueRole, believedRole, team }: RevealedRole, language: Language,
+  view: PlayerView, { seat, trueRole, believedRole, team }: RevealedRole, language: Language,
 ): SeatLabels {
   const { roleSet } = view;
   const believedName = nameOf(roleSet?.roles, believedRole, language);
@@ -71,7 +71,8 @@ function revealedLabels(
   const teams = shown ? [shown.name] : [];
   const role = nameOf(roleSet?.roles, trueRole, language);
   const told = toldOf(view, trueRole, team, language);
-  return { role, team: shown, told, notes: [...believed, ...teams] };
+  const own = seat === view.ownSeat ? [playerScreenTexts.you[language]] : [];
+  return { role, team: shown, told, notes: [...believed, ...teams, ...own] };
 }
 
 function guessedLabels(

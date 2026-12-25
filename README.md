@@ -23,7 +23,7 @@ A commit whose subject starts with `fixup! ` is made without the check.
 
 `npm run check:layout` is run by hand after a change to the table or to the overlay of a Private Talk.
 It opens both in headless Chromium.
-The table is shown to the Moderator and to a Player during a vote, and to a Player by night, with 1 to 20 Seats, in two window sizes, without a drawer and with one open; the check says where something covers something else or is cut off.
+The table is shown to the Moderator and to a Player during a vote, and to a Player by night, with 1 to 20 Seats, in two window sizes, without a drawer and with one open; the check opens the menu at each picture too and says where something covers something else or is cut off.
 The overlay is shown at many window sizes and with 1 to 12 people; the check says where something is cut off, cannot be reached or stands in a wrong row.
 It needs a program named `chromium` and takes less than a minute.
 

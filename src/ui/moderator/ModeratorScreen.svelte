@@ -26,6 +26,7 @@
   import DrawerSide, { type Drawer } from "../table/DrawerSide.svelte";
   import { drawerTexts } from "../table/drawerTexts";
   import { OpenDrawers } from "../table/openDrawers.svelte";
+  import { OpenMenu } from "../table/openMenu.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import RoleList from "../table/RoleList.svelte";
   import SeatToken from "../table/SeatToken.svelte";
@@ -42,6 +43,7 @@
   import ModeratorCentre from "./ModeratorCentre.svelte";
   import ModeratorMenu from "./ModeratorMenu.svelte";
   import { moderatorSeatLabels } from "./moderatorSeatLabels";
+  import ModeratorSeatMenu from "./ModeratorSeatMenu.svelte";
   import NightOrderPanel from "./NightOrderPanel.svelte";
   import { nightOrderTexts } from "./nightOrderTexts";
   import { NominationEntry } from "./nominationEntry.svelte";
@@ -50,10 +52,8 @@
   import PhaseSwitch from "./PhaseSwitch.svelte";
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
-  import SeatHandOver from "./SeatHandOver.svelte";
   import SeatMarkerDialog from "./SeatMarkerDialog.svelte";
   import { seatMarkersTexts } from "./seatMarkersTexts";
-  import SeatPanel from "./SeatPanel.svelte";
   import SeatRoleDialog from "./SeatRoleDialog.svelte";
   import { turnRelaySetting } from "./turnRelaySetting";
 
@@ -72,11 +72,11 @@
   const { game, tableTime, connectedSeats, mesh, talks } = session;
   const entry = new NominationEntry(game, session.act);
   const opened = new OpenDrawers();
+  const openMenu = new OpenMenu(() => $game.seats);
 
   providePageTalks(() => ({ session, ownPerson: theModerator, seats: $game.seats }));
   providePageChats(() => ({ session, isModerator: true, seats: $game.seats }));
 
-  let selectedSeatId = $state<SeatId>();
   /** Whose Role is being chosen in the dialog. */
   let roleSeatId = $state<SeatId>();
   /** Whose Markers the dialog is open for. */
@@ -85,7 +85,7 @@
   let markerDrafts = $state<Partial<Record<SeatId, string>>>({});
   let isChoosingGame = $state(false);
 
-  const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
+  const menuSeat = $derived($game.seats.find((seat) => seat.id === openMenu.person));
   const roleSeat = $derived($game.seats.find((seat) => seat.id === roleSeatId));
   const markerSeat = $derived($game.seats.find((seat) => seat.id === markerSeatId));
   const away = $derived(awayFromTable($talks));
@@ -111,7 +111,6 @@
         isOffered: isRunning, id: "history", title: historyPanelTexts.history[language],
         content: history,
       },
-      { isOffered: true, id: "seat", title: drawerTexts.seat[language], content: selected },
       {
         isOffered: isRunning || hasPendingDeath, id: "game", title: drawerTexts.game[language],
         content: running,
@@ -119,8 +118,9 @@
     ].filter(({ isOffered }) => isOffered);
   });
 
-  // either would hide who hears the Moderator now; the choice of a game keeps what was chosen
+  // each would hide who hears the Moderator now; the choice of a game keeps what was chosen
   onNewcomer(() => {
+    openMenu.close();
     isChoosingGame = false;
     roleSeatId = undefined;
     markerSeatId = undefined;
@@ -143,9 +143,8 @@
     }
   }
 
-  function select(seat: SeatId) {
-    selectedSeatId = seat;
-    opened.open("right", "seat");
+  function toggleMenu(seat: SeatId) {
+    openMenu.toggle(seat);
   }
 
   function chooseRole(seat: SeatId) {
@@ -199,23 +198,6 @@
 {#snippet history()}
   <HistoryPanel game={$game} />
 {/snippet}
-{#snippet selected()}
-  {#key selectedSeat?.id}
-    <SeatPanel
-      seat={selectedSeat}
-      game={$game}
-      connected={selectedSeat !== undefined && $connectedSeats.has(selectedSeat.id)}
-      onact={session.act}
-    />
-  {/key}
-  {#if selectedSeat !== undefined && !$connectedSeats.has(selectedSeat.id)}
-    {@const seat = selectedSeat}
-    <SeatHandOver
-      arrivals={session.arrivals}
-      onhandover={(arrival: ArrivalId) => session.admit(arrival, seat.id)}
-    />
-  {/if}
-{/snippet}
 {#snippet running()}
   {#if phase}
     <PhaseSwitch game={$game} onact={session.act} />
@@ -250,7 +232,21 @@
             {away}
             pointer={nomination?.pointer?.at}
             timetable={nomination?.timetable}
+            {openMenu}
           >
+            {#snippet menu()}
+              {#if menuSeat}
+                {@const { id } = menuSeat}
+                <ModeratorSeatMenu
+                  seat={menuSeat}
+                  game={$game}
+                  connected={$connectedSeats.has(id)}
+                  arrivals={session.arrivals}
+                  onact={session.act}
+                  onhandover={(arrival: ArrivalId) => session.admit(arrival, id)}
+                />
+              {/if}
+            {/snippet}
             {#snippet centre()}
               <ModeratorCentre
                 game={$game}
@@ -275,8 +271,8 @@
                 hand={nomination?.hands.includes(tableSeat.id)}
                 absent={!connected}
                 away={away.has(tableSeat.id)}
-                selected={tableSeat.id === selectedSeatId}
-                onselect={() => clickSeat(tableSeat.id, select)}
+                isMenuOpen={tableSeat.id === openMenu.person}
+                onselect={() => clickSeat(tableSeat.id, toggleMenu)}
                 ondisc={stage.kind === "noGame"
                   ? undefined
                   : () => clickSeat(tableSeat.id, chooseRole)}

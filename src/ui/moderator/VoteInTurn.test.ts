@@ -118,7 +118,9 @@ test("the Moderator sees the countdown and then the Pointer reach the Seats, and
   await fireEvent.click(nominations().getByRole("button", { name: "Start the vote" }));
   const seats = within(screen.getByRole("list", { name: "Seats" }));
   await fireEvent.click(seats.getByRole("button", { name: /^Clara/ }));
+  await fireEvent.click(screen.getByRole("button", { name: "More" }));
   await fireEvent.click(screen.getByRole("checkbox", { name: "Hand raised" }));
+  await fireEvent.keyDown(window, { key: "Escape" });
   const countdowns = [];
   for (const milliseconds of [0, 1000, 1000, 1000]) {
     await act(() => vi.advanceTimersByTime(milliseconds));

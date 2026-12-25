@@ -31,21 +31,11 @@
 {/if}
 {#if talks.asked.includes(person)}
   <OpenRequest {person} />
-{:else if mayBeAsked(talks, person)}
-  {#if isConnected(talks, person)}
-    <NoConnectionHint {person} />
-  {/if}
-  <button
-    type="button"
-    disabled={!isConnected(talks, person)}
-    onclick={() => page.talk({ type: "ask", to: person })}
-  >
+{:else if mayBeAsked(talks, person) && isConnected(talks, person)}
+  <NoConnectionHint {person} />
+  <button type="button" onclick={() => page.talk({ type: "ask", to: person })}>
     {texts.ask[currentLanguage.value]}
   </button>
+{:else if mayBeAsked(talks, person)}
+  <p class="soft">{texts.offline[currentLanguage.value]}</p>
 {/if}
-
-<style>
-  button {
-    justify-self: start;
-  }
-</style>

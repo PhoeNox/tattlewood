@@ -16,6 +16,7 @@ import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
 import { discOf } from "../table/disc.fixtures";
+import { openSeatDetails } from "../table/seatMenu.fixtures";
 import { chooseRole, renderModerator } from "./moderatorScreen.fixtures";
 import RoleSetup from "./RoleSetup.svelte";
 
@@ -161,14 +162,15 @@ test("the Moderator changes Role and Team of a Seat each on its own", async () =
   await user.click(screen.getByRole("button", { name: "Choose a game" }));
   await user.click(screen.getByRole("radio", { name: "Fog over the Island" }));
   await user.click(screen.getByRole("button", { name: "Play this game" }));
-  await user.click(screen.getByRole("button", { name: "Anna" }));
 
   await chooseRole("Anna", "True Role", "False Pilot");
+  await openSeatDetails(user, "Anna");
   await user.selectOptions(screen.getByLabelText("Team"), "Islanders");
   await chooseRole("Anna", "True Role", "Kelp Farmer");
 
   expect(within(seats()[0]).getByRole("img", { name: "Islanders" })).toBeVisible();
   expect(discOf("Anna")).toHaveAccessibleName("Role of Anna: Kelp Farmer, Islanders");
+  await openSeatDetails(user, "Anna");
   expect(screen.getByLabelText("Team")).toHaveDisplayValue("Islanders");
   expect(within(seats()[0]).queryByText(/^believes/)).toBeNull();
 });

@@ -251,7 +251,7 @@ test("an empty own Marker is not placed", async () => {
   expect(markersAt("Anna")).toEqual([]);
 });
 
-test("the panel of a Seat offers no Markers", async () => {
+test("the menu at a Seat offers no Markers", async () => {
   const user = dealtTable();
 
   await user.click(picture("Ben"));

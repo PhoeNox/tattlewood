@@ -25,7 +25,7 @@
     border-color: var(--ink);
   }
 
-  button[aria-pressed="true"] {
+  button[aria-expanded="true"] {
     border-color: var(--selection);
     box-shadow: 0 0 0 4px var(--selection);
   }

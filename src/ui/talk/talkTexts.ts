@@ -29,6 +29,7 @@ export const talkTexts = {
     de: "Keine direkte Verbindung: Ihr könntet euch nicht hören und sehen",
     en: "No direct connection: you could not hear or see each other",
   },
+  offline: { de: "Diese Person ist offline.", en: "This person is offline." },
   withdraw: { de: "Zurückziehen", en: "Withdraw" },
   requests: { de: "Gesprächsanfragen", en: "Talk Requests" },
   beginsTalk: {

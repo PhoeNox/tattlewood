@@ -2,6 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import { untrack } from "svelte";
+  import { on } from "svelte/events";
   import type { Game, Seat } from "../../table/game";
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { votesOf } from "../../table/nomination";
@@ -21,10 +23,23 @@
   const language = $derived(currentLanguage.value);
   const newestFirst = $derived(votesOf(game, seat.id).reverse());
 
-  function changeWeight(nomination: number, value: string) {
-    const weight = Number(value);
-    if (value === "" || !Number.isInteger(weight) || weight < 0) return;
-    onact({ type: "changeVote", nomination, seat: seat.id, weight });
+  /** Once it is typed, also if the field is taken away before it loses the focus. */
+  function changingWeight(field: HTMLInputElement, nomination: number) {
+    const { id } = seat;
+    let isTyping = false;
+
+    function change() {
+      isTyping = false;
+      const weight = Number(field.value);
+      if (field.value === "" || !Number.isInteger(weight) || weight < 0) return;
+      onact({ type: "changeVote", nomination, seat: id, weight });
+    }
+
+    const endings = [on(field, "input", () => (isTyping = true)), on(field, "change", change)];
+    return () => {
+      endings.forEach((end) => end());
+      if (isTyping) change();
+    };
   }
 </script>
 
@@ -57,7 +72,8 @@
             min="0"
             step="1"
             value={vote.weight}
-            onchange={(event) => changeWeight(vote.nomination, event.currentTarget.value)}
+            {@attach (field: HTMLInputElement) =>
+              untrack(() => changingWeight(field, vote.nomination))}
           />
         </label>
       </fieldset>

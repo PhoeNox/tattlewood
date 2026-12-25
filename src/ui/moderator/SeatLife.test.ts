@@ -10,6 +10,7 @@ import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
+import { openSeatMenu } from "../table/seatMenu.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -68,7 +69,7 @@ test("the Moderator marks a death in secret, reveals it and brings the Player ba
 
   expect(screen.queryByRole("region", { name: "Pending Deaths" })).toBeNull();
   expect(within(seat("Ben")).getByText("dead")).toBeVisible();
-  await openDrawer("Seat");
+  await openSeatMenu(user, "Ben");
   expect(screen.getByRole("button", { name: "Dead" })).toHaveAttribute("aria-pressed", "true");
   await vi.waitFor(() => expect(annaSees()).toEqual([["Anna", true], ["Ben", false]]));
 
