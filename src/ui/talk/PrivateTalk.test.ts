@@ -146,6 +146,16 @@ test("a Player asks in the menu at a Seat, sees both in the overlay once it is a
   expect(get(ben.talks).ownTalk?.people).toEqual([seatOf(ben)]);
 });
 
+test("the button over a picture in the talk tells what the signs in the picture mean", async () => {
+  const { talk, ben } = await screenOfAnnaInTalk();
+  const bensPicture = talk.getByRole("button", { name: "Make small: Ben" });
+  expect(bensPicture).toHaveAttribute("title", "Microphone off\nMake small");
+
+  ben.mesh.turnMicrophone(true);
+
+  await vi.waitFor(() => expect(bensPicture).toHaveAttribute("title", "Make small"));
+});
+
 test.each([
   { button: "Decline", talks: false },
   { button: "Accept", talks: true },

@@ -10,7 +10,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
   import FrameButton from "../table/FrameButton.svelte";
-  import { frameMedia, type FramePlace } from "../table/frameMedia";
+  import { frameMedia, frameTitle, type FrameMedia, type FramePlace } from "../table/frameMedia";
   import { tableTexts } from "../table/tableTexts";
   import { largestPictureWidth } from "./largestPictureWidth";
   import { onNewcomer } from "./onNewcomer.svelte";
@@ -66,6 +66,13 @@
   const media = $derived({ viewer: ownPerson, own: $own, others: $others });
   const inTalk = $derived<FramePlace>({ at: "talk", separatedFrom: talk.separatedFrom });
 
+  /** The button covers the frame, so it tells what the signs there mean, ahead of what it does. */
+  function buttonTitle(shown: FrameMedia): string {
+    return [frameTitle(shown, currentLanguage.value), resizeText]
+      .filter((part) => part !== undefined)
+      .join("\n");
+  }
+
   function cameraLabel(person: PersonId, name: string): string {
     const language = currentLanguage.value;
     return person === theModerator
@@ -76,14 +83,12 @@
 
 {#snippet picture(person: PersonId)}
   {@const name = personName(seats, person, currentLanguage.value)}
+  {@const shown = frameMedia(person, media, inTalk)}
   <figure class:corner={person === cornered}>
     <div class="frame">
-      <CameraFrame
-        label={cameraLabel(person, name)}
-        {...frameMedia(person, media, inTalk)}
-      />
+      <CameraFrame label={cameraLabel(person, name)} {...shown} />
       <FrameButton
-        title={resizeText}
+        title={buttonTitle(shown)}
         aria-label="{resizeText}: {name}"
         onkeydown={droppingKeyRepeats}
         onclick={onresize}
