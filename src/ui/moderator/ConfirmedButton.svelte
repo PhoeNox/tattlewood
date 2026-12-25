@@ -30,7 +30,7 @@
   <div role="group" aria-label={label}>
     <p>{question}</p>
     <button type="button" {@attach focus} onclick={() => (isConfirming = false)}>{keep}</button>
-    <button type="button" class="due" onclick={confirmed}>{confirm}</button>
+    <button type="button" class="confirm" onclick={confirmed}>{confirm}</button>
   </div>
 {:else}
   <button type="button" onclick={() => (isConfirming = true)}>{label}</button>
@@ -39,6 +39,17 @@
 <style>
   button {
     justify-self: start;
+  }
+
+  /* Only an outline, so that it is told from the safe answer. */
+  .confirm {
+    border-color: var(--ink);
+    background: none;
+    font-weight: 700;
+  }
+
+  .confirm:hover {
+    background: var(--raised);
   }
 
   div {

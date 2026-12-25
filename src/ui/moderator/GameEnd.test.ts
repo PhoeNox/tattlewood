@@ -101,7 +101,10 @@ test("a new game clears everything but the Seats once the Moderator confirms it"
 
   await user.click(gameEnd().getByRole("button", { name: "New game" }));
   expect(gameEnd().getByRole("button", { name: "Keep this game" })).toHaveFocus();
-  await user.click(gameEnd().getByRole("button", { name: "Clear and start anew" }));
+  const clear = gameEnd().getByRole("button", { name: "Clear and start anew" });
+  // yellow is what is due, which giving a game up never is
+  expect(clear).not.toHaveClass("due");
+  await user.click(clear);
 
   expect(screen.queryByText("Team Wreckers wins")).toBeNull();
   expect(screen.queryByRole("region", { name: "End of the game" })).toBeNull();
