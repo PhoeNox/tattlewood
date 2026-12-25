@@ -163,6 +163,19 @@ test("the Moderator chooses a game and returns to the table", async () => {
   expect(choice).not.toBeVisible();
 });
 
+test("the Moderator is told of whoever arrives while choosing the first game, and can seat them", async () => {
+  const user = userEvent.setup();
+  const room = inMemoryRoom();
+  renderModerator(room.host());
+  await user.click(screen.getByRole("button", { name: "Choose a game" }));
+
+  playerOf(room.join(), "Anna");
+
+  expect(await screen.findByText("Anna is waiting for a Seat")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Give Anna a Seat" }));
+  expect(screen.queryByText("Anna is waiting for a Seat")).toBeNull();
+});
+
 test("every Seat has a frame for its Camera, outside its button, and the Moderator has one too", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();

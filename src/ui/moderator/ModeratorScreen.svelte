@@ -103,8 +103,10 @@
     const hands = currentNomination($game, $tableTime)?.hands ?? [];
     return new Map(hands.map(({ seat, weight }) => [seat, weight]));
   });
-  /** Before a game they stand in the middle, unless a Private Talk covers it. */
-  const areArrivalsNotices = $derived(stage.kind === "running" || $talks.ownTalk !== undefined);
+  /** Before a game they stand in the middle, unless that is covered or gone. */
+  const areArrivalsNotices = $derived(
+    stage.kind === "running" || isChoosingGame || $talks.ownTalk !== undefined,
+  );
 
   const drawers = $derived.by((): Drawer[] => {
     const language = currentLanguage.value;
