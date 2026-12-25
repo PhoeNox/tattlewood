@@ -208,6 +208,7 @@
     position: absolute;
     z-index: 1;
     display: grid;
+    grid-template-columns: minmax(0, max-content);
     grid-auto-rows: max-content;
     place-content: safe center center;
     gap: 4px;

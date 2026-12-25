@@ -54,6 +54,8 @@ test("the Moderator copies the Invitation and sees who waits", async () => {
   const ben = playerOf(room.join(), "Ben");
   await screen.findByText("Ben");
   expect(waitingNames()).toEqual(["Anna", "Ben"]);
+  const waiting = screen.getByRole("region", { name: "Waiting for a Seat" });
+  expect(within(waiting).getByText("2")).toBeVisible();
 
   ben.close();
   await vi.waitFor(() => expect(waitingNames()).toEqual(["Anna"]));

@@ -71,6 +71,7 @@ export function tableFaults(
       ? [...seats.flatMap(tipFaults), ...picturesWithMenu(main).flatMap(menuFaults)]
       : []),
     ...middleFaults(middle, hasWinner),
+    ...arrivalFaults(middle),
     ...scrolledDrawerFaults(),
   ];
 }
@@ -103,6 +104,21 @@ function middleFaults(middle: HTMLElement, hasWinner: boolean): string[] {
   const hiddenLines = hasWinner ? 2 : 1;
   const allowed = middle.lastElementChild?.matches(".standing") ? hiddenLines * hiddenLine : 0;
   return hidden > allowed ? [`what is in the middle has to be scrolled by ${hidden} px`] : [];
+}
+
+/** Of those who wait for a Seat, one can be let in without scrolling, and all are counted. */
+function arrivalFaults(middle: HTMLElement): string[] {
+  const list = middle.querySelector("ul");
+  if (list === null) return [];
+  const [first] = partsIn(list, "li", "the first who waits");
+  const seen = [middle, list].map((element) => element.getBoundingClientRect());
+  const isSeen = seen.every((box) => isWithin(first.box, box));
+  const count = partsIn(middle, ".count", "the number of those who wait");
+  const isCounted = count.some(({ box }) => isWithin(box, seen[0]));
+  return [
+    ...(isSeen ? [] : [`${first.name} has to be scrolled to`]),
+    ...(isCounted ? [] : ["those who wait are not counted"]),
+  ];
 }
 
 function hiddenHeight(element: Element, middle: HTMLElement): number {

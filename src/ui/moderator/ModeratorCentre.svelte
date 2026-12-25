@@ -86,6 +86,10 @@
   {/if}
 {/snippet}
 
+{#if arrivals && $arrivals?.length}
+  <!-- first, so that nobody waits unseen -->
+  <div class="waiting">{@render waiting(arrivals)}</div>
+{/if}
 {#if phase && question === undefined && told !== undefined}
   <NominationCentre
     nomination={told}
@@ -134,11 +138,7 @@
   {#if stage.kind === "noGame"}
     {@render choosingGame("due")}
   {/if}
-  <!-- Whoever waits comes first, so that they are seen without scrolling. -->
   <div class="gathering">
-    {#if arrivals && $arrivals?.length}
-      {@render waiting(arrivals)}
-    {/if}
     {#if stage.kind !== "noGame"}
       {@render choosingGame()}
     {/if}
@@ -158,6 +158,10 @@
     p {
       font-size: 15px;
       line-height: 1.25;
+    }
+
+    .waiting ~ h2 {
+      --headline-size: 24px;
     }
   }
 

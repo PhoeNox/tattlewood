@@ -6,7 +6,7 @@ import { inMemoryRoom } from "../../src/connection/inMemoryRoom.fixtures";
 import { islandPair, votingAllAtOnce } from "../../src/content/testing/islandContent";
 import type { Rulebook } from "../../src/content/rulebook";
 import { writable } from "../../src/session/readable";
-import { emptyGameStorage, sharedMedia } from "../../src/session/sessions.fixtures";
+import { emptyGameStorage, playerOf, sharedMedia } from "../../src/session/sessions.fixtures";
 import { emptyGame, emptySeat, type Game, type Seat } from "../../src/table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../src/table/moderatorAction";
 import { theModerator } from "../../src/table/person";
@@ -127,10 +127,12 @@ function applying(start: Game, actions: readonly ModeratorAction[]): Game {
   );
 }
 
-function mountModerator(game: Game) {
+function mountModerator(game: Game, waiting: readonly string[] = []) {
   const storage = emptyGameStorage();
   storage.keepGame(game);
-  const room = inMemoryRoom().host();
+  const inMemory = inMemoryRoom();
+  const room = inMemory.host();
+  waiting.forEach((name) => playerOf(inMemory.join(), name));
   const media = sharedMedia.adaptersOf("Moderator");
   const props = { room, storage, media, onleave: () => {} };
   return mount(ModeratorScreen, { target: document.body, props });
@@ -218,6 +220,14 @@ const mounts = {
     mountModerator(preparedGame(seatCount, false)),
   "moderator before showing the Roles": (seatCount: number) =>
     mountModerator(preparedGame(seatCount, true)),
+  "moderator with Players waiting before a game": (seatCount: number) => {
+    const { seats } = preparedGame(seatCount, false);
+    return mountModerator({ ...emptyGame, seats }, names);
+  },
+  "moderator with Players waiting before dealing": (seatCount: number) =>
+    mountModerator(preparedGame(seatCount, false), names),
+  "moderator with Players waiting before showing the Roles": (seatCount: number) =>
+    mountModerator(preparedGame(seatCount, true), names),
   "moderator during the vote with a winner": (seatCount: number) =>
     mountModerator(won(votingGame(seatCount, false))),
   "moderator after ending the pointer with a winner": (seatCount: number) => mountClicking(
@@ -245,7 +255,8 @@ export function showTable(
   const screen = mounts[viewer](seatCount, pointerPlace);
   flushSync();
   if (drawer !== undefined) {
-    document.querySelector<HTMLElement>(`aside.${drawer} .tabs button`)!.click();
+    // without a game there is none at the right
+    document.querySelector<HTMLElement>(`aside.${drawer} .tabs button`)?.click();
     flushSync();
   }
   return () => unmount(screen);
