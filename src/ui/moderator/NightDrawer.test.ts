@@ -9,7 +9,7 @@ import { emptyGameStorage } from "../../session/sessions.fixtures";
 import type { Game } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import {
-  openDrawer, openerNamed, openMenu, openTabs, useWindowOf,
+  openDrawer, openerNamed, openTableMenu, openTabs, useWindowOf,
 } from "../table/drawers.fixtures";
 import { byDay, dealt, renderModerator, takeStep } from "./moderatorScreen.fixtures";
 
@@ -47,7 +47,7 @@ test("the Night Order opens at nightfall, and the morning brings back what was t
   expect(openTabs()).toEqual(["Night"]);
 
   // the group talks a winner through by night, which is not the morning
-  await openMenu();
+  await openTableMenu();
   await user.selectOptions(screen.getByRole("combobox", { name: "Winning Team" }), "Wreckers");
   await user.click(openerNamed(/^Menu/));
   expect(openTabs()).toEqual(["Night"]);

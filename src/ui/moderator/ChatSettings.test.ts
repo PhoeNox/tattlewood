@@ -8,7 +8,7 @@ import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { playerOf } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openMenu } from "../table/drawers.fixtures";
+import { openTableMenu } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 const choiceOf = (name: string) => screen.getByRole<HTMLSelectElement>("combobox", { name });
@@ -22,7 +22,7 @@ test("the Moderator sets the Chats in a section of their own", async () => {
   renderModerator(room.host());
   const anna = playerOf(room.join(), "Anna");
   await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
-  await openMenu();
+  await openTableMenu();
   const section = within(screen.getByText("Chats", { selector: "summary" }).closest("details")!);
 
   expect(section.getAllByRole("combobox")).toHaveLength(6);

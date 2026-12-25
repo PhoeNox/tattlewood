@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openMenu } from "../table/drawers.fixtures";
+import { openTableMenu } from "../table/drawers.fixtures";
 import { nextSteps, nominated, renderModerator, takeStep } from "./moderatorScreen.fixtures";
 import { rememberedVotePace, rememberVotePace } from "./votePaceSetting";
 
@@ -22,7 +22,7 @@ afterEach(() => {
 
 test("without a setting the pace is 0.8 seconds, which German writes with a comma", async () => {
   renderModerator(inMemoryRoom().host());
-  await openMenu();
+  await openTableMenu();
   expect(screen.getByText("0.8 s per Seat")).toBeVisible();
   expect(rememberedVotePace()).toBe(800);
 
@@ -41,7 +41,7 @@ test.each([
 ])("a pace of $typed seconds typed in leaves one of $kept milliseconds", async ({ typed, kept }) => {
   const user = userEvent.setup();
   renderModerator(inMemoryRoom().host());
-  await openMenu();
+  await openTableMenu();
   await user.click(screen.getByText("Pace of a vote in turn"));
   const field = screen.getByLabelText("Seconds per Seat");
 
@@ -69,7 +69,7 @@ test("the setting says what the pace is, and only its tooltip warns of short one
   const user = userEvent.setup();
   renderModerator(inMemoryRoom().host());
 
-  await openMenu();
+  await openTableMenu();
   await user.click(screen.getByText("Pace of a vote in turn"));
 
   expect(screen.getByText(/The pointer takes this long from Seat to Seat/)).toBeVisible();
@@ -84,7 +84,7 @@ test("the Moderator sets the pace, starts the pointer and ends it early", async 
   storage.keepGame(nominated());
   renderModerator(inMemoryRoom().host(), storage);
 
-  await openMenu();
+  await openTableMenu();
   await user.click(screen.getByText("Pace of a vote in turn"));
   await user.clear(screen.getByLabelText("Seconds per Seat"));
   await user.type(screen.getByLabelText("Seconds per Seat"), "5");
@@ -113,7 +113,7 @@ test("a vote ended early is told as well once a winner is chosen", async () => {
   const storage = emptyGameStorage();
   storage.keepGame(nominated());
   renderModerator(inMemoryRoom().host(), storage);
-  await openMenu();
+  await openTableMenu();
   await user.selectOptions(screen.getByLabelText("Winning Team"), "Islanders");
 
   await takeStep("Start the vote");

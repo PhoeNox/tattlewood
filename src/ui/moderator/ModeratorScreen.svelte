@@ -25,8 +25,6 @@
   import { closingOnEscape } from "../closingOnEscape";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatPlace } from "../table/circleLayout";
-  import ConversationDrawers from "../table/ConversationDrawers.svelte";
-  import DrawerSide, { type Drawer } from "../table/DrawerSide.svelte";
   import { drawerTexts } from "../table/drawerTexts";
   import { nominationPart } from "../table/nominationPart";
   import { OpenDrawers } from "../table/openDrawers.svelte";
@@ -34,9 +32,11 @@
   import PhaseGround from "../table/PhaseGround.svelte";
   import RoleList from "../table/RoleList.svelte";
   import SeatToken from "../table/SeatToken.svelte";
+  import SideDrawers, { type Drawer } from "../table/SideDrawers.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import TablePage from "../table/TablePage.svelte";
+  import TalkAndChatDrawers from "../table/TalkAndChatDrawers.svelte";
   import { onNewcomer } from "../talk/onNewcomer.svelte";
   import { providePageTalks } from "../talk/pageTalks.svelte";
   import TalkCover from "../talk/TalkCover.svelte";
@@ -242,7 +242,7 @@
   <div class="table" hidden={isChoosingGame}>
     <TableLayout>
       {#snippet left()}
-        <ConversationDrawers {opened} isHidden={isChoosingGame} />
+        <TalkAndChatDrawers {opened} isHidden={isChoosingGame} />
       {/snippet}
       {#snippet table()}
         <TalkCover {mesh}>
@@ -317,7 +317,7 @@
         </TalkCover>
       {/snippet}
       {#snippet right()}
-        <DrawerSide side="right" {drawers} {opened} />
+        <SideDrawers side="right" {drawers} {opened} />
       {/snippet}
     </TableLayout>
   </div>

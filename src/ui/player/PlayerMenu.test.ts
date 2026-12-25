@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { emptyGame } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openMenu, openerNamed } from "../table/drawers.fixtures";
+import { openerNamed, openTableMenu } from "../table/drawers.fixtures";
 import { renderPlayer } from "./playerScreen.fixtures";
 
 test("the menu of a Player holds the language and nothing that only the Moderator can do", async () => {
@@ -15,7 +15,7 @@ test("the menu of a Player holds the language and nothing that only the Moderato
   const view = viewFor(game, "s1", 0);
   renderPlayer({ view });
 
-  await openMenu();
+  await openTableMenu();
 
   const panelId = openerNamed(/^Menu$/).getAttribute("aria-controls")!;
   const menu = within(document.getElementById(panelId)!);

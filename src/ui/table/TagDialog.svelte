@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import type { SeatTag } from "./seatLabels";
+  import type { ShownTag } from "./seatLabels";
   import TableDialog from "./TableDialog.svelte";
   import { tagDialogTexts as texts } from "./tagDialogTexts";
 
@@ -17,7 +17,7 @@
   interface Props {
     title: string;
     /** On the Seat already, each in full. */
-    tags: readonly SeatTag[];
+    tags: readonly ShownTag[];
     /** Names the click on one of them, which takes it away. */
     removeName: (text: string) => string;
     /** A group without tags is left out. */

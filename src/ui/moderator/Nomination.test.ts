@@ -11,7 +11,7 @@ import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { applyPlayerAction } from "../../table/playerAction";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openMenu } from "../table/drawers.fixtures";
+import { openTableMenu } from "../table/drawers.fixtures";
 import { discOf } from "../table/disc.fixtures";
 import { openSeatDetails, openSeatMenu, pictureOf, shownMenu } from "../table/seatMenu.fixtures";
 import { beginNomination, nextSteps, renderModerator, takeStep } from "./moderatorScreen.fixtures";
@@ -161,7 +161,7 @@ test("a new game ends the entering of a nomination", async () => {
   const { user, storage } = showDayOne();
   await beginNomination(user, "Anna");
 
-  await openMenu();
+  await openTableMenu();
   await user.click(screen.getByRole("button", { name: "New game" }));
   await user.click(screen.getByRole("button", { name: "Clear and start anew" }));
   await user.click(pictureOf("Ben"));
@@ -201,7 +201,7 @@ test("a nomination is told as before once a winner is chosen, who stays in the c
   const { user } = showDayOne(nominated);
   expect(screen.getByRole("heading", { name: "2 votes needed" })).toBeVisible();
 
-  await openMenu();
+  await openTableMenu();
   await user.selectOptions(screen.getByLabelText("Winning Team"), "Islanders");
 
   expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();

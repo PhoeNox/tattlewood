@@ -8,9 +8,9 @@
   import { pageChats } from "../chat/pageChats.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import TalkList from "../talk/TalkList.svelte";
-  import DrawerSide, { type Drawer } from "./DrawerSide.svelte";
   import { drawerTexts } from "./drawerTexts";
   import type { OpenDrawers } from "./openDrawers.svelte";
+  import SideDrawers, { type Drawer } from "./SideDrawers.svelte";
 
   interface Props {
     opened: OpenDrawers;
@@ -24,9 +24,11 @@
   const page = pageChats();
 
   const unread = $derived(page.chats.own.reduce((sum, chat) => sum + chat.unread, 0));
-  const badge = $derived(
-    unread === 0 ? undefined : { count: unread, text: chatTexts.unread[currentLanguage.value](unread) },
-  );
+  const badge = $derived.by(() => {
+    if (unread === 0) return undefined;
+    const text = chatTexts.unread[currentLanguage.value](unread);
+    return { count: unread, text };
+  });
   const drawers = $derived<Drawer[]>([
     { id: "talks", title: drawerTexts.talks[currentLanguage.value], content: talks },
     { id: "chats", title: chatTexts.chats[currentLanguage.value], content: chats, badge },
@@ -45,4 +47,4 @@
   <ChatPanel rules={chatRules} isHidden={isHidden || opened.left !== "chats"} />
 {/snippet}
 
-<DrawerSide side="left" {drawers} {opened} />
+<SideDrawers side="left" {drawers} {opened} />

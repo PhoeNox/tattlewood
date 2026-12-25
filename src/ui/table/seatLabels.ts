@@ -5,7 +5,7 @@ import type { ShownTeam } from "./shownTeam";
 import type { ToldRole } from "./toldRole";
 
 /** A short note at the inner side of a Seat. */
-export interface SeatTag {
+export interface ShownTag {
   /** Unique among the tags of one Seat. */
   readonly id: number;
   readonly text: string;
@@ -26,5 +26,5 @@ export interface SeatLabels {
   /** Short lines under the name, such as "you". */
   readonly notes: readonly string[];
   /** The Moderator's Markers, or the short notes of the Player who looks at the table. */
-  readonly tags?: readonly SeatTag[];
+  readonly tags?: readonly ShownTag[];
 }

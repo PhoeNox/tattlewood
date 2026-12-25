@@ -9,7 +9,7 @@ import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openMenu } from "../table/drawers.fixtures";
+import { openTableMenu } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -232,7 +232,7 @@ test("what was begun for a Marker goes with the game", async () => {
   await user.type(dialog().getByLabelText("Own Marker"), "Owes a");
   await user.keyboard("{Escape}");
 
-  await openMenu();
+  await openTableMenu();
   const gameEnd = within(screen.getByRole("region", { name: "End of the game" }));
   await user.click(gameEnd.getByRole("button", { name: "New game" }));
   await user.click(gameEnd.getByRole("button", { name: "Clear and start anew" }));

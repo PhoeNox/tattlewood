@@ -8,15 +8,15 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { InnerSide } from "./circleLayout";
   import { boxStyle } from "./placeStyle";
-  import type { SeatTag } from "./seatLabels";
-  import SeatTagButton from "./SeatTag.svelte";
+  import type { ShownTag } from "./seatLabels";
+  import SeatTag from "./SeatTag.svelte";
   import { seatTagsTexts as texts } from "./seatTagsTexts";
   import type { Tagging } from "./tagging";
   import type { TipSide } from "./tipTrigger.svelte";
 
   interface Props {
     place: InnerSide;
-    tags: readonly SeatTag[];
+    tags: readonly ShownTag[];
     tagging: Tagging;
     tipSide: TipSide;
     /** Greyed out with the rest of the Seat. */
@@ -62,7 +62,7 @@
   });
 </script>
 
-<!-- Its empty area shows the plus at the mouse, unless a click there could be meant for another. -->
+<!-- Its empty area shows the plus at the mouse, unless a click there could be for another one. -->
 <span
   class="inner-side {place.from} {place.align}"
   class:may-cover={place.mayCover}
@@ -71,7 +71,7 @@
   {#if tags.length > 0}
     <span class="list" role="list">
       {#each shown as tag (tag.id)}
-        <SeatTagButton
+        <SeatTag
           label={tagging.removeName(tag.text)}
           lines={[tag.text]}
           hint={texts.removes[currentLanguage.value]}
@@ -80,13 +80,13 @@
           onclick={(event: MouseEvent) => remove(event, tag.id)}
         >
           {tag.text}
-        </SeatTagButton>
+        </SeatTag>
       {/each}
       {#if further.length > 0}
-        <SeatTagButton lines={further} {tipSide} {away} onclick={openFromFurther}>
+        <SeatTag lines={further} {tipSide} {away} onclick={openFromFurther}>
           +{further.length}
           <span class="hidden">{further.join(", ")}</span>
-        </SeatTagButton>
+        </SeatTag>
       {/if}
     </span>
   {/if}

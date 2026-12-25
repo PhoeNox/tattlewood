@@ -15,8 +15,6 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import LanguageSwitch from "../LanguageSwitch.svelte";
   import type { SeatPlace } from "../table/circleLayout";
-  import ConversationDrawers from "../table/ConversationDrawers.svelte";
-  import DrawerSide, { type Drawer } from "../table/DrawerSide.svelte";
   import { drawerTexts } from "../table/drawerTexts";
   import NominationCentre from "../table/NominationCentre.svelte";
   import { nominationPart } from "../table/nominationPart";
@@ -29,10 +27,12 @@
   import SeatToken from "../table/SeatToken.svelte";
   import ShortcutList from "../table/ShortcutList.svelte";
   import { tellingKey } from "../table/shortcuts.svelte";
+  import SideDrawers, { type Drawer } from "../table/SideDrawers.svelte";
   import StandingLine from "../table/StandingLine.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
   import TablePage from "../table/TablePage.svelte";
+  import TalkAndChatDrawers from "../table/TalkAndChatDrawers.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
   import { onNewcomer } from "../talk/onNewcomer.svelte";
   import { pageTalks } from "../talk/pageTalks.svelte";
@@ -162,7 +162,7 @@
   {/snippet}
   <TableLayout>
     {#snippet left()}
-      <ConversationDrawers {opened} chatRules={view.chatSettings} />
+      <TalkAndChatDrawers {opened} chatRules={view.chatSettings} />
     {/snippet}
     {#snippet table()}
       <TalkCover {mesh}>
@@ -242,7 +242,7 @@
       </TalkCover>
     {/snippet}
     {#snippet right()}
-      <DrawerSide side="right" {drawers} {opened} />
+      <SideDrawers side="right" {drawers} {opened} />
     {/snippet}
   </TableLayout>
 </TablePage>

@@ -11,7 +11,7 @@ import { applyModeratorAction, type ModeratorAction } from "../../table/moderato
 import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
 import { seenFrom } from "../../table/viewAt.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openDrawer, openerNamed, openMenu, openTabs } from "../table/drawers.fixtures";
+import { openDrawer, openerNamed, openTableMenu, openTabs } from "../table/drawers.fixtures";
 import { pictureOf } from "../table/seatMenu.fixtures";
 import { renderPlayer } from "./playerScreen.fixtures";
 
@@ -104,7 +104,7 @@ test.each([
 ])("Space leaves the hand alone while %s has the focus", async (_, focused) => {
   const user = userEvent.setup();
   const { raised } = screenOfAnna();
-  await openMenu();
+  await openTableMenu();
   focused().focus();
 
   await user.keyboard(" ");
@@ -119,7 +119,7 @@ test.each([
 ])("Space moves the hand, and presses nothing, after a click left the focus on %s", async (_, at) => {
   const user = userEvent.setup();
   const { raised, mesh } = screenOfAnna();
-  await openMenu();
+  await openTableMenu();
   const clicked = at();
   let presses = 0;
   clicked.addEventListener("click", () => (presses += 1));
@@ -252,7 +252,7 @@ test.each([
 ])("Space moves the hand after a click in %s, even where that can scroll", async (_, box, at) => {
   const user = userEvent.setup();
   const { raised } = screenOfAnna();
-  await openMenu();
+  await openTableMenu();
   letScroll(document.querySelector<HTMLElement>(box)!);
   await user.click(at());
 
@@ -357,7 +357,7 @@ test.each([
 ] as const)("in the language %s the menu lists the keys of a Player", async (language, heading, keys) => {
   currentLanguage.choose(language);
   screenOfAnna(withoutNomination());
-  await openMenu();
+  await openTableMenu();
 
   const list = screen.getByText(heading).closest("details")!;
 

@@ -7,7 +7,7 @@ import type { Game, Seat } from "../../table/game";
 import { differingBeliefs } from "../../table/identity";
 import { markersOf } from "../../table/markers";
 import { nameOf } from "../table/nameOf";
-import type { SeatLabels, SeatTag } from "../table/seatLabels";
+import type { SeatLabels, ShownTag } from "../table/seatLabels";
 import { shownTeam } from "../table/shownTeam";
 import { tableTexts } from "../table/tableTexts";
 import { toldRole } from "../table/toldRole";
@@ -37,6 +37,6 @@ export function duringVote(labels: SeatLabels): SeatLabels {
   return role === undefined ? labels : { ...labels, notes: [role, ...notes] };
 }
 
-export function markerTags(seat: Seat, language: Language): SeatTag[] {
+export function markerTags(seat: Seat, language: Language): ShownTag[] {
   return markersOf(seat).map(({ id, text }) => ({ id, text: textIn(text, language) }));
 }

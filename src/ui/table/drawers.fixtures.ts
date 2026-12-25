@@ -12,7 +12,7 @@ export async function openDrawer(title: string): Promise<void> {
 }
 
 /** Opens the menu at the top right, unless it is open already. */
-export async function openMenu(page: Page = screen): Promise<void> {
+export async function openTableMenu(page: Page = screen): Promise<void> {
   await open(/^(Menü|Menu)$/, page);
 }
 

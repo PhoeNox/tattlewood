@@ -8,7 +8,7 @@ import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { drag } from "../clickBeside.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openMenu } from "../table/drawers.fixtures";
+import { openTableMenu } from "../table/drawers.fixtures";
 import { byDay, renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -32,7 +32,7 @@ test("the menu holds the Invitation, the settings, the end of the game and leavi
   expect(invitation()).toBeNull();
   settings.forEach((name) => expect(setting(name)).not.toBeVisible());
 
-  await openMenu();
+  await openTableMenu();
 
   expect(invitation()).toBeVisible();
   settings.forEach((name) => expect(setting(name)).toBeVisible());

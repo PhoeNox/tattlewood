@@ -10,7 +10,7 @@ import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import {
-  openDrawer, openerNamed, openMenu, openTabs, useWindowOf,
+  openDrawer, openerNamed, openTableMenu, openTabs, useWindowOf,
 } from "../table/drawers.fixtures";
 import { byDay, dealt, renderModerator } from "./moderatorScreen.fixtures";
 
@@ -70,7 +70,7 @@ test("the focus goes to the tab only if a key hides what had it", async () => {
 test("the key for the Night Order deals before the Roles are shown", async () => {
   const user = userEvent.setup();
   screenOf(dealt(seats));
-  await openMenu();
+  await openTableMenu();
 
   const list = within(screen.getByText("Keyboard shortcuts").closest("details")!);
   const rows = list.getAllByRole("listitem")
