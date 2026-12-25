@@ -5,9 +5,10 @@
   import type { Life } from "../../table/life";
   import { droppingKeyRepeats } from "../clickGuards";
   import { roleFontSize } from "./roleFontSize";
-  import RoleTip from "./RoleTip.svelte";
+  import RoleSummary from "./RoleSummary.svelte";
   import type { ShownTeam } from "./shownTeam";
   import TeamMark from "./TeamMark.svelte";
+  import Tip from "./Tip.svelte";
   import { TipTrigger, type TipSide } from "./tipTrigger.svelte";
   import type { ToldRole } from "./toldRole";
 
@@ -82,7 +83,11 @@
     {@attach hasTip && tip.attach}
   >{@render face()}</button>
   {#if tip.isShown}
-    <RoleTip id={tipId} {told} {anchor} side={tipSide} onclose={tip.hide} />
+    <Tip id={tipId} {anchor} side={tipSide} onclose={tip.hide}>
+      {#each told as one, index (index)}
+        <RoleSummary told={one} />
+      {/each}
+    </Tip>
   {/if}
 {:else}
   <span

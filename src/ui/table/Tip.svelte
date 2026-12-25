@@ -2,21 +2,20 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import RoleSummary from "./RoleSummary.svelte";
+  import type { Snippet } from "svelte";
   import type { TipSide } from "./tipTrigger.svelte";
-  import type { ToldRole } from "./toldRole";
 
   interface Props {
     id: string;
-    /** One below the other. */
-    told: readonly ToldRole[];
+    /** Its parts stand one below the other. */
+    children: Snippet;
     /** The anchor-name of what it stands beside. */
     anchor: string;
     side: TipSide;
     onclose: () => void;
   }
 
-  const { id, told, anchor, side, onclose }: Props = $props();
+  const { id, children, anchor, side, onclose }: Props = $props();
 
   /** Closes nothing else instead, because it also comes by itself, wherever the mouse rests. */
   function closeOnEscape({ key }: KeyboardEvent) {
@@ -35,9 +34,7 @@
   style:position-anchor={anchor}
   {@attach (tip: HTMLElement) => tip.showPopover()}
 >
-  {#each told as one, index (index)}
-    <RoleSummary told={one} />
-  {/each}
+  {@render children()}
 </div>
 
 <style>
