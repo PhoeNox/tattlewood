@@ -6,8 +6,8 @@
   import { onPageTimeline } from "../../session/clock";
   import type { SeatId } from "../../table/game";
   import { goTime, pointerRoute, travelTime, type Timetable } from "../../table/timetable";
-  import { pointerSize, type CircleLayout } from "./circleLayout";
-  import { pointStyle } from "./placeStyle";
+  import type { CircleLayout } from "./circleLayout";
+  import { boxStyle } from "./placeStyle";
   import { pointerSwing } from "./pointerSwing";
 
   interface Props {
@@ -44,24 +44,46 @@
   }
 </script>
 
-<div
-  class="pointer"
-  aria-hidden="true"
-  style={pointStyle(place)}
-  style:width="{pointerSize.width}px"
-  style:height="{pointerSize.height}px"
-  style:rotate="{place.angle}deg"
-  {@attach swinging}
-></div>
+<!-- A lantern, which hangs upright wherever it is. -->
+<div class="pointer" aria-hidden="true" style={boxStyle(place)} {@attach swinging}>
+  <svg viewBox="0 0 18 26">
+    <path class="handle" d="M5.5 5.5a3.5 4.2 0 0 1 7 0" />
+    <rect class="light" x="3" y="8" width="12" height="14" rx="2" />
+    <path class="flame" d="M9 10.5c2.6 3.4 3 4.7 3 6a3 3 0 0 1-6 0c0-1.3.4-2.6 3-6z" />
+    <path class="frame" d="M4 4.8h10l2.5 4h-15zM1.5 21h15v4h-15z" />
+  </svg>
+</div>
 
 <style>
   /* As the Seats, which it lies over because it comes after them. */
   div {
     position: absolute;
     z-index: 1;
-    translate: -50% -50%;
-    background: var(--due);
-    clip-path: polygon(0 28%, 45% 28%, 45% 0, 100% 50%, 45% 100%, 45% 72%, 0 72%);
+    filter: drop-shadow(0 0 3px var(--lantern)) drop-shadow(0 0 9px var(--lantern));
     pointer-events: none;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .handle {
+    fill: none;
+    stroke: var(--lantern-frame);
+    stroke-width: 1.8;
+  }
+
+  .frame {
+    fill: var(--lantern-frame);
+  }
+
+  .light {
+    fill: var(--lantern);
+  }
+
+  .flame {
+    fill: #fff;
   }
 </style>

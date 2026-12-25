@@ -93,16 +93,18 @@ function dayGame(seatCount: number, isInTurn: boolean): Game {
   return applying(game, [{ type: "nextPhase" }, ...votes]);
 }
 
-/** With the longest names there are. */
-function nominatedGame(seatCount: number, isInTurn: boolean): Game {
+/** Of the two with the longest names, who are neighbours unless one sits across the table. */
+function nominatedGame(seatCount: number, isInTurn: boolean, isAcross = false): Game {
   const game = dayGame(seatCount, isInTurn);
-  const [nominator, nominee] = [game.seats[0].id, game.seats[Math.min(1, seatCount - 1)].id];
+  const further = isAcross ? Math.floor(seatCount / 2 / names.length) * names.length : 0;
+  const nominator = game.seats[0].id;
+  const nominee = game.seats[Math.min(further + 1, seatCount - 1)].id;
   return applying(game, [{ type: "nominate", nominator, nominee }]);
 }
 
 /** A vote runs in which every hand is raised. */
-function votingGame(seatCount: number, isInTurn: boolean): Game {
-  const game = nominatedGame(seatCount, isInTurn);
+function votingGame(seatCount: number, isInTurn: boolean, isAcross = false): Game {
+  const game = nominatedGame(seatCount, isInTurn, isAcross);
   const { seats } = game;
   const voting = applying(game, [{ type: "startVote", pace, start: 0 }]);
   return seats.reduce((game, { id }) => applyPlayerAction(
@@ -150,17 +152,14 @@ function clickButton(text: string) {
 }
 
 /** The Pointer has reached the Seat of the given place in the vote. */
-function mountVoter(seatCount: number, pointerPlace: number) {
-  return mountSeated(votingGame(seatCount, true), pointerPlace);
-}
-
-function mountSeated(game: Game, pointerPlace: number) {
-  const seatCount = game.seats.length;
-  const { id: ownSeat } = game.seats[seatCount - 1];
+function mountSeated(
+  game: Game, pointerPlace: number, ownPlace = game.seats.length - 1, areAllInTalk = false,
+) {
+  const { id: ownSeat } = game.seats[ownPlace];
   const now = goTime({ start: 0, pace, order: [] }) + (pointerPlace + 1) * pace;
   const received = viewFor(game, ownSeat, now);
   const view = viewAt(received, now);
-  return mountPlayer(view, { microphoneOn: false });
+  return mountPlayer(view, { microphoneOn: false }, areAllInTalk);
 }
 
 /** Every picture has a message or a symbol instead of a Camera. */
@@ -172,11 +171,12 @@ function mountPlayerByNight(seatCount: number) {
   return mountPlayer(view, { microphoneOn: false, camerasHidden: true, connection: "failed" });
 }
 
-function mountPlayer(view: SeenView, state: MeshState) {
+function mountPlayer(view: SeenView, state: MeshState, areAllInTalk = false) {
   const people = [theModerator, ...view.seats.map(({ id }) => id)];
   const mesh = meshOf(people, view.ownSeat, state);
   const talks = writable({
-    running: [], connected: people, mayAsk: true, askedBy: [], asked: [], declinedBy: [],
+    running: areAllInTalk ? [{ id: "talk", people }] : [],
+    connected: people, mayAsk: true, askedBy: [], asked: [], declinedBy: [],
   });
   const notes = fullNotes(view);
   const session = playerSession(view, notes, talks, mesh);
@@ -212,7 +212,12 @@ const mounts = {
   ),
   "moderator entering a nomination with a winner": (seatCount: number) =>
     mountClicking(won(dayGame(seatCount, true)), names[0], "Nominiert …"),
-  "player": mountVoter,
+  "player": (seatCount: number, pointerPlace: number) =>
+    mountSeated(votingGame(seatCount, true), pointerPlace),
+  "player who nominated across the table": (seatCount: number, pointerPlace: number) =>
+    mountSeated(votingGame(seatCount, true, true), pointerPlace, 0),
+  "player who nominated and is in a Private Talk": (seatCount: number, pointerPlace: number) =>
+    mountSeated(votingGame(seatCount, true), pointerPlace, 0, true),
   "player after the vote": (seatCount: number, pointerPlace: number) =>
     mountSeated(dayGame(seatCount, true), pointerPlace),
   "player by night": mountPlayerByNight,

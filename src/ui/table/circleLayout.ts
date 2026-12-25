@@ -27,9 +27,9 @@ export interface Point {
 /** By its top left corner. */
 export interface Box extends Point, Size {}
 
-/** Where the Pointer stands when it points at a Seat, by its middle. */
-export interface PointerPlace extends Point {
-  /** In degrees clockwise from pointing to the right. */
+/** Where an arrow to or from a Seat ends. */
+export interface ArrowEnd extends Point {
+  /** From there to the Seat, in degrees clockwise from the right. */
   readonly angle: number;
 }
 
@@ -51,9 +51,20 @@ export interface SeatPlace {
   readonly hand: Box;
   /** For the sign of a vote after death, likewise. */
   readonly vote: Box;
-  readonly pointer: PointerPlace;
+  /** Where the Pointer hangs while it is at the Seat. */
+  readonly pointer: Box;
+  /** Between the inner side and the middle of the table, for an arrow to another Seat. */
+  readonly arrowStart: ArrowEnd;
+  /** For one that points at this Seat, one or two that have room for its head if there is any. */
+  readonly arrowTips: readonly ArrowEnd[];
+  /** Along the name in the picture, for another line that the disc does not cover, if it fits. */
+  readonly noteLine?: Box;
+  /** What a symbol in the picture leaves of it. */
+  readonly noteLineBesideSymbol?: Box;
   /** The largest part of the picture that neither the name plate nor the disc covers. */
   readonly free: Box;
+  /** For a symbol while the line beside it is in use as well. */
+  readonly freeBesideNotes: Box;
   /** The middle of an Envelope as it sets out or arrives, over the picture. */
   readonly envelope: Point;
 }
@@ -79,6 +90,11 @@ const moderatorPerPicture = 1.1;
 /** For the name and a line of what else is told of the Player. */
 export const nameHeight = 34;
 const nameLineHeight = 19;
+const noteLineHeight = 15;
+/** For one short word in the smallest letters. */
+const narrowestNotes = 44;
+const lowestSymbol = 14;
+const symbolWidth = 18;
 
 const largestDisc = 108;
 const discPerPicture = 0.74;
@@ -93,7 +109,10 @@ const innerSidePerPicture = 0.86;
 /** For the raised hand and the sign for a vote. */
 const largestSign = 26;
 const signPerDisc = 0.36;
-export const pointerSize: Size = { width: 30, height: 16 };
+/** Of the Pointer, which hangs upright like a lantern. */
+const narrowestPointer = 18;
+const pointerPerDisc = 0.2;
+const pointerHeightPerWidth = 1.44;
 const envelopePerPicture = 0.3;
 export const envelopeHeightPerWidth = 2 / 3;
 
@@ -116,10 +135,13 @@ const demands: readonly Demand[] = [
 ];
 /** Longer lines are hard to read. */
 const widestMiddle = 560;
+/** A higher room leaves some of its height to the arrow. */
+const ampleMiddleHeight = 220;
+const roomForArrow = 14;
 
 const farthestPointer = 40;
 /** In degrees from the direction towards the middle, both ways in turn. */
-const pointerTurns = Array.from({ length: 41 }, (_, index) =>
+const turnsFromInwards = Array.from({ length: 41 }, (_, index) =>
   (index % 2 === 0 ? 5 : -5) * Math.ceil(index / 2));
 
 /** The superellipse with the exponent 2 is an ellipse; a larger one has straighter sides. */
@@ -130,6 +152,9 @@ const curvePieces = 240;
 const gaps = {
   pictures: 5, discs: 3, innerSides: 2, moderator: 6, controls: 4, pointer: 2, middle: 6,
 };
+
+export const gapBeforeMiddle = gaps.middle;
+export const widthOfArrowHead = 10;
 
 interface Position {
   readonly x: number;
@@ -159,7 +184,13 @@ interface PlacedSeat {
 interface Additions {
   readonly hand: Disc;
   readonly vote: Disc;
-  readonly pointer: PointerPlace;
+  readonly pointer: Rectangle;
+}
+
+interface PlacedNotes {
+  readonly noteLine?: Rectangle;
+  readonly noteLineBesideSymbol?: Rectangle;
+  readonly freeBesideNotes: Rectangle;
 }
 
 interface PlacedTable {
@@ -332,7 +363,7 @@ function additionsInCrowd(seat: PlacedSeat, table: PlacedTable): Additions {
   const free = freeOf(corners, seat, table);
   const covered = corners.filter((corner) => !free.includes(corner));
   const [hand, vote] = [...free, ...covered];
-  const pointer = pointerAt(seat, table, [hand, vote]) ?? pointerFrom(seat, seat.inwards, 0);
+  const pointer = pointerAt(seat, table, [hand, vote]) ?? pointerBeside(seat, seat.inwards, 0);
   return { hand, vote, pointer };
 }
 
@@ -360,42 +391,41 @@ function cornersOf({ disc, inwards }: PlacedSeat): Disc[] {
 /** As near to the disc as anywhere around it, unless there is room only far from it. */
 function pointerAt(
   seat: PlacedSeat, table: PlacedTable, signs: readonly Disc[],
-): PointerPlace | undefined {
+): Rectangle | undefined {
   for (let gap = gaps.pointer; gap <= farthestPointer; gap += 1) {
-    for (const turn of pointerTurns) {
+    for (const turn of turnsFromInwards) {
       const direction = turned(seat.inwards, turn);
-      const isClearHere = isPointerClear(seat, direction, gap, table, signs);
-      if (isClearHere) return pointerFrom(seat, direction, gap);
+      const pointer = pointerBeside(seat, direction, gap);
+      if (isPointerClear(pointer, seat, table, signs)) return pointer;
     }
   }
   return undefined;
 }
 
 function isPointerClear(
-  { disc }: PlacedSeat, direction: Direction, gap: number,
-  { seats, moderatorPicture, controls }: PlacedTable, signs: readonly Disc[],
+  pointer: Rectangle, { disc }: PlacedSeat, { seats, moderatorPicture, controls }: PlacedTable,
+  signs: readonly Disc[],
 ): boolean {
-  const { width, height } = pointerSize;
-  const tip = along(disc, direction, disc.radius + gap);
   const isOwnNearest = seats.every((seat) =>
-    seat.disc === disc || distance(tip, seat.disc) > distance(tip, disc));
-  const radius = height / 2;
-  return isOwnNearest && [radius, width / 2, width - radius].every((fromTip) => {
-    const part = { ...along(disc, direction, disc.radius + gap + fromTip), radius };
-    const isClearOf = (box: Rectangle) => !touches(part, box, gaps.pointer);
-    const isClearOfDisc = (other: Disc) =>
-      distance(part, other) >= radius + other.radius + gaps.pointer;
-    return [moderatorPicture, controls].every(isClearOf)
-      && signs.every(isClearOfDisc)
-      && seats.every(({ picture, innerSide, disc: other }) =>
-        isClearOf(picture) && isClearOf(innerSide) && isClearOfDisc(other));
-  });
+    seat.disc === disc || distance(pointer, seat.disc) > distance(pointer, disc));
+  return isOwnNearest
+    && [moderatorPicture, controls].every((corner) => !overlap(pointer, corner, gaps.pointer))
+    && signs.every((sign) => !touches(sign, pointer, gaps.pointer))
+    && seats.every(({ picture, innerSide, disc: other }) =>
+      !overlap(pointer, picture, gaps.pointer) && !overlap(pointer, innerSide, gaps.pointer)
+      && !touches(other, pointer, gaps.pointer));
 }
 
-/** On this side of the disc and pointing at its middle. */
-function pointerFrom({ disc }: PlacedSeat, direction: Direction, gap: number): PointerPlace {
-  const { x, y } = along(disc, direction, disc.radius + gap + pointerSize.width / 2);
-  return { left: x, top: y, angle: (Math.atan2(-direction.y, -direction.x) * 180) / Math.PI };
+/** On this side of the disc. */
+function pointerBeside({ disc }: PlacedSeat, direction: Direction, gap: number): Rectangle {
+  const size = pointerSizeBeside(disc);
+  const toPointer = disc.radius + gap + reachOf(size, direction);
+  return { ...along(disc, direction, toPointer), ...size };
+}
+
+function pointerSizeBeside({ radius }: Disc): Size {
+  const width = Math.max(narrowestPointer, 2 * radius * pointerPerDisc);
+  return { width, height: width * pointerHeightPerWidth };
 }
 
 /** The largest room around the middle of the table that is clear of all else, if there is one. */
@@ -407,8 +437,7 @@ function roomInMiddle(
     moderatorPicture, controls,
     ...seats.flatMap(({ picture, disc }) => [picture, squareAround(disc)]),
     ...(isCrowded ? [] : seats.map(({ innerSide }) => innerSide)),
-    ...additions.map(({ pointer: { left, top } }) =>
-      squareAround({ x: left, y: top, radius: pointerSize.width / 2 })),
+    ...additions.map(({ pointer }) => pointer),
   ].map(({ x, y, width, height }) => ({
     beside: Math.abs(x - middle.x) - width / 2 - gaps.middle,
     above: Math.abs(y - middle.y) - height / 2 - gaps.middle,
@@ -421,7 +450,13 @@ function roomInMiddle(
       return { width: 2 * halfWidth, height: 2 * halfHeight };
     })
     .filter(({ width, height }) => width >= smallest.width && height >= smallest.height);
-  return rooms.toSorted((a, b) => b.width * b.height - a.width * a.height)[0];
+  const [largest] = rooms.toSorted((a, b) => b.width * b.height - a.width * a.height);
+  return largest && { ...largest, height: heightBesideArrow(largest.height) };
+}
+
+/** What is written needs no more in a high room, so the arrow meets the Seat above or below head-on. */
+function heightBesideArrow(height: number): number {
+  return Math.max(Math.min(height, ampleMiddleHeight), height - 2 * roomForArrow);
 }
 
 function completed(
@@ -435,9 +470,11 @@ function completed(
     moderatorFree: boxOf(moderatorFree),
     middle: boxOf({ ...middle, ...room }),
     envelopeWidth: (seats[0]?.picture.width ?? 0) * envelopePerPicture,
-    seats: seats.map(({ inwards, picture, name, disc, innerSide }, index) => {
+    seats: seats.map((seat, index) => {
+      const { inwards, picture, name, disc, innerSide } = seat;
       const { hand, vote, pointer } = additions[index];
       const free = freePart(picture, name, disc);
+      const { noteLine, noteLineBesideSymbol, freeBesideNotes } = notesIn(picture, name, disc);
       return {
         picture: boxOf(picture),
         nameAt: name.y < picture.y ? "top" : "bottom",
@@ -450,15 +487,120 @@ function completed(
         },
         hand: boxOf(squareAround(hand)),
         vote: boxOf(squareAround(vote)),
-        pointer,
+        pointer: boxOf(pointer),
+        ...arrowEndsAt(seat, seats, { ...middle, ...room }),
+        noteLine: noteLine && boxOf(noteLine),
+        noteLineBesideSymbol: noteLineBesideSymbol && boxOf(noteLineBesideSymbol),
         free: boxOf(free),
+        freeBesideNotes: boxOf(freeBesideNotes),
         envelope: { left: free.x, top: free.y },
       };
     }),
   };
 }
 
-/** The larger one of what is left above or below the disc and what is left beside it. */
+/** As near to straight ahead of the Seat as nothing at another one is in the way. */
+function arrowEndsAt(
+  seat: PlacedSeat, seats: readonly PlacedSeat[], middle: Rectangle,
+): Pick<SeatPlace, "arrowStart" | "arrowTips"> {
+  const atOthers = seats.filter((other) => other !== seat)
+    .flatMap(({ picture, disc, innerSide }) => [picture, squareAround(disc), innerSide]);
+  const ends = turnsFromInwards.map((turn) => {
+    const direction = turned(seat.inwards, turn);
+    return { turn, direction, end: arrowEndTowards(seat, direction) };
+  });
+  const start = ends.find(({ end }) =>
+    atOthers.every((box) => !touches({ ...end, radius: gaps.middle / 2 }, box))) ?? ends[0];
+  const headRadius = widthOfArrowHead / 2 + 1;
+  const roomy = ends.filter(({ end, direction }) => {
+    const head = { ...along(end, direction, headRadius), radius: headRadius };
+    return [middle, ...atOthers].every((box) => !touches(head, box));
+  });
+  const oneOnEachSide = [
+    roomy.find(({ turn }) => turn <= 0), roomy.find(({ turn }) => turn >= 0),
+  ].filter((tip) => tip !== undefined);
+  const tips = oneOnEachSide.length > 0 ? oneOnEachSide : [start];
+  const pointing = ({ end: { x, y } }: { end: Position }): ArrowEnd => {
+    const { innerSide } = seat;
+    const angle = (Math.atan2(innerSide.y - y, innerSide.x - x) * 180) / Math.PI;
+    return { left: x, top: y, angle };
+  };
+  return { arrowStart: pointing(start), arrowTips: tips.map(pointing) };
+}
+
+/** Halfway through the gap between the inner side and the middle of the table. */
+function arrowEndTowards({ innerSide }: PlacedSeat, direction: Direction): Position {
+  const { x, y, width, height } = innerSide;
+  const withGap = { width: width + gaps.middle, height: height + gaps.middle };
+  return along({ x, y }, direction, reachOf(withGap, direction));
+}
+
+/**
+ * A symbol has room below the line of the notes, or else takes its beginning. Where neither leaves
+ * enough to both, there is no such line beside a symbol.
+ */
+function notesIn(picture: Rectangle, name: Rectangle, disc: Disc): PlacedNotes {
+  const free = freePart(picture, name, disc);
+  const line = noteLineIn(picture, name, disc);
+  const isInPicture = Math.abs(line.y - picture.y) + line.height / 2 <= picture.height / 2;
+  if (!isInPicture || line.width < narrowestNotes) return { freeBesideNotes: free };
+  const below = freePart(picture, joined(name, line), disc);
+  const hasRoomBelow = Math.min(below.width, below.height) >= lowestSymbol;
+  if (hasRoomBelow) {
+    return { noteLine: line, noteLineBesideSymbol: line, freeBesideNotes: below };
+  }
+  const [left, right] = [line.x - line.width / 2, line.x + line.width / 2];
+  const width = line.width - symbolWidth;
+  const rest = { ...line, x: right - width / 2, width };
+  if (width < narrowestNotes) return { noteLine: line, freeBesideNotes: free };
+  const beginning = columnAt(left + symbolWidth / 2, picture, name, disc);
+  return { noteLine: line, noteLineBesideSymbol: rest, freeBesideNotes: beginning };
+}
+
+/** For the symbols one above the other, from the name to the disc or the edge of the picture. */
+function columnAt(x: number, picture: Rectangle, name: Rectangle, disc: Disc): Rectangle {
+  const fromName = name.y < picture.y ? 1 : -1;
+  const start = name.y + (fromName * name.height) / 2;
+  const beside = Math.max(Math.abs(disc.x - x) - symbolWidth / 2, 0);
+  // the line of the notes begins right at the disc, where rounding must not decide
+  const isClearOfDisc = beside > disc.radius - 1e-6;
+  const untilDisc = isClearOfDisc
+    ? Infinity : Math.abs(disc.y - start) - halfWidthAt(disc, beside);
+  const height = Math.min(picture.height - name.height, untilDisc);
+  return { x, y: start + (fromName * height) / 2, width: symbolWidth, height };
+}
+
+/** As much of the line next to the name as the disc leaves. */
+function noteLineIn(picture: Rectangle, name: Rectangle, disc: Disc): Rectangle {
+  const isNameAtTop = name.y < picture.y;
+  const fromName = (nameHeight + noteLineHeight) / 2;
+  const y = name.y + (isNameAtTop ? fromName : -fromName);
+  const above = Math.max(Math.abs(disc.y - y) - noteLineHeight / 2, 0);
+  const halfCut = halfWidthAt(disc, above);
+  const [left, right] = [picture.x - picture.width / 2, picture.x + picture.width / 2];
+  const [from, to] = halfCut === 0 ? [left, right]
+    : disc.x < picture.x
+      ? [Math.max(left, disc.x + halfCut), right]
+      : [left, Math.min(right, disc.x - halfCut)];
+  return between(from, to, y - noteLineHeight / 2, y + noteLineHeight / 2);
+}
+
+/** Of the disc, so far from its middle. */
+function halfWidthAt({ radius }: Disc, away: number): number {
+  return Math.sqrt(Math.max(radius ** 2 - away ** 2, 0));
+}
+
+/** As wide as the name, which the line lies along. */
+function joined(name: Rectangle, noteLine: Rectangle): Rectangle {
+  const [first, second] = name.y < noteLine.y ? [name, noteLine] : [noteLine, name];
+  const [top, bottom] = [first.y - first.height / 2, second.y + second.height / 2];
+  return { ...name, y: (top + bottom) / 2, height: bottom - top };
+}
+
+/**
+ * The larger one of what is left above or below the disc and what is left beside it, or the one with
+ * more room for a symbol where that is short.
+ */
 function freePart(picture: Rectangle, name: Rectangle, disc?: Disc): Rectangle {
   const isNameAtTop = name.y < picture.y;
   const [left, right] = [picture.x - picture.width / 2, picture.x + picture.width / 2];
@@ -473,8 +615,10 @@ function freePart(picture: Rectangle, name: Rectangle, disc?: Disc): Rectangle {
       ? between(Math.max(left, disc.x + disc.radius), right, top, bottom)
       : between(left, Math.min(right, disc.x - disc.radius), top, bottom),
   ];
-  const [largest] = parts.toSorted((a, b) => b.width * b.height - a.width * a.height);
-  return largest;
+  const symbolIn = ({ width, height }: Rectangle) => Math.min(width, height, lowestSymbol);
+  const [best] = parts.toSorted((a, b) =>
+    symbolIn(b) - symbolIn(a) || b.width * b.height - a.width * a.height);
+  return best;
 }
 
 /** Without a size where the edges have passed each other. */

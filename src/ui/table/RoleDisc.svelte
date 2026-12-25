@@ -3,6 +3,7 @@
 
 <script lang="ts">
   import type { Life } from "../../table/life";
+  import type { ShownVote } from "../../table/shownVote";
   import { droppingKeyRepeats } from "../clickGuards";
   import { roleFontSize } from "./roleFontSize";
   import RoleSummary from "./RoleSummary.svelte";
@@ -11,6 +12,7 @@
   import Tip from "./Tip.svelte";
   import { TipTrigger, type TipSide } from "./tipTrigger.svelte";
   import type { ToldRole } from "./toldRole";
+  import VoteMark from "./VoteMark.svelte";
 
   interface Props {
     /** Names the button for assistive technology. */
@@ -21,6 +23,8 @@
     isNoted?: boolean;
     /** A word below the Role. */
     caption?: string;
+    /** Shown instead of the Role, of which only the tip tells then. A click does nothing. */
+    vote?: ShownVote;
     /** What the tip beside it tells; without any there is none. */
     told: readonly ToldRole[];
     tipSide: TipSide;
@@ -34,8 +38,8 @@
   }
 
   const {
-    label, role, team, isNoted = false, caption, told, tipSide, size, life = "alive", isChosen,
-    onclick,
+    label, role, team: roleTeam, isNoted = false, caption, vote, told, tipSide, size,
+    life = "alive", isChosen, onclick,
   }: Props = $props();
 
   const id = $props.id();
@@ -43,16 +47,30 @@
   const anchor = `--${id}-disc`;
   const tip = new TipTrigger();
   const hasTip = $derived(told.length > 0);
+  const team = $derived(vote === undefined ? roleTeam : undefined);
 
   /** Not every browser gives a clicked button the focus, and what it opens returns it here. */
   function click(event: MouseEvent & { currentTarget: HTMLElement }) {
+    if (vote !== undefined) return;
     event.currentTarget.focus();
     tip.hide();
     onclick?.();
   }
 </script>
 
-{#snippet face()}
+{#snippet voteFace()}
+  <span class="vote" style:font-size="{size * 0.5}px">
+    {#if typeof vote === "number"}
+      {vote}
+    {:else if vote === "raised"}
+      <VoteMark shows="hand" />
+    {:else if vote === "none"}
+      <span class="no-vote"><VoteMark shows="cross" /></span>
+    {/if}
+  </span>
+{/snippet}
+
+{#snippet roleFace()}
   {#if role}<span
       class="role"
       style:font-size="{roleFontSize(role, size)}px"
@@ -68,11 +86,12 @@
   <button
     type="button"
     class="disc"
-    class:noted={isNoted}
+    class:noted={isNoted && vote === undefined}
     class:pending-death={life === "pendingDeath"}
     class:dead={life === "dead"}
     class:chosen={isChosen}
     aria-label={label}
+    aria-disabled={vote === undefined ? undefined : true}
     aria-pressed={isChosen}
     aria-describedby={tip.isShown ? tipId : undefined}
     style:--team={team?.colour}
@@ -81,7 +100,7 @@
     onclick={click}
     onkeydown={droppingKeyRepeats}
     {@attach hasTip && tip.attach}
-  >{@render face()}</button>
+  >{#if vote === undefined}{@render roleFace()}{:else}{@render voteFace()}{/if}</button>
   {#if tip.isShown}
     <Tip id={tipId} {anchor} side={tipSide} onclose={tip.hide}>
       {#each told as one, index (index)}
@@ -95,7 +114,7 @@
     class:noted={isNoted}
     class:pending-death={life === "pendingDeath"}
     class:dead={life === "dead"}
-  >{@render face()}</span>
+  >{@render roleFace()}</span>
 {/if}
 
 <style>
@@ -115,7 +134,7 @@
     -webkit-touch-callout: none;
   }
 
-  button:hover {
+  button:not([aria-disabled]):hover {
     box-shadow: 0 0 0 2px var(--selection);
   }
 
@@ -132,6 +151,22 @@
     line-height: 1;
     hyphens: auto;
     overflow-wrap: anywhere;
+  }
+
+  .vote {
+    font-family: var(--display);
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+    line-height: 1;
+  }
+
+  .no-vote {
+    display: block;
+    opacity: 0.6;
+  }
+
+  [aria-disabled] {
+    cursor: default;
   }
 
   .noted {

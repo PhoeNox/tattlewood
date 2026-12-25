@@ -9,6 +9,7 @@ import type { LinkState } from "../../media/mediaLink";
 import type { OtherMedia } from "../../media/mesh";
 import { contextOfChats } from "../chat/pageChats.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
+import type { SeatPlace } from "./circleLayout";
 import TableCircle from "./TableCircle.svelte";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -49,6 +50,22 @@ test("what the symbols in a picture mean is told where the Seat lies over it", (
   render(TableCircle, { props, context: contextOfChats() });
 
   expect(screen.getByRole("button").textContent).toBe("Microphone off");
+});
+
+test("the line for notes only makes room for a symbol in the pictures that show one", () => {
+  const seatWithNotes = createRawSnippet((_seat: () => object, place: () => SeatPlace) =>
+    ({ render: () => `<p>${place().noteLine === place().noteLineBesideSymbol}</p>` }));
+  const seats = ["s1", "s2"].map((id) => ({ id, playerName: id }));
+  const props = {
+    seats, seat: seatWithNotes, centre, ownSeat: "s1", away: new Set(["s2"]), mesh: fakeMesh(),
+  };
+
+  render(TableCircle, { props, context: contextOfChats() });
+
+  const circle = screen.getByRole("list", { name: "Seats" });
+  const makesRoom = within(circle).getAllByRole("listitem")
+    .map((item) => within(item).getByRole("paragraph").textContent);
+  expect(makesRoom).toEqual(["false", "true"]);
 });
 
 test("each Seat tells whether its Player speaks or is muted", () => {

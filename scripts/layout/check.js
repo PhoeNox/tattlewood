@@ -57,7 +57,8 @@ const viewers = [
   "moderator before dealing", "moderator before showing the Roles",
   "moderator during the vote with a winner", "moderator after ending the pointer with a winner",
   "moderator entering a nomination with a winner",
-  "player", "player after the vote", "player by night",
+  "player", "player who nominated across the table",
+  "player who nominated and is in a Private Talk", "player after the vote", "player by night",
 ];
 const tableJobs = tableWindows.flatMap((window) => seatCounts.flatMap((seatCount) =>
   viewers.flatMap((viewer) => [undefined, "left", "right"].map((drawer) => {

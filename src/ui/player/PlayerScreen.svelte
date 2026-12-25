@@ -8,6 +8,7 @@
   import type { PlayerAction } from "../../table/playerAction";
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
+  import { shownVote } from "../../table/shownVote";
   import type { SeenView } from "../../table/viewAt";
   import { awayFromTable } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -17,6 +18,7 @@
   import DrawerSide, { type Drawer } from "../table/DrawerSide.svelte";
   import { drawerTexts } from "../table/drawerTexts";
   import NominationCentre from "../table/NominationCentre.svelte";
+  import { nominationPart } from "../table/nominationPart";
   import { OpenDrawers } from "../table/openDrawers.svelte";
   import { OpenMenu } from "../table/openMenu.svelte";
   import PersonActions from "../table/PersonActions.svelte";
@@ -68,6 +70,13 @@
 
   const notedSeat = $derived(view.seats.find((seat) => seat.id === notedSeatId));
   const shortNoteSeat = $derived(view.seats.find((seat) => seat.id === shortNoteSeatId));
+  /** As the middle tells of it, which a winner takes over. */
+  const openNomination = $derived.by(() => {
+    const { nomination, winner } = view;
+    return winner !== undefined || nomination?.state === "closed" ? undefined : nomination;
+  });
+  /** What is revealed at the end counts more than a Vote still open. */
+  const shownOnDiscs = $derived(view.revealedRoles === undefined ? openNomination : undefined);
   const away = $derived(awayFromTable(page.talks));
   const drawers = $derived.by((): Drawer[] => {
     const language = currentLanguage.value;
@@ -143,8 +152,9 @@
           ownSeat={view.ownSeat}
           {mesh}
           {away}
-          pointer={view.nomination?.pointer?.at}
-          timetable={view.nomination?.timetable}
+          nomination={openNomination}
+          pointer={openNomination?.pointer?.at}
+          timetable={openNomination?.timetable}
           {openMenu}
         >
           {#snippet menu()}
@@ -194,7 +204,9 @@
               life={alive ? "alive" : "dead"}
               {canVote}
               labels={playerSeatLabels(view, notes, id, language)}
+              part={openNomination && nominationPart(openNomination, id)}
               hand={view.nomination?.hands.includes(id)}
+              vote={shownOnDiscs && shownVote(shownOnDiscs, id)}
               away={away.has(id)}
               isMenuOpen={id === openMenu.person}
               onselect={() => openMenu.toggle(id)}

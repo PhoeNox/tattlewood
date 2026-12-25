@@ -8,3 +8,9 @@ export function discOf(playerName: string): HTMLElement {
   const name = new RegExp(`^Role of ${playerName}`);
   return screen.getByRole("button", { name });
 }
+
+/** What the discs tell during a Vote, from the first Seat on. */
+export function votesShown(): (string | null)[] {
+  return screen.queryAllByRole("button", { name: /^Vote of / })
+    .map((disc) => disc.getAttribute("aria-label"));
+}

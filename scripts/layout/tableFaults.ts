@@ -9,6 +9,9 @@ const tolerance = 0.5;
 /** In pixels, a line of the smallest text in the middle and a gap. */
 const hiddenLine = 23;
 
+/** In pixels. */
+const smallestSymbol = 12;
+
 /** A part of the page as it is laid out; a round one fills the largest disc in its box. */
 interface Part {
   readonly name: string;
@@ -19,6 +22,7 @@ interface Part {
 interface SeatParts {
   readonly picture: Part;
   readonly disc: Part;
+  /** The name plate, and beside a part in a Nomination the line of the notes. */
   readonly written: readonly Part[];
   /** Markers, or the short notes of a Player. */
   readonly tags: readonly Part[];
@@ -41,7 +45,8 @@ export function tableFaults(
   const middle = main.querySelector<HTMLElement>(".table > .middle")!;
   const seats = [...main.querySelectorAll<HTMLElement>("ol[aria-label] > li")];
   const seatParts = seats.map(partsOf);
-  const fixed = fixedParts(main);
+  const besidesMiddle = partsBesidesMiddle(main);
+  const fixed = [...middleParts(main), ...besidesMiddle];
   const area = main.getBoundingClientRect();
   return [
     ...seatParts.flatMap((parts, index) => {
@@ -49,6 +54,7 @@ export function tableFaults(
       return [...ownFaults(parts), ...foreignFaults(parts, others, fixed)];
     }),
     ...pointerFaults(main, seatParts, fixed),
+    ...arrowFaults(main, seatParts, besidesMiddle),
     ...overlaps(
       partsIn(main, `.moderator ${messageSelector}`, "message in the picture"),
       partsIn(main, ".moderator .plate", "the Moderator's name"),
@@ -56,7 +62,10 @@ export function tableFaults(
     ...seatParts.flatMap(allOf).filter(({ box }) => !isWithin(box, area))
       .map(({ name }) => `${name} stands outside the table`),
     ...seatParts.flatMap(plateFaults),
+    ...seats.flatMap(symbolFaults),
     ...seats.flatMap(roleFaults),
+    ...seats.flatMap(labelFaults),
+    ...seats.flatMap(noteFaults),
     ...seats.flatMap(coveredFaults),
     ...(opensSeats
       ? [...seats.flatMap(tipFaults), ...picturesWithMenu(main).flatMap(menuFaults)]
@@ -95,7 +104,7 @@ function partsOf(seat: HTMLElement, index: number): SeatParts {
   return {
     picture,
     disc,
-    written: all(".plate", "name"),
+    written: [...all(".plate", "name"), ...all(".note-line", "line beside the name")],
     tags: all(".inner-side .wooden-tag", "tag"),
     plus: all(".inner-side .add", "plus"),
     signs: all(".sign", "sign"),
@@ -113,15 +122,21 @@ function plateFaults({ picture, written }: SeatParts): string[] {
     .map(({ name }) => `${name} reaches out of its picture`);
 }
 
+/** Smaller, a symbol cannot be told from another one. */
+function symbolFaults(seat: HTMLElement, index: number): string[] {
+  const symbols = partsIn(seat, ".in-talk, .disconnected", `a symbol of Seat ${index + 1}`);
+  return symbols.filter(({ box }) => Math.min(box.width, box.height) < smallestSymbol)
+    .map(({ name }) => `${name} is too small`);
+}
+
 function partsIn(root: ParentNode, selector: string, name: string): Part[] {
   return [...root.querySelectorAll(selector)]
     .map((element) => ({ name, box: element.getBoundingClientRect() }));
 }
 
-/** What stands at the table besides the Seats. */
-function fixedParts(main: HTMLElement): Part[] {
+/** What stands at the table besides the Seats and what is in the middle. */
+function partsBesidesMiddle(main: HTMLElement): Part[] {
   return [
-    ...middleParts(main),
     ...partsIn(main, ".moderator [role='group']", "the Moderator's picture"),
     ...partsIn(document, "header button", "a button at the top right"),
     ...partsIn(document, ".tabs button", "a tab"),
@@ -129,13 +144,32 @@ function fixedParts(main: HTMLElement): Part[] {
   ];
 }
 
-/** As far as they are seen without scrolling. */
 function middleParts(main: HTMLElement): Part[] {
-  const { bottom } = main.querySelector(".table > .middle")!.getBoundingClientRect();
-  return partsIn(main, ".table > .middle > *", "the middle")
-    .map(({ name, box: { x, y, width, height } }) => {
-      const seen = Math.min(height, bottom - y);
-      return { name, box: new DOMRect(x, y, width, seen) };
+  return seenInMiddle(main, partsIn(main, ".table > .middle > *", "the middle"));
+}
+
+/** Each as long as its text, which most often ends before the edge of the middle. */
+function linesInMiddle(main: HTMLElement): Part[] {
+  const name = "what is written in the middle";
+  const texts = document.createTreeWalker(
+    main.querySelector(".table > .middle")!, NodeFilter.SHOW_TEXT,
+  );
+  const lines: Part[] = [];
+  while (texts.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(texts.currentNode);
+    lines.push(...[...range.getClientRects()].map((box) => ({ name, box })));
+  }
+  return seenInMiddle(main, [...lines, ...partsIn(main, ".table > .middle button", name)]);
+}
+
+/** As far as they are seen without scrolling. */
+function seenInMiddle(main: HTMLElement, parts: readonly Part[]): Part[] {
+  const middle = main.querySelector(".table > .middle")!.getBoundingClientRect();
+  return parts
+    .map(({ name, box: { x, y, width, bottom } }) => {
+      const top = Math.max(y, middle.y);
+      return { name, box: new DOMRect(x, top, width, Math.min(bottom, middle.bottom) - top) };
     })
     .filter(({ box }) => box.height > 0);
 }
@@ -162,14 +196,35 @@ function foreignFaults(
 function pointerFaults(
   main: HTMLElement, seats: readonly SeatParts[], fixed: readonly Part[],
 ): string[] {
-  const pointer = main.querySelector(".pointer");
-  if (pointer === null) return [];
-  // turned, it does not fill the box around it, but always the disc in the middle of that
-  const { x, y, width, height } = pointer.getBoundingClientRect();
-  const size = (pointer as HTMLElement).offsetHeight;
-  const box = new DOMRect(x + (width - size) / 2, y + (height - size) / 2, size, size);
-  const pointed = { name: "the Pointer", box, isRound: true };
-  return overlaps([pointed], [...seats.flatMap(allOf), ...fixed]);
+  const pointer = partsIn(main, ".pointer", "the Pointer");
+  return overlaps(pointer, [...seats.flatMap(allOf), ...fixed]);
+}
+
+/** Lying beneath all else, the arrow covers nothing, but would be hidden itself. */
+function arrowFaults(
+  main: HTMLElement, seats: readonly SeatParts[], fixed: readonly Part[],
+): string[] {
+  const [line, head] = [".line", ".head"].map((part) =>
+    pointsOf(main.querySelector(`.nomination-arrow ${part}`), "the arrow"));
+  if (line.length === 0) {
+    const labels = main.querySelectorAll(".label");
+    return labels.length < 2 ? [] : ["there is no arrow between the labels"];
+  }
+  const others = [...seats.flatMap(allOf), ...fixed, ...linesInMiddle(main)];
+  const pointer = partsIn(main, ".pointer", "the Pointer");
+  const faults = [...overlaps(line, others), ...overlaps(head, [...others, ...pointer])];
+  return [...new Set(faults)];
+}
+
+/** Along the path, each as large as a pixel. */
+function pointsOf(path: SVGPathElement | null, name: string): Part[] {
+  if (path === null) return [];
+  const spacing = 3;
+  return Array.from({ length: Math.ceil(path.getTotalLength() / spacing) }, (_, index) => {
+    const onPath = path.getPointAtLength(index * spacing);
+    const { x, y } = onPath.matrixTransform(path.getScreenCTM()!);
+    return { name, box: new DOMRect(x - 0.5, y - 0.5, 1, 1) };
+  });
 }
 
 function overlaps(parts: readonly Part[], others: readonly Part[]): string[] {
@@ -223,6 +278,26 @@ function roleFaults(seat: HTMLElement, index: number): string[] {
     faults.push(`the Role of Seat ${index + 1} lies on the caption, or that leaves the disc`);
   }
   return faults;
+}
+
+/** What a Seat is in the Nomination is told in full, within the picture. */
+function labelFaults(seat: HTMLElement, index: number): string[] {
+  const label = seat.querySelector<HTMLElement>(".label");
+  if (label === null) return [];
+  const picture = seat.querySelector("[role='group']")!.getBoundingClientRect();
+  const isCut = label.scrollWidth > label.clientWidth
+    || !isWithin(label.getBoundingClientRect(), picture);
+  return isCut ? [`the label of Seat ${index + 1} is cut off`] : [];
+}
+
+/** During a Vote the Role at the name is readable in full, and clear of the disc. */
+function noteFaults(seat: HTMLElement, index: number): string[] {
+  const notes = seat.querySelector<HTMLElement>("li:has(.vote) .notes");
+  if (notes === null) return [];
+  const [role] = partsIn(notes, ":scope > :first-child", `the Role at the name of Seat ${index + 1}`);
+  const disc = partsIn(seat, ".disc", "its disc").map((part) => ({ ...part, isRound: true }));
+  const isCut = !isWithin(role.box, notes.getBoundingClientRect());
+  return [...(isCut ? [`${role.name} is cut off`] : []), ...overlaps([role], disc)];
 }
 
 /** What a disc tells of its Role stands beside it and within the window. */
@@ -288,7 +363,7 @@ function openMenuFaults(menu: HTMLElement, name: string, picture: HTMLElement): 
 
 /** Asks the browser itself what is on top where something is written. */
 function coveredFaults(seat: HTMLElement, index: number): string[] {
-  const written = seat.querySelectorAll(".name, .notes, .role, .inner-side button");
+  const written = seat.querySelectorAll(".name, .label, .notes, .role, .vote, .inner-side button");
   return [...written].filter((element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
     const hit = document.elementFromPoint(x + width / 2, y + height / 2);

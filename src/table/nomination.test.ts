@@ -56,6 +56,8 @@ test("Players raise and lower their hands from the Nomination until the vote clo
   const entered = actions(dayOne(), { type: "nominate", nominator: "s1", nominee: "s2" });
   const early = hands(hands(entered, true, "s3", "s4"), false, "s4");
   expect(viewFor(early, "s3", 0).nomination).toEqual({
+    nominator: "s1",
+    nominee: "s2",
     nominatorName: "Anna",
     nomineeName: "Ben",
     state: "entered",

@@ -14,10 +14,11 @@
   import type { ArrivalId } from "../../session/seatLinks";
   import type { Seat, SeatId } from "../../table/game";
   import { lifeOf } from "../../table/life";
-  import { canVote } from "../../table/nomination";
+  import { canVote, currentNomination } from "../../table/nomination";
   import { publicNomination } from "../../table/nominationView";
   import { theModerator } from "../../table/person";
   import { publicRoleSet } from "../../table/roleView";
+  import { shownVote } from "../../table/shownVote";
   import { stageOf } from "../../table/stage";
   import { awayFromTable } from "../../talk/talksView";
   import { providePageChats } from "../chat/pageChats.svelte";
@@ -27,6 +28,7 @@
   import ConversationDrawers from "../table/ConversationDrawers.svelte";
   import DrawerSide, { type Drawer } from "../table/DrawerSide.svelte";
   import { drawerTexts } from "../table/drawerTexts";
+  import { nominationPart } from "../table/nominationPart";
   import { OpenDrawers } from "../table/openDrawers.svelte";
   import { OpenMenu } from "../table/openMenu.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
@@ -44,7 +46,7 @@
   import { historyPanelTexts } from "./historyPanelTexts";
   import ModeratorCentre from "./ModeratorCentre.svelte";
   import ModeratorMenu from "./ModeratorMenu.svelte";
-  import { moderatorSeatLabels } from "./moderatorSeatLabels";
+  import { duringVote, moderatorSeatLabels } from "./moderatorSeatLabels";
   import ModeratorSeatMenu from "./ModeratorSeatMenu.svelte";
   import NightOrderPanel from "./NightOrderPanel.svelte";
   import { nightOrderTexts } from "./nightOrderTexts";
@@ -96,6 +98,10 @@
   const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
   const isPicking = $derived(entry.nominator !== undefined);
   const nomination = $derived(publicNomination($game, $tableTime));
+  const weights = $derived.by(() => {
+    const hands = currentNomination($game, $tableTime)?.hands ?? [];
+    return new Map(hands.map(({ seat, weight }) => [seat, weight]));
+  });
   /** Before a game they stand in the middle, unless a Private Talk covers it. */
   const areArrivalsNotices = $derived(stage.kind === "running" || $talks.ownTalk !== undefined);
 
@@ -138,6 +144,10 @@
   function clickSeat(seat: SeatId, open: (seat: SeatId) => void) {
     if (isPicking) entry.pick(seat);
     else open(seat);
+  }
+
+  function voteOf(seat: SeatId) {
+    return nomination && shownVote(nomination, seat, (voter) => weights.get(voter) ?? 1);
   }
 
   function toggleMenu(seat: SeatId) {
@@ -222,6 +232,7 @@
             seats={$game.seats}
             {mesh}
             {away}
+            nomination={nomination?.state === "closed" ? undefined : nomination}
             pointer={nomination?.pointer?.at}
             timetable={nomination?.timetable}
             {openMenu}
@@ -256,14 +267,18 @@
             {#snippet seat(tableSeat: Seat, place: SeatPlace, pictureTitle?: string)}
               {@const connected = $connectedSeats.has(tableSeat.id)}
               {@const language = currentLanguage.value}
+              {@const labels = moderatorSeatLabels($game, tableSeat, connected, language)}
+              {@const vote = voteOf(tableSeat.id)}
               <SeatToken
                 {place}
                 {pictureTitle}
                 playerName={tableSeat.playerName}
-                labels={moderatorSeatLabels($game, tableSeat, connected, language)}
+                labels={vote === undefined ? labels : duringVote(labels)}
                 life={lifeOf(tableSeat)}
                 canVote={canVote($game, tableSeat)}
+                part={nomination && nominationPart(nomination, tableSeat.id)}
                 hand={nomination?.hands.includes(tableSeat.id)}
+                {vote}
                 absent={!connected}
                 away={away.has(tableSeat.id)}
                 isMenuOpen={tableSeat.id === openMenu.person}

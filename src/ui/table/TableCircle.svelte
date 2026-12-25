@@ -5,6 +5,7 @@
   import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
+  import type { PublicNomination } from "../../table/nominationView";
   import { theModerator, type PersonId } from "../../table/person";
   import type { Timetable } from "../../table/timetable";
   import Envelopes from "../chat/Envelopes.svelte";
@@ -14,13 +15,14 @@
   import FrameButton from "./FrameButton.svelte";
   import { frameMedia, frameTitle, type FrameMedia, type FramePlace } from "./frameMedia";
   import NamePlate from "./NamePlate.svelte";
+  import NominationArrow from "./NominationArrow.svelte";
   import type { OpenMenu } from "./openMenu.svelte";
-  import { boxStyle, freeStyle, menuAnchor, sideTowardsMiddle } from "./placeStyle";
+  import {
+    boxStyle, freeStyle, menuAnchor, sideTowardsMiddle, type PicturePlace,
+  } from "./placeStyle";
   import SeatMenu from "./SeatMenu.svelte";
   import { tableTexts as texts } from "./tableTexts";
   import TickingPointer from "./TickingPointer.svelte";
-
-  type PicturePlace = Pick<SeatPlace, "picture" | "free" | "nameAt">;
 
   interface Props {
     /** Clockwise from the top. */
@@ -33,6 +35,8 @@
     mesh: MediaMesh;
     /** Whoever is in a Private Talk that this page may know of. */
     away: ReadonlySet<PersonId>;
+    /** Only while a Nomination is open. */
+    nomination?: Pick<PublicNomination, "nominator" | "nominee">;
     /** The Seat the pointer of a vote in turn points at. */
     pointer?: SeatId;
     /** By the steady clock of this page. */
@@ -44,7 +48,7 @@
   }
 
   const {
-    seats, seat, centre, ownSeat, mesh, away, pointer, timetable, menu, openMenu,
+    seats, seat, centre, ownSeat, mesh, away, nomination, pointer, timetable, menu, openMenu,
   }: Props = $props();
 
   let table: HTMLElement;
@@ -85,6 +89,19 @@
     return { title: seats[index].playerName, side: sideTowardsMiddle(layout.seats[index]) };
   });
 
+  /** Undefined without a Seat, as after deleting it. */
+  function placeOf(id: SeatId | undefined): SeatPlace | undefined {
+    return layout.seats[seats.findIndex((other) => other.id === id)];
+  }
+
+  /** The notes make room for a symbol in the picture. */
+  function placeBeside({ away, disconnected }: FrameMedia, place: SeatPlace): SeatPlace {
+    return away || disconnected ? { ...place, noteLine: place.noteLineBesideSymbol } : place;
+  }
+
+  const nominatorPlace = $derived(placeOf(nomination?.nominator));
+  const nomineePlace = $derived(placeOf(nomination?.nominee));
+
   const isModeratorMenuOpen = $derived(openMenu?.person === theModerator);
 
   function toggleModeratorMenu(event: MouseEvent & { currentTarget: HTMLElement }) {
@@ -100,9 +117,8 @@
 </script>
 
 {#snippet camera(place: PicturePlace, label: string, shown: FrameMedia)}
-  {@const { picture, free, nameAt } = place}
-  <div class="picture" style="{boxStyle(picture)}; {freeStyle(free, picture)}">
-    <CameraFrame {label} symbolAt={nameAt} {...shown} />
+  <div class="picture" style="{boxStyle(place.picture)}; {freeStyle(place)}">
+    <CameraFrame {label} symbolAt={place.nameAt} {...shown} />
   </div>
 {/snippet}
 
@@ -123,6 +139,9 @@
     }
   ></div>
   {#if width > 0 && height > 0}
+    {#if nominatorPlace && nomineePlace && nominatorPlace !== nomineePlace}
+      <NominationArrow {layout} from={nominatorPlace} to={nomineePlace} />
+    {/if}
     <div class="middle" style={boxStyle(layout.middle)}>
       {@render centre()}
     </div>
@@ -147,7 +166,7 @@
         {@const label = texts.camera[language](tableSeat.playerName)}
         {@const shown = frameMedia(tableSeat.id, media, atTable)}
         <li>
-          {@render seat(tableSeat, place, frameTitle(shown, language))}
+          {@render seat(tableSeat, placeBeside(shown, place), frameTitle(shown, language))}
           {@render camera(place, label, shown)}
         </li>
       {/each}
@@ -213,6 +232,16 @@
   /* The sign for a microphone that is off stands at the start of the line with the name. */
   :is(li, .moderator):has(:global(.microphone-off)) {
     --plate-start: 20px;
+  }
+
+  /* A second line at the lower edge lifts the name, and the sign with it. */
+  li:has(:global(.plate.bottom > :nth-child(2))) {
+    --sign-from-bottom: 15px;
+  }
+
+  li:has(:global(.note-line)) :global(.camera) {
+    --covered: var(--covered-beside-notes);
+    --symbol-flow: var(--symbol-flow-beside-notes);
   }
 
   :is(li, .moderator):has(:global(.speaking)) {

@@ -3,38 +3,9 @@
 
 import { expect, test } from "vitest";
 import {
-  circleLayout, nameHeight, pointerSize,
-  type Box, type CircleLayout, type Point, type SeatPlace, type Size,
+  circleLayout, nameHeight, type Box, type Point, type SeatPlace, type Size,
 } from "./circleLayout";
-
-const nothing: Size = { width: 0, height: 0 };
-const controls: Size = { width: 130, height: 54 };
-
-/** What the tabs and at most one drawer leave of a window, and what the controls cover of it. */
-const tables = {
-  "1280x720": { table: { width: 1196, height: 704 }, covered: controls },
-  "1280x720 with the left drawer": { table: { width: 876, height: 704 }, covered: controls },
-  "1280x720 with the right drawer": { table: { width: 876, height: 704 }, covered: nothing },
-  "1366x768": { table: { width: 1282, height: 752 }, covered: controls },
-  "1024x768": { table: { width: 940, height: 752 }, covered: controls },
-  "1600x900": { table: { width: 1516, height: 884 }, covered: controls },
-  "1600x900 with the left drawer": { table: { width: 1196, height: 884 }, covered: controls },
-  "2560x1440": { table: { width: 2476, height: 1424 }, covered: controls },
-  "1920x1080": { table: { width: 1836, height: 1064 }, covered: controls },
-  "1920x1080 with the left drawer": { table: { width: 1516, height: 1064 }, covered: controls },
-  "1920x1080 with the right drawer": { table: { width: 1516, height: 1064 }, covered: nothing },
-};
-type Window = keyof typeof tables;
-
-const everySeatCount = Array.from({ length: 20 }, (_, index) => index + 1);
-const windows = Object.keys(tables) as Window[];
-const everyTable = everySeatCount
-  .flatMap((seatCount) => windows.map((window) => ({ seatCount, window })));
-
-function layoutOf(seatCount: number, window: Window): CircleLayout {
-  const { table, covered } = tables[window];
-  return circleLayout(seatCount, table, covered);
-}
+import { controls, everySeatCount, everyTable, layoutOf, lowTables, tables } from "./circleLayout.fixtures";
 
 /** A box, or with a radius a disc around the middle of it. */
 interface Part extends Box {
@@ -74,16 +45,6 @@ function nameOf({ picture, nameAt }: SeatPlace): Box {
   return { ...picture, top, height: nameHeight };
 }
 
-/** As a row of discs, from the tip to the other end. */
-function pointerParts({ pointer: { left, top, angle } }: SeatPlace): Part[] {
-  const radians = (angle * Math.PI) / 180;
-  const size = pointerSize.height;
-  const reach = (pointerSize.width - size) / 2;
-  return [reach, 0, -reach].map((along) => disc("Pointer", {
-    left: left + Math.cos(radians) * along, top: top + Math.sin(radians) * along,
-  }, size));
-}
-
 function discOf(place: SeatPlace): Part {
   return discIn("disc", place.disc);
 }
@@ -105,7 +66,7 @@ test.each(everyTable)("$seatCount Seats in $window: nothing covers anything else
     const envelopeHeight = (envelopeWidth * 2) / 3;
     return {
       solid: [{ name: "picture", ...picture }, discOf(place), { name: "Markers", ...innerSide }],
-      passing: pointerParts(place),
+      passing: [{ name: "Pointer", ...place.pointer }],
       name: { name: "name", ...nameOf(place) },
       signs: [discIn("hand", hand), discIn("vote", vote)],
       free: { name: "free part", ...free },
@@ -142,6 +103,66 @@ test.each(everyTable)("$seatCount Seats in $window: nothing covers anything else
   expect(Math.min(moderatorFree.height, ...seats.map(({ free }) => free.height)))
     .toBeGreaterThan(17);
 });
+
+const tablesOfEverySize = everySeatCount.flatMap((seatCount) => [
+  ...Object.entries(tables).map(([window, { table }]) => ({ seatCount, window, table })),
+  ...Object.entries(lowTables).map(([window, table]) => ({ seatCount, window, table })),
+]);
+
+test.each(tablesOfEverySize)("$seatCount Seats in $window: a line of notes and a symbol lie apart in the picture, clear of the name and the disc", ({ seatCount, table }) => {
+  const { seats } = circleLayout(seatCount, table, controls);
+
+  const faults = seats.flatMap((place, index) => {
+    const { picture, noteLine, noteLineBesideSymbol, freeBesideNotes, free } = place;
+    const taken = [discOf(place), { name: "name", ...nameOf(place) }];
+    const lines = [noteLine, noteLineBesideSymbol].filter((line) => line !== undefined)
+      .map((line) => ({ name: "notes", ...line }));
+    const symbol = { name: "symbol", ...freeBesideNotes };
+    const covering = [...lines, symbol].filter((part) =>
+      !isWithinBox(part, picture) || taken.some((other) => overlap(part, other)));
+    const isBeside = noteLineBesideSymbol !== undefined;
+    const isSymbolCovered = isBeside && overlap(symbol, { name: "notes", ...noteLineBesideSymbol });
+    const least = isBeside ? 14 : Math.min(free.width, free.height);
+    const isSquashed = Math.min(symbol.width, symbol.height) < least;
+    const isShrunk = isBeside && noteLineBesideSymbol.width < noteLine!.width - 18.01;
+    return [
+      ...covering.map(({ name }) => `${name} at Seat ${index + 1}`),
+      ...(isSymbolCovered ? [`notes on the symbol at Seat ${index + 1}`] : []),
+      ...(isSquashed ? [`squashed symbol at Seat ${index + 1}`] : []),
+      ...(isShrunk ? [`short notes at Seat ${index + 1}`] : []),
+    ];
+  });
+  expect(faults).toEqual([]);
+});
+
+test.each(everyTable)("$seatCount Seats in $window: the notes have nearly the whole width, and room beside a symbol", ({ seatCount, window }) => {
+  const { seats } = layoutOf(seatCount, window);
+
+  const shares = seats.map(({ noteLine, picture }) => (noteLine?.width ?? 0) / picture.width);
+  expect(Math.min(...shares)).toBeGreaterThan(0.85);
+  expect(seats.filter(({ noteLineBesideSymbol }) => noteLineBesideSymbol === undefined)).toEqual([]);
+});
+
+test.each(tablesOfEverySize)("$seatCount Seats in $window: a symbol beside the notes has the height that the picture leaves above or below them", ({ seatCount, table }) => {
+  const { seats } = circleLayout(seatCount, table, controls);
+
+  const short = seats.filter((place) => {
+    const { picture, nameAt, noteLine, noteLineBesideSymbol, freeBesideNotes } = place;
+    const isBelowNotes = noteLineBesideSymbol?.width === noteLine?.width;
+    if (isBelowNotes || noteLineBesideSymbol === undefined) return false;
+    const isAtTop = nameAt === "top";
+    const higher = {
+      ...freeBesideNotes, name: "symbol",
+      top: freeBesideNotes.top - (isAtTop ? 0 : 1), height: freeBesideNotes.height + 1,
+    };
+    return isWithinBox(higher, picture) && !overlap(higher, discOf(place));
+  });
+  expect(short).toEqual([]);
+});
+
+function isWithinBox({ left, top, width, height }: Box, outer: Box): boolean {
+  return isWithin({ left: left - outer.left, top: top - outer.top, width, height }, outer);
+}
 
 /** What else is told below or above the name may be covered by an Envelope for a moment. */
 function nameLineOf(place: SeatPlace): Box {
@@ -189,23 +210,21 @@ test.each(everySeatCount)("%i Seats stand clockwise around the middle, the first
   expect(turns.reduce((sum, turn) => sum + turn, 0)).toBeLessThan(360);
 });
 
-test.each(everyTable)("$seatCount Seats in $window: the Pointer points at the disc of its Seat, and no other is as near to its tip", ({ seatCount, window }) => {
+test.each(everyTable)("$seatCount Seats in $window: the Pointer hangs beside the disc of its Seat, and no other is as near", ({ seatCount, window }) => {
   const { seats } = layoutOf(seatCount, window);
-  const discs = seats.map(discOf).map(middleOf);
+  const discs = seats.map(discOf);
 
-  seats.forEach(({ pointer }, index) => {
-    const radians = (pointer.angle * Math.PI) / 180;
-    const ahead = (length: number) => ({
-      x: pointer.left + Math.cos(radians) * length, y: pointer.top + Math.sin(radians) * length,
+  const distances = seats.map(({ pointer }, index) => {
+    const hanging = middleOf(pointer);
+    const from = discs.map((disc) => {
+      const { x, y } = middleOf(disc);
+      return Math.hypot(x - hanging.x, y - hanging.y) - disc.radius!;
     });
-    const own = discs[index];
-    const hit = ahead(Math.hypot(own.x - pointer.left, own.y - pointer.top));
-    expect(Math.hypot(hit.x - own.x, hit.y - own.y)).toBeCloseTo(0);
-    const tip = ahead(pointerSize.width / 2);
-    const [nearest] = discs.toSorted((a, b) =>
-      Math.hypot(a.x - tip.x, a.y - tip.y) - Math.hypot(b.x - tip.x, b.y - tip.y));
-    expect(nearest).toBe(own);
+    const others = from.filter((_, other) => other !== index);
+    return { own: from[index], nearestOther: Math.min(...others, Infinity) };
   });
+  expect(distances.filter(({ own, nearestOther }) => own >= nearestOther)).toEqual([]);
+  expect(Math.max(...distances.map(({ own }) => own))).toBeLessThan(60);
 });
 
 test.each([4, 8, 12, 16, 20])("%i Seats at a very narrow table keep pictures and discs apart that can be told", (seatCount) => {

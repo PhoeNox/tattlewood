@@ -3,18 +3,21 @@
 
 <script lang="ts">
   import type { Life } from "../../table/life";
+  import type { ShownVote } from "../../table/shownVote";
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatPlace } from "./circleLayout";
   import { lifeTexts } from "./lifeTexts";
   import NamePlate from "./NamePlate.svelte";
+  import type { NominationPart } from "./nominationPart";
   import { nominationTexts } from "./nominationTexts";
-  import { boxStyle, menuAnchor, sideTowardsMiddle } from "./placeStyle";
+  import { boxStyle, menuAnchor, sideTowardsMiddle, within } from "./placeStyle";
   import RoleDisc from "./RoleDisc.svelte";
   import type { SeatLabels } from "./seatLabels";
   import SeatTags from "./SeatTags.svelte";
   import { tableTexts } from "./tableTexts";
   import type { Tagging } from "./tagging";
+  import VoteMark from "./VoteMark.svelte";
 
   interface Props {
     /** On the table; the picture itself is drawn there already. */
@@ -27,8 +30,12 @@
     life?: Life;
     /** Shown only for the dead, because the living always can. */
     canVote?: boolean;
-    /** Raised in the current vote. */
+    /** In the open Nomination. */
+    part?: NominationPart;
+    /** Raised in the latest Nomination. */
     hand?: boolean;
+    /** Shown on the disc instead of the Role. */
+    vote?: ShownVote;
     /** Nobody sits there at the moment. */
     absent?: boolean;
     /** Greyed out, because the Player is in a Private Talk. */
@@ -44,8 +51,8 @@
   }
 
   const {
-    place, pictureTitle, playerName, labels, life = "alive", canVote = false, hand = false,
-    absent = false, away = false, isMenuOpen = false, onselect, ondisc, tagging,
+    place, pictureTitle, playerName, labels, life = "alive", canVote = false, part,
+    hand = false, vote, absent = false, away = false, isMenuOpen = false, onselect, ondisc, tagging,
   }: Props = $props();
 
   const language = $derived(currentLanguage.value);
@@ -56,12 +63,20 @@
     return parts.length > 0 ? parts.join("\n") : undefined;
   });
   const discLabel = $derived.by(() => {
+    if (vote !== undefined) {
+      return `${nominationTexts.voteOf[language](playerName)}: ${toldVote(vote)}`;
+    }
     const roleOf = tableTexts.roleOf[language](playerName);
     const shown = [labels.role, labels.caption, labels.team?.name]
       .filter((part) => part !== undefined);
     return shown.length > 0 ? `${roleOf}: ${shown.join(", ")}` : roleOf;
   });
   const tipSide = $derived(sideTowardsMiddle(place));
+
+  function toldVote(shown: ShownVote): string {
+    if (typeof shown === "number") return nominationTexts.countSoFar[language](shown);
+    return nominationTexts[shown === "raised" ? "handRaised" : shown][language];
+  }
 
   /** Not every browser gives the focus to a button that is clicked. */
   function select(event: MouseEvent & { currentTarget: HTMLElement }) {
@@ -83,7 +98,14 @@
   onclick={select}
   onkeydown={droppingKeyRepeats}
 >
-  <NamePlate name={playerName} at={place.nameAt} isDead={life === "dead"} notes={labels.notes} />
+  <NamePlate
+    name={playerName}
+    at={place.nameAt}
+    noteLine={place.noteLine && within(place.noteLine, place.picture)}
+    isDead={life === "dead"}
+    {part}
+    notes={labels.notes}
+  />
   {#if hand}
     <span class="hidden">{nominationTexts.handRaised[language]}</span>
   {/if}
@@ -104,6 +126,7 @@
     team={labels.team}
     isNoted={labels.isNoted}
     caption={labels.caption}
+    {vote}
     told={labels.told}
     {tipSide}
     size={place.disc.width}
@@ -111,12 +134,12 @@
     onclick={ondisc}
   />
 </div>
-{#if hand}
+{#if hand && vote === undefined}
   <span
-    class="sign"
+    class="sign hand"
     style={boxStyle(place.hand)}
-    style:font-size="{place.hand.width * 0.8}px"
-    aria-hidden="true">✋</span>
+    style:font-size="{place.hand.width * 0.7}px"
+    aria-hidden="true"><VoteMark shows="hand" /></span>
 {/if}
 {#if hasVoteInDeath}
   <span
@@ -182,6 +205,12 @@
 
     /* What lies beneath it takes the click. */
     pointer-events: none;
+  }
+
+  .hand {
+    border: 1px solid var(--soft);
+    border-radius: 50%;
+    background: var(--panel);
   }
 
   /* Told in words to assistive technology only. */

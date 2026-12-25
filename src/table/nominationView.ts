@@ -7,6 +7,9 @@ import { pointerOf, type Pointer, type Timetable } from "./timetable";
 
 /** The current nomination as everyone at the table sees it. */
 export interface PublicNomination {
+  /** Seats that may have been deleted since. */
+  readonly nominator: SeatId;
+  readonly nominee: SeatId;
   readonly nominatorName: string;
   readonly nomineeName: string;
   readonly state: NominationState;
@@ -27,6 +30,8 @@ export function publicNomination(game: Game, now: number): PublicNomination | un
   if (nomination === undefined) return undefined;
   const { nominator, nominee, state, hands, votes, needed, timetable } = nomination;
   return {
+    nominator: nominator.seat,
+    nominee: nominee.seat,
     nominatorName: nominator.playerName,
     nomineeName: nominee.playerName,
     state,

@@ -31,6 +31,12 @@ export function moderatorSeatLabels(
   };
 }
 
+/** While the disc shows the vote, the name of the Role stands at that of the Player. */
+export function duringVote(labels: SeatLabels): SeatLabels {
+  const { role, notes } = labels;
+  return role === undefined ? labels : { ...labels, notes: [role, ...notes] };
+}
+
 export function markerTags(seat: Seat, language: Language): SeatTag[] {
   return markersOf(seat).map(({ id, text }) => ({ id, text: textIn(text, language) }));
 }

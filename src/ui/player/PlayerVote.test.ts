@@ -7,12 +7,15 @@ import { beforeEach, expect, test } from "vitest";
 import { islandPair, votingAllAtOnce } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
+import { noNotes } from "../../table/privateNotes";
 import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
 import { seenFrom } from "../../table/viewAt.fixtures";
 import { stubAnimate } from "../animate.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { renderedPlaces } from "../table/circleLayout.fixtures";
+import { discOf, votesShown } from "../table/disc.fixtures";
 import { nominationTexts } from "../table/nominationTexts";
+import { pictureOf } from "../table/seatMenu.fixtures";
 import { renderPlayer } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -240,8 +243,8 @@ test("with reduced motion the Pointer jumps to the Seat it has reached, without 
   const { container, rerender } = renderPlayer({ view: seenFrom(game, "s1", 3999) });
   const pointer = container.querySelector<HTMLElement>(".table > div[aria-hidden]")!;
   const standsAt = (seat: number) => {
-    const { left, top, angle } = renderedPlaces(3)[seat].pointer;
-    return { left: `${left}px`, top: `${top}px`, rotate: `${angle}deg` };
+    const { left, top } = renderedPlaces(3)[seat].pointer;
+    return { left: `${left}px`, top: `${top}px` };
   };
   expect(pointer).toHaveStyle(standsAt(2));
 
@@ -283,4 +286,84 @@ test("a winner entered during a vote takes its place in the centre of the table"
   expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "0 of 1" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Raise hand" })).toBeNull();
+});
+
+test.each<[string, ModeratorAction]>([
+  ["closed", { type: "closeVote" }],
+  ["ended early", { type: "abortVote" }],
+  ["cancelled", { type: "cancelNomination" }],
+])("Role, Bluff and Guess give way to the hands during a Vote and are back once it is %s", async (_, ending) => {
+  const day = votingInTurn();
+  const dealt = applyModeratorAction(
+    day, { type: "changeIdentity", seat: "s1", field: "trueRole", value: "tide-reader" }, Math.random,
+  );
+  const voting = applyPlayerAction(dealt, "s2", raising, 0);
+  const notes = { ...noNotes, guesses: { s3: "goat-keeper" }, bluffs: { s1: "net-mender" } };
+  const { rerender } = renderPlayer({ view: seenFrom(voting, "s1", 0), notes });
+  expect(votesShown()).toEqual([
+    "Vote of Anna: still open", "Vote of Ben: hand raised", "Vote of Clara: still open",
+  ]);
+  expect(screen.getByRole("list", { name: "Seats" })).not.toHaveTextContent(/Goat Keeper|Bluff/);
+
+  await rerender({ view: seenFrom(voting, "s1", 5000) });
+  expect(votesShown()).toEqual([
+    "Vote of Anna: none", "Vote of Ben: hand raised, 1 so far", "Vote of Clara: still open",
+  ]);
+
+  const ended = applyModeratorAction(voting, ending, Math.random);
+  await rerender({ view: seenFrom(ended, "s1", 5000) });
+  expect(votesShown()).toEqual([]);
+  expect(discOf("Anna")).toHaveAccessibleName("Role of Anna: Net Mender, Bluff, Islanders");
+  expect(discOf("Clara")).toHaveAccessibleName(/Goat Keeper/);
+});
+
+test("a Player sees who nominates whom while the Pointer moves", async () => {
+  const game = votingInTurn();
+  const { container, rerender } = renderPlayer({ view: seenFrom(game, "s1", 0) });
+
+  for (const now of [0, 4000, 5000]) {
+    await rerender({ view: seenFrom(game, "s1", now) });
+    expect(pictureOf("Ben")).toHaveTextContent("nominates");
+    expect(pictureOf("Clara")).toHaveTextContent("is nominated");
+    expect(container.querySelector(".nomination-arrow")).not.toBeNull();
+  }
+
+  const closed = applyModeratorAction(game, { type: "closeVote" }, Math.random);
+  await rerender({ view: seenFrom(closed, "s1", 7000) });
+  expect(pictureOf("Ben")).not.toHaveTextContent(/nominate/);
+  expect(container.querySelector(".nomination-arrow")).toBeNull();
+});
+
+test("a Vote all at once shows the hands on the discs and has no Pointer, and its result keeps them at the Seats", async () => {
+  const raised = applyPlayerAction(votingGame(), "s1", raising, 0);
+  const { container, rerender } = renderPlayer({ view: seenFrom(raised, "s2", 0) });
+
+  expect(votesShown()).toEqual([
+    "Vote of Anna: hand raised", "Vote of Ben: still open", "Vote of Clara: still open",
+  ]);
+  expect(container.querySelector(".pointer")).toBeNull();
+  expect(screen.getByRole("heading", { name: "1 of 1" })).toBeVisible();
+
+  const closed = applyModeratorAction(raised, { type: "closeVote" }, Math.random);
+  await rerender({ view: seenFrom(closed, "s2", 0) });
+  expect(votesShown()).toEqual([]);
+  expect(pictureOf("Anna")).toHaveTextContent("hand raised");
+  expect(screen.getByRole("heading", { name: "1 of 1" })).toBeVisible();
+});
+
+test("a revealed game shows its Roles on the discs, also when a Vote was still open", () => {
+  const actions: ModeratorAction[] = [
+    { type: "changeIdentity", seat: "s2", field: "trueRole", value: "net-mender" },
+    { type: "chooseWinner", team: "islanders" },
+    { type: "revealEverything" },
+  ];
+  const ended = actions.reduce(
+    (game, action) => applyModeratorAction(game, action, Math.random), votingInTurn(),
+  );
+
+  const { container } = renderPlayer({ view: seenFrom(ended, "s1", 4000) });
+
+  expect(discOf("Ben")).toHaveTextContent("Net Mender");
+  expect(votesShown()).toEqual([]);
+  expect(container.querySelector(".pointer, .nomination-arrow")).toBeNull();
 });

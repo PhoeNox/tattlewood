@@ -74,7 +74,9 @@
     /* what lies over the frame covers its symbols as well */
     isolation: isolate;
     display: grid;
+    grid-auto-flow: var(--symbol-flow, row);
     grid-auto-rows: minmax(0, 1fr);
+    grid-auto-columns: minmax(0, 1fr);
     place-items: center;
     padding: var(--covered, 0);
     aspect-ratio: 4 / 3;
@@ -147,7 +149,7 @@
 
   .in-talk,
   .disconnected {
-    width: 40%;
+    width: max(40%, min(100%, 20px));
     max-height: 100%;
     stroke: var(--soft);
   }
@@ -169,6 +171,6 @@
   }
 
   .bottom {
-    bottom: 1px;
+    bottom: var(--sign-from-bottom, 1px);
   }
 </style>
