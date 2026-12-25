@@ -60,7 +60,7 @@ function ownLabels(view: PlayerView, noted: PrivateNotes, language: Language): S
   };
 }
 
-/** The note of the Team goes without "Team", because a longer line would wrap into the next Seat. */
+/** The note of the Team goes without "Team", as a longer line would wrap into the next Seat. */
 function revealedLabels(
   view: PlayerView, { seat, trueRole, believedRole, team }: RevealedRole, language: Language,
 ): SeatLabels {

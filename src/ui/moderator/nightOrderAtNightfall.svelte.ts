@@ -7,10 +7,10 @@ import type { OpenDrawers } from "../table/openDrawers.svelte";
 
 /**
  * Opens the Night Order when the night falls, and returns the right side in the morning unless the
- * Moderator has asked for something else there, or has a drawer open at the left that took its room.
- * A drawer at the left that the Night Order took the room of comes back too, if no drawer was asked
- * to open or close since. A night that the page was loaded in did not fall here, so its morning
- * changes nothing.
+ * Moderator has asked for something else there, or has a drawer open at the left that took its
+ * room. A drawer at the left that the Night Order took the room of comes back too, if no drawer was
+ * asked to open or close since. A night that the page was loaded in did not fall here, so its
+ * morning changes nothing.
  */
 export function openNightOrderAtNightfall(
   opened: OpenDrawers, phaseKind: () => Phase["kind"] | undefined,

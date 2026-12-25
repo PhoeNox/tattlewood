@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import type { RoleId } from "../../content/roles";
   import type { TableAction } from "../../session/moderatorSession";
-  import type { Game } from "../../table/game";
+  import type { Game, Seat } from "../../table/game";
   import { lifeOf } from "../../table/life";
   import type { PublicNomination } from "../../table/nominationView";
   import { comingPhase, phaseThatCounts, stageOf } from "../../table/stage";
@@ -88,8 +88,12 @@
         : texts.revealAll[language](pending.length),
       title: pending.length === 1 ? undefined : names.join(", "),
       isDue,
-      take: () => pending.forEach(({ id }) => onact({ type: "changeLife", seat: id, life: "dead" })),
+      take: () => pending.forEach(reveal),
     }];
+  }
+
+  function reveal({ id }: Seat) {
+    onact({ type: "changeLife", seat: id, life: "dead" });
   }
 
   function beginning(): Step[] {

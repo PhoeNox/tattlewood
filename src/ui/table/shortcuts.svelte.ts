@@ -35,7 +35,7 @@ export interface Shortcut {
 /** Marks what lies over the page and is no `<dialog>`: while it is there, no shortcut acts. */
 export const holdingShortcuts = { "data-holds-shortcuts": "" };
 
-/** Marks a drawer: while it can scroll what was clicked or has the focus in it, Space is its own. */
+/** Marks a drawer: Space is its own while it can scroll what was clicked or has the focus. */
 export const keepingSpace = { "data-keeps-space": "" };
 
 const lyingOver = "dialog[open], [data-holds-shortcuts]";

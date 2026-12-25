@@ -6,8 +6,8 @@ import type { KeptNotes, PlayerStorage } from "./playerStorage";
 import { writable, type Readable } from "./readable";
 
 /**
- * The Guesses, the Bluff and the notes of the Player at this page: kept in their browser, shared with
- * its other tabs, and forgotten with the game or the Seat they belong to.
+ * The Guesses, the Bluff and the notes of the Player at this page: kept in their browser, shared
+ * with its other tabs, and forgotten with the game or the Seat they belong to.
  */
 export interface OwnNotes {
   readonly notes: Readable<PrivateNotes>;

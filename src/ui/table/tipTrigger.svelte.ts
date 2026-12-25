@@ -29,8 +29,8 @@ export class TipTrigger {
   };
 
   /**
-   * For {@attach} on the element, which must be one that can have the focus, and only while there is
-   * something to tell.
+   * For {@attach} on the element, which must be one that can have the focus, and only while there
+   * is something to tell.
    */
   readonly attach = (element: HTMLElement): (() => void) => {
     const endings = [
@@ -42,7 +42,8 @@ export class TipTrigger {
       }),
       on(element, "pointerdown", ({ pointerType }) => {
         this.#hasPressedLong = false;
-        if (pointerType === "touch") this.#showAfter(longPress, () => (this.#hasPressedLong = true));
+        if (pointerType !== "touch") return;
+        this.#showAfter(longPress, () => (this.#hasPressedLong = true));
       }),
       on(element, "pointerup", () => clearTimeout(this.#pause)),
       on(element, "pointercancel", () => clearTimeout(this.#pause)),

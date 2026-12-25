@@ -27,14 +27,13 @@
   }: Props = $props();
 
   const language = $derived(currentLanguage.value);
-  const { needed, votes } = $derived(nomination);
-  const { state } = $derived(nomination);
+  const { needed, votes, state } = $derived(nomination);
   const neededText = $derived(
     needed === undefined ? texts.noMinimum[language] : texts.needed[language](needed),
   );
-  const count = $derived(
-    needed === undefined ? texts.votes[language](votes) : texts.votesOfNeeded[language](votes, needed),
-  );
+  const count = $derived(needed === undefined
+    ? texts.votes[language](votes)
+    : texts.votesOfNeeded[language](votes, needed));
   const countdown = $derived(nomination.pointer?.countdown);
   const level = $derived(headline ? "p" : "h2");
   const pointerAt = $derived(nomination.pointer?.at);
