@@ -101,7 +101,8 @@
   const nomination = $derived(publicNomination($game, $tableTime));
   const weights = $derived.by(() => {
     const hands = currentNomination($game, $tableTime)?.hands ?? [];
-    return new Map(hands.map(({ seat, weight }) => [seat, weight]));
+    const bySeat = hands.map(({ seat, weight }) => [seat, weight] as const);
+    return new Map(bySeat);
   });
   /** Before a game they stand in the middle, unless that is covered or gone. */
   const areArrivalsNotices = $derived(

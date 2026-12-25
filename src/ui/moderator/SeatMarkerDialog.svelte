@@ -25,16 +25,20 @@
   let { seat, game, draft = $bindable(), onact, onclose }: Props = $props();
 
   const language = $derived(currentLanguage.value);
-  const placed = $derived(new Set(markersOf(seat).map(({ text }) => keyOf(text))));
+  const placed = $derived(markersOf(seat).map(({ text }) => keyOf(text)));
+  const inPlay = $derived(offeredMarkers(game));
+  const further = $derived(furtherMarkers(game));
   const offered = $derived([
-    group(texts.offered[language], offeredMarkers(game)),
-    group(texts.further[language], furtherMarkers(game)),
+    group(texts.offered[language], inPlay), group(texts.further[language], further),
   ]);
 
   /** Only those that are not on the Seat already. */
   function group(title: string, markers: readonly Marker[]) {
     const tags = markers
-      .filter((marker) => !placed.has(keyOf(marker)))
+      .filter((marker) => {
+        const key = keyOf(marker);
+        return !placed.includes(key);
+      })
       .map((marker) => ({ text: textIn(marker, language), choose: () => place(marker) }));
     return { title, tags };
   }

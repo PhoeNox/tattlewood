@@ -58,10 +58,7 @@ export function tableFaults(
     }),
     ...pointerFaults(main, seatParts, fixed),
     ...arrowFaults(main, seatParts, besidesMiddle),
-    ...overlaps(
-      partsIn(main, `.moderator ${messageSelector}`, "message in the picture"),
-      partsIn(main, ".moderator .plate", "the Moderator's name"),
-    ),
+    ...moderatorFaults(main),
     ...seatParts.flatMap(allOf).filter(({ box }) => !isWithin(box, area))
       .map(({ name }) => `${name} stands outside the table`),
     ...seatParts.flatMap(plateFaults),
@@ -94,6 +91,13 @@ function scrolledDrawerFaults(): string[] {
   });
   drawer.scrollTop = 0;
   return covering.length > 0 ? ["the text of the right drawer passes beneath the controls"] : [];
+}
+
+/** What stands in the Moderator's picture for want of a Camera is clear of the name. */
+function moderatorFaults(main: HTMLElement): string[] {
+  const messages = partsIn(main, `.moderator ${messageSelector}`, "message in the picture");
+  const name = partsIn(main, ".moderator .plate", "the Moderator's name");
+  return overlaps(messages, name);
 }
 
 /**
@@ -186,22 +190,23 @@ function partsBesidesMiddle(main: HTMLElement): Part[] {
 }
 
 function middleParts(main: HTMLElement): Part[] {
-  return seenInMiddle(main, partsIn(main, ".table > .middle > *", "the middle"));
+  const parts = partsIn(main, ".table > .middle > *", "the middle");
+  return seenInMiddle(main, parts);
 }
 
 /** Each as long as its text, which most often ends before the edge of the middle. */
 function linesInMiddle(main: HTMLElement): Part[] {
   const name = "what is written in the middle";
-  const texts = document.createTreeWalker(
-    main.querySelector(".table > .middle")!, NodeFilter.SHOW_TEXT,
-  );
+  const middle = main.querySelector(".table > .middle")!;
+  const texts = document.createTreeWalker(middle, NodeFilter.SHOW_TEXT);
   const lines: Part[] = [];
   while (texts.nextNode()) {
     const range = document.createRange();
     range.selectNodeContents(texts.currentNode);
     lines.push(...[...range.getClientRects()].map((box) => ({ name, box })));
   }
-  return seenInMiddle(main, [...lines, ...partsIn(main, ".table > .middle button", name)]);
+  const buttons = partsIn(middle, "button", name);
+  return seenInMiddle(main, [...lines, ...buttons]);
 }
 
 /** As far as they are seen without scrolling. */
@@ -218,11 +223,12 @@ function seenInMiddle(main: HTMLElement, parts: readonly Part[]): Part[] {
 function ownFaults(
   { picture, disc, written, tags, plus, signs, messages }: SeatParts,
 ): string[] {
+  const [first, second] = [tags.slice(0, 1), tags.slice(1)];
   return [
     ...overlaps(messages, [disc, ...written]),
     ...overlaps([disc, ...signs], [...written, ...tags, ...plus]),
     ...overlaps([...tags, ...plus], [picture, ...written]),
-    ...overlaps(tags.slice(0, 1), tags.slice(1)),
+    ...overlaps(first, second),
     ...overlaps(plus, tags),
   ];
 }
@@ -230,8 +236,9 @@ function ownFaults(
 function foreignFaults(
   parts: SeatParts, others: readonly SeatParts[], fixed: readonly Part[],
 ): string[] {
+  const own = allOf(parts);
   const foreign = others.flatMap(allOf);
-  return overlaps(allOf(parts), [...foreign, ...fixed]);
+  return overlaps(own, [...foreign, ...fixed]);
 }
 
 function pointerFaults(
@@ -245,8 +252,10 @@ function pointerFaults(
 function arrowFaults(
   main: HTMLElement, seats: readonly SeatParts[], fixed: readonly Part[],
 ): string[] {
-  const [line, head] = [".line", ".head"].map((part) =>
-    pointsOf(main.querySelector(`.nomination-arrow ${part}`), "the arrow"));
+  const [line, head] = [".line", ".head"].map((part) => {
+    const path = main.querySelector<SVGPathElement>(`.nomination-arrow ${part}`);
+    return pointsOf(path, "the arrow");
+  });
   if (line.length === 0) {
     const labels = main.querySelectorAll(".label");
     return labels.length < 2 ? [] : ["there is no arrow between the labels"];
@@ -263,7 +272,8 @@ function pointsOf(path: SVGPathElement | null, name: string): Part[] {
   const spacing = 3;
   return Array.from({ length: Math.ceil(path.getTotalLength() / spacing) }, (_, index) => {
     const onPath = path.getPointAtLength(index * spacing);
-    const { x, y } = onPath.matrixTransform(path.getScreenCTM()!);
+    const toScreen = path.getScreenCTM()!;
+    const { x, y } = onPath.matrixTransform(toScreen);
     return { name, box: new DOMRect(x - 0.5, y - 0.5, 1, 1) };
   });
 }
@@ -356,8 +366,8 @@ function labelFaults(seat: HTMLElement, index: number): string[] {
   const label = seat.querySelector<HTMLElement>(".label");
   if (label === null) return [];
   const picture = seat.querySelector("[role='group']")!.getBoundingClientRect();
-  const isCut = label.scrollWidth > label.clientWidth
-    || !isWithin(label.getBoundingClientRect(), picture);
+  const box = label.getBoundingClientRect();
+  const isCut = label.scrollWidth > label.clientWidth || !isWithin(box, picture);
   return isCut ? [`the label of Seat ${index + 1} is cut off`] : [];
 }
 
@@ -365,9 +375,11 @@ function labelFaults(seat: HTMLElement, index: number): string[] {
 function noteFaults(seat: HTMLElement, index: number): string[] {
   const notes = seat.querySelector<HTMLElement>("li:has(.vote) .notes");
   if (notes === null) return [];
-  const [role] = partsIn(notes, ":scope > :first-child", `the Role at the name of Seat ${index + 1}`);
+  const name = `the Role at the name of Seat ${index + 1}`;
+  const [role] = partsIn(notes, ":scope > :first-child", name);
   const disc = partsIn(seat, ".disc", "its disc").map((part) => ({ ...part, isRound: true }));
-  const isCut = !isWithin(role.box, notes.getBoundingClientRect());
+  const line = notes.getBoundingClientRect();
+  const isCut = !isWithin(role.box, line);
   return [...(isCut ? [`${role.name} is cut off`] : []), ...overlaps([role], disc)];
 }
 
@@ -414,7 +426,8 @@ function menuFaults({ name, picture }: { name: string; picture: HTMLElement }): 
   if (more !== undefined) {
     more.click();
     flushSync();
-    faults.push(...openMenuFaults(menu, `"Mehr" of ${name}`, picture));
+    const faultsWithMore = openMenuFaults(menu, `"Mehr" of ${name}`, picture);
+    faults.push(...faultsWithMore);
   }
   picture.click();
   flushSync();

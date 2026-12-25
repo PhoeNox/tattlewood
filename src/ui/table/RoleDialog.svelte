@@ -44,7 +44,8 @@
 
   function isSought(role: PublicRole): boolean {
     const name = textIn(role.name, language).toLocaleLowerCase(language);
-    return name.includes(sought.trim().toLocaleLowerCase(language));
+    const part = sought.trim().toLocaleLowerCase(language);
+    return name.includes(part);
   }
 
   function choose(role: RoleId | undefined) {

@@ -8,7 +8,8 @@ import type { HostedRoom } from "../../connection/room";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage, moderatorName, sharedMedia } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
-import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
+import type { ModeratorAction } from "../../table/moderatorAction";
+import { applying } from "../../table/moderatorAction.fixtures";
 import { discOf } from "../table/disc.fixtures";
 import { openSeatMenu } from "../table/seatMenu.fixtures";
 import ModeratorScreen from "./ModeratorScreen.svelte";
@@ -83,11 +84,4 @@ export function nominated(): Game {
   }));
   const day = byDay(seats);
   return applying(day, [{ type: "nominate", nominator: "s1", nominee: "s2" }]);
-}
-
-function applying(start: Game, actions: readonly ModeratorAction[]): Game {
-  return actions.reduce(
-    (game, action) => applyModeratorAction(game, action, Math.random),
-    start,
-  );
 }

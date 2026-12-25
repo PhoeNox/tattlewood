@@ -54,14 +54,18 @@ export function removeMarker(game: Game, { seat, marker }: RemoveMarker): Game {
 export function offeredMarkers({ roleSet, seats }: Game): readonly Marker[] {
   const inPlay = new Set(seats.map((seat) => seat.trueRole));
   const roles = roleSet?.roles.filter((role) => inPlay.has(role.id)) ?? [];
-  return eachOnce(roles.flatMap((role) => role.markers));
+  const markers = roles.flatMap((role) => role.markers);
+  return eachOnce(markers);
 }
 
 /** The other Markers of the Role Set, each once. */
 export function furtherMarkers(game: Game): readonly Marker[] {
-  const offered = new Set(offeredMarkers(game).map(keyOf));
-  const all = eachOnce(game.roleSet?.roles.flatMap((role) => role.markers) ?? []);
-  return all.filter((marker) => !offered.has(keyOf(marker)));
+  const offered = offeredMarkers(game).map(keyOf);
+  const markers = game.roleSet?.roles.flatMap((role) => role.markers) ?? [];
+  return eachOnce(markers).filter((marker) => {
+    const key = keyOf(marker);
+    return !offered.includes(key);
+  });
 }
 
 /** The same for two Markers of the same text. */
@@ -70,6 +74,7 @@ export function keyOf(marker: Marker): string {
 }
 
 function eachOnce(markers: readonly Marker[]): Marker[] {
-  const byText = new Map(markers.map((marker) => [keyOf(marker), marker]));
+  const entries = markers.map((marker) => [keyOf(marker), marker] as const);
+  const byText = new Map(entries);
   return [...byText.values()];
 }

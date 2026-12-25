@@ -95,15 +95,21 @@
   function beginning(): Step[] {
     const coming = phaseThatCounts(game) && comingPhase(game);
     if (coming === undefined) return [];
-    const label = texts.begin[language](phaseName(coming, language));
+    const name = phaseName(coming, language);
+    const label = texts.begin[language](name);
     return [{ label, take: () => onact({ type: "nextPhase" }) }];
+  }
+
+  function startVote() {
+    const pace = rememberedVotePace();
+    onact({ type: "startVote", pace });
   }
 
   function voting({ state, timetable }: PublicNomination): Step {
     if (state === "entered") {
       return {
         label: texts.startVote[language], title: texts.changeVotes[language], isDue: true,
-        take: () => onact({ type: "startVote", pace: rememberedVotePace() }),
+        take: startVote,
       };
     }
     if (timetable !== undefined) {

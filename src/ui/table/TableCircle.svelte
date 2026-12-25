@@ -59,8 +59,9 @@
   let coveredHeight = $state(0);
 
   const layout = $derived.by(() => {
+    const size = { width, height };
     const controls = { width: coveredWidth, height: coveredHeight };
-    return circleLayout(seats.length, { width, height }, controls);
+    return circleLayout(seats.length, size, controls);
   });
 
   /** While the table is hidden, everything measures nothing. */
