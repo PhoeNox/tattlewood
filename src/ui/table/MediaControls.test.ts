@@ -8,12 +8,13 @@ import { fakeMesh } from "../../media/fakeMesh.fixtures";
 import type { OwnMedia } from "../../media/mesh";
 import { currentLanguage } from "../currentLanguage.svelte";
 import MediaControls from "./MediaControls.svelte";
+import { contextOfShortcuts } from "./shortcuts.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
 function renderControls(own: Partial<OwnMedia>) {
   const mesh = fakeMesh(own);
-  render(MediaControls, { mesh });
+  render(MediaControls, { props: { mesh }, context: contextOfShortcuts() });
   return { microphone: mesh.turnMicrophone, camera: mesh.turnCamera };
 }
 

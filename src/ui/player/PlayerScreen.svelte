@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { Attachment } from "svelte/attachments";
   import { textIn } from "../../content/text";
   import type { MediaMesh } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
@@ -26,6 +27,8 @@
   import { phaseName } from "../table/phaseName";
   import RoleList from "../table/RoleList.svelte";
   import SeatToken from "../table/SeatToken.svelte";
+  import ShortcutList from "../table/ShortcutList.svelte";
+  import { tellingKey } from "../table/shortcuts.svelte";
   import StandingLine from "../table/StandingLine.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
@@ -67,6 +70,13 @@
   let shortNoteSeatId = $state<SeatId>();
   /** Short notes typed and not yet added, which stay while their dialog is closed. */
   let noteDrafts = $state<Partial<Record<SeatId, string>>>({});
+  /** The one in the middle of the table. */
+  let handInMiddle: HTMLButtonElement | undefined;
+
+  const keepHand: Attachment<HTMLButtonElement> = (button) => {
+    handInMiddle = button;
+    return () => (handInMiddle = undefined);
+  };
 
   const notedSeat = $derived(view.seats.find((seat) => seat.id === notedSeatId));
   const shortNoteSeat = $derived(view.seats.find((seat) => seat.id === shortNoteSeatId));
@@ -80,7 +90,9 @@
   const away = $derived(awayFromTable(page.talks));
   const drawers = $derived.by((): Drawer[] => {
     const language = currentLanguage.value;
-    const rolesDrawer = { id: "roles", title: drawerTexts.roles[language], content: roles };
+    const rolesDrawer = {
+      id: "roles" as const, title: drawerTexts.roles[language], content: roles,
+    };
     return [
       ...(view.roleSet ? [rolesDrawer] : []),
       { id: "notes", title: notesPanelTexts.notes[language], content: notesOnSeats },
@@ -108,15 +120,21 @@
   });
 </script>
 
-{#snippet handButton()}
+{#snippet handButton(isInMiddle: boolean)}
   {#if view.nomination && view.ownHand}
-    <HandButton hand={view.ownHand} attempt={view.nomination.attempt} {onact} />
+    <HandButton
+      hand={view.ownHand}
+      attempt={view.nomination.attempt}
+      {onact}
+      {...isInMiddle ? tellingKey("hand", currentLanguage.value) : {}}
+      {@attach isInMiddle && keepHand}
+    />
   {/if}
 {/snippet}
 <!-- while the Vote takes hands, because the dialog covers the button in the middle -->
 {#snippet handInDialog()}
   {#if view.nomination?.state === "voting"}
-    {@render handButton()}
+    {@render handButton(false)}
   {/if}
 {/snippet}
 {#snippet roles()}
@@ -129,7 +147,7 @@
 {/snippet}
 
 <PhaseGround phase={view.phase} />
-<TablePage {mesh}>
+<TablePage {mesh} ownHandButton={() => handInMiddle}>
   {#snippet notices()}
     {#if moderatorAway}
       <ModeratorAway />
@@ -140,6 +158,7 @@
   {/snippet}
   {#snippet menu()}
     <LanguageSwitch />
+    <ShortcutList />
   {/snippet}
   <TableLayout>
     {#snippet left()}
@@ -176,7 +195,7 @@
                 phase={view.phase}
                 seats={view.seats}
               >
-                {@render handButton()}
+                {@render handButton(true)}
                 <p role="status">
                   {#if clickCameTooLate}{texts.clickCameTooLate[currentLanguage.value]}{/if}
                 </p>

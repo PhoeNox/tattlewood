@@ -22,7 +22,7 @@ import JoinScreen from "../join/JoinScreen.svelte";
 import {
   beginNomination, byDay, renderModerator, takeStep,
 } from "../moderator/moderatorScreen.fixtures";
-import { openDrawer } from "../table/drawers.fixtures";
+import { openDrawer, openTabs } from "../table/drawers.fixtures";
 import { openSeatDetails, openSeatMenu, shownMenu } from "../table/seatMenu.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -296,6 +296,30 @@ async function screenOfAnnaInTalk() {
   const talk = within(await screen.findByRole("region", { name: "Private Talk" }));
   return { ...table, talk };
 }
+
+test("beside the large overlay M and drawer keys act, and Space does not reach the hand", async () => {
+  const { user, moderator, ben, clara, annasSeat } = await screenOfAnna();
+  moderator.act({ type: "chooseGame", ...islandPair() });
+  moderator.act({ type: "showRoles" });
+  moderator.act({ type: "nextPhase" });
+  moderator.act({ type: "nominate", nominator: seatOf(ben), nominee: seatOf(clara) });
+  ben.talk({ type: "ask", to: annasSeat });
+  await user.click(await screen.findByRole("button", { name: "Accept" }));
+  const talk = within(await screen.findByRole("region", { name: "Private Talk" }));
+  const raise = await screen.findByRole("button", { name: "Raise hand" });
+
+  await user.keyboard("c m ");
+
+  expect(openTabs()).toEqual(["Chats"]);
+  await screen.findByRole("button", { name: "Turn microphone off" });
+  expect(raise).toHaveAccessibleName("Raise hand");
+
+  await user.click(talk.getByRole("button", { name: "Make small" }));
+  await user.click(screen.getByText("Ben nominates Clara"));
+  await user.keyboard(" ");
+
+  expect(await screen.findByRole("button", { name: "Lower hand" })).toBeVisible();
+});
 
 test("whoever is separated from this person in a talk keeps the symbol for it, also once the connection is back", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

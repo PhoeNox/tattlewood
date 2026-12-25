@@ -113,16 +113,19 @@
     return [
       // choosing the Roles to deal takes the place of the Night Order until they are shown
       {
-        isOffered: stage.kind === "preparing", id: "deal", title: drawerTexts.deal[language],
-        content: deal,
+        isOffered: stage.kind === "preparing", id: "deal" as const,
+        title: drawerTexts.deal[language], content: deal,
       },
       {
-        isOffered: isRunning, id: "night", title: drawerTexts.night[language], content: night,
-        renewedBy: phase?.kind,
+        isOffered: isRunning, id: "night" as const, title: drawerTexts.night[language],
+        content: night, renewedBy: phase?.kind,
       },
-      { isOffered: hasGame, id: "roles", title: drawerTexts.roles[language], content: roles },
       {
-        isOffered: isRunning, id: "history", title: historyPanelTexts.history[language],
+        isOffered: hasGame, id: "roles" as const, title: drawerTexts.roles[language],
+        content: roles,
+      },
+      {
+        isOffered: isRunning, id: "history" as const, title: historyPanelTexts.history[language],
         content: history,
       },
     ].filter(({ isOffered }) => isOffered);

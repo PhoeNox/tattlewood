@@ -3,9 +3,11 @@
 
 <script module lang="ts">
   import type { Snippet } from "svelte";
+  import type { ShortcutId } from "./shortcuts.svelte";
 
   export interface Drawer {
-    readonly id: string;
+    /** Which also has its key. */
+    readonly id: Exclude<ShortcutId, "hand" | "microphone">;
     /** On its tab. */
     readonly title: string;
     readonly content: Snippet;
@@ -17,7 +19,10 @@
 </script>
 
 <script lang="ts">
+  import { currentLanguage } from "../currentLanguage.svelte";
   import { drawerWidth, type DrawerSide, type OpenDrawers } from "./openDrawers.svelte";
+  import { keepingSpace, pageShortcuts, tellingKey } from "./shortcuts.svelte";
+  import { shortcutTexts } from "./shortcutTexts";
 
   interface Props {
     side: DrawerSide;
@@ -27,13 +32,23 @@
 
   const { side, drawers, opened }: Props = $props();
   const sideId = $props.id();
+  const shortcuts = pageShortcuts();
+  const tabs: Partial<Record<Drawer["id"], HTMLButtonElement>> = $state({});
+
+  $effect(() => shortcuts.offer(() => drawers.map(({ id, title }) => ({
+    id,
+    label: shortcutTexts.drawer[currentLanguage.value](title),
+    button: () => tabs[id],
+  }))));
 </script>
 
 <aside class={side}>
   <div class="tabs">
     {#each drawers as { id, title, badge } (id)}
       <button
+        bind:this={tabs[id]}
         type="button"
+        {...tellingKey(id, currentLanguage.value)}
         aria-expanded={opened[side] === id}
         aria-controls="{sideId}-{id}"
         onclick={() => opened.toggle(side, id)}
@@ -52,6 +67,7 @@
       <div
         id="{sideId}-{id}"
         class="drawer"
+        {...keepingSpace}
         hidden={opened[side] !== id}
         style:width="{drawerWidth}px"
       >

@@ -5,9 +5,12 @@
   import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import { droppingDoubleClicks } from "../clickGuards";
+  import { currentLanguage } from "../currentLanguage.svelte";
   import TalkNotices from "../talk/TalkNotices.svelte";
   import MediaControls from "./MediaControls.svelte";
   import { providePageSheets } from "./pageSheets.svelte";
+  import { providePageShortcuts } from "./shortcuts.svelte";
+  import { shortcutTexts } from "./shortcutTexts";
   import TableMenu from "./TableMenu.svelte";
   import TableSound from "./TableSound.svelte";
 
@@ -19,12 +22,24 @@
     menu: Snippet;
     /** The table, or whatever a screen shows in its place. */
     children: Snippet;
+    /** Of a Player: the button that moves their hand, which is there only while they can. */
+    ownHandButton?: () => HTMLButtonElement | undefined;
   }
 
-  const { mesh, notices, menu, children }: Props = $props();
+  const { mesh, notices, menu, children, ownHandButton }: Props = $props();
   const { others } = $derived(mesh);
   const sheets = providePageSheets();
+  const shortcuts = providePageShortcuts();
+
+  $effect(() => {
+    if (ownHandButton === undefined) return;
+    return shortcuts.offer(() => [
+      { id: "hand", label: shortcutTexts.hand[currentLanguage.value], button: ownHandButton },
+    ]);
+  });
 </script>
+
+<svelte:window onkeydown={shortcuts.press} onpointerdowncapture={shortcuts.notePointer} />
 
 <div class="page">
   <header>

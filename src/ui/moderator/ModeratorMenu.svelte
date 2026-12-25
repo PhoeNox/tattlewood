@@ -5,6 +5,7 @@
   import type { ModeratorSession } from "../../session/moderatorSession";
   import { stageOf } from "../../table/stage";
   import LanguageSwitch from "../LanguageSwitch.svelte";
+  import ShortcutList from "../table/ShortcutList.svelte";
   import ChatSettings from "./ChatSettings.svelte";
   import GameEnd from "./GameEnd.svelte";
   import InvitationPanel from "./InvitationPanel.svelte";
@@ -27,6 +28,7 @@
   <InvitationPanel invitation={session.invitation} />
 {/if}
 <LanguageSwitch />
+<ShortcutList />
 <ChatSettings settings={$game.chatSettings} onact={session.act} />
 <VotePaceSettings />
 <TurnRelaySettings />

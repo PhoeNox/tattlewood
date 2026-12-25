@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { HTMLButtonAttributes } from "svelte/elements";
   import type { VoteAttempt } from "../../table/nomination";
   import type { OwnHand } from "../../table/ownHand";
   import type { PlayerAction } from "../../table/playerAction";
@@ -9,13 +10,13 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts as texts } from "../table/nominationTexts";
 
-  interface Props {
+  interface Props extends HTMLButtonAttributes {
     hand: OwnHand;
     attempt: VoteAttempt;
     onact: (action: PlayerAction) => void;
   }
 
-  const { hand, attempt, onact }: Props = $props();
+  const { hand, attempt, onact, ...passedOn }: Props = $props();
 </script>
 
 {#if hand === "canRaise" || hand === "canLower"}
@@ -23,6 +24,7 @@
     type="button"
     class:due={hand === "canRaise"}
     {...repeatable}
+    {...passedOn}
     onkeydown={droppingKeyRepeats}
     onclick={() => onact({ type: "raiseHand", raised: hand === "canRaise", attempt })}
   >

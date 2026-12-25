@@ -27,6 +27,16 @@ HTMLElement.prototype.showPopover = function showPopover() {
   this.style.display = "block";
 };
 
+/** jsdom knows no `inert`, which a browser mirrors in the attribute. */
+Object.defineProperty(HTMLElement.prototype, "inert", {
+  get(this: HTMLElement) {
+    return this.hasAttribute("inert");
+  },
+  set(this: HTMLElement, isInert: boolean) {
+    this.toggleAttribute("inert", isInert);
+  },
+});
+
 /** Wide enough for two open drawers, so that a test may use what is in both. */
 window.innerWidth = 1920;
 

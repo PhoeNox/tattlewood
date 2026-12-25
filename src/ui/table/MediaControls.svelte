@@ -6,6 +6,8 @@
   import type { MediaMesh } from "../../media/mesh";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { deviceTexts, mediaControlsTexts as texts } from "./mediaControlsTexts";
+  import { ariaKey, keyName, pageShortcuts } from "./shortcuts.svelte";
+  import { shortcutTexts } from "./shortcutTexts";
 
   interface Props {
     mesh: MediaMesh;
@@ -23,6 +25,7 @@
     camera: "M3 7h11v10H3zM14 11l7-4v10l-7-4",
   };
   const buttons: Partial<Record<Device, HTMLButtonElement>> = $state({});
+  const shortcuts = pageShortcuts();
   const devices = $derived([
     controlOf("microphone", mesh.turnMicrophone),
     controlOf("camera", mesh.turnCamera),
@@ -34,6 +37,12 @@
     const problem = isOn || state === "off" ? undefined : state;
     return { device, state, isOn, problem, onturn };
   }
+
+  $effect(() => shortcuts.offer(() => [{
+    id: "microphone",
+    label: shortcutTexts.microphone[currentLanguage.value],
+    button: () => buttons.microphone,
+  }]));
 
   /** Turning it off forgets the problem; the focus would otherwise be lost with the message. */
   function dismiss(device: Device, onturn: (on: boolean) => void) {
@@ -52,7 +61,10 @@
       class:on={isOn}
       class:starting={state === "starting"}
       aria-label={action}
-      title={action}
+      aria-keyshortcuts={device === "microphone" ? ariaKey("microphone") : undefined}
+      title={device === "microphone"
+        ? `${action} (${keyName("microphone", currentLanguage.value)})`
+        : action}
       disabled={!$own.takesPart}
       onclick={() => onturn(!isOn)}
     >

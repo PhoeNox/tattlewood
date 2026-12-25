@@ -6,6 +6,7 @@
   import { on } from "svelte/events";
   import { droppingKeyRepeats } from "../clickGuards";
   import { closingOnEscape } from "../closingOnEscape";
+  import { holdingShortcuts } from "./shortcuts.svelte";
   import type { TipSide } from "./tipTrigger.svelte";
 
   interface Props {
@@ -112,6 +113,7 @@
   aria-labelledby={titleId}
   tabindex="-1"
   popover="manual"
+  {...holdingShortcuts}
   style:position-anchor={anchor}
   {@attach open}
   {@attach keepingFocus}
