@@ -118,6 +118,19 @@ summary {
   cursor: pointer;
 }
 
+/* A Marker and its like, as a tag of wood. */
+button.wooden-tag {
+  border-color: var(--marker-edge);
+  border-radius: 3px;
+  background: var(--marker);
+  color: var(--marker-ink);
+  font-weight: 500;
+}
+
+button.wooden-tag:hover {
+  border-color: var(--marker-ink);
+}
+
 .soft {
   color: var(--soft);
 }

@@ -106,7 +106,7 @@ test("a new game clears everything but the Seats once the Moderator confirms it"
   expect(screen.queryByText("Team Wreckers wins")).toBeNull();
   expect(screen.queryByRole("region", { name: "End of the game" })).toBeNull();
   expect(screen.getByRole("button", { name: "Choose a game" })).toBeVisible();
-  const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("button");
+  const seats = [...screen.getByRole("list", { name: "Seats" }).children];
   expect(seats.map((seat) => seat.querySelector(".name")?.textContent)).toEqual(names);
   expect(seats.map((seat) => seat.querySelector(".role"))).toEqual([null, null, null]);
   await vi.waitFor(() => expect(viewsOf(players).map((view) => view?.gameNumber)).toEqual([3, 3, 3]));

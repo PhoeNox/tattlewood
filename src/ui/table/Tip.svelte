@@ -44,7 +44,8 @@
     inset: auto;
     position-try-fallbacks: flip-block, flip-inline;
     gap: 12px;
-    width: 262px;
+    width: max-content;
+    max-width: 262px;
     margin: 7px;
     padding: 11px 13px;
     border: 1px solid var(--line);

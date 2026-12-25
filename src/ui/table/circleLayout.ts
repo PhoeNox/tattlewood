@@ -37,6 +37,8 @@ export interface PointerPlace extends Point {
 export interface InnerSide extends Box {
   readonly from: "top" | "middle" | "bottom";
   readonly align: "left" | "center" | "right";
+  /** At a table crowded with Seats it may lie on another Seat or on the middle. */
+  readonly mayCover: boolean;
 }
 
 export interface SeatPlace {
@@ -184,7 +186,7 @@ export function circleLayout(seatCount: number, table: Size, controls: Size): Ci
   const straightest = Math.max(...exponents);
   const placed = placedTable(seatCount, table, controls, narrowestPicture, straightest, true);
   const additions = placed.seats.map((seat) => additionsInCrowd(seat, placed));
-  return completed(placed, additions, smallMiddle);
+  return completed(placed, additions, smallMiddle, true);
 }
 
 /** Unless it does not meet the demand. */
@@ -197,7 +199,7 @@ function completedLayout(placed: PlacedTable, demand: Demand): CircleLayout | un
     : seats.flatMap((seat) => additionsTo(seat, placed) ?? []);
   if (additions.length < seats.length) return undefined;
   const room = roomInMiddle(placed, isCrowded ? [] : additions, demand);
-  return room && completed(placed, additions, room);
+  return room && completed(placed, additions, room, isCrowded);
 }
 
 function placedTable(
@@ -424,6 +426,7 @@ function roomInMiddle(
 
 function completed(
   { seats, moderatorPicture, middle }: PlacedTable, additions: readonly Additions[], room: Size,
+  isCrowded: boolean,
 ): CircleLayout {
   const moderatorPlate = { ...moderatorPicture, y: nameLineHeight / 2, height: nameLineHeight };
   const moderatorFree = freePart(moderatorPicture, moderatorPlate);
@@ -443,6 +446,7 @@ function completed(
           ...boxOf(innerSide),
           from: inwards.y > 0.25 ? "top" : inwards.y < -0.25 ? "bottom" : "middle",
           align: inwards.x > 0.7 ? "left" : inwards.x < -0.7 ? "right" : "center",
+          mayCover: isCrowded,
         },
         hand: boxOf(squareAround(hand)),
         vote: boxOf(squareAround(vote)),

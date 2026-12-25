@@ -26,9 +26,10 @@ function firstText(element: HTMLElement): string | null {
   return within(element).getAllByText(/./)[0].textContent;
 }
 
+/** The picture of each Seat, the first of its buttons. */
 function seats(): HTMLElement[] {
   const circle = screen.getByRole("list", { name: "Seats" });
-  return within(circle).queryAllByRole("button");
+  return [...circle.children].map((seat) => within(seat as HTMLElement).getAllByRole("button")[0]);
 }
 
 function seatNames(): (string | null)[] {

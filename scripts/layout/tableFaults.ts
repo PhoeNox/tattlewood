@@ -18,6 +18,7 @@ interface SeatParts {
   readonly disc: Part;
   readonly written: readonly Part[];
   readonly markers: readonly Part[];
+  readonly plus: readonly Part[];
   readonly signs: readonly Part[];
   /** What stands in the picture for want of a Camera. */
   readonly messages: readonly Part[];
@@ -65,14 +66,15 @@ function partsOf(seat: HTMLElement, index: number): SeatParts {
     picture,
     disc,
     written: all(".plate", "name"),
-    markers: all(".marker", "Marker"),
+    markers: all(".inner-side .wooden-tag", "Marker"),
+    plus: all(".inner-side .add", "plus"),
     signs: all(".sign", "sign"),
     messages: all(messageSelector, "message in the picture"),
   };
 }
 
-function allOf({ picture, disc, markers, signs }: SeatParts): Part[] {
-  return [picture, disc, ...markers, ...signs];
+function allOf({ picture, disc, markers, plus, signs }: SeatParts): Part[] {
+  return [picture, disc, ...markers, ...plus, ...signs];
 }
 
 /** A name plate grows with neither a long name nor a long second line. */
@@ -98,13 +100,14 @@ function fixedParts(main: HTMLElement): Part[] {
 }
 
 function ownFaults(
-  { picture, disc, written, markers, signs, messages }: SeatParts,
+  { picture, disc, written, markers, plus, signs, messages }: SeatParts,
 ): string[] {
   return [
     ...overlaps(messages, [disc, ...written]),
-    ...overlaps([disc, ...signs], [...written, ...markers]),
-    ...overlaps(markers, [picture, ...written]),
+    ...overlaps([disc, ...signs], [...written, ...markers, ...plus]),
+    ...overlaps([...markers, ...plus], [picture, ...written]),
     ...overlaps(markers.slice(0, 1), markers.slice(1)),
+    ...overlaps(plus, markers),
   ];
 }
 
@@ -204,7 +207,8 @@ function tipFaults(seat: HTMLElement, index: number): string[] {
 
 /** Asks the browser itself what is on top where something is written. */
 function coveredFaults(seat: HTMLElement, index: number): string[] {
-  return [...seat.querySelectorAll(".name, .notes, .role, .marker")].filter((element) => {
+  const written = seat.querySelectorAll(".name, .notes, .role, .inner-side button");
+  return [...written].filter((element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
     const hit = document.elementFromPoint(x + width / 2, y + height / 2);
     return !seat.contains(hit);

@@ -12,7 +12,9 @@
   import { boxStyle } from "./placeStyle";
   import RoleDisc from "./RoleDisc.svelte";
   import type { SeatLabels } from "./seatLabels";
+  import SeatTags from "./SeatTags.svelte";
   import { tableTexts } from "./tableTexts";
+  import type { Tagging } from "./tagging";
 
   interface Props {
     /** On the table; the picture itself is drawn there already. */
@@ -36,25 +38,17 @@
     onselect: () => void;
     /** At a click on the disc, which is a button only with it. */
     ondisc?: () => void;
-    /** At a click on a Marker, which only the Moderator's table has. */
-    onmarker?: () => void;
+    /** For the inner side, which stays empty at a table without it. */
+    tagging?: Tagging;
   }
 
   const {
     place, pictureTitle, playerName, labels, life = "alive", canVote = false, hand = false,
-    absent = false, away = false, selected = false, onselect, ondisc, onmarker,
+    absent = false, away = false, selected = false, onselect, ondisc, tagging,
   }: Props = $props();
-
-  /** As many as the inner side has room for. */
-  const mostMarkers = 2;
 
   const language = $derived(currentLanguage.value);
   const hasVoteInDeath = $derived(life === "dead" && canVote);
-  const markers = $derived(labels.markers ?? []);
-  const shownMarkers = $derived(markers.length > mostMarkers
-    ? markers.slice(0, mostMarkers - 1)
-    : markers);
-  const furtherMarkers = $derived(markers.slice(shownMarkers.length).join(", "));
   const title = $derived.by(() => {
     const vote = hasVoteInDeath ? lifeTexts.hasVote[language] : undefined;
     const parts = [pictureTitle, vote].filter((part) => part !== undefined);
@@ -128,46 +122,14 @@
     style:font-size="{place.vote.width * 0.68}px"
     aria-hidden="true">🗳️</span>
 {/if}
-{#if markers.length > 0}
-  <span
-    class:away
-    class="inner-side {place.innerSide.from} {place.innerSide.align}"
-    style={boxStyle(place.innerSide)}
-    role="list"
-  >
-    {#each shownMarkers as marker, index (index)}
-      <span class="tag" role="listitem">
-        <button
-          type="button"
-          class="marker"
-          title={marker}
-          onclick={onmarker}
-          onkeydown={droppingKeyRepeats}
-        >{marker}</button>
-      </span>
-    {/each}
-    {#if furtherMarkers !== ""}
-      <span class="tag" role="listitem">
-        <button
-          type="button"
-          class="marker"
-          title={furtherMarkers}
-          onclick={onmarker}
-          onkeydown={droppingKeyRepeats}
-        >
-          +{markers.length - shownMarkers.length}
-          <span class="hidden">{furtherMarkers}</span>
-        </button>
-      </span>
-    {/if}
-  </span>
+{#if tagging}
+  <SeatTags place={place.innerSide} tags={labels.tags ?? []} {tagging} {tipSide} {away} />
 {/if}
 
 <style>
   .picture,
   .disc-place,
-  .sign,
-  .inner-side {
+  .sign {
     position: absolute;
 
     /* above the Envelopes, which pass behind all that is written */
@@ -231,69 +193,10 @@
     white-space: nowrap;
   }
 
-  .inner-side {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-
-    /* Its empty area belongs to nothing. */
-    pointer-events: none;
-  }
-
-  .top {
-    justify-content: flex-start;
-  }
-
-  /* The first one next to the disc. */
-  .bottom {
-    flex-direction: column-reverse;
-    justify-content: flex-start;
-  }
-
-  .left {
-    align-items: flex-start;
-  }
-
-  .center {
-    align-items: center;
-  }
-
-  .right {
-    align-items: flex-end;
-  }
-
-  .tag {
-    display: flex;
-    flex: none;
-    max-width: 100%;
-  }
-
-  .marker {
-    max-width: 100%;
-    padding: 0 5px;
-    border: 1px solid var(--marker-edge);
-    border-radius: 3px;
-    background: var(--marker);
-    color: var(--marker-ink);
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 18px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    pointer-events: auto;
-  }
-
-  .marker:hover {
-    border-color: var(--marker-ink);
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     .picture,
     .disc-place,
-    .sign,
-    .inner-side {
+    .sign {
       transition:
         left 0.4s ease-in-out,
         top 0.4s ease-in-out,

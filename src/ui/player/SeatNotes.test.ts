@@ -52,3 +52,13 @@ test("a Player notes a Guess and a note for another Seat, both shown at that Sea
   expect(within(seatOf("Clara")).queryByText(/\?|note/)).toBeNull();
   expect(within(seatOf("Anna")).queryByText(/\?|note/)).toBeNull();
 });
+
+test("the Seats of a Player have neither the Moderator's Markers nor a plus to add one", () => {
+  const sheltered = { id: 1, text: "Sheltered" };
+  const marked = { ...game, seats: seats.map((seat) => ({ ...seat, markers: [sheltered] })) };
+
+  renderNoting(viewFor(marked, "s1", 0));
+
+  expect(screen.queryByText("Sheltered")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Marker/ })).toBeNull();
+});

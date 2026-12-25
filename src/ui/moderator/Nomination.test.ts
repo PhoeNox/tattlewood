@@ -97,7 +97,7 @@ test("a click on a Marker picks its Seat as well while a nomination is entered",
   await openDrawer("Game");
   await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
 
-  await user.click(screen.getByRole("button", { name: "Owes a favour" }));
+  await user.click(screen.getByRole("button", { name: "Remove Marker Owes a favour" }));
 
   expect(screen.getByRole("heading", { name: "Whom does Ben nominate?" })).toBeVisible();
 });
@@ -114,7 +114,7 @@ test("a held Enter on any part of a Seat picks it only once", async () => {
   await openDrawer("Game");
   const seat = within(seatButton("Ben").closest("li")!);
   const parts = seat.getAllByRole("button");
-  expect(parts).toHaveLength(4);
+  expect(parts).toHaveLength(5);
 
   for (const part of parts) {
     await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));

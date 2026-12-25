@@ -4,7 +4,9 @@
 import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
-import { markersOf, offeredMarkers, type Marker, type SeatMarkers } from "./markers";
+import {
+  furtherMarkers, markersOf, offeredMarkers, type Marker, type SeatMarkers,
+} from "./markers";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
 
 function dealtGame(): Game {
@@ -93,4 +95,17 @@ test("without a Role in play no Marker is offered", () => {
 
   expect(offeredMarkers({ ...emptyGame, seats })).toEqual([]);
   expect(offeredMarkers({ ...emptyGame, ...islandPair() })).toEqual([]);
+});
+
+test("the Markers of the Roles not in play follow, unless a Role in play has the same", () => {
+  const game = dealtGame();
+  const roles = game.roleSet!.roles.map((role) =>
+    role.id === "tide-reader" ? { ...role, markers: [{ de: "Geborgen", en: "Sheltered" }] } : role,
+  );
+
+  expect(furtherMarkers({ ...game, roleSet: { ...game.roleSet!, roles } })).toEqual([
+    { de: "Geschwiegen", en: "Silence used" },
+    { de: "Verwirrt", en: "Muddled" },
+    { de: "Fehlgeleitet", en: "Misguided" },
+  ]);
 });

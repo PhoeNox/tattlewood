@@ -1,20 +1,23 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { screen, within } from "@testing-library/svelte";
-import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/svelte";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
+import { currentLanguage } from "../currentLanguage.svelte";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
-function dealtTable() {
+beforeEach(() => currentLanguage.choose("en"));
+
+function dealtTable(pair = islandPair()): UserEvent {
   const storage = emptyGameStorage();
   storage.keepGame({
     ...emptyGame,
-    ...islandPair(),
+    ...pair,
     seats: [
       { id: "s1", playerName: "Anna", trueRole: "net-mender" },
       { id: "s2", playerName: "Ben", trueRole: "lantern-thief" },
@@ -23,6 +26,7 @@ function dealtTable() {
     rolesShown: true,
   });
   renderModerator(inMemoryRoom().host(), storage);
+  return userEvent.setup();
 }
 
 function picture(name: string): HTMLElement {
@@ -31,90 +35,204 @@ function picture(name: string): HTMLElement {
 }
 
 function markers(name: string): HTMLElement[] {
-  return within(picture(name).closest("li")!).queryAllByRole("listitem");
+  return within(picture(name).closest("li")!).queryAllByRole("listitem")
+    .map((item) => within(item).getByRole("button"));
 }
 
-function markersAt(name: string): string[] {
-  return markers(name).map((item) => item.textContent);
+function markersAt(name: string): (string | undefined)[] {
+  return markers(name).map((marker) => marker.textContent.trim());
 }
 
-test("the Moderator places offered and own Markers on a Seat and removes them", async () => {
-  const user = userEvent.setup();
-  dealtTable();
-  await user.click(picture("Ben"));
-  const section = screen.getByRole("region", { name: "Markers" });
-  const offered = within(section).getByRole("group", { name: "Markers of the Roles in play" });
-  expect(within(offered).getAllByRole("button").map((button) => button.textContent?.trim()))
-    .toEqual(["Sheltered", "In the dark"]);
+function plus(name: string): HTMLElement {
+  return screen.getByRole("button", { name: `Add a Marker to ${name}` });
+}
 
-  await user.click(within(offered).getByRole("button", { name: "In the dark" }));
-  await user.type(within(section).getByLabelText("Own Marker"), "Owes a favour{Enter}");
+function dialog() {
+  return within(screen.getByRole("dialog"));
+}
+
+function offeredIn(group: string): string[] {
+  const buttons = within(dialog().getByRole("group", { name: group })).getAllByRole("button");
+  return buttons.map((button) => button.textContent.trim());
+}
+
+async function placeOwn(user: UserEvent, name: string, ...texts: string[]): Promise<void> {
+  for (const text of texts) {
+    await user.click(plus(name));
+    await user.type(dialog().getByLabelText("Own Marker"), `${text}{Enter}`);
+  }
+}
+
+test("the Moderator places offered and own Markers at a Seat and removes them there", async () => {
+  const user = dealtTable();
+
+  await user.click(plus("Ben"));
+  expect(screen.getByRole("dialog", { name: "Markers for Ben" })).toBeVisible();
+  expect(offeredIn("Markers of the Roles in play")).toEqual(["Sheltered", "In the dark"]);
+  expect(offeredIn("Other Markers")).toEqual(["Read", "Silence used", "Muddled", "Misguided"]);
+  await user.click(dialog().getByRole("button", { name: "In the dark" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await placeOwn(user, "Ben", "Owes a favour");
 
   expect(markersAt("Ben")).toEqual(["In the dark", "Owes a favour"]);
   expect(markersAt("Anna")).toEqual([]);
-  expect(within(section).getByLabelText("Own Marker")).toHaveValue("");
-  expect(within(offered).getAllByRole("button").map((button) => button.textContent?.trim()))
-    .toEqual(["Sheltered"]);
+  await user.click(plus("Ben"));
+  expect(offeredIn("Markers of the Roles in play")).toEqual(["Sheltered"]);
+  await user.keyboard("{Escape}");
 
-  await user.click(within(section).getByRole("button", { name: "Remove Marker In the dark" }));
+  await user.click(screen.getByRole("button", { name: "Remove Marker In the dark" }));
 
   expect(markersAt("Ben")).toEqual(["Owes a favour"]);
 });
 
-test("a Seat has room for two Markers, and names the others together when there are more", async () => {
-  const user = userEvent.setup();
-  dealtTable();
-  await user.click(picture("Ben"));
-  const field = screen.getByLabelText("Own Marker");
+test("two Markers that read the same in the language of the page are both offered", async () => {
+  const pair = islandPair();
+  const roles = pair.roleSet.roles.map((role) =>
+    ({ ...role, markers: [{ de: role.id, en: "Chosen" }] }));
+  const user = dealtTable({ ...pair, roleSet: { ...pair.roleSet, roles } });
 
-  await user.type(field, "First{Enter}Second{Enter}");
+  await user.click(plus("Ben"));
+
+  expect(offeredIn("Markers of the Roles in play")).toEqual(["Chosen", "Chosen", "Chosen"]);
+});
+
+test("more Markers than shown are told at once and all removable in the dialog", async () => {
+  const user = dealtTable();
+  await placeOwn(user, "Ben", "First", "Second");
   expect(markersAt("Ben")).toEqual(["First", "Second"]);
-
-  await user.type(field, "Third{Enter}");
+  await placeOwn(user, "Ben", "Third");
   const [first, others] = markers("Ben");
   expect(first).toHaveTextContent("First");
   expect(others).toHaveTextContent("+2");
   expect(others).toHaveTextContent("Second, Third");
-  expect(within(others).getByRole("button")).toHaveAttribute("title", "Second, Third");
+
+  await user.click(others);
+  const placed = within(dialog().getByRole("group", { name: "On this Seat" }));
+  expect(placed.getAllByRole("button")).toHaveLength(3);
+  await user.click(placed.getByRole("button", { name: "Remove Marker Second" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(markersAt("Ben")).toEqual(["First", "Third"]);
 });
 
-test("a double click removes only the Marker clicked, not the one that moves up under the pointer", async () => {
-  const user = userEvent.setup();
-  dealtTable();
-  await user.click(picture("Ben"));
-  const section = screen.getByRole("region", { name: "Markers" });
-  await user.type(within(section).getByLabelText("Own Marker"), "Asked twice{Enter}");
-  await user.type(within(section).getByLabelText("Own Marker"), "Asked twice{Enter}");
-  await user.type(within(section).getByLabelText("Own Marker"), "Owes a favour{Enter}");
-  const [first, second] = within(section).getAllByRole("button", { name: "Remove Marker Asked twice" });
+test("a tag tells its Marker in full on keyboard focus, on hover and after a long press", async () => {
+  const user = dealtTable();
+  const marker = "Claims to have seen the lantern go out";
+  await placeOwn(user, "Ben", marker, "Second", "Third");
+  const [first, others] = markers("Ben");
+
+  first.focus();
+  const told = within(await screen.findByRole("tooltip"));
+  expect(told.getByText(marker)).toBeVisible();
+  expect(told.getByText("A click removes it.")).toBeVisible();
+  others.focus();
+  await vi.waitFor(() => {
+    const further = within(screen.getByRole("tooltip"));
+    expect(further.getByText("Second")).toBeVisible();
+    expect(further.getByText("Third")).toBeVisible();
+  });
+  others.blur();
+  await user.hover(first);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(marker);
+  await user.unhover(first);
+
+  await fireEvent.pointerDown(first, { pointerType: "touch" });
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(marker);
+  await fireEvent.pointerUp(first, { pointerType: "touch" });
+  await fireEvent.click(first, { detail: 1 });
+
+  expect(markersAt("Ben")).toEqual([marker, "+2 Second, Third"]);
+});
+
+test("the keyboard reaches the plus and the Markers, and keeps its place at the Seat", async () => {
+  const user = dealtTable();
+  await placeOwn(user, "Ben", "First", "Second");
+
+  expect(plus("Ben")).toHaveFocus();
+  await user.keyboard("{Enter}{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(plus("Ben")).toHaveFocus();
+
+  await user.tab({ shift: true });
+  await user.tab({ shift: true });
+  expect(markers("Ben")[0]).toHaveFocus();
+  await user.keyboard("{Enter}");
+
+  expect(markersAt("Ben")).toEqual(["Second"]);
+  expect(plus("Ben")).toHaveFocus();
+});
+
+test("the focus returns to \"+n\" while it stands, and to the plus once it is gone", async () => {
+  const user = dealtTable();
+  await placeOwn(user, "Ben", "First", "Second", "Third", "Fourth");
+
+  async function removeThroughFurther(marker: string): Promise<void> {
+    markers("Ben")[1].focus();
+    await user.keyboard("{Enter}");
+    dialog().getByRole("button", { name: `Remove Marker ${marker}` }).focus();
+    await user.keyboard("{Enter}");
+  }
+
+  await removeThroughFurther("Fourth");
+  await vi.waitFor(() => expect(markers("Ben")[1]).toHaveFocus());
+  await removeThroughFurther("Third");
+
+  await vi.waitFor(() => expect(plus("Ben")).toHaveFocus());
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(markersAt("Ben")).toEqual(["First", "Second"]);
+});
+
+test("an Enter after a click that removed a Marker removes no other one", async () => {
+  const user = dealtTable();
+  await placeOwn(user, "Ben", "First", "Second");
+
+  await user.click(markers("Ben")[0]);
+  await user.keyboard("{Enter}");
+
+  expect(markersAt("Ben")).toEqual(["Second"]);
+});
+
+test("a double click removes only the Marker clicked, not the one that moves up", async () => {
+  const user = dealtTable();
+  await placeOwn(user, "Ben", "Asked twice", "Owes a favour");
+  const [first, second] = markers("Ben");
 
   await user.pointer([
     { keys: "[MouseLeft]", target: first },
     { keys: "[MouseLeft]", target: second },
   ]);
 
-  expect(markersAt("Ben")).toEqual(["Asked twice", "Owes a favour"]);
+  expect(markersAt("Ben")).toEqual(["Owes a favour"]);
 });
 
 test("an own Marker begun for one Seat is not carried over to the next", async () => {
-  const user = userEvent.setup();
-  dealtTable();
-  await user.click(picture("Ben"));
-  await user.type(screen.getByLabelText("Own Marker"), "Owes a favour");
+  const user = dealtTable();
+  await user.click(plus("Ben"));
+  await user.type(dialog().getByLabelText("Own Marker"), "Owes a favour");
+  await user.keyboard("{Escape}");
 
-  await user.click(picture("Anna"));
+  await user.click(plus("Anna"));
 
-  expect(screen.getByLabelText("Own Marker")).toHaveValue("");
+  expect(dialog().getByLabelText("Own Marker")).toHaveValue("");
 });
 
 test("an empty own Marker is not placed", async () => {
-  const user = userEvent.setup();
-  dealtTable();
-  await user.click(picture("Anna"));
-  const section = screen.getByRole("region", { name: "Markers" });
+  const user = dealtTable();
+  await user.click(plus("Anna"));
 
-  await user.type(within(section).getByLabelText("Own Marker"), "   {Enter}");
-  await user.click(within(section).getByRole("button", { name: "Place" }));
+  await user.type(dialog().getByLabelText("Own Marker"), "   {Enter}");
+  await user.click(dialog().getByRole("button", { name: "Place" }));
 
   expect(markersAt("Anna")).toEqual([]);
+});
+
+test("the panel of a Seat offers no Markers", async () => {
+  const user = dealtTable();
+
+  await user.click(picture("Ben"));
+
+  expect(screen.getByRole("heading", { name: "Ben" })).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Markers" })).toBeNull();
+  expect(screen.queryByLabelText("Own Marker")).toBeNull();
 });

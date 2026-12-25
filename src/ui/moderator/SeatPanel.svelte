@@ -13,7 +13,6 @@
   import SeatIdentity from "./SeatIdentity.svelte";
   import SeatLastVote from "./SeatLastVote.svelte";
   import SeatLife from "./SeatLife.svelte";
-  import SeatMarkers from "./SeatMarkers.svelte";
   import SeatSnapshot from "./SeatSnapshot.svelte";
   import { seatPanelTexts as texts } from "./seatPanelTexts";
   import SeatVotes from "./SeatVotes.svelte";
@@ -55,7 +54,6 @@
     </div>
     <SeatLife {seat} {onact} />
     <SeatLastVote {seat} {game} {onact} />
-    <SeatMarkers {seat} {game} {onact} />
     <SeatVotes {seat} {game} {onact} />
     {#if stage.kind !== "noGame"}
       <SeatIdentity

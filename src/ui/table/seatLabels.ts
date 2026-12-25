@@ -4,6 +4,13 @@
 import type { ShownTeam } from "./shownTeam";
 import type { ToldRole } from "./toldRole";
 
+/** A short note at the inner side of a Seat. */
+export interface SeatTag {
+  /** Unique among the tags of one Seat. */
+  readonly id: number;
+  readonly text: string;
+}
+
 /** What a Seat says about its Role, worded for the one who looks at the table. */
 export interface SeatLabels {
   /** The name of a Role, shown on the disc. */
@@ -18,6 +25,6 @@ export interface SeatLabels {
   readonly told: readonly ToldRole[];
   /** Short lines under the name, such as "you". */
   readonly notes: readonly string[];
-  /** Passed only to the Moderator's table. */
-  readonly markers?: readonly string[];
+  /** The Moderator's Markers, which no other table is passed. */
+  readonly tags?: readonly SeatTag[];
 }

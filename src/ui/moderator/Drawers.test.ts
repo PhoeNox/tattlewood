@@ -104,12 +104,12 @@ test("the tab of the Chats counts all new messages until they are read, also whi
 test("what was begun in a drawer is still there when it is opened again", async () => {
   const user = userEvent.setup();
   renderDay();
-  const seats = within(screen.getByRole("list", { name: "Seats" }));
-  await user.click(seats.getByRole("button", { name: /^Ben/ }));
-  await user.type(screen.getByLabelText("Own Marker"), "Owes a");
+  await openDrawer("Chats");
+  const publicChat = within(screen.getByRole("region", { name: "Public Chat" }));
+  await user.type(publicChat.getByRole("textbox", { name: "Message" }), "Owes a");
 
-  await openDrawer("Roles");
-  await openDrawer("Seat");
+  await openDrawer("Talks");
+  await openDrawer("Chats");
 
-  expect(screen.getByLabelText("Own Marker")).toHaveValue("Owes a");
+  expect(publicChat.getByRole("textbox", { name: "Message" })).toHaveValue("Owes a");
 });

@@ -246,3 +246,13 @@ test("before anyone is seated there is room in the middle, clear of the Moderato
   expect(overlap({ name: "", ...middle }, { name: "", ...moderatorPicture })).toBe(false);
   expect(middle.width).toBeGreaterThan(250);
 });
+
+test("an inner side may lie on something else only at a table crowded with Seats", () => {
+  const roomy = layoutOf(20, "1280x720");
+  const crowded = circleLayout(16, { width: 396, height: 584 }, controls);
+  const tooSmall = circleLayout(20, { width: 400, height: 260 }, controls);
+
+  expect(roomy.seats.filter(({ innerSide }) => innerSide.mayCover)).toEqual([]);
+  expect(crowded.seats.filter(({ innerSide }) => !innerSide.mayCover)).toEqual([]);
+  expect(tooSmall.seats.filter(({ innerSide }) => !innerSide.mayCover)).toEqual([]);
+});

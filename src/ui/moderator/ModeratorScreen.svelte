@@ -51,6 +51,8 @@
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
   import SeatHandOver from "./SeatHandOver.svelte";
+  import SeatMarkerDialog from "./SeatMarkerDialog.svelte";
+  import { seatMarkersTexts } from "./seatMarkersTexts";
   import SeatPanel from "./SeatPanel.svelte";
   import SeatRoleDialog from "./SeatRoleDialog.svelte";
   import { turnRelaySetting } from "./turnRelaySetting";
@@ -77,10 +79,13 @@
   let selectedSeatId = $state<SeatId>();
   /** Whose Role is being chosen in the dialog. */
   let roleSeatId = $state<SeatId>();
+  /** Whose Markers the dialog is open for. */
+  let markerSeatId = $state<SeatId>();
   let isChoosingGame = $state(false);
 
   const selectedSeat = $derived($game.seats.find((seat) => seat.id === selectedSeatId));
   const roleSeat = $derived($game.seats.find((seat) => seat.id === roleSeatId));
+  const markerSeat = $derived($game.seats.find((seat) => seat.id === markerSeatId));
   const away = $derived(awayFromTable($talks));
   const stage = $derived(stageOf($game));
   const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
@@ -116,6 +121,7 @@
   onNewcomer(() => {
     isChoosingGame = false;
     roleSeatId = undefined;
+    markerSeatId = undefined;
   });
 
   /** While a nomination is entered, a click on any part of a Seat picks it instead. */
@@ -134,6 +140,14 @@
 
   function chooseRole(seat: SeatId) {
     roleSeatId = seat;
+  }
+
+  function openMarkers(seat: SeatId) {
+    markerSeatId = seat;
+  }
+
+  function removeMarker(seat: SeatId, marker: number) {
+    session.act({ type: "removeMarker", seat, marker });
   }
 
   function chooseGame(pair: { rulebook: Rulebook; roleSet: RoleSet }) {
@@ -256,7 +270,13 @@
                 ondisc={stage.kind === "noGame"
                   ? undefined
                   : () => clickSeat(tableSeat.id, chooseRole)}
-                onmarker={() => clickSeat(tableSeat.id, select)}
+                tagging={{
+                  addName: seatMarkersTexts.add[language](tableSeat.playerName),
+                  removeName: seatMarkersTexts.remove[language],
+                  onopen: () => clickSeat(tableSeat.id, openMarkers),
+                  onremove: (marker: number) =>
+                    clickSeat(tableSeat.id, (seat) => removeMarker(seat, marker)),
+                }}
               />
             {/snippet}
           </TableCircle>
@@ -283,6 +303,14 @@
     rolesShown={stage.kind === "running"}
     onact={session.act}
     onclose={() => (roleSeatId = undefined)}
+  />
+{/if}
+{#if markerSeat}
+  <SeatMarkerDialog
+    seat={markerSeat}
+    game={$game}
+    onact={session.act}
+    onclose={() => (markerSeatId = undefined)}
   />
 {/if}
 
