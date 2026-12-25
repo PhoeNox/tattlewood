@@ -12,6 +12,9 @@ const hiddenLine = 23;
 /** In pixels. */
 const smallestSymbol = 12;
 
+/** Of small text on its ground. */
+const leastContrast = 4.5;
+
 /** A part of the page as it is laid out; a round one fills the largest disc in its box. */
 interface Part {
   readonly name: string;
@@ -64,6 +67,7 @@ export function tableFaults(
     ...seatParts.flatMap(plateFaults),
     ...seats.flatMap(symbolFaults),
     ...seats.flatMap(roleFaults),
+    ...seats.flatMap(contrastFaults),
     ...seats.flatMap(labelFaults),
     ...seats.flatMap(noteFaults),
     ...seats.flatMap(coveredFaults),
@@ -311,6 +315,36 @@ function roleFaults(seat: HTMLElement, index: number): string[] {
     faults.push(`the Role of Seat ${index + 1} lies on the caption, or that leaves the disc`);
   }
   return faults;
+}
+
+/** What a disc shows is readable on it, also where it is greyed out. */
+function contrastFaults(seat: HTMLElement, index: number): string[] {
+  const shown = seat.querySelector<HTMLElement>(".disc :is(.role, .vote)");
+  if (shown === null) return [];
+  const disc = shown.closest<HTMLElement>(".disc")!;
+  const [ink, ground] = [getComputedStyle(shown).color, getComputedStyle(disc).backgroundColor]
+    .map(luminanceOf);
+  const contrast = (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05);
+  const isSeeThrough = opacityOf(shown) < 1;
+  return isSeeThrough || contrast < leastContrast
+    ? [`what the disc of Seat ${index + 1} shows is hard to read`] : [];
+}
+
+/** Of an opaque colour, as the Web Content Accessibility Guidelines define it. */
+function luminanceOf(colour: string): number {
+  const context = document.createElement("canvas").getContext("2d")!;
+  context.fillStyle = colour;
+  const hexadecimal = context.fillStyle;
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const share = parseInt(hexadecimal.slice(start, start + 2), 16) / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function opacityOf(element: Element | null): number {
+  if (element === null) return 1;
+  return Number(getComputedStyle(element).opacity) * opacityOf(element.parentElement);
 }
 
 /** What a Seat is in the Nomination is told in full, within the picture. */

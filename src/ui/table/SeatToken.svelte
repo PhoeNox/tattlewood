@@ -197,9 +197,13 @@
     outline-offset: 2px;
   }
 
+  /* Without letting anything through, so that what the disc shows stays readable. */
   .away {
+    --disc: var(--disc-away);
+    --disc-ink: var(--ink);
+    --fallen-edge: var(--edge);
+
     filter: grayscale(1);
-    opacity: 0.5;
   }
 
   .sign {

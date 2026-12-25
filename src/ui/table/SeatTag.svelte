@@ -84,9 +84,10 @@
     -webkit-touch-callout: none;
   }
 
+  /* Its text stays readable. */
   .away {
+    background: color-mix(in srgb, var(--marker) 50%, transparent);
     filter: grayscale(1);
-    opacity: 0.5;
   }
 
   p {
