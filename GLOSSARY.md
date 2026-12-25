@@ -168,6 +168,11 @@ A Role that a Player privately notes for another Player; nobody else ever sees i
 It is forgotten when a new game begins, also by choosing a Rulebook and a Role Set.
 _Avoid_: Suspicion, Claim, Note
 
+**Bluff**:
+A Role that a Player privately notes at their own Seat because they pretend to hold it; like a Guess, nobody else ever sees it, not even the Moderator.
+It is forgotten when a new game begins, also by choosing a Rulebook and a Role Set.
+_Avoid_: Claim, Fake role, Cover
+
 ### Identity
 
 **True Role**:
