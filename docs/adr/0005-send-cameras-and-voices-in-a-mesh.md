@@ -1,7 +1,8 @@
 # Send Cameras and voices in a mesh
 
 Every Player and the Moderator send their Camera and voice directly to everyone else with a Seat and to the Moderator, so that talking at the table needs no server either (ADR 0002).
-This is affordable because the pictures around the circle are small: each browser sends them no larger than they are shown.
+This is affordable because the pictures around the circle are sent small: 240 × 180 with up to 10 Seats, 160 × 120 with more.
+In a large window the table shows them larger than they are sent, so from 11 Seats on they look slightly blurred; that is accepted, so that a full table stays usable on a slow connection.
 By estimate, not by measurement, 20 Seats and the Moderator need at most about 2.5 Mbit/s in each direction per person.
 
 A Private Talk uses the same direct connections: whoever is in it sends their Camera and voice only to the others in it.
