@@ -118,8 +118,12 @@
     --covered-height: calc(var(--controls-height) - 8px);
   }
 
-  /* Leaves room for the controls, unless notices keep the drawer below them. */
+  /*
+   * Leaves room for the controls, unless notices keep the drawer below them. As a border, because
+   * what is scrolled is cut off at that.
+   */
   .page:not(:has(.notices :global(.notice))) :global(.right .drawer) {
-    padding-top: var(--controls-height);
+    padding-top: 0;
+    border-top: var(--controls-height) solid var(--panel);
   }
 </style>

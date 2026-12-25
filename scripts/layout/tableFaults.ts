@@ -71,7 +71,24 @@ export function tableFaults(
       ? [...seats.flatMap(tipFaults), ...picturesWithMenu(main).flatMap(menuFaults)]
       : []),
     ...middleFaults(middle, hasWinner),
+    ...scrolledDrawerFaults(),
   ];
+}
+
+/** Scrolled to its end, a drawer has nothing beneath what stands at the top right. */
+function scrolledDrawerFaults(): string[] {
+  const drawer = document.querySelector<HTMLElement>(".right .drawer:not([hidden])");
+  if (drawer === null) return [];
+  drawer.scrollTop = drawer.scrollHeight;
+  const buttons = [...document.querySelectorAll<HTMLElement>("header button")];
+  const covering = buttons.filter((button) => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    const [middle, above, below] = [y + height / 2, y + 1, y + height - 1];
+    return [above, middle, below].some((at) => document.elementsFromPoint(x + width / 2, at)
+      .some((element) => element !== drawer && drawer.contains(element)));
+  });
+  drawer.scrollTop = 0;
+  return covering.length > 0 ? ["the text of the right drawer passes beneath the controls"] : [];
 }
 
 /**
