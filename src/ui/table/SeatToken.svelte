@@ -168,6 +168,11 @@
     background: none;
   }
 
+  /* Its corners would take the clicks of the plus beside the disc. */
+  .disc-place {
+    border-radius: 50%;
+  }
+
   .picture:hover {
     box-shadow: 0 0 0 2px var(--ink);
   }

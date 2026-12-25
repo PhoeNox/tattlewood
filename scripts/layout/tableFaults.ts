@@ -378,12 +378,13 @@ function openMenuFaults(menu: HTMLElement, name: string, picture: HTMLElement): 
   ];
 }
 
-/** Asks the browser itself what is on top where something is written. */
+/** Asks the browser itself which button takes a click where something is written. */
 function coveredFaults(seat: HTMLElement, index: number): string[] {
   const written = seat.querySelectorAll(".name, .label, .notes, .role, .vote, .inner-side button");
   return [...written].filter((element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
     const hit = document.elementFromPoint(x + width / 2, y + height / 2);
-    return !seat.contains(hit);
+    const button = element.closest("button") ?? element;
+    return !button.contains(hit);
   }).map((element) => `"${element.textContent.trim()}" of Seat ${index + 1} is covered`);
 }

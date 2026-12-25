@@ -51,13 +51,14 @@ const tableWindows = [
 ];
 const seatCounts = Array.from({ length: 20 }, (_, index) => index + 1);
 const viewers = [
-  "moderator", "moderator by night", "moderator by day", "moderator entering a nomination",
+  "moderator", "moderator without Markers", "moderator by night", "moderator by day",
+  "moderator entering a nomination",
   "moderator before the vote", "moderator while the pointer runs",
   "moderator after ending the pointer", "moderator after the vote",
   "moderator before dealing", "moderator before showing the Roles",
   "moderator during the vote with a winner", "moderator after ending the pointer with a winner",
   "moderator entering a nomination with a winner",
-  "player", "player who nominated across the table",
+  "player", "player without notes", "player who nominated across the table",
   "player who nominated and is in a Private Talk", "player after the vote", "player by night",
 ];
 const tableJobs = tableWindows.flatMap((window) => seatCounts.flatMap((seatCount) =>

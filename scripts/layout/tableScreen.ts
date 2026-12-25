@@ -12,7 +12,7 @@ import { applyModeratorAction, type ModeratorAction } from "../../src/table/mode
 import { theModerator } from "../../src/table/person";
 import { applyPlayerAction } from "../../src/table/playerAction";
 import { viewFor } from "../../src/table/playerView";
-import type { PrivateNotes } from "../../src/table/privateNotes";
+import { noNotes, type PrivateNotes } from "../../src/table/privateNotes";
 import { goTime } from "../../src/table/timetable";
 import { viewAt, type SeenView } from "../../src/table/viewAt";
 import JoinedScreen from "../../src/ui/join/JoinedScreen.svelte";
@@ -21,6 +21,11 @@ import { meshOf, playerSession, type MeshState } from "./playerSession";
 
 /** Whose page it is and when, during a vote unless it says something else. */
 export type Viewer = keyof typeof mounts;
+
+interface PlayerPage {
+  readonly areAllInTalk?: boolean;
+  readonly hasNotes?: boolean;
+}
 
 const pace = 1000;
 
@@ -151,15 +156,19 @@ function clickButton(text: string) {
   button!.click();
 }
 
+function withoutMarkers(game: Game): Game {
+  return { ...game, seats: game.seats.map((seat) => ({ ...seat, markers: [] })) };
+}
+
 /** The Pointer has reached the Seat of the given place in the vote. */
 function mountSeated(
-  game: Game, pointerPlace: number, ownPlace = game.seats.length - 1, areAllInTalk = false,
+  game: Game, pointerPlace: number, ownPlace = game.seats.length - 1, state: PlayerPage = {},
 ) {
   const { id: ownSeat } = game.seats[ownPlace];
   const now = goTime({ start: 0, pace, order: [] }) + (pointerPlace + 1) * pace;
   const received = viewFor(game, ownSeat, now);
   const view = viewAt(received, now);
-  return mountPlayer(view, { microphoneOn: false }, areAllInTalk);
+  return mountPlayer(view, { microphoneOn: false }, state);
 }
 
 /** Every picture has a message or a symbol instead of a Camera. */
@@ -171,20 +180,24 @@ function mountPlayerByNight(seatCount: number) {
   return mountPlayer(view, { microphoneOn: false, camerasHidden: true, connection: "failed" });
 }
 
-function mountPlayer(view: SeenView, state: MeshState, areAllInTalk = false) {
+function mountPlayer(
+  view: SeenView, state: MeshState, { areAllInTalk = false, hasNotes = true }: PlayerPage = {},
+) {
   const people = [theModerator, ...view.seats.map(({ id }) => id)];
   const mesh = meshOf(people, view.ownSeat, state);
   const talks = writable({
     running: areAllInTalk ? [{ id: "talk", people }] : [],
     connected: people, mayAsk: true, askedBy: [], asked: [], declinedBy: [],
   });
-  const notes = fullNotes(view);
+  const notes = hasNotes ? fullNotes(view) : noNotes;
   const session = playerSession(view, notes, talks, mesh);
   return mount(JoinedScreen, { target: document.body, props: { session } });
 }
 
 const mounts = {
   "moderator": (seatCount: number) => mountModerator(votingGame(seatCount, false)),
+  "moderator without Markers": (seatCount: number) =>
+    mountModerator(withoutMarkers(votingGame(seatCount, false))),
   "moderator by night": (seatCount: number) =>
     mountModerator(startedGame(seatCount, island.rulebook)),
   "moderator by day": (seatCount: number) => {
@@ -214,10 +227,12 @@ const mounts = {
     mountClicking(won(dayGame(seatCount, true)), names[0], "Nominiert …"),
   "player": (seatCount: number, pointerPlace: number) =>
     mountSeated(votingGame(seatCount, true), pointerPlace),
+  "player without notes": (seatCount: number, pointerPlace: number) =>
+    mountSeated(votingGame(seatCount, true), pointerPlace, undefined, { hasNotes: false }),
   "player who nominated across the table": (seatCount: number, pointerPlace: number) =>
     mountSeated(votingGame(seatCount, true, true), pointerPlace, 0),
   "player who nominated and is in a Private Talk": (seatCount: number, pointerPlace: number) =>
-    mountSeated(votingGame(seatCount, true), pointerPlace, 0, true),
+    mountSeated(votingGame(seatCount, true), pointerPlace, 0, { areAllInTalk: true }),
   "player after the vote": (seatCount: number, pointerPlace: number) =>
     mountSeated(dayGame(seatCount, true), pointerPlace),
   "player by night": mountPlayerByNight,
