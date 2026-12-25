@@ -3,14 +3,22 @@
 
 <script lang="ts">
   import { textIn } from "../../content/text";
+  import type { RoleId } from "../../content/roles";
   import type { PublicRoleSet } from "../../table/roleView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { roleListTexts as texts } from "./roleListTexts";
   import { rolesByType } from "./rolesByType";
+  import { roleTexts } from "./roleTexts";
   import { shownTeam } from "./shownTeam";
   import TeamMark from "./TeamMark.svelte";
 
-  const { roleSet }: { roleSet: PublicRoleSet } = $props();
+  interface Props {
+    roleSet: PublicRoleSet;
+    /** The Role of the one who reads, marked among the others. */
+    own?: RoleId;
+  }
+
+  const { roleSet, own }: Props = $props();
   const titleId = $props.id();
 
   const groups = $derived(rolesByType(roleSet));
@@ -29,9 +37,14 @@
     </h3>
     <ul>
       {#each roles as role (role.id)}
-        <li>
-          <strong>{textIn(role.name, currentLanguage.value)}</strong>
-          <span>{textIn(role.ability, currentLanguage.value)}</span>
+        <li class:own={role.id === own}>
+          <p>
+            <strong>{textIn(role.name, currentLanguage.value)}</strong>
+            {#if role.id === own}
+              <span class="soft">{roleTexts.yourRole[currentLanguage.value]}</span>
+            {/if}
+          </p>
+          <span class="ability">{textIn(role.ability, currentLanguage.value)}</span>
         </li>
       {/each}
     </ul>
@@ -69,7 +82,13 @@
     border-top: 1px solid var(--line);
   }
 
-  li span {
+  .own {
+    padding-inline: 8px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 2px var(--selection);
+  }
+
+  .ability {
     font-size: 15px;
   }
 </style>

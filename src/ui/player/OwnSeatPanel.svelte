@@ -5,12 +5,20 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import { ownSeatPanelTexts as texts } from "./ownSeatPanelTexts";
 
-  const { playerName }: { playerName: string } = $props();
+  interface Props {
+    playerName: string;
+    /** Until the Roles are shown. */
+    isWaiting: boolean;
+  }
+
+  const { playerName, isWaiting }: Props = $props();
 </script>
 
 <section>
   <h2>{playerName}</h2>
-  <p class="soft">{texts.waitingAdvice[currentLanguage.value]}</p>
+  {#if isWaiting}
+    <p class="soft">{texts.waitingAdvice[currentLanguage.value]}</p>
+  {/if}
 </section>
 
 <style>

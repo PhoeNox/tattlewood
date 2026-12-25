@@ -8,7 +8,7 @@ import type { PlayerSession, PlayerState } from "../../src/session/playerSession
 import { writable, type Readable } from "../../src/session/readable";
 import type { SeatId } from "../../src/table/game";
 import { theModerator, type PersonId } from "../../src/table/person";
-import { noNotes } from "../../src/table/privateNotes";
+import type { PrivateNotes } from "../../src/table/privateNotes";
 import type { SeenView } from "../../src/table/viewAt";
 import type { TalksView } from "../../src/talk/talksView";
 
@@ -47,13 +47,13 @@ export function meshOf(
 
 /** Of a seated Player, whose page shows this and sends nothing. */
 export function playerSession(
-  view: SeenView, talks: Readable<TalksView>, mesh: MediaMesh,
+  view: SeenView, notes: PrivateNotes, talks: Readable<TalksView>, mesh: MediaMesh,
 ): PlayerSession {
   return {
     state: writable<PlayerState>("seated"),
     view: writable(view),
     clickCameTooLate: writable(true),
-    notes: writable(noNotes),
+    notes: writable(notes),
     mesh,
     talks,
     talk: () => {},

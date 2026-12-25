@@ -11,7 +11,8 @@ import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { emptyGame, type Seat } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
-import { chooseRole, discOf, renderModerator } from "./moderatorScreen.fixtures";
+import { discOf } from "../table/disc.fixtures";
+import { chooseRole, renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 

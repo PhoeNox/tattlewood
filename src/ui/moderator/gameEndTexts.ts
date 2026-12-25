@@ -19,8 +19,8 @@ export const gameEndTexts = {
   everythingRevealed: { de: "Alle sehen alle Rollen.", en: "Everyone sees all Roles." },
   newGame: { de: "Neues Spiel", en: "New game" },
   newGameQuestion: {
-    de: "Alles außer den Plätzen und Namen wird gelöscht, auch die Vermutungen und Notizen der Mitspielenden. Danach wählst du Regelwerk und Rollenset neu.",
-    en: "Everything but the Seats and names is cleared, also the Guesses and notes of the Players. Then you choose Rulebook and Role Set again.",
+    de: "Alles außer den Plätzen und Namen wird gelöscht, auch die Vermutungen, Bluffs und Notizen der Mitspielenden. Danach wählst du Regelwerk und Rollenset neu.",
+    en: "Everything but the Seats and names is cleared, also the Guesses, Bluffs and notes of the Players. Then you choose Rulebook and Role Set again.",
   },
   keepGame: { de: "Dieses Spiel behalten", en: "Keep this game" },
   startAnew: { de: "Löschen und neu beginnen", en: "Clear and start anew" },

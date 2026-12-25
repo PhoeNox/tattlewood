@@ -4,7 +4,8 @@
 import { render } from "@testing-library/svelte";
 import type { ComponentProps } from "svelte";
 import { fakeMesh } from "../../media/fakeMesh.fixtures";
-import { noNotes } from "../../table/privateNotes";
+import type { PlayerView } from "../../table/playerView";
+import { changeNotes, noNotes, type NoteChange } from "../../table/privateNotes";
 import { contextOfChats } from "../chat/pageChats.fixtures";
 import { contextOfTalks } from "../talk/pageTalks.fixtures";
 import PlayerScreen from "./PlayerScreen.svelte";
@@ -27,4 +28,15 @@ export function renderPlayer(
   const props = { ...besidesView, ...given };
   const context = new Map([...contextOfTalks(), ...contextOfChats()] as [symbol, unknown][]);
   return render(PlayerScreen, { props, context });
+}
+
+/** A screen whose notes follow what is noted, as they do with a session. */
+export function renderNoting(view: PlayerView) {
+  let notes = noNotes;
+  const onnote = (change: NoteChange) => {
+    notes = changeNotes(notes, change);
+    void rerender({ notes });
+  };
+  const { rerender } = renderPlayer({ view, notes, onnote });
+  return { rerender, noted: () => notes };
 }

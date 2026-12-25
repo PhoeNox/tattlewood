@@ -38,6 +38,7 @@ const game: Game = {
 const notesOnEverySeat: PrivateNotes = {
   guesses: { s1: "goat-keeper", s2: "net-mender", s3: "kelp-farmer" },
   notes: { s1: "Me", s2: "Quiet", s3: "Loud" },
+  bluffs: { s1: "pebble-painter" },
 };
 
 test("a Player sees revealed Roles and Teams before their own Seat, and that before a Guess", () => {
@@ -56,12 +57,21 @@ test("a Player sees revealed Roles and Teams before their own Seat, and that bef
     return toldRole(role, team, rulebook, "en");
   };
   const toldGuess = { ...told("net-mender", "islanders"), remark: "Your Guess" };
+  const toldOwn = { ...told("tide-reader", "wreckers"), remark: "Your Role" };
+  const toldBluff = { ...told("pebble-painter", "islanders"), remark: "Your Bluff" };
   const islanders = shownTeam(teams, "islanders", "en");
   const wreckers = shownTeam(teams, "wreckers", "en");
   expect(own).toEqual({
-    role: "Tide Reader", team: wreckers, told: [told("tide-reader", "wreckers")], notes: ["you"],
+    role: toldBluff.name,
+    team: islanders,
+    isNoted: true,
+    caption: "Bluff",
+    told: [toldOwn, toldBluff],
+    notes: ["Tide Reader", "you"],
   });
-  expect(other).toEqual({ role: "Net Mender?", told: [toldGuess], notes: ["note"] });
+  expect(other).toEqual({
+    role: "Net Mender?", team: islanders, isNoted: true, told: [toldGuess], notes: ["note"],
+  });
   expect(ownRevealed).toEqual({
     role: "Muddled Cooper",
     team: islanders,

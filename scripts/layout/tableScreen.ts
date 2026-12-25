@@ -12,6 +12,7 @@ import { applyModeratorAction, type ModeratorAction } from "../../src/table/mode
 import { theModerator } from "../../src/table/person";
 import { applyPlayerAction } from "../../src/table/playerAction";
 import { viewFor } from "../../src/table/playerView";
+import { noNotes, type PrivateNotes } from "../../src/table/privateNotes";
 import { goTime } from "../../src/table/timetable";
 import { viewAt, type SeenView } from "../../src/table/viewAt";
 import JoinedScreen from "../../src/ui/join/JoinedScreen.svelte";
@@ -28,6 +29,13 @@ const roles = [
   "tide-reader", "net-mender", "goat-keeper", "muddled-cooper", "false-pilot", "lantern-thief",
 ];
 
+/** A Guess for every Seat, and a Bluff of a long name. */
+function fullNotes({ seats, ownSeat }: SeenView): PrivateNotes {
+  const guesses = seats.map(({ id }, index) => [id, roles[index % roles.length]] as const);
+  const bluffs = { [ownSeat]: "muddled-cooper" };
+  return { ...noNotes, guesses: Object.fromEntries(guesses), bluffs };
+}
+
 /** As much on every Seat as there is room for, in all the ways it can be. */
 function fullSeat(seat: Seat, index: number): Seat {
   const text = (words: string) => ({ de: words, en: words });
@@ -35,7 +43,7 @@ function fullSeat(seat: Seat, index: number): Seat {
     ...seat,
     trueRole: roles[index % roles.length],
     team: index % 2 === 0 ? "islanders" : "wreckers",
-    believedRole: "pebble-painter",
+    believedRole: "tide-reader",
     life: (["dead", "alive", "pendingDeath"] as const)[index % 3],
     markers: [
       { id: 1, text: text("Fehlgeleitet") },
@@ -112,7 +120,8 @@ function mountPlayer(view: SeenView, state: MeshState) {
   const talks = writable({
     running: [], connected: people, mayAsk: true, askedBy: [], asked: [], declinedBy: [],
   });
-  const session = playerSession(view, talks, mesh);
+  const notes = fullNotes(view);
+  const session = playerSession(view, notes, talks, mesh);
   return mount(JoinedScreen, { target: document.body, props: { session } });
 }
 

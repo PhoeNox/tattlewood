@@ -16,6 +16,10 @@
     label: string;
     role?: string;
     team?: ShownTeam;
+    /** Of a Role that is only noted, which a dashed edge tells from one that is known. */
+    isNoted?: boolean;
+    /** A word below the Role. */
+    caption?: string;
     /** What the tip beside it tells; without any there is none. */
     told: readonly ToldRole[];
     tipSide: TipSide;
@@ -29,7 +33,8 @@
   }
 
   const {
-    label, role, team, told, tipSide, size, life = "alive", isChosen, onclick,
+    label, role, team, isNoted = false, caption, told, tipSide, size, life = "alive", isChosen,
+    onclick,
   }: Props = $props();
 
   const id = $props.id();
@@ -50,7 +55,8 @@
   {#if role}<span
       class="role"
       style:font-size="{roleFontSize(role, size)}px"
-    >{role}</span>{/if}{#if team}<span
+    >{role}</span>{/if}{#if caption !== undefined}<span
+      class="caption">{caption}</span>{/if}{#if team}<span
       class="team"
       role="img"
       aria-label={team.name}
@@ -61,6 +67,7 @@
   <button
     type="button"
     class="disc"
+    class:noted={isNoted}
     class:pending-death={life === "pendingDeath"}
     class:dead={life === "dead"}
     class:chosen={isChosen}
@@ -80,6 +87,7 @@
 {:else}
   <span
     class="disc"
+    class:noted={isNoted}
     class:pending-death={life === "pendingDeath"}
     class:dead={life === "dead"}
   >{@render face()}</span>
@@ -119,6 +127,18 @@
     line-height: 1;
     hyphens: auto;
     overflow-wrap: anywhere;
+  }
+
+  .noted {
+    border-style: dashed;
+  }
+
+  .caption {
+    position: absolute;
+    bottom: 5%;
+    font-size: calc(var(--disc-size) * 0.15);
+    font-weight: 700;
+    line-height: 1;
   }
 
   /* Clear of a name of three lines. */

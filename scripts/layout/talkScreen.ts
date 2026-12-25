@@ -6,6 +6,7 @@ import { writable } from "../../src/session/readable";
 import { emptyGame, emptySeat } from "../../src/table/game";
 import { theModerator, type PersonId } from "../../src/table/person";
 import { viewFor } from "../../src/table/playerView";
+import { noNotes } from "../../src/table/privateNotes";
 import { viewAt } from "../../src/table/viewAt";
 import type { TalksView } from "../../src/talk/talksView";
 import JoinedScreen from "../../src/ui/join/JoinedScreen.svelte";
@@ -44,7 +45,7 @@ export async function openTalkScreen(): Promise<void> {
   const view = viewFor({ ...emptyGame, seats }, ownSeat, 0);
   const seenView = viewAt(view, 0);
   const mesh = meshOf(everyone, ownSeat, { microphoneOn: true });
-  const session = playerSession(seenView, talks, mesh);
+  const session = playerSession(seenView, noNotes, talks, mesh);
   mount(JoinedScreen, { target: document.body, props: { session } });
 }
 

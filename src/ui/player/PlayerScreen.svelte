@@ -4,6 +4,7 @@
 <script lang="ts">
   import { textIn } from "../../content/text";
   import type { MediaMesh } from "../../media/mesh";
+  import type { SeatId } from "../../table/game";
   import { theModerator, type PersonId } from "../../table/person";
   import type { PlayerAction } from "../../table/playerAction";
   import type { PublicSeat } from "../../table/playerView";
@@ -26,15 +27,16 @@
   import TableLayout from "../table/TableLayout.svelte";
   import TablePage from "../table/TablePage.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
+  import { onNewcomer } from "../talk/onNewcomer.svelte";
   import { pageTalks } from "../talk/pageTalks.svelte";
   import TalkCover from "../talk/TalkCover.svelte";
   import HandButton from "./HandButton.svelte";
   import ModeratorAway from "./ModeratorAway.svelte";
   import ModeratorPanel from "./ModeratorPanel.svelte";
+  import NotedRoleDialog from "./NotedRoleDialog.svelte";
   import NotesPanel from "./NotesPanel.svelte";
   import { notesPanelTexts } from "./notesPanelTexts";
   import OtherSeatPanel from "./OtherSeatPanel.svelte";
-  import OwnRole from "./OwnRole.svelte";
   import OwnSeatPanel from "./OwnSeatPanel.svelte";
   import { playerScreenTexts as texts } from "./playerScreenTexts";
   import { playerSeatLabels } from "./playerSeatLabels";
@@ -55,11 +57,14 @@
   const opened = new OpenDrawers();
 
   let selectedPerson = $state<PersonId>();
+  /** Whose disc a Guess or the Bluff is being chosen for. */
+  let notedSeatId = $state<SeatId>();
 
   const ownSeat = $derived(view.seats.find((seat) => seat.id === view.ownSeat));
   const otherSeats = $derived(view.seats.filter((seat) => seat.id !== view.ownSeat));
   const selectedSeat = $derived(otherSeats.find((seat) => seat.id === selectedPerson));
   const isModeratorSelected = $derived(selectedPerson === theModerator);
+  const notedSeat = $derived(view.seats.find((seat) => seat.id === notedSeatId));
   /** The own Seat while nobody else is selected. */
   const highlighted = $derived(
     isModeratorSelected ? theModerator : selectedSeat?.id ?? view.ownSeat,
@@ -80,11 +85,33 @@
     selectedPerson = person;
     opened.open("right", "seat");
   }
+
+  // the dialog would hide who hears this Player now
+  onNewcomer(() => (notedSeatId = undefined));
+
+  const gameNumber = $derived(view.gameNumber);
+
+  // otherwise a dialog open as a game is cleared comes back by itself with the next Role Set
+  $effect(() => {
+    void gameNumber;
+    notedSeatId = undefined;
+  });
 </script>
 
+{#snippet handButton()}
+  {#if view.nomination && view.ownHand}
+    <HandButton hand={view.ownHand} attempt={view.nomination.attempt} {onact} />
+  {/if}
+{/snippet}
+<!-- while the Vote takes hands, because the dialog covers the button in the middle -->
+{#snippet handInDialog()}
+  {#if view.nomination?.state === "voting"}
+    {@render handButton()}
+  {/if}
+{/snippet}
 {#snippet roles()}
   {#if view.roleSet}
-    <RoleList roleSet={view.roleSet} />
+    <RoleList roleSet={view.roleSet} own={view.believedRole} />
   {/if}
 {/snippet}
 {#snippet notesOnSeats()}
@@ -94,16 +121,11 @@
   {#if isModeratorSelected}
     <ModeratorPanel />
   {:else if selectedSeat}
-    <OtherSeatPanel seat={selectedSeat} roleSet={view.roleSet} {notes} {onnote} />
+    <OtherSeatPanel seat={selectedSeat} />
   {:else}
-    {#if view.roleSet && view.rolesShown}
-      <OwnRole
-        roleSet={view.roleSet}
-        believedRole={view.believedRole}
-        believedTeam={view.believedTeam}
-      />
-    {:else}
-      <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} />
+    <OwnSeatPanel playerName={ownSeat?.playerName ?? ""} isWaiting={!view.rolesShown} />
+    {#if view.roleSet}
+      <p class="soft">{texts.chooseDisc[currentLanguage.value]}</p>
     {/if}
     {#if otherSeats.length > 0}
       <p class="soft">{texts.chooseSeat[currentLanguage.value]}</p>
@@ -148,9 +170,7 @@
               <WinnerLine teams={view.roleSet?.teams ?? []} winner={view.winner} />
             {:else if view.nomination}
               <NominationCentre nomination={view.nomination} seats={view.seats}>
-                {#if view.ownHand}
-                  <HandButton hand={view.ownHand} attempt={view.nomination.attempt} {onact} />
-                {/if}
+                {@render handButton()}
                 <p role="status">
                   {#if clickCameTooLate}{texts.clickCameTooLate[currentLanguage.value]}{/if}
                 </p>
@@ -178,7 +198,7 @@
               away={away.has(id)}
               selected={id === highlighted}
               onselect={() => select(id)}
-              ondisc={view.roleSet && (() => select(id))}
+              ondisc={view.roleSet && (() => (notedSeatId = id))}
             />
           {/snippet}
         </TableCircle>
@@ -189,6 +209,17 @@
     {/snippet}
   </TableLayout>
 </TablePage>
+{#if view.roleSet && notedSeat}
+  <NotedRoleDialog
+    seat={notedSeat}
+    {view}
+    roleSet={view.roleSet}
+    {notes}
+    footer={handInDialog}
+    {onnote}
+    onclose={() => (notedSeatId = undefined)}
+  />
+{/if}
 
 <style>
   p {

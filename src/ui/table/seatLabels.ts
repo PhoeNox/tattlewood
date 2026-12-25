@@ -10,6 +10,10 @@ export interface SeatLabels {
   readonly role?: string;
   /** Shown by its mark on the disc. */
   readonly team?: ShownTeam;
+  /** The Role is only one that the reader has noted, not one they know to be held. */
+  readonly isNoted?: boolean;
+  /** A word on the disc below the name of the Role, such as "Bluff". */
+  readonly caption?: string;
   /** Told in the tip of the disc, one below the other. */
   readonly told: readonly ToldRole[];
   /** Short lines under the name, such as "you". */

@@ -8,12 +8,14 @@ import { islandPair } from "../content/testing/islandContent";
 import type { SeatId } from "../table/game";
 import { noNotes } from "../table/privateNotes";
 import type { ModeratorSession } from "./moderatorSession";
+import { openOwnNotes } from "./ownNotes";
+import { playerStorage } from "./playerStorage";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorOf, playerOf, recordingSent,
-  tabsOfOneBrowser,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, memoryStorage, moderatorOf, playerOf,
+  recordingSent, tabsOfOneBrowser,
 } from "./sessions.fixtures";
 
-test("Guesses and notes stay with their Seat in the Player's browser and are never sent", async () => {
+test("Guesses, a Bluff and notes stay in the Player's browser and are never sent", async () => {
   const room = inMemoryRoom();
   const gameStorage = emptyGameStorage();
   const moderator = moderatorOf(room.host(), gameStorage);
@@ -24,11 +26,12 @@ test("Guesses and notes stay with their Seat in the Player's browser and are nev
   await everythingDelivered();
   get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
   await everythingDelivered();
-  const [, ben, clara] = get(moderator.game).seats.map((seat) => seat.id);
+  const [own, ben, clara] = get(moderator.game).seats.map((seat) => seat.id);
 
   anna.note({ seat: ben, guess: "lantern-thief" });
   anna.note({ seat: clara, note: "Claims the tide turned twice" });
   anna.note({ seat: clara, guess: "tide-reader" });
+  anna.note({ seat: own, bluff: "goat-keeper" });
   moderator.close();
   await everythingDelivered();
   moderatorOf(room.host(), gameStorage);
@@ -40,12 +43,13 @@ test("Guesses and notes stay with their Seat in the Player's browser and are nev
   const expected = {
     guesses: { [ben]: "lantern-thief", [clara]: "tide-reader" },
     notes: { [clara]: "Claims the tide turned twice" },
+    bluffs: { [own]: "goat-keeper" },
   };
   expect(get(anna.notes)).toEqual(expected);
   expect(get(reloaded.notes)).toEqual(expected);
   expect(get(reloaded.state)).toBe("seated");
   expect(sent.filter((text) => text.includes("hello"))).toHaveLength(3);
-  const secrets = ["lantern-thief", "tide-reader", "tide turned"];
+  const secrets = ["lantern-thief", "tide-reader", "goat-keeper", "tide turned"];
   secrets.forEach((secret) => expect(sent.join()).not.toContain(secret));
 });
 
@@ -61,10 +65,11 @@ async function annaTakingNotes() {
   const [own, ben] = get(moderator.game).seats.map((seat) => seat.id);
   anna.note({ seat: ben, guess: "lantern-thief" });
   anna.note({ seat: ben, note: "Watches the harbour" });
+  anna.note({ seat: own, bluff: "goat-keeper" });
   return { room, moderator, storage, anna, own };
 }
 
-test("two tabs of one Player keep the Guesses and notes of both", () => {
+test("two tabs of one Player keep the Guesses, the Bluff and the notes of both", () => {
   const openTab = tabsOfOneBrowser();
   const room = inMemoryRoom();
   const first = playerOf(room.join(), "Anna", openTab());
@@ -72,8 +77,14 @@ test("two tabs of one Player keep the Guesses and notes of both", () => {
 
   first.note({ seat: "s2", guess: "lantern-thief" });
   second.note({ seat: "s3", note: "Watches the harbour" });
+  first.note({ seat: "s1", bluff: "goat-keeper" });
+  second.note({ seat: "s2", bluff: "tide-reader" });
 
-  const both = { guesses: { s2: "lantern-thief" }, notes: { s3: "Watches the harbour" } };
+  const both = {
+    guesses: { s2: "lantern-thief" },
+    notes: { s3: "Watches the harbour" },
+    bluffs: { s1: "goat-keeper", s2: "tide-reader" },
+  };
   expect(get(first.notes)).toEqual(both);
   expect(get(second.notes)).toEqual(both);
   const later = playerOf(room.join(), "Anna", openTab());
@@ -112,6 +123,20 @@ test("a tab that hears late of a new game keeps what another tab has noted in it
   expect(get(lateTab.state)).toBe("seated");
   expect(get(lateTab.notes)).toEqual(ofNewGame);
   expect(storage.notes()?.notes).toEqual(ofNewGame);
+});
+
+test("notes stored before there were Bluffs are still read, and take a Bluff", () => {
+  const browser = memoryStorage();
+  const notes = { guesses: { s2: "lantern-thief" }, notes: { s3: "Watches the harbour" } };
+  const stored = JSON.stringify({ gameNumber: 1, notes });
+  browser.write("tattlewood.notes.in-memory", stored);
+  const storage = playerStorage(browser, "in-memory");
+  const ownNotes = openOwnNotes(storage);
+
+  ownNotes.followGame(1);
+  ownNotes.note({ seat: "s1", bluff: "goat-keeper" });
+
+  expect(get(ownNotes.notes)).toEqual({ ...notes, bluffs: { s1: "goat-keeper" } });
 });
 
 test("a tab keeps its notes when the Seat of another tab is deleted", async () => {

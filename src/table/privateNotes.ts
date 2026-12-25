@@ -8,20 +8,40 @@ import type { SeatId } from "./game";
 export interface PrivateNotes {
   readonly guesses: Readonly<Record<SeatId, RoleId>>;
   readonly notes: Readonly<Record<SeatId, string>>;
+  /**
+   * By the Player's own Seat, because two tabs of one browser may have different ones. Optional, so
+   * that notes stored without any stay as they are.
+   */
+  readonly bluffs?: Readonly<Record<SeatId, RoleId>>;
 }
 
-/** No Guess, or an empty note, takes the entry away. */
+/** No Guess, no Bluff or an empty note takes the entry away. */
 export type NoteChange =
   | { readonly seat: SeatId; readonly guess: RoleId | undefined }
-  | { readonly seat: SeatId; readonly note: string };
+  | { readonly seat: SeatId; readonly note: string }
+  | { readonly seat: SeatId; readonly bluff: RoleId | undefined };
 
 export const noNotes: PrivateNotes = { guesses: {}, notes: {} };
 
 export function changeNotes(notes: PrivateNotes, change: NoteChange): PrivateNotes {
+  if ("bluff" in change) {
+    return { ...notes, bluffs: withEntry(notes.bluffs ?? {}, change.seat, change.bluff) };
+  }
   if ("guess" in change) {
     return { ...notes, guesses: withEntry(notes.guesses, change.seat, change.guess) };
   }
   return { ...notes, notes: withEntry(notes.notes, change.seat, change.note) };
+}
+
+/**
+ * The Bluff to show at the own Seat. One that is the Believed Role pretends nothing, but is kept,
+ * because that Role may change.
+ */
+export function bluffOf(
+  { bluffs }: PrivateNotes, ownSeat: SeatId, believedRole: RoleId | undefined,
+): RoleId | undefined {
+  const bluff = bluffs?.[ownSeat];
+  return bluff === believedRole ? undefined : bluff;
 }
 
 function withEntry<T>(

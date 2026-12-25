@@ -702,6 +702,20 @@ test("joining a talk closes the Moderator's open Snapshot, and one opened again 
     expect(screen.getByRole("region", { name: "Private Talk" })).toHaveFocus());
 });
 
+test("a talk that begins closes the Player's choice of a Guess, which would hide who is in it", async () => {
+  const { user, moderator, ben, annasSeat } = await screenOfAnna();
+  moderator.act({ type: "chooseGame", ...islandPair() });
+  await user.click(await screen.findByRole("button", { name: /^Role of Ben/ }));
+  expect(screen.getByRole("dialog", { name: "Who is Ben?" })).toBeVisible();
+
+  ben.talk({ type: "ask", to: annasSeat });
+  await vi.waitFor(() => expect(get(ben.talks).asked).toContain(annasSeat));
+  await user.click(await screen.findByRole("button", { name: "Accept", hidden: true }));
+
+  await screen.findByRole("region", { name: "Private Talk" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 const byNight = () => applyModeratorAction(byDay(), { type: "nextPhase" }, Math.random);
 
 test("by night the Moderator asks a Player and sees them in the overlay, the list and at the Seat", async () => {

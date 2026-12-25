@@ -46,6 +46,7 @@ export function tableFaults(): string[] {
     ),
     ...seatParts.flatMap(allOf).filter(({ box }) => !isWithin(box, area))
       .map(({ name }) => `${name} stands outside the table`),
+    ...seatParts.flatMap(plateFaults),
     ...seats.flatMap(roleFaults),
     ...seats.flatMap(coveredFaults),
     ...seats.flatMap(tipFaults),
@@ -72,6 +73,12 @@ function partsOf(seat: HTMLElement, index: number): SeatParts {
 
 function allOf({ picture, disc, markers, signs }: SeatParts): Part[] {
   return [picture, disc, ...markers, ...signs];
+}
+
+/** A name plate grows with neither a long name nor a long second line. */
+function plateFaults({ picture, written }: SeatParts): string[] {
+  return written.filter(({ box }) => !isWithin(box, picture.box))
+    .map(({ name }) => `${name} reaches out of its picture`);
 }
 
 function partsIn(root: ParentNode, selector: string, name: string): Part[] {
@@ -153,19 +160,23 @@ function isWithin(box: DOMRect, area: DOMRect): boolean {
     && box.right <= area.right + tolerance;
 }
 
-/** The name of the Role stays on the disc and below the mark of the Team. */
+/** The name of the Role stays on the disc, below the mark of the Team and above the caption. */
 function roleFaults(seat: HTMLElement, index: number): string[] {
   const role = seat.querySelector<HTMLElement>(".role");
   if (role === null) return [];
   const box = role.getBoundingClientRect();
   const disc = seat.querySelector(".disc")!.getBoundingClientRect();
   const team = seat.querySelector(".team")?.getBoundingClientRect();
+  const caption = seat.querySelector(".caption")?.getBoundingClientRect();
   const faults: string[] = [];
   if (role.scrollWidth > role.clientWidth + 1 || !isWithin(box, disc)) {
     faults.push(`the Role of Seat ${index + 1} is wider than its disc`);
   }
   if (team !== undefined && team.bottom > box.top + 2) {
     faults.push(`the Role of Seat ${index + 1} lies on the mark of the Team`);
+  }
+  if (caption !== undefined && (caption.top < box.bottom - 2 || !isWithin(caption, disc))) {
+    faults.push(`the Role of Seat ${index + 1} lies on the caption, or that leaves the disc`);
   }
   return faults;
 }
@@ -193,7 +204,7 @@ function tipFaults(seat: HTMLElement, index: number): string[] {
 
 /** Asks the browser itself what is on top where something is written. */
 function coveredFaults(seat: HTMLElement, index: number): string[] {
-  return [...seat.querySelectorAll(".name, .role, .marker")].filter((element) => {
+  return [...seat.querySelectorAll(".name, .notes, .role, .marker")].filter((element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
     const hit = document.elementFromPoint(x + width / 2, y + height / 2);
     return !seat.contains(hit);

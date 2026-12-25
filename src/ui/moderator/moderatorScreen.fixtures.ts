@@ -8,6 +8,7 @@ import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage, moderatorName, sharedMedia } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
+import { discOf } from "../table/disc.fixtures";
 import ModeratorScreen from "./ModeratorScreen.svelte";
 
 export function renderModerator(
@@ -15,11 +16,6 @@ export function renderModerator(
 ) {
   const media = network.adaptersOf(moderatorName);
   return render(ModeratorScreen, { room, storage, media, onleave: () => {} });
-}
-
-export function discOf(playerName: string): HTMLElement {
-  const name = new RegExp(`^Role of ${playerName}`);
-  return screen.getByRole("button", { name });
 }
 
 /** At the disc of the Seat, in the dialog that it opens and that the choice closes. */

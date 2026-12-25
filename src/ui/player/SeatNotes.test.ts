@@ -7,10 +7,10 @@ import { beforeEach, expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
-import { changeNotes, noNotes, type NoteChange } from "../../table/privateNotes";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { discOf } from "../table/disc.fixtures";
 import { openDrawer } from "../table/drawers.fixtures";
-import { renderPlayer } from "./playerScreen.fixtures";
+import { renderNoting } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -29,22 +29,19 @@ function seatOf(playerName: string): HTMLElement {
 }
 
 test("a Player notes a Guess and a note for another Seat, both shown at that Seat", async () => {
-  let notes = noNotes;
-  const onnote = (change: NoteChange) => {
-    notes = changeNotes(notes, change);
-    void rerender({ notes });
-  };
-  const { rerender } = renderPlayer({ view: viewFor(game, "s1", 0), notes, onnote });
+  const { rerender, noted } = renderNoting(viewFor(game, "s1", 0));
   await openDrawer("Seat");
-  expect(screen.getByText(/^Click another Seat to note a Guess/)).toBeVisible();
+  expect(screen.getByText(/^Click a disc to note a Guess/)).toBeVisible();
 
-  await userEvent.click(within(seatOf("Ben")).getByRole("button", { name: /^Ben/ }));
-  const ben = within(screen.getByRole("region", { name: "Ben" }));
-  await userEvent.selectOptions(ben.getByLabelText("Your Guess"), "Lantern Thief");
+  await userEvent.click(discOf("Ben"));
+  const dialog = within(screen.getByRole("dialog", { name: "Who is Ben?" }));
+  expect(dialog.getByText("Only you see this. It stays in your browser.")).toBeVisible();
+  await userEvent.click(dialog.getByRole("button", { name: "Lantern Thief" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   await openDrawer("Notes");
   await userEvent.type(screen.getByRole("textbox", { name: "Ben" }), "Quiet");
 
-  expect(notes).toEqual({ guesses: { s2: "lantern-thief" }, notes: { s2: "Quiet" } });
+  expect(noted()).toEqual({ guesses: { s2: "lantern-thief" }, notes: { s2: "Quiet" } });
   expect(within(seatOf("Ben")).getByText("Lantern Thief?")).toBeVisible();
   expect(within(seatOf("Ben")).getByText("note")).toBeVisible();
 

@@ -16,15 +16,19 @@
   {#if remark !== undefined}
     <p class="soft">{remark}</p>
   {/if}
-  <p class="soft">
-    {#if team}
+  {#if team}
+    <p class="soft">
       <TeamMark {team} />
-      {roleTexts.teamAndType[currentLanguage.value](team.name, roleType)}
-    {:else}
-      {roleType}
-    {/if}
-  </p>
-  <p class="ability">{ability}</p>
+      {roleType === undefined
+        ? roleTexts.team[currentLanguage.value](team.name)
+        : roleTexts.teamAndType[currentLanguage.value](team.name, roleType)}
+    </p>
+  {:else if roleType !== undefined}
+    <p class="soft">{roleType}</p>
+  {/if}
+  {#if ability !== undefined}
+    <p class="ability">{ability}</p>
+  {/if}
   {#if hint !== undefined}
     <p class="soft">{hint}</p>
   {/if}

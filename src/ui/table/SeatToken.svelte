@@ -62,7 +62,8 @@
   });
   const discLabel = $derived.by(() => {
     const roleOf = tableTexts.roleOf[language](playerName);
-    const shown = [labels.role, labels.team?.name].filter((part) => part !== undefined);
+    const shown = [labels.role, labels.caption, labels.team?.name]
+      .filter((part) => part !== undefined);
     return shown.length > 0 ? `${roleOf}: ${shown.join(", ")}` : roleOf;
   });
   /** Towards the middle of the table, where there is room. */
@@ -104,6 +105,8 @@
     label={discLabel}
     role={labels.role}
     team={labels.team}
+    isNoted={labels.isNoted}
+    caption={labels.caption}
     told={labels.told}
     {tipSide}
     size={place.disc.width}

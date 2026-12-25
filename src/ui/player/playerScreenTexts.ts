@@ -7,8 +7,12 @@ export const playerScreenTexts = {
   you: { de: "du", en: "you" },
   waitingForGame: { de: "Gleich geht es los", en: "The game begins soon" },
   clickCameTooLate: { de: "Dein Klick kam zu spät.", en: "Your click came too late." },
+  chooseDisc: {
+    de: "Klicke eine Scheibe an, um eine Vermutung zu notieren, und deine eigene für einen Bluff.",
+    en: "Click a disc to note a Guess, and your own to note a Bluff.",
+  },
   chooseSeat: {
-    de: "Klicke einen anderen Platz an, um eine Vermutung einzutragen, um ein Gespräch zu bitten oder zu schreiben.",
-    en: "Click another Seat to note a Guess, ask for a Private Talk or write.",
+    de: "Klicke das Bild eines anderen Platzes an, wenn du um ein Gespräch bitten oder schreiben willst.",
+    en: "Click someone's picture to ask for a Private Talk or write.",
   },
 } satisfies Texts;

@@ -12,7 +12,8 @@ import { applyModeratorAction, type ModeratorAction } from "../../table/moderato
 import { applyPlayerAction } from "../../table/playerAction";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer, openMenu } from "../table/drawers.fixtures";
-import { discOf, renderModerator } from "./moderatorScreen.fixtures";
+import { discOf } from "../table/disc.fixtures";
+import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 

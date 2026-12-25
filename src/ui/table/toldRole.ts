@@ -8,12 +8,15 @@ import type { PublicRole, PublicRoleSet } from "../../table/roleView";
 import { nameOf } from "./nameOf";
 import { shownTeam, type ShownTeam } from "./shownTeam";
 
-/** All that is told of a Role to someone who may know it, in their language. */
+/**
+ * All that is told of a Role to someone who may know it, in their language. Where a Player was told
+ * only a Team, there is neither Role Type nor Ability.
+ */
 export interface ToldRole {
   readonly name: string;
-  readonly roleType: string;
+  readonly roleType?: string;
   readonly team?: ShownTeam;
-  readonly ability: string;
+  readonly ability?: string;
   /** Passed only to the Moderator. */
   readonly hint?: string;
   /** What it is to the reader, such as their Guess. */

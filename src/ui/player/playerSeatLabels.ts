@@ -7,29 +7,51 @@ import type { Language } from "../../language";
 import type { RevealedRole } from "../../table/endView";
 import type { SeatId } from "../../table/game";
 import type { PlayerView } from "../../table/playerView";
-import type { PrivateNotes } from "../../table/privateNotes";
+import { bluffOf, type PrivateNotes } from "../../table/privateNotes";
 import { nameOf } from "../table/nameOf";
+import { roleTexts } from "../table/roleTexts";
 import type { SeatLabels } from "../table/seatLabels";
 import { shownTeam } from "../table/shownTeam";
 import { tableTexts } from "../table/tableTexts";
 import { toldByItself, toldRole, type ToldRole } from "../table/toldRole";
+import { notedRoleTexts } from "./notedRoleTexts";
 import { notesPanelTexts } from "./notesPanelTexts";
-import { otherSeatPanelTexts } from "./otherSeatPanelTexts";
 import { playerScreenTexts } from "./playerScreenTexts";
 
-/** Once everything is revealed, every Seat shows its Roles and Team instead of "you" or a Guess. */
+/** Once everything is revealed, every Seat shows its Roles and Team and nothing that was noted. */
 export function playerSeatLabels(
   view: PlayerView, notes: PrivateNotes, seat: SeatId, language: Language,
 ): SeatLabels {
   const revealed = view.revealedRoles?.find((other) => other.seat === seat);
   if (revealed !== undefined) return revealedLabels(view, revealed, language);
-  if (seat === view.ownSeat) {
-    const role = nameOf(view.roleSet?.roles, view.believedRole, language);
-    const team = shownTeam(view.roleSet?.teams ?? [], view.believedTeam, language);
-    const told = toldOf(view, view.believedRole, view.believedTeam, language);
-    return { role, team, told, notes: [playerScreenTexts.you[language]] };
-  }
-  return notedLabels(view, notes, seat, language);
+  if (seat === view.ownSeat) return ownLabels(view, notes, language);
+  return guessedLabels(view, notes, seat, language);
+}
+
+function ownLabels(view: PlayerView, noted: PrivateNotes, language: Language): SeatLabels {
+  const { roleSet, rolesShown, ownSeat, believedRole, believedTeam } = view;
+  const bluff = bluffOf(noted, ownSeat, believedRole);
+  const notes = [playerScreenTexts.you[language]];
+  const known = nameOf(roleSet?.roles, believedRole, language);
+  const role = rolesShown ? known ?? roleTexts.noRole[language] : undefined;
+  const team = shownTeam(roleSet?.teams ?? [], believedTeam, language);
+  const held = toldOf(view, believedRole, believedTeam, language);
+  const bluffed = roleSet?.roles.find(({ id }) => id === bluff);
+  if (roleSet === undefined || bluffed === undefined) return { role, team, told: held, notes };
+  // without a Role there is nothing to tell but that and the Team, which the disc now leaves out
+  const real = held.length === 0 && role !== undefined ? [{ name: role, team }] : held;
+  const own = real.map((told) => ({ ...told, remark: roleTexts.yourRole[language] }));
+  const pretended = toldByItself(bluffed, roleSet, language);
+  const remark = notedRoleTexts.yourBluff[language];
+  return {
+    role: pretended.name,
+    team: pretended.team,
+    isNoted: true,
+    caption: notedRoleTexts.bluffOnDisc[language],
+    told: [...own, { ...pretended, remark }],
+    // first, so that a narrow name plate cuts off "you" and not the Role
+    notes: role === undefined ? notes : [role, ...notes],
+  };
 }
 
 /** The note of the Team goes without "Team", because a longer line would wrap into the next Seat. */
@@ -46,16 +68,16 @@ function revealedLabels(
   return { role, team: shown, told, notes: [...believed, ...teams] };
 }
 
-function notedLabels(
+function guessedLabels(
   { roleSet }: PlayerView, { guesses, notes }: PrivateNotes, seat: SeatId, language: Language,
 ): SeatLabels {
   const noted = seat in notes ? [notesPanelTexts.hasNote[language]] : [];
   const guess = roleSet?.roles.find(({ id }) => id === guesses[seat]);
   if (roleSet === undefined || guess === undefined) return { told: [], notes: noted };
   const told = toldByItself(guess, roleSet, language);
-  const role = otherSeatPanelTexts.guessOnSeat[language](told.name);
-  const remark = otherSeatPanelTexts.guess[language];
-  return { role, told: [{ ...told, remark }], notes: noted };
+  const role = notedRoleTexts.guessOnDisc[language](told.name);
+  const remark = notedRoleTexts.yourGuess[language];
+  return { role, team: told.team, isNoted: true, told: [{ ...told, remark }], notes: noted };
 }
 
 function toldOf(

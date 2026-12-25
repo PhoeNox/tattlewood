@@ -15,7 +15,8 @@ import { dealRoles } from "../../table/dealRoles";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
-import { chooseRole, discOf, renderModerator } from "./moderatorScreen.fixtures";
+import { discOf } from "../table/disc.fixtures";
+import { chooseRole, renderModerator } from "./moderatorScreen.fixtures";
 import RoleSetup from "./RoleSetup.svelte";
 
 beforeEach(() => {
@@ -104,10 +105,10 @@ test("choosing another game warns of what is lost, choosing the first one does n
   await user.click(screen.getByRole("radio", { name: "Fog over the Island" }));
   await user.click(screen.getByRole("button", { name: "Play this game" }));
   await chooseGame();
-  expect(warning()).toHaveTextContent("Guesses and notes of the Players");
+  expect(warning()).toHaveTextContent("Guesses, Bluffs and notes of the Players");
   currentLanguage.choose("de");
   expect(await screen.findByText(/alles außer den Plätzen und Namen gelöscht/))
-    .toHaveTextContent("Vermutungen und Notizen der Mitspielenden");
+    .toHaveTextContent("Vermutungen, Bluffs und Notizen der Mitspielenden");
 });
 
 test("quick clicks on a Role count each count", async () => {
