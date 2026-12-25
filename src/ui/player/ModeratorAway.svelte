@@ -6,12 +6,4 @@
   import { moderatorAwayTexts as texts } from "./moderatorAwayTexts";
 </script>
 
-<p role="status">{texts.away[currentLanguage.value]}</p>
-
-<style>
-  p {
-    padding: 10px 12px;
-    border-left: 3px solid var(--ink);
-    background: var(--raised);
-  }
-</style>
+<p class="notice" role="status">{texts.away[currentLanguage.value]}</p>

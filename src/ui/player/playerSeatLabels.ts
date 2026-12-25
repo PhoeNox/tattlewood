@@ -10,8 +10,9 @@ import { nameOf } from "../table/nameOf";
 import type { SeatLabels } from "../table/seatLabels";
 import { shownTeam } from "../table/shownTeam";
 import { tableTexts } from "../table/tableTexts";
+import { notesPanelTexts } from "./notesPanelTexts";
+import { otherSeatPanelTexts } from "./otherSeatPanelTexts";
 import { playerScreenTexts } from "./playerScreenTexts";
-import { seatNotesTexts } from "./seatNotesTexts";
 
 /** Once everything is revealed, every Seat shows its Roles and Team instead of "you" or a Guess. */
 export function playerSeatLabels(
@@ -43,6 +44,6 @@ function notedLabels(
   { roleSet }: PlayerView, { guesses, notes }: PrivateNotes, seat: SeatId, language: Language,
 ): SeatLabels {
   const guess = nameOf(roleSet?.roles, guesses[seat], language);
-  const role = guess && seatNotesTexts.guessOnSeat[language](guess);
-  return { role, notes: seat in notes ? [seatNotesTexts.hasNote[language]] : [] };
+  const role = guess && otherSeatPanelTexts.guessOnSeat[language](guess);
+  return { role, notes: seat in notes ? [notesPanelTexts.hasNote[language]] : [] };
 }

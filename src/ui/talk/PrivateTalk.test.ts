@@ -20,6 +20,7 @@ import { seatOf } from "../../session/talkTable.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import JoinScreen from "../join/JoinScreen.svelte";
 import { byDay, renderModerator } from "../moderator/moderatorScreen.fixtures";
+import { openDrawer } from "../table/drawers.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -30,7 +31,7 @@ function seatToken(playerName: string): HTMLElement {
 
 /** The panel of the selected Seat; the Chat with its Player has the same name. */
 function seatPanel(playerName: string): HTMLElement {
-  const chats = screen.getByRole("region", { name: "Chats" });
+  const chats = screen.getByRole("region", { name: "Chats", hidden: true });
   const regions = screen.getAllByRole("region", { name: playerName });
   return regions.find((region) => !chats.contains(region))!;
 }
@@ -130,8 +131,10 @@ test("a Player asks at the panel of a Seat, sees both in the overlay once it is 
   expect(videoOf("Anna")).toHaveClass("mirrored");
   expect(talk.queryByRole("group", { name: "Camera of Clara" })).toBeNull();
 
-  await user.type(panel.getByLabelText("Your note"), "Has a plan");
-  expect(panel.getByLabelText("Your note")).toHaveValue("Has a plan");
+  await openDrawer("Notes");
+  const note = screen.getByRole("textbox", { name: "Ben" });
+  await user.type(note, "Has a plan");
+  expect(note).toHaveValue("Has a plan");
   await user.click(screen.getByRole("button", { name: "Turn Camera off" }));
   expect(videoOf("Anna")).toBeNull();
 
@@ -213,7 +216,8 @@ function table() {
 
 test("a Player outside sees both Seats greyed out without a picture, and who talks there", async () => {
   const { user, moderator, ben, clara, annasSeat } = await screenOfAnna();
-  expect(screen.queryByRole("region", { name: "Private Talks" })).toBeNull();
+  await openDrawer("Talks");
+  expect(screen.getByText("Nobody is in a Private Talk right now.")).toBeVisible();
 
   await beginTalk(ben, clara);
 
@@ -245,6 +249,7 @@ test("a Player outside sees both Seats greyed out without a picture, and who tal
 test("holding Enter on a name is one Talk Request, so that the next one still gets through", async () => {
   const { user, ben, clara, annasSeat } = await screenOfAnna();
   await beginTalk(ben, clara);
+  await openDrawer("Talks");
   const list = within(await screen.findByRole("region", { name: "Private Talks" }));
   list.getByRole("button", { name: "Ben" }).focus();
 
@@ -317,6 +322,7 @@ test("a Player is told at the Seat and in the list whom they have no connection 
   await beginTalk(ben, clara);
   await user.click(seatToken("Ben"));
   const panel = within(seatPanel("Ben"));
+  await openDrawer("Talks");
   const list = within(await screen.findByRole("region", { name: "Private Talks" }));
   expect(screen.queryByText(hint)).toBeNull();
 
@@ -465,7 +471,8 @@ test("the keyboard focus goes into the overlay when a talk closes the Snapshot t
 
 test("whoever types beside the table keeps the keyboard focus when a talk begins", async () => {
   const { user, ben, annasSeat } = await screenOfAnnaWhoAsked();
-  const note = screen.getByLabelText("Your note");
+  await openDrawer("Notes");
+  const note = screen.getByRole("textbox", { name: "Ben" });
   await user.type(note, "Has");
 
   ben.talk({ type: "answer", from: annasSeat, accepted: true });
@@ -543,6 +550,7 @@ test("the Moderator sees both Seats greyed out without a picture", async () => {
   await beginTalk(anna, ben);
 
   await vi.waitFor(() => expect(table()).toEqual({ away: ["Anna", "Ben"], pictures: [] }));
+  await openDrawer("Talks");
   const list = within(screen.getByRole("region", { name: "Private Talks" }));
   expect(list.getAllByRole("listitem").map((item) => item.textContent?.trim()))
     .toEqual([expect.any(String), "Anna", "Ben"]);
@@ -559,14 +567,15 @@ async function screenOfModerator(game = byDay()) {
   const gameStorage = emptyGameStorage();
   gameStorage.keepGame(game);
   renderModerator(room.host(), gameStorage, media);
-  const [anna, ben] = ["Anna", "Ben"].map((name) =>
-    playerOf(room.join(), name, emptyPlayerStorage(), fakeClock(), media));
+  const join = (name: string) =>
+    playerOf(room.join(), name, emptyPlayerStorage(), fakeClock(), media);
+  const [anna, ben] = ["Anna", "Ben"].map(join);
   for (const [name, player] of [["Anna", anna], ["Ben", ben]] as const) {
     await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
     await vi.waitFor(() => expect(get(player.mesh.own).takesPart).toBe(true));
     player.mesh.turnCamera(true);
   }
-  return { user, anna, ben };
+  return { user, join, anna, ben };
 }
 
 test("the Moderator asks at the panel of a Seat, is told of a Talk Request, and accepts it", async () => {
@@ -593,6 +602,7 @@ test("the Moderator asks at the panel of a Seat, is told of a Talk Request, and 
 test("the Moderator joins a talk from the list, runs the game from the side panels, and returns", async () => {
   const { user, anna, ben } = await screenOfModerator();
   await beginTalk(anna, ben);
+  await openDrawer("Talks");
   const list = within(await screen.findByRole("region", { name: "Private Talks" }));
 
   await user.click(list.getByRole("button", { name: "Join" }));
@@ -609,6 +619,7 @@ test("the Moderator joins a talk from the list, runs the game from the side pane
   await user.click(list.getByRole("button", { name: "Join" }));
   await screen.findByRole("region", { name: "Private Talk" });
 
+  await openDrawer("Game");
   await user.click(screen.getByRole("button", { name: /^Begin / }));
 
   await vi.waitFor(() => expect(overlay()).toBeNull());
@@ -628,6 +639,20 @@ test("a talk that begins while the Moderator chooses a game closes that choice, 
   expect(screen.queryByRole("heading", { name: "Choose a game" })).toBeNull();
   await vi.waitFor(() =>
     expect(screen.getByRole("region", { name: "Private Talk" })).toHaveFocus());
+});
+
+test("before a game the Moderator in a talk is told who waits beside the overlay, and can admit them", async () => {
+  const { user, join, anna } = await screenOfModerator(emptyGame);
+  anna.talk({ type: "ask", to: theModerator });
+  await user.click(await screen.findByRole("button", { name: "Accept" }));
+  await screen.findByRole("region", { name: "Private Talk" });
+
+  join("Clara");
+
+  const admit = await screen.findByRole("button", { name: "Give Clara a Seat" });
+  expect(isCovered(admit)).toBe(false);
+  await user.click(admit);
+  expect(seatToken("Clara")).toBeInTheDocument();
 });
 
 test("in a talk only a newcomer closes the choice of a game that the Moderator opened, no other news", async () => {
@@ -652,11 +677,12 @@ test("joining a talk closes the Moderator's open Snapshot, and one opened again 
   const day = byDay([{ id: "s1", playerName: "Clara" }]);
   const sent = applyModeratorAction(day, { type: "sendSnapshot", seat: "s1", madeAt: 0 }, Math.random);
   const { user, anna, ben } = await screenOfModerator(sent);
-  await user.click(screen.getByText("History"));
+  await openDrawer("History");
   await user.click(await screen.findByRole("button", { name: "View Snapshot" }));
   await beginTalk(anna, ben);
   expect(screen.getByRole("dialog", { name: "Snapshot" })).toBeVisible();
 
+  await openDrawer("Talks");
   await user.click(screen.getByRole("button", { name: "Join" }));
 
   await screen.findByRole("region", { name: "Private Talk" });
@@ -690,6 +716,7 @@ test("by night the Moderator asks a Player and sees them in the overlay, the lis
   await vi.waitFor(() => expect(table()).toEqual({
     away: ["Anna"], pictures: ["Camera of the Moderator", "Camera of Anna"],
   }));
+  await openDrawer("Talks");
   const list = within(screen.getByRole("region", { name: "Private Talks" }));
   expect(list.getAllByRole("listitem").map((item) => item.textContent?.trim()))
     .toEqual([expect.any(String), "Moderator", "Anna"]);
@@ -709,7 +736,10 @@ test("by night a Player in the Moderator's talk sees no list of talks, and the t
   await vi.waitFor(() => expect(table()).toEqual({
     away: [], pictures: ["Camera of the Moderator", "Camera of Anna"],
   }));
-  expect(screen.queryByRole("region", { name: "Private Talks" })).toBeNull();
+  await openDrawer("Talks");
+  const talks = within(screen.getByRole("region", { name: "Private Talks" }));
+  expect(talks.getByText("By night you are not told who is in a Private Talk.")).toBeVisible();
+  expect(talks.queryByRole("listitem")).toBeNull();
   expect(talk.queryByRole("button", { name: "Ben" })).toBeNull();
   expect(talk.queryByText("Night: nobody sees you")).toBeNull();
   await user.click(talk.getByRole("button", { name: "Make small" }));

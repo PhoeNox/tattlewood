@@ -14,5 +14,4 @@ export const roleTexts = {
     en: (team: string) => `Team ${team}`,
   },
   noRole: { de: "Keine Rolle", en: "No Role" },
-  allRoles: { de: "Alle Rollen", en: "All Roles" },
 } satisfies Texts;

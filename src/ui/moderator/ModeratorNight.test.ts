@@ -11,6 +11,7 @@ import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
 import { applyModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openMenu } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -47,6 +48,7 @@ test("by night the Moderator's own Camera stays on but shows no picture, and the
 test("once a winner is entered at night the picture returns, but the light of the night stays", async () => {
   const { user, media } = await nightWithCameraOn();
 
+  await openMenu();
   const gameEnd = within(screen.getByRole("region", { name: "End of the game" }));
   await user.selectOptions(gameEnd.getByLabelText("Winning Team"), "Islanders");
 

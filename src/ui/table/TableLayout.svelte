@@ -7,54 +7,31 @@
   interface Props {
     left: Snippet;
     table: Snippet;
-    right?: Snippet;
+    right: Snippet;
   }
 
   const { left, table, right }: Props = $props();
 </script>
 
 <div class="layout">
-  <aside class="left">{@render left()}</aside>
+  {@render left()}
   <main>{@render table()}</main>
-  <aside class="right">{@render right?.()}</aside>
+  {@render right()}
 </div>
 
 <style>
   .layout {
     display: grid;
-    grid-template-columns: clamp(270px, 20vw, 340px) 1fr clamp(290px, 20vw, 360px);
-    height: 100vh;
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+    height: 100%;
   }
 
-  aside {
-    display: grid;
-    align-content: start;
-    gap: 28px;
-    min-height: 0;
-    padding: 20px;
-    background: var(--panel);
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-
-  /* leaves room for the language switch */
-  .right {
-    padding-top: 64px;
-  }
-
-  /* and for the offer below it to turn on the sound */
-  :global(body:has(.blocked-sound)) .right {
-    padding-top: 108px;
-  }
-
-  /* What covers the table stays below the top bar. */
+  /* What covers the table stays below the controls at the top right and the notices beside them. */
   main {
     position: relative;
     isolation: isolate;
     display: grid;
     place-items: center;
-    min-width: 0;
-    min-height: 0;
     padding: 8px;
     container-type: size;
   }

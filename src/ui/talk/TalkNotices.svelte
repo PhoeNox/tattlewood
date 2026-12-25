@@ -71,7 +71,7 @@
   {@attach droppingDoubleClicks}
 >
   {#each talks.askedBy as from (from)}
-    <li>
+    <li class="notice">
       <span>{requestText(from)}</span>
       <button
         type="button"
@@ -87,50 +87,25 @@
   {/each}
   {#each talks.declinedBy as to (to)}
     {@const playerName = personName(seats, to, currentLanguage.value)}
-    <li>
+    <li class="notice">
       <span>{texts.declined[currentLanguage.value](playerName)}</span>
     </li>
   {/each}
   {#each news as item (item)}
     {@const playerName = personName(item.seats, item.person, currentLanguage.value)}
-    <li {@attach () => forgetLater(item)}>
+    <li class="notice" {@attach () => forgetLater(item)}>
       <span>{texts[item.change][currentLanguage.value](playerName)}</span>
     </li>
   {/each}
 </ul>
 
 <style>
-  /* Beside the buttons of the top bar, which keep their place. */
   ul {
-    position: absolute;
-    top: 0;
-    right: calc(100% + 8px);
     display: grid;
     justify-items: end;
-    gap: 8px;
-    width: max-content;
-    max-width: 50vw;
+    gap: 6px;
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 6px 6px 12px;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--ink);
-    background: var(--raised);
-  }
-
-  span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  span:only-child {
-    padding: 6px 6px 6px 0;
   }
 </style>

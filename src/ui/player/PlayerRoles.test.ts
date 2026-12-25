@@ -7,6 +7,7 @@ import { islandPair } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
 import { viewFor } from "../../table/playerView";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openDrawer } from "../table/drawers.fixtures";
 import { renderPlayer } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -31,10 +32,11 @@ function seatOf(playerName: string): HTMLElement {
   return seats.find((seat) => within(seat).queryByText(playerName) !== null)!;
 }
 
-test("a Player sees their Believed Role with its Ability and their Believed Team", () => {
+test("a Player sees their Believed Role with its Ability and their Believed Team", async () => {
   const view = viewFor(islandGame(true), "s1", 0);
 
   renderPlayer({ view });
+  await openDrawer("Seat");
 
   const ownRole = within(screen.getByRole("region", { name: "Your Role" }));
   expect(ownRole.getByRole("heading", { name: "Tide Reader" })).toBeVisible();
@@ -47,10 +49,11 @@ test("a Player sees their Believed Role with its Ability and their Believed Team
   expect(teams.map((team) => team.title)).toEqual(["Wreckers"]);
 });
 
-test("a Player whose Seat got no Role is told so once the Roles are shown", () => {
+test("a Player whose Seat got no Role is told so once the Roles are shown", async () => {
   const view = viewFor({ ...islandGame(true), seats: [{ id: "s1", playerName: "Anna" }] }, "s1", 0);
 
   renderPlayer({ view });
+  await openDrawer("Seat");
 
   const ownRole = within(screen.getByRole("region", { name: "Your Role" }));
   expect(ownRole.getByRole("heading", { name: "No Role" })).toBeVisible();
@@ -77,12 +80,14 @@ test("at the end a Player sees the winner and, once shown, every Role and Team",
   expect(ben.getByText("Wreckers")).toBeVisible();
 });
 
-test("a Player looks up every Role of the Role Set by Role Type", () => {
+test("a Player looks up every Role of the Role Set by Role Type", async () => {
   const view = viewFor(islandGame(false), "s1", 0);
 
   renderPlayer({ view });
-
+  await openDrawer("Seat");
   expect(screen.queryByRole("region", { name: "Your Role" })).toBeNull();
+  await openDrawer("Roles");
+
   const allRoles = within(screen.getByRole("region", { name: "All Roles" }));
   const roleTypes = allRoles.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
   expect(roleTypes).toEqual([

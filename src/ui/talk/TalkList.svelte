@@ -15,9 +15,9 @@
   const running = $derived(talks.running ?? []);
 </script>
 
-{#if running.length > 0}
-  <section aria-labelledby={titleId}>
-    <h2 id={titleId}>{texts.privateTalks[currentLanguage.value]}</h2>
+<section aria-labelledby={titleId}>
+  <h2 id={titleId}>{texts.privateTalks[currentLanguage.value]}</h2>
+  {#if running.length > 0}
     <ul>
       {#each running as { id, people } (id)}
         <li>
@@ -30,8 +30,12 @@
         </li>
       {/each}
     </ul>
-  </section>
-{/if}
+  {:else if talks.running !== undefined}
+    <p class="soft">{texts.nobodyTalks[currentLanguage.value]}</p>
+  {:else if talks.camerasHidden}
+    <p class="soft">{texts.untoldAtNight[currentLanguage.value]}</p>
+  {/if}
+</section>
 
 <style>
   section {

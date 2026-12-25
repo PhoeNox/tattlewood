@@ -47,7 +47,8 @@ export function roleViewFor(game: Game, seatId: SeatId): RoleView {
   };
 }
 
-function publicRoleSet(roleSet: RoleSet, rulebook: Rulebook): PublicRoleSet {
+/** Also for the Moderator, who looks up the same. */
+export function publicRoleSet(roleSet: RoleSet, rulebook: Rulebook): PublicRoleSet {
   return {
     name: roleSet.name,
     roles: roleSet.roles.map(publicRole),

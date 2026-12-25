@@ -3,12 +3,11 @@
 
 import type { Texts } from "../texts";
 
-export const moderatorScreenTexts = {
+export const moderatorCentreTexts = {
   noSeats: { de: "Noch sitzt niemand am Tisch", en: "Nobody is seated yet" },
   seatCount: {
     de: (count: number) => (count === 1 ? "1 Platz" : `${count} Plätze`),
     en: (count: number) => (count === 1 ? "1 Seat" : `${count} Seats`),
   },
   chooseGame: { de: "Spiel wählen", en: "Choose a game" },
-  offline: { de: "offline", en: "offline" },
 } satisfies Texts;

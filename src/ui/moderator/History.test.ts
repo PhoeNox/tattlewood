@@ -10,6 +10,7 @@ import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openDrawer, openerNamed } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -45,15 +46,14 @@ function played(extra: ModeratorAction[] = []): Game {
 }
 
 test("the History tells by day and night, newest first, who nominated whom, who voted and what else happened", async () => {
-  const user = userEvent.setup();
   const storage = emptyGameStorage();
   storage.keepGame(played());
   renderModerator(inMemoryRoom().host(), storage);
 
-  await user.click(screen.getByText("History"));
+  await openDrawer("History");
 
-  const history = within(screen.getByRole("group", { name: "History" }));
-  expect(history.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+  const history = within(screen.getByRole("region", { name: "History" }));
+  expect(history.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
     "Night 2",
     "Day 1",
     "Night 1",
@@ -73,9 +73,9 @@ test("a nomination by a Seat deleted since still names everyone who took part", 
   storage.keepGame(played([{ type: "deleteSeat", seat: "s3" }]));
   renderModerator(inMemoryRoom().host(), storage);
 
-  await user.click(screen.getByText("History"));
+  await openDrawer("History");
 
-  const history = within(screen.getByRole("group", { name: "History" }));
+  const history = within(screen.getByRole("region", { name: "History" }));
   const [, second, first] = history.getAllByRole("listitem");
   expect(second).toHaveTextContent("Clara nominates Anna: 0 votes nobody");
   expect(first).toHaveTextContent("Anna nominates Ben: 3 votes Clara ×2, Dora");
@@ -89,14 +89,47 @@ test("an opened Snapshot stays open while the History grows", async () => {
   const storage = emptyGameStorage();
   storage.keepGame(played([{ type: "sendSnapshot", seat: "s2", madeAt: 0 }]));
   renderModerator(inMemoryRoom().host(), storage);
-  await user.click(screen.getByText("History"));
+  await openDrawer("History");
 
   await user.click(screen.getAllByRole("button", { name: "View Snapshot" })[0]);
   await user.click(screen.getByRole("button", { name: /^Ben/ }));
   await user.click(screen.getByRole("button", { name: "Dead" }));
+  await openDrawer("Game");
   await user.click(screen.getByRole("button", { name: "Begin Day 2" }));
 
   expect(screen.getByText("Ben died.")).toBeInTheDocument();
   const dialog = screen.getByRole("dialog", { name: "Snapshot" });
   expect(within(dialog).getByText(/^As of Night 2, /)).toBeInTheDocument();
+});
+
+async function renderWithOpenSnapshot() {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  storage.keepGame(played());
+  renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("History");
+  await user.click(screen.getByRole("button", { name: "View Snapshot" }));
+  return user;
+}
+
+test("a Snapshot closed after its drawer gives the focus to the tab of that drawer", async () => {
+  const user = await renderWithOpenSnapshot();
+  await openDrawer("Seat");
+
+  await user.click(screen.getByRole("button", { name: "Close" }));
+
+  expect(openerNamed(/^History/)).toHaveFocus();
+});
+
+test("Escape closes the Snapshot wherever the focus is, after a menu opened later, one at a time", async () => {
+  const user = await renderWithOpenSnapshot();
+  await user.click(screen.getByRole("button", { name: "Menu" }));
+
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByRole("dialog", { name: "Snapshot" })).toBeVisible();
+
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Menu" })).toHaveFocus();
 });

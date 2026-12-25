@@ -6,9 +6,7 @@
   import { providePageChats } from "../chat/pageChats.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PlayerScreen from "../player/PlayerScreen.svelte";
-  import MediaControls from "../table/MediaControls.svelte";
   import { providePageTalks } from "../talk/pageTalks.svelte";
-  import TalkNotices from "../talk/TalkNotices.svelte";
   import TopBar from "../TopBar.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
   import { joinScreenTexts as texts } from "./joinScreenTexts";
@@ -26,15 +24,9 @@
   const seats = $derived(seenTable?.seats ?? []);
 
   providePageTalks(() => ({ session, ownPerson: seenTable?.ownSeat, seats }));
-  providePageChats(() => ({ session, isModerator: false, seats, isHidden: false }));
+  providePageChats(() => ({ session, isModerator: false, seats }));
 </script>
 
-<TopBar>
-  {#if seenTable !== undefined}
-    <TalkNotices />
-    <MediaControls {mesh} />
-  {/if}
-</TopBar>
 {#if seenTable !== undefined}
   <PlayerScreen
     view={seenTable}
@@ -46,6 +38,7 @@
     onact={session.act}
   />
 {:else}
+  <TopBar />
   <main class="message-screen">
     <h1>{texts[heading][currentLanguage.value]}</h1>
     <ConnectionStatus state={$playerState} />

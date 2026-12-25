@@ -5,6 +5,10 @@ import type { Texts } from "../texts";
 
 export const arrivalListTexts = {
   waiting: { de: "Wartet auf einen Platz", en: "Waiting for a Seat" },
+  playerWaits: {
+    de: (playerName: string) => `${playerName} wartet auf einen Platz`,
+    en: (playerName: string) => `${playerName} is waiting for a Seat`,
+  },
   nobodyWaiting: { de: "Niemand wartet.", en: "Nobody is waiting." },
   admit: { de: "Platz geben", en: "Give a Seat" },
   admitPlayer: {

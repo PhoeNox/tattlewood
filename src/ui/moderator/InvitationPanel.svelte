@@ -24,7 +24,7 @@
 
 <section>
   <h2 id={headingId}>{texts.invitation[currentLanguage.value]}</h2>
-  <p class="soft">{texts.invitationAdvice[currentLanguage.value]}</p>
+  <p class="soft advice">{texts.invitationAdvice[currentLanguage.value]}</p>
   <input type="text" bind:this={field} value={invitation} readonly aria-labelledby={headingId} />
   <button type="button" onclick={copy}>{texts.copy[currentLanguage.value]}</button>
   <p role="status">{outcome === undefined ? "" : texts[outcome][currentLanguage.value]}</p>
@@ -34,9 +34,5 @@
   section {
     display: grid;
     gap: 10px;
-  }
-
-  button {
-    justify-self: start;
   }
 </style>

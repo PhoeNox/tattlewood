@@ -16,8 +16,14 @@
   import { pageChats } from "./pageChats.svelte";
   import ReadAlongChats from "./ReadAlongChats.svelte";
 
-  /** For a Player, who is told the rules; the Moderator has their own section. */
-  const { rules }: { rules?: ChatSettings } = $props();
+  interface Props {
+    /** For a Player, who is told them; the Moderator sets them elsewhere. */
+    rules?: ChatSettings;
+    /** While nobody sees the panel, so that nothing in it counts as read. */
+    isHidden?: boolean;
+  }
+
+  const { rules, isHidden = false }: Props = $props();
   const page = pageChats();
   const { chats, seats } = $derived(page);
   const occupants = $derived(occupantsOf(seats));
@@ -46,7 +52,7 @@
   {/if}
   <!-- by the Occupant, so that nothing typed for the one before stays -->
   {#each chats.own as chat (occupantKey(occupants, chat.partner))}
-    <ChatSection {chat} title={titleOf(chat.partner)} />
+    <ChatSection {chat} title={titleOf(chat.partner)} {isHidden} />
   {/each}
   {#if chats.readAlong.length > 0}
     <ReadAlongChats chats={chats.readAlong} />

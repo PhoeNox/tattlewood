@@ -4,6 +4,7 @@
 <script lang="ts">
   import { textIn, type Text } from "../../content/text";
   import type { Snapshot } from "../../table/snapshot";
+  import { closingOnEscape } from "../closingOnEscape";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { lifeTexts } from "./lifeTexts";
   import { snapshotMoment } from "./snapshotMoment";
@@ -21,6 +22,7 @@
   let closeButton = $state<HTMLButtonElement>();
 
   $effect(() => closeButton?.focus());
+  $effect(() => closingOnEscape(onclose));
 
   /** The true value, followed by the believed one where it differs. */
   function withBelief(value: Text | undefined, believed: Text | undefined): string {
@@ -30,13 +32,9 @@
     const belief = tableTexts.believes[currentLanguage.value](believedName);
     return name === "" ? belief : `${name}, ${belief}`;
   }
-
-  function closeOnEscape(event: KeyboardEvent) {
-    if (event.key === "Escape") onclose();
-  }
 </script>
 
-<dialog open aria-labelledby={headingId} onkeydown={closeOnEscape}>
+<dialog open aria-labelledby={headingId}>
   <header>
     <h2 id={headingId}>{texts.title[currentLanguage.value]}</h2>
     <button type="button" bind:this={closeButton} onclick={onclose}>

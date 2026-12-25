@@ -10,15 +10,7 @@
   const { snapshot }: { snapshot: Snapshot } = $props();
 </script>
 
-<section>
-  <p>{texts.received[currentLanguage.value]}</p>
+<div class="notice">
+  <span>{texts.received[currentLanguage.value]}</span>
   <SnapshotButton {snapshot} />
-</section>
-
-<style>
-  section {
-    display: grid;
-    justify-items: start;
-    gap: 8px;
-  }
-</style>
+</div>

@@ -14,6 +14,7 @@ import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openMenu } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => {
@@ -42,6 +43,7 @@ async function runningGame() {
   }
   await user.click(setup.getByRole("button", { name: "Deal the Roles" }));
   await user.click(setup.getByRole("button", { name: "Show the Roles" }));
+  await openMenu();
   return { user, players };
 }
 

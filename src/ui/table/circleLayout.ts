@@ -17,6 +17,9 @@ export const circleCentre = { left: 50, top: 50 };
 /** What is written in the middle of the table keeps this far from each of its edges. */
 export const centreInset = 35;
 
+/** As far from the sides as this if no Seat stands there. */
+const widerCentreInset = 24;
+
 /** Frames keep this far from the edge of the table. */
 const tableMargin = 0.5;
 
@@ -157,6 +160,12 @@ export interface SeatPlace {
 export const moderatorCamera: CameraPlace = {
   left: tableMargin, top: tableMargin, width: cameraWidth, symbolCorner: "bottom left",
 };
+
+/** How far what is written in the middle keeps from the left and right edge of the table. */
+export function centreSideInset(seatCount: number): number {
+  const { left, right } = seatsPerEdge(seatCount);
+  return left + right === 0 ? widerCentreInset : centreInset;
+}
 
 /** Seats are counted from 0, clockwise from the top. */
 export function seatPlace(index: number, seatCount: number): SeatPlace {

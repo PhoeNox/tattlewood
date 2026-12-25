@@ -19,6 +19,7 @@ import { theModerator } from "../../table/person";
 import { currentLanguage } from "../currentLanguage.svelte";
 import JoinScreen from "../join/JoinScreen.svelte";
 import { renderModerator } from "../moderator/moderatorScreen.fixtures";
+import { openDrawer } from "../table/drawers.fixtures";
 import ChatPanel from "./ChatPanel.svelte";
 import { contextOfChats } from "./pageChats.fixtures";
 
@@ -61,7 +62,8 @@ async function screenOfAnna() {
   await user.type(screen.getByLabelText("Your name"), "Anna{Enter}");
   await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(2));
   const [, annasSeat] = seatEveryone(moderator);
-  await screen.findByRole("region", { name: "Public Chat" });
+  await screen.findByRole("list", { name: "Seats" });
+  await openDrawer("Chats");
   await user.click(title());
   return { user, host, moderator, ben, annasSeat };
 }
@@ -144,6 +146,7 @@ test("what arrives while the Moderator chooses a game is read once they are back
   const ben = playerOf(room.join(), "Ben");
   await user.click(await screen.findByRole("button", { name: "Give Ben a Seat" }));
   await vi.waitFor(() => expect(get(ben.chats).own).toHaveLength(2));
+  await openDrawer("Chats");
   await user.click(title());
   await user.click(screen.getByRole("button", { name: "Choose a game" }));
 
@@ -216,6 +219,7 @@ test("the Chat stays outside of what a Private Talk covers", async () => {
 test("the Moderator writes to the table at the same panel", async () => {
   const user = userEvent.setup();
   renderModerator(inMemoryRoom().host());
+  await openDrawer("Chats");
 
   await user.click(title());
   await user.type(field(), "Welcome");
@@ -288,6 +292,7 @@ async function screenOfTheModerator() {
     await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
   }
   await vi.waitFor(() => expect(get(ben.chats).own).toHaveLength(3));
+  await openDrawer("Chats");
   return { user, room, anna, ben };
 }
 

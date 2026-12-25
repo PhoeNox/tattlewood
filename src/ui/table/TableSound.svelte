@@ -47,7 +47,7 @@
   {/each}
 </div>
 {#if isBlocked}
-  <div class="blocked-sound" role="alert">
+  <div class="notice" role="alert">
     <button
       type="button"
       class="due"

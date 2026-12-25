@@ -7,6 +7,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { createRoomIdentity, writeInvitation } from "../connection/invitation";
 import { fakeLocks } from "../session/fakeLocks.fixtures";
 import App from "./App.svelte";
+import { openMenu } from "./table/drawers.fixtures";
 
 const german = "Ein Tisch für Spiele mit geheimen Rollen";
 const english = "A table for games of hidden roles";
@@ -140,6 +141,7 @@ test("a Moderator who leaves the Room for good can open a new one with a new Inv
   const second = openTab();
   await second.findByRole("heading", { name: otherTab });
 
+  await openMenu(first);
   await userEvent.click(first.getByRole("button", { name: "Leave the Room" }));
   expect(first.getByRole("button", { name: "Stay in the Room" })).toHaveFocus();
   await userEvent.click(first.getByRole("button", { name: "Stay in the Room" }));

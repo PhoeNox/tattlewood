@@ -10,7 +10,7 @@ import { nameOf } from "../table/nameOf";
 import type { SeatLabels } from "../table/seatLabels";
 import { shownTeam } from "../table/shownTeam";
 import { tableTexts } from "../table/tableTexts";
-import { moderatorScreenTexts } from "./moderatorScreenTexts";
+import { moderatorSeatLabelsTexts } from "./moderatorSeatLabelsTexts";
 
 export function moderatorSeatLabels(
   { rulebook, roleSet }: Pick<Game, "rulebook" | "roleSet">, seat: Seat, connected: boolean,
@@ -19,7 +19,7 @@ export function moderatorSeatLabels(
   const { believedRole } = differingBeliefs(seat);
   const believedName = nameOf(roleSet?.roles, believedRole, language) ?? "";
   const believed = believedRole === undefined ? [] : [tableTexts.believes[language](believedName)];
-  const offline = connected ? [] : [moderatorScreenTexts.offline[language]];
+  const offline = connected ? [] : [moderatorSeatLabelsTexts.offline[language]];
   return {
     role: nameOf(roleSet?.roles, seat.trueRole, language),
     team: shownTeam(rulebook?.teams ?? [], seat.team, language),

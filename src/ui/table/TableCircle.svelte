@@ -11,7 +11,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "./CameraFrame.svelte";
   import {
-    centreInset, moderatorCamera, seatPlace, type CameraPlace, type SeatSpace,
+    centreInset, centreSideInset, moderatorCamera, seatPlace, type CameraPlace, type SeatSpace,
   } from "./circleLayout";
   import FrameButton from "./FrameButton.svelte";
   import { frameMedia, type FramePlace } from "./frameMedia";
@@ -77,7 +77,9 @@
 {/snippet}
 
 <div class="table">
-  <div class="centre" style:inset="{centreInset}%">{@render centre()}</div>
+  <div class="centre" style:inset="{centreInset}% {centreSideInset(seats.length)}%">
+    {@render centre()}
+  </div>
   {@render camera(moderatorCamera, texts.moderatorCamera[currentLanguage.value], theModerator)}
   {#each seats as tableSeat, index (tableSeat.id)}
     {@const { camera: place } = seatPlace(index, seats.length)}
@@ -115,6 +117,7 @@
   .centre {
     position: absolute;
     display: grid;
+    grid-auto-rows: max-content;
     place-content: center;
     gap: 6px;
     text-align: center;

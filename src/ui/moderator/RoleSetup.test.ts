@@ -14,6 +14,7 @@ import { chooseGame } from "../../table/chooseGame";
 import { dealRoles } from "../../table/dealRoles";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openDrawer } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 import RoleSetup from "./RoleSetup.svelte";
 
@@ -80,6 +81,7 @@ test("the Moderator chooses, deals, adjusts and shows the Roles", { timeout: 15_
     [undefined, undefined, undefined, undefined, undefined],
   );
 
+  await openDrawer("Deal");
   await user.click(setup().getByRole("button", { name: "Show the Roles" }));
 
   await vi.waitFor(() => {
@@ -89,6 +91,7 @@ test("the Moderator chooses, deals, adjusts and shows the Roles", { timeout: 15_
     );
   });
   expect(screen.queryByRole("region", { name: "Roles" })).toBeNull();
+  expect(screen.getByRole("region", { name: "Night Order" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Choose a game" })).toBeNull();
 });
 
@@ -143,6 +146,7 @@ test("after a reload the Roles already dealt are still chosen and can be dealt a
   const chosen = chooseGame({ ...emptyGame, seats }, { type: "chooseGame", ...islandPair() });
   storage.keepGame(dealRoles(chosen, roles, Math.random));
   renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("Deal");
   expect(setup().getByText("3 Roles for 5 Seats")).toBeVisible();
   expect(setup().getByText("Chosen 2, suggested 3")).toBeVisible();
 

@@ -17,7 +17,7 @@
 {#if problems.length > 0}
   <div role="alert">
     {#each problems as problem (problem)}
-      <p>{texts[problem][currentLanguage.value]}</p>
+      <p class="notice">{texts[problem][currentLanguage.value]}</p>
     {/each}
   </div>
 {/if}
@@ -25,12 +25,7 @@
 <style>
   div {
     display: grid;
-    gap: 10px;
-  }
-
-  p {
-    padding: 10px 12px;
-    border-left: 3px solid var(--ink);
-    background: var(--raised);
+    justify-items: end;
+    gap: 6px;
   }
 </style>

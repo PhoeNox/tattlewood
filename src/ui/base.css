@@ -126,6 +126,24 @@ summary .soft {
   font-size: 0.8em;
 }
 
+/* Tells something at the upper edge of the table, with the buttons to answer it. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 46px;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ink);
+  background: var(--raised);
+  overflow-wrap: anywhere;
+}
+
+.notice > button {
+  flex: none;
+}
+
 .message-screen {
   display: grid;
   align-content: center;

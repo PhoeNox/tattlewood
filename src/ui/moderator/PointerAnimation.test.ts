@@ -7,6 +7,7 @@ import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { stubAnimate } from "../animate.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openDrawer } from "../table/drawers.fixtures";
 import { nominated, renderModerator } from "./moderatorScreen.fixtures";
 
 /**
@@ -30,6 +31,7 @@ test("the Moderator's Pointer sets out after the countdown", async () => {
   storage.keepGame(game);
   const room = inMemoryRoom().host();
   renderModerator(room, storage);
+  await openDrawer("Game");
   vi.advanceTimersByTime(5_000);
   const startVote = screen.getByRole("button", { name: "Start the vote" });
   const votingStarts = performance.now();

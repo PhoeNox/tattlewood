@@ -10,6 +10,7 @@ import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction } from "../../table/moderatorAction";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openDrawer } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -40,6 +41,7 @@ test("the Moderator works through the Night Order and switches between night and
   expect(document.body.dataset.phase).toBe("night");
   expect(screen.getByRole("heading", { name: "Night 1" })).toBeVisible();
 
+  await openDrawer("Night");
   const entries = nightOrder().getAllByRole("button");
   expect(entries.map((entry) => entry.textContent?.replace(/\s+/g, " ").trim())).toEqual([
     "1 Wreckers Ben, Clara The Wreckers see each other.",
@@ -59,13 +61,16 @@ test("the Moderator works through the Night Order and switches between night and
   expect(entries[1]).toHaveAttribute("aria-current", "step");
 
   vi.setSystemTime(start);
+  await openDrawer("Game");
   const phaseSwitch = screen.getByRole("button", { name: "Begin Day 1" });
   await user.click(phaseSwitch);
   await user.click(phaseSwitch);
 
   expect(document.body.dataset.phase).toBe("day");
   expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
+  await openDrawer("Night");
   expect(screen.queryByRole("region", { name: "Night Order" })).toBeNull();
+  await openDrawer("Game");
 
   vi.setSystemTime(start + 999);
   await user.click(phaseSwitch);
@@ -74,6 +79,7 @@ test("the Moderator works through the Night Order and switches between night and
   vi.setSystemTime(start + 1000);
   await user.click(screen.getByRole("button", { name: "Begin Night 2" }));
 
+  await openDrawer("Night");
   const laterEntries = nightOrder().getAllByRole("button");
   expect(laterEntries[2]).toHaveTextContent("Lantern Thief Clara");
   expect(laterEntries[1]).toHaveTextContent("Net Mender not in play");

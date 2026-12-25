@@ -12,8 +12,8 @@ export const nominationPanelTexts = {
   closeVote: { de: "Abstimmung schließen", en: "Close the vote" },
   endPointer: { de: "Zeiger vorzeitig beenden", en: "End the pointer early" },
   pointerRuns: {
-    de: "Der Zeiger läuft und lässt sich nicht anhalten. Sein Tempo stellst du in den Einstellungen ein.",
-    en: "The pointer is running and cannot be paused. Its pace is set in the settings.",
+    de: "Der Zeiger läuft und lässt sich nicht anhalten. Sein Tempo stellst du im Menü oben rechts ein.",
+    en: "The pointer is running and cannot be paused. Its pace is set in the menu at the top right.",
   },
   aborted: {
     de: "Abstimmung abgebrochen, sie zählt nicht. Starte sie neu oder brich die Nominierung ab.",

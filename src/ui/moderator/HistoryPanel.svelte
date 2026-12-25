@@ -12,10 +12,9 @@
 
   const { game }: { game: Game } = $props();
 
-  const summaryId = $props.id();
+  const titleId = $props.id();
   const language = $derived(currentLanguage.value);
-  let isOpen = $state(false);
-  const phases = $derived(isOpen ? historyOf(game) : []);
+  const phases = $derived(historyOf(game));
 
   function voterLine(voters: NominationEvent["voters"]): string {
     if (voters.length === 0) return texts.nobody[language];
@@ -26,8 +25,8 @@
   }
 </script>
 
-<details aria-labelledby={summaryId} bind:open={isOpen}>
-  <summary id={summaryId}>{texts.history[language]}</summary>
+<section aria-labelledby={titleId}>
+  <h2 id={titleId}>{texts.history[language]}</h2>
   {#each phases as { phase, events }, index (phases.length - index)}
     <h3>{phaseName(phase, language)}</h3>
     <ul>
@@ -48,18 +47,12 @@
       {/each}
     </ul>
   {/each}
-</details>
+</section>
 
 <style>
-  details {
+  section {
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-
-  summary {
-    font-size: 1.5em;
-    font-weight: 600;
-    line-height: 1.1;
   }
 
   h3 {

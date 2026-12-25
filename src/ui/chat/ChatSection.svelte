@@ -9,14 +9,21 @@
   import { chatTexts as texts, lockTextOf } from "./chatTexts";
   import { pageChats } from "./pageChats.svelte";
 
-  const { chat, title }: { chat: OwnChat; title: string | undefined } = $props();
+  interface Props {
+    chat: OwnChat;
+    title: string | undefined;
+    /** While nobody sees the panel it is in. */
+    isHidden: boolean;
+  }
+
+  const { chat, title, isHidden }: Props = $props();
   const page = pageChats();
   const titleId = $props.id();
 
   let textarea = $state<HTMLTextAreaElement>();
   const isOpen = $derived(page.opened.partner === chat.partner);
   let visibilityState = $state<DocumentVisibilityState>("visible");
-  const isLookedAt = $derived(isOpen && !page.isHidden && visibilityState === "visible");
+  const isLookedAt = $derived(isOpen && !isHidden && visibilityState === "visible");
   const lockReason = $derived(
     chat.lock && lockTextOf(page.isModerator, chat.partner, chat.lock)[currentLanguage.value],
   );
@@ -26,8 +33,9 @@
     if (isLookedAt && chat.unread > 0) page.markRead(chat.partner);
   });
 
+  // nothing hidden can take the focus
   $effect(() => {
-    if (page.opened.toWrite !== chat.partner) return;
+    if (isHidden || page.opened.toWrite !== chat.partner) return;
     page.opened.toWrite = undefined;
     textarea?.focus();
   });

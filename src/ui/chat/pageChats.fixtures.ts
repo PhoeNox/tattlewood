@@ -16,7 +16,6 @@ export function contextOfChats(page: Partial<PageChats> = {}): Map<symbol, PageC
     isModerator: false,
     seats: [],
     opened: new OpenedChat(),
-    isHidden: false,
     write: () => {},
     writeAgain: () => {},
     markRead: () => {},

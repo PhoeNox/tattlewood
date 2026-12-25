@@ -6,6 +6,13 @@ import type { Texts } from "../texts";
 export const talkTexts = {
   privateTalk: { de: "Privatgespräch", en: "Private Talk" },
   privateTalks: { de: "Privatgespräche", en: "Private Talks" },
+  nobodyTalks: {
+    de: "Gerade führt niemand ein Privatgespräch.", en: "Nobody is in a Private Talk right now.",
+  },
+  untoldAtNight: {
+    de: "Nachts erfährst du nicht, wer Privatgespräche führt.",
+    en: "By night you are not told who is in a Private Talk.",
+  },
   askMore: { de: "Weitere dazubitten", en: "Ask more people" },
   talkingWith: {
     de: (names: string) => `Im Privatgespräch mit ${names}`,

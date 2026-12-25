@@ -14,8 +14,6 @@ interface ChatsPage {
   readonly isModerator: boolean;
   /** Name the Chats with them. */
   readonly seats: readonly Pick<Seat, "id" | "playerName" | "handOvers">[];
-  /** While the screen shows something else in their place, so that nobody sees them. */
-  readonly isHidden: boolean;
 }
 
 /**
@@ -31,7 +29,7 @@ export const pageChatsKey = Symbol("page chats");
 
 /** Once per screen, for all components below it. */
 export function providePageChats(page: () => ChatsPage & { readonly session: ChatControls }): void {
-  const { session, isModerator, seats, isHidden } = $derived(page());
+  const { session, isModerator, seats } = $derived(page());
   const chats = $derived(fromStore(session.chats));
   const provided: PageChats = {
     opened: new OpenedChat(),
@@ -42,7 +40,6 @@ export function providePageChats(page: () => ChatsPage & { readonly session: Cha
     get onEnvelope() { return session.onEnvelope; },
     get isModerator() { return isModerator; },
     get seats() { return seats; },
-    get isHidden() { return isHidden; },
   };
   setContext(pageChatsKey, provided);
 }

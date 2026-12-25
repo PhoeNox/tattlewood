@@ -31,7 +31,7 @@ const scales = [...new Set(windows.map(({ scale }) => scale))];
 const peopleCounts = Array.from({ length: 12 }, (_, index) => index + 1);
 const overlaySizes = [{ isSmall: false }, { isSmall: true }];
 
-// Beside the table stand columns of fractional widths, which leave it one as well.
+// The table gets what the tabs and drawers leave, which is fractional once the browser zooms.
 const tableAreas = [500.3, 760, 1040.7].flatMap((height) =>
   Array.from({ length: 126 }, (_, index) => ({ width: 300 + index * 6.37, height })));
 const sweeps = scales.map((scale) => ({

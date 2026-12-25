@@ -2,13 +2,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { deviceTexts, mediaControlsTexts as texts } from "./mediaControlsTexts";
-  import TableSound from "./TableSound.svelte";
 
-  const { mesh }: { mesh: MediaMesh } = $props();
-  const { own, others } = $derived(mesh);
+  interface Props {
+    mesh: MediaMesh;
+    /** Stands beside the buttons. */
+    children?: Snippet;
+  }
+
+  const { mesh, children }: Props = $props();
+  const { own } = $derived(mesh);
 
   type Device = keyof typeof deviceTexts;
 
@@ -58,26 +64,28 @@
       </svg>
     </button>
   {/each}
-  <div class="notices">
-    <TableSound others={$others} />
-    {#if $own.replaced}
-      <p class="problem" role="status">{texts.replaced[currentLanguage.value]}</p>
-    {/if}
-    {#each devices as { device, problem, onturn } (device)}
-      {#if problem !== undefined}
-        <div class="problem" role="alert">
-          <p>{deviceTexts[device][problem][currentLanguage.value]}</p>
-          <button type="button" onclick={() => dismiss(device, onturn)}>
-            {texts.dismiss[currentLanguage.value]}
-          </button>
-        </div>
-      {/if}
-    {/each}
-  </div>
+  {@render children?.()}
 </div>
+{#if $own.replaced}
+  <p class="notice" role="status">{texts.replaced[currentLanguage.value]}</p>
+{/if}
+{#each devices as { device, problem, onturn } (device)}
+  {#if problem !== undefined}
+    <div class="notice" role="alert">
+      <p>{deviceTexts[device][problem][currentLanguage.value]}</p>
+      <button type="button" onclick={() => dismiss(device, onturn)}>
+        {texts.dismiss[currentLanguage.value]}
+      </button>
+    </div>
+  {/if}
+{/each}
 
 <style>
+  /* In the corner of the header, which holds what is told here in a row with its other notices. */
   .controls {
+    position: absolute;
+    top: 12px;
+    right: 12px;
     display: flex;
     gap: 8px;
   }
@@ -107,24 +115,7 @@
     stroke-linejoin: round;
   }
 
-  .notices {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    display: grid;
-    justify-items: end;
-    gap: 8px;
-  }
-
-  .problem {
-    margin: 0;
-    display: grid;
-    justify-items: start;
-    gap: 10px;
-    width: 258px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--ink);
-    background: var(--raised);
+  .notice {
+    max-width: 640px;
   }
 </style>

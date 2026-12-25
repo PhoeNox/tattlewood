@@ -9,6 +9,7 @@ import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openDrawer } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -29,6 +30,7 @@ test("a double click reveals only the death clicked, not the one that moves up u
     ],
   });
   renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("Game");
   const pending = within(screen.getByRole("region", { name: "Pending Deaths" }));
   const anna = pending.getByRole("button", { name: "Reveal the death of Anna" });
   const ben = pending.getByRole("button", { name: "Reveal the death of Ben" });
@@ -58,6 +60,7 @@ test("the Moderator marks a death in secret, reveals it and brings the Player ba
 
   expect(screen.getByRole("button", { name: "Pending Death" })).toHaveAttribute("aria-pressed", "true");
   expect(within(seat("Ben")).getByText("Pending Death")).toBeVisible();
+  await openDrawer("Game");
   const pending = within(screen.getByRole("region", { name: "Pending Deaths" }));
   await vi.waitFor(() => expect(annaSees()).toEqual([["Anna", true], ["Ben", true]]));
 
@@ -65,6 +68,7 @@ test("the Moderator marks a death in secret, reveals it and brings the Player ba
 
   expect(screen.queryByRole("region", { name: "Pending Deaths" })).toBeNull();
   expect(within(seat("Ben")).getByText("dead")).toBeVisible();
+  await openDrawer("Seat");
   expect(screen.getByRole("button", { name: "Dead" })).toHaveAttribute("aria-pressed", "true");
   await vi.waitFor(() => expect(annaSees()).toEqual([["Anna", true], ["Ben", false]]));
 

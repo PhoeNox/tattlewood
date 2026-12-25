@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openDrawer, openMenu } from "../table/drawers.fixtures";
 import { nominated, renderModerator } from "./moderatorScreen.fixtures";
 import { rememberedVotePace, rememberVotePace } from "./votePaceSetting";
 
@@ -25,6 +26,7 @@ function nominations() {
 
 test("without a setting the pace is 0.8 seconds, which German writes with a comma", async () => {
   renderModerator(inMemoryRoom().host());
+  await openMenu();
   expect(screen.getByText("0.8 s per Seat")).toBeVisible();
   expect(rememberedVotePace()).toBe(800);
 
@@ -43,6 +45,7 @@ test.each([
 ])("a pace of $typed seconds typed in leaves one of $kept milliseconds", async ({ typed, kept }) => {
   const user = userEvent.setup();
   renderModerator(inMemoryRoom().host());
+  await openMenu();
   await user.click(screen.getByText("Pace of a vote in turn"));
   const field = screen.getByLabelText("Seconds per Seat");
 
@@ -70,6 +73,7 @@ test("the setting says what the pace is, and only its tooltip warns of short one
   const user = userEvent.setup();
   renderModerator(inMemoryRoom().host());
 
+  await openMenu();
   await user.click(screen.getByText("Pace of a vote in turn"));
 
   expect(screen.getByText(/The pointer takes this long from Seat to Seat/)).toBeVisible();
@@ -84,12 +88,14 @@ test("the Moderator sets the pace, starts the pointer and ends it early", async 
   storage.keepGame(nominated());
   renderModerator(inMemoryRoom().host(), storage);
 
+  await openMenu();
   await user.click(screen.getByText("Pace of a vote in turn"));
   await user.clear(screen.getByLabelText("Seconds per Seat"));
   await user.type(screen.getByLabelText("Seconds per Seat"), "5");
   await user.tab();
   expect(rememberedVotePace()).toBe(5000);
 
+  await openDrawer("Game");
   await user.click(nominations().getByRole("button", { name: "Start the vote" }));
   expect(storage.game()?.nominations[0].timetable).toMatchObject({ pace: 5000 });
   expect(screen.getByRole("heading", { name: "3" })).toBeVisible();
@@ -108,6 +114,7 @@ test("the Moderator sees the countdown and then the Pointer reach the Seats, and
   storage.keepGame(nominated());
   rememberVotePace(2000);
   renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("Game");
   await fireEvent.click(nominations().getByRole("button", { name: "Start the vote" }));
   const seats = within(screen.getByRole("list", { name: "Seats" }));
   await fireEvent.click(seats.getByRole("button", { name: /^Clara/ }));
@@ -123,5 +130,6 @@ test("the Moderator sees the countdown and then the Pointer reach the Seats, and
 
   expect(screen.getByRole("status", { name: "Pointer" })).toHaveTextContent("Pointer at Clara");
   expect(screen.getByRole("heading", { name: "1 of 2" })).toBeVisible();
+  await openDrawer("Game");
   expect(nominations().getByRole("listitem")).toHaveTextContent("Anna nominates Ben: 1 vote");
 });

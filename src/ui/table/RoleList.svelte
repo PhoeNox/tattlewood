@@ -5,9 +5,9 @@
   import { textIn } from "../../content/text";
   import type { PublicRoleSet } from "../../table/roleView";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { shownTeam } from "../table/shownTeam";
-  import TeamMark from "../table/TeamMark.svelte";
-  import { roleTexts as texts } from "./roleTexts";
+  import { roleListTexts as texts } from "./roleListTexts";
+  import { shownTeam } from "./shownTeam";
+  import TeamMark from "./TeamMark.svelte";
 
   const { roleSet }: { roleSet: PublicRoleSet } = $props();
   const titleId = $props.id();

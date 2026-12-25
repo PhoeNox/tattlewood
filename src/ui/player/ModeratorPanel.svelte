@@ -21,8 +21,6 @@
   section {
     display: grid;
     gap: 8px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
     overflow-wrap: anywhere;
   }
 </style>

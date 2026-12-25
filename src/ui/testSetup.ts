@@ -17,3 +17,6 @@ window.matchMedia = (media) => Object.assign(new EventTarget(), {
 
 /** jsdom plays nothing; a browser that blocks the sound is a matter of single tests. */
 HTMLMediaElement.prototype.play = () => Promise.resolve();
+
+/** Wide enough for two open drawers, so that a test may use what is in both. */
+window.innerWidth = 1920;

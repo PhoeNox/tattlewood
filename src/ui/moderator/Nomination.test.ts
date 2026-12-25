@@ -11,6 +11,7 @@ import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
 import { applyPlayerAction } from "../../table/playerAction";
 import { currentLanguage } from "../currentLanguage.svelte";
+import { openDrawer, openMenu } from "../table/drawers.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -46,6 +47,7 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   const storage = emptyGameStorage();
   storage.keepGame(dayOne());
   renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("Game");
 
   await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
   const middle = within(screen.getByRole("main"));
@@ -72,6 +74,7 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
 
   expect(screen.getByRole("heading", { name: "2 of 2" })).toBeVisible();
   expect(seatButton("Clara")).toHaveTextContent("hand raised");
+  await openDrawer("Game");
   await user.click(nominations().getByRole("button", { name: "Close the vote" }));
 
   expect(nominations().getByText(/Ben leads/).closest("p")).toHaveTextContent(
@@ -82,7 +85,7 @@ test("the Moderator enters a nomination by clicking two Seats, runs the vote and
   expect(nominations().getByText("Ben 1")).toBeVisible();
 });
 
-test("the Moderator sees a hand raised before the vote, and no count", () => {
+test("the Moderator sees a hand raised before the vote, and no count", async () => {
   const storage = emptyGameStorage();
   const nominate: ModeratorAction = { type: "nominate", nominator: "s1", nominee: "s2" };
   const nominated = applyModeratorAction(dayOne(), nominate, Math.random);
@@ -92,6 +95,7 @@ test("the Moderator sees a hand raised before the vote, and no count", () => {
 
   const host = inMemoryRoom().host();
   renderModerator(host, storage);
+  await openDrawer("Game");
 
   expect(seatButton("Clara")).toHaveTextContent("hand raised");
   expect(seatButton("Dora")).not.toHaveTextContent("hand raised");
@@ -105,9 +109,11 @@ test("another Seat is picked as nominator when the first one is deleted meanwhil
   storage.keepGame(dayOne());
   renderModerator(inMemoryRoom().host(), storage);
   await user.click(seatButton("Anna"));
+  await openDrawer("Game");
   await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
   await user.click(seatButton("Anna"));
 
+  await openDrawer("Seat");
   await user.click(screen.getByRole("button", { name: "Delete Seat" }));
   await user.click(seatButton("Ben"));
 
@@ -119,6 +125,7 @@ test("a change of Phase ends the entering of a nomination", async () => {
   const storage = emptyGameStorage();
   storage.keepGame(dayOne());
   renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("Game");
   await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
   await user.click(seatButton("Anna"));
 
@@ -134,12 +141,14 @@ test("a nomination can be cancelled while it is entered", async () => {
   const storage = emptyGameStorage();
   storage.keepGame(dayOne());
   renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("Game");
 
   await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
   await user.click(nominations().getByRole("button", { name: "Cancel the nomination" }));
   await user.click(seatButton("Anna"));
   expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
 
+  await openDrawer("Game");
   await user.click(nominations().getByRole("button", { name: "Enter a nomination" }));
   await user.click(seatButton("Anna"));
   await user.click(seatButton("Ben"));
@@ -157,8 +166,10 @@ test("the winner stays in the centre while a nomination is current or being ente
   storage.keepGame(nominated);
   const host = inMemoryRoom().host();
   renderModerator(host, storage);
+  await openDrawer("Game");
   expect(screen.getByRole("heading", { name: "2 votes needed" })).toBeVisible();
 
+  await openMenu();
   await user.selectOptions(screen.getByLabelText("Winning Team"), "Islanders");
 
   expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
