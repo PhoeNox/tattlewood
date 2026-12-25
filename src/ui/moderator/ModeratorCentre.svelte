@@ -108,7 +108,7 @@
   {/if}
 {:else if phase && question !== undefined}
   <p class="soft">{phaseName(phase, language)}</p>
-  <h2>{question}</h2>
+  <h2 class="question">{question}</h2>
 {:else if phase}
   <h2>{phaseName(phase, language)}</h2>
 {:else if game.seats.length === 0}
@@ -160,7 +160,8 @@
       line-height: 1.25;
     }
 
-    .waiting ~ h2 {
+    .waiting ~ h2,
+    .question {
       --headline-size: 24px;
     }
   }

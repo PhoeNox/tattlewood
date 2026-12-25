@@ -98,14 +98,18 @@ function scrolledDrawerFaults(): string[] {
 
 /**
  * The standing comes last, and of a tie between long names its last line may be hidden, below a
- * winner its last two. Before a game only what comes ahead of the gathering has to be seen.
+ * winner its last two, and twice as much where a death can be revealed before the Vote. Before a
+ * game only what comes ahead of the gathering has to be seen.
  */
 function middleFaults(middle: HTMLElement, hasWinner: boolean): string[] {
   const lastSeen = middle.querySelector(".gathering")?.previousElementSibling;
   const hidden = lastSeen
     ? hiddenHeight(lastSeen, middle)
     : middle.scrollHeight - middle.clientHeight;
-  const hiddenLines = hasWinner ? 2 : 1;
+  const isNominated = document.querySelector("main .label") !== null;
+  const revealsDeath = [...middle.querySelectorAll("button")]
+    .some((button) => button.textContent.includes("aufdecken"));
+  const hiddenLines = (hasWinner ? 2 : 1) * (isNominated && revealsDeath ? 2 : 1);
   const allowed = middle.lastElementChild?.matches(".standing") ? hiddenLines * hiddenLine : 0;
   return hidden > allowed ? [`what is in the middle has to be scrolled by ${hidden} px`] : [];
 }

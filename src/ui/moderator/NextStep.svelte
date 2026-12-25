@@ -22,7 +22,7 @@
     /** To be dealt. */
     chosenRoles: readonly RoleId[];
     onact: (action: TableAction) => void;
-    /** Only while the nominee is being picked, which leaves nothing else to do here. */
+    /** Only while the nominee is being picked. */
     oncancelpicking?: () => void;
   }
 
@@ -40,14 +40,17 @@
   const language = $derived(currentLanguage.value);
 
   const steps = $derived.by((): Step[] => {
-    if (oncancelpicking) return [{ label: texts.cancel[language], take: oncancelpicking }];
+    if (oncancelpicking) {
+      return [{ label: texts.cancel[language], take: oncancelpicking }, ...revealing()];
+    }
     if (stageOf(game).kind === "preparing") return [...showing(), dealing()];
     if (nomination === undefined || nomination.state === "closed") {
-      return [...revealing(), ...beginning()];
+      return [...revealing({ isDue: true }), ...beginning()];
     }
+    const deaths = nomination.state === "entered" ? revealing() : [];
     return [voting(nomination), {
       label: texts.cancel[language], take: () => onact({ type: "cancelNomination" }),
-    }];
+    }, ...deaths];
   });
 
   const isDealt = $derived(game.seats.some(({ trueRole }) => trueRole !== undefined));
@@ -70,8 +73,12 @@
     };
   }
 
-  /** By night none is due yet, and only the menu of its Seat reveals one. */
-  function revealing(): Step[] {
+  /**
+   * By night none is due yet, and only the menu of its Seat reveals one. In a Nomination the Vote
+   * is due first, and while that runs none is offered: whoever is dead when it closes has spent
+   * the Last Vote on a hand raised while still alive to the table.
+   */
+  function revealing({ isDue = false } = {}): Step[] {
     const pending = game.seats.filter((seat) => lifeOf(seat) === "pendingDeath");
     if (phaseThatCounts(game)?.kind !== "day" || pending.length === 0) return [];
     const names = pending.map(({ playerName }) => playerName);
@@ -80,7 +87,7 @@
         ? texts.revealOne[language](names[0])
         : texts.revealAll[language](pending.length),
       title: pending.length === 1 ? undefined : names.join(", "),
-      isDue: true,
+      isDue,
       take: () => pending.forEach(({ id }) => onact({ type: "changeLife", seat: id, life: "dead" })),
     }];
   }

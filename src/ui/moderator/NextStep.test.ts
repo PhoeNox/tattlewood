@@ -5,7 +5,7 @@ import { act, fireEvent, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
-import { islandPair } from "../../content/testing/islandContent";
+import { islandPair, votingAllAtOnce } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
@@ -13,7 +13,7 @@ import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
 import { pictureOf } from "../table/seatMenu.fixtures";
 import {
-  byDay, chooseRole, nextSteps, nominated, renderModerator, takeStep,
+  beginNomination, byDay, chooseRole, nextSteps, nominated, renderModerator, takeStep,
 } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -53,11 +53,35 @@ test("by day the Moderator reveals all Pending Deaths, and a double click does n
   expect(screen.getByRole("button", { name: "Begin Night 2" })).toHaveFocus();
 });
 
-test("a single Pending Death is revealed by name, and by night none is offered", async () => {
-  const nominating: ModeratorAction = { type: "nominate", nominator: "s1", nominee: "s2" };
-  const { user } = showTable(applyModeratorAction(withPendingDeaths(), nominating, Math.random));
+test("in a Nomination Pending Deaths can be revealed while no Vote runs", async () => {
+  const { user, storage } = showTable(withPendingDeaths());
+
+  await beginNomination(user, "Clara");
+  expect(nextSteps()).toEqual(["Cancel the nomination", "Reveal 2 deaths"]);
+  await user.click(pictureOf("Ben"));
+  expect(nextSteps()).toEqual(["Start the vote", "Cancel the nomination", "Reveal 2 deaths"]);
+  await takeStep("Start the vote");
+  expect(nextSteps()).toEqual(["End the pointer early", "Cancel the nomination"]);
+  await takeStep("End the pointer early");
+  await takeStep("Reveal 2 deaths");
+
+  expect(storage.game()?.seats.map(({ life }) => life)).toEqual(["dead", "dead", undefined]);
   expect(nextSteps()).toEqual(["Start the vote", "Cancel the nomination"]);
-  await takeStep("Cancel the nomination");
+});
+
+test("Pending Deaths can be revealed again once a Vote of all at once is closed", async () => {
+  const game = withPendingDeaths(nominated());
+  const rulebook = votingAllAtOnce(game.rulebook!);
+  showTable({ ...game, rulebook });
+
+  await takeStep("Start the vote");
+  expect(nextSteps()).toEqual(["Close the vote", "Cancel the nomination"]);
+  await takeStep("Close the vote");
+  expect(nextSteps()).toEqual(["Reveal 2 deaths", "Begin Night 2"]);
+});
+
+test("a single Pending Death is revealed by name, and by night none is offered", async () => {
+  const { user } = showTable(withPendingDeaths());
   await user.click(pictureOf("Ben"));
   await user.click(screen.getByRole("button", { name: "Alive" }));
   expect(nextSteps()).toEqual(["Reveal the death of Anna", "Begin Night 2"]);
