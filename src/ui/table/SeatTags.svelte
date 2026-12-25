@@ -3,6 +3,7 @@
 
 <script lang="ts">
   import { tick } from "svelte";
+  import { focusClicked, type ButtonClick } from "../clickFocus";
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { InnerSide } from "./circleLayout";
@@ -40,8 +41,8 @@
     tagging.onremove(tag);
   }
 
-  function open(event: MouseEvent & { currentTarget: HTMLElement }) {
-    event.currentTarget.focus();
+  function open(event: ButtonClick) {
+    focusClicked(event);
     tagging.onopen();
   }
 

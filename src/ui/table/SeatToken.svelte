@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { Life } from "../../table/life";
   import type { ShownVote } from "../../table/shownVote";
+  import { focusClicked, type ButtonClick } from "../clickFocus";
   import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatPlace } from "./circleLayout";
@@ -78,9 +79,8 @@
     return nominationTexts[shown === "raised" ? "handRaised" : shown][language];
   }
 
-  /** Not every browser gives the focus to a button that is clicked. */
-  function select(event: MouseEvent & { currentTarget: HTMLElement }) {
-    event.currentTarget.focus();
+  function select(event: ButtonClick) {
+    focusClicked(event);
     onselect();
   }
 </script>

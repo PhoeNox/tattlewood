@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { Life } from "../../table/life";
   import type { ShownVote } from "../../table/shownVote";
+  import { focusClicked, type ButtonClick } from "../clickFocus";
   import { droppingKeyRepeats } from "../clickGuards";
   import { roleFontSize } from "./roleFontSize";
   import RoleSummary from "./RoleSummary.svelte";
@@ -49,10 +50,9 @@
   const hasTip = $derived(told.length > 0);
   const team = $derived(vote === undefined ? roleTeam : undefined);
 
-  /** Not every browser gives a clicked button the focus, and what it opens returns it here. */
-  function click(event: MouseEvent & { currentTarget: HTMLElement }) {
+  function click(event: ButtonClick) {
     if (vote !== undefined) return;
-    event.currentTarget.focus();
+    focusClicked(event);
     tip.hide();
     onclick?.();
   }

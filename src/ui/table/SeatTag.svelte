@@ -3,6 +3,7 @@
 
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { focusClicked, type ButtonClick } from "../clickFocus";
   import { droppingKeyRepeats } from "../clickGuards";
   import Tip from "./Tip.svelte";
   import { TipTrigger, type TipSide } from "./tipTrigger.svelte";
@@ -28,9 +29,8 @@
   const anchor = `--${id}-tag`;
   const tip = new TipTrigger();
 
-  /** Not every browser gives a clicked button the focus, and what it opens returns it here. */
-  function click(event: MouseEvent & { currentTarget: HTMLElement }) {
-    event.currentTarget.focus();
+  function click(event: ButtonClick) {
+    focusClicked(event);
     tip.hide();
     onclick(event);
   }

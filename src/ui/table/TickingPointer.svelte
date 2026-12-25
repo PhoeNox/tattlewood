@@ -9,6 +9,7 @@
   import type { CircleLayout } from "./circleLayout";
   import { boxStyle } from "./placeStyle";
   import { pointerSwing } from "./pointerSwing";
+  import { seatPlaceOf } from "./seatPlaceOf";
 
   interface Props {
     seats: readonly { readonly id: SeatId }[];
@@ -24,8 +25,7 @@
   const place = $derived(placeOf(at));
 
   function placeOf(seat: SeatId) {
-    const index = seats.findIndex(({ id }) => id === seat);
-    return layout.seats[index].pointer;
+    return seatPlaceOf(seat, seats, layout)!.pointer;
   }
 
   /**

@@ -4,10 +4,11 @@
 <script lang="ts">
   import { prefersReducedMotion } from "svelte/motion";
   import type { Envelope } from "../../chat/chats";
-  import type { SeatId } from "../../table/game";
+  import { playerNameAt, type SeatId } from "../../table/game";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { CircleLayout } from "../table/circleLayout";
   import { pointStyle } from "../table/placeStyle";
+  import { seatPlaceOf } from "../table/seatPlaceOf";
   import type { Point } from "../table/tableGeometry";
   import { chatTexts as texts } from "./chatTexts";
   import { pageChats } from "./pageChats.svelte";
@@ -44,8 +45,8 @@
   }
 
   function stopAt(seat: SeatId): Stop {
-    const index = seats.findIndex(({ id }) => id === seat);
-    return { playerName: seats[index].playerName, ...layout.seats[index].envelope };
+    const playerName = playerNameAt(seats, seat)!;
+    return { playerName, ...seatPlaceOf(seat, seats, layout)!.envelope };
   }
 
   function positionOf({ left, top }: Stop) {

@@ -9,6 +9,7 @@
   import { theModerator, type PersonId } from "../../table/person";
   import type { Timetable } from "../../table/timetable";
   import Envelopes from "../chat/Envelopes.svelte";
+  import { focusClicked, type ButtonClick } from "../clickFocus";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "./CameraFrame.svelte";
   import { circleLayout, type SeatPlace } from "./circleLayout";
@@ -21,6 +22,7 @@
     boxStyle, freeStyle, menuAnchor, sideTowardsMiddle, type PicturePlace,
   } from "./placeStyle";
   import SeatMenu from "./SeatMenu.svelte";
+  import { seatPlaceOf } from "./seatPlaceOf";
   import { tableTexts as texts } from "./tableTexts";
   import TickingPointer from "./TickingPointer.svelte";
 
@@ -85,28 +87,24 @@
     if (person === theModerator) {
       return { title: texts.moderator[language], side: "right" as const };
     }
-    const index = seats.findIndex(({ id }) => id === person);
-    if (index === -1) return undefined;
-    return { title: seats[index].playerName, side: sideTowardsMiddle(layout.seats[index]) };
+    const seat = seats.find(({ id }) => id === person);
+    const place = seatPlaceOf(person, seats, layout);
+    if (seat === undefined || place === undefined) return undefined;
+    return { title: seat.playerName, side: sideTowardsMiddle(place) };
   });
-
-  /** Undefined without a Seat, as after deleting it. */
-  function placeOf(id: SeatId | undefined): SeatPlace | undefined {
-    return layout.seats[seats.findIndex((other) => other.id === id)];
-  }
 
   /** The notes make room for a symbol in the picture. */
   function placeBeside({ away, disconnected }: FrameMedia, place: SeatPlace): SeatPlace {
     return away || disconnected ? { ...place, noteLine: place.noteLineBesideSymbol } : place;
   }
 
-  const nominatorPlace = $derived(placeOf(nomination?.nominator));
-  const nomineePlace = $derived(placeOf(nomination?.nominee));
+  const nominatorPlace = $derived(seatPlaceOf(nomination?.nominator, seats, layout));
+  const nomineePlace = $derived(seatPlaceOf(nomination?.nominee, seats, layout));
 
   const isModeratorMenuOpen = $derived(openMenu?.person === theModerator);
 
-  function toggleModeratorMenu(event: MouseEvent & { currentTarget: HTMLElement }) {
-    event.currentTarget.focus();
+  function toggleModeratorMenu(event: ButtonClick) {
+    focusClicked(event);
     openMenu?.toggle(theModerator);
   }
 
