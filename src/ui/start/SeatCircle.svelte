@@ -23,14 +23,16 @@
     inset: 0;
   }
 
+  /* As at the table: discs of wood, and the lantern at one of them. */
   circle {
-    fill: var(--raised);
-    stroke: var(--line);
+    fill: var(--disc);
+    stroke: var(--disc-edge);
     stroke-width: 0.8;
   }
 
   .lit {
-    fill: var(--ink);
-    stroke: var(--ink);
+    stroke: var(--lantern);
+    stroke-width: 1.6;
+    filter: drop-shadow(0 0 3px var(--lantern));
   }
 </style>
