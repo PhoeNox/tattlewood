@@ -17,11 +17,11 @@
   const phases = $derived(historyOf(game));
 
   function voterLine(voters: NominationEvent["voters"]): string {
-    if (voters.length === 0) return texts.nobody[language];
     const names = voters.map(({ playerName, weight }) =>
       weight === 1 ? playerName : texts.weighted[language](playerName, weight),
     );
-    return names.join(", ");
+    const list = names.join(", ") || texts.nobody[language];
+    return texts.voters[language](list);
   }
 </script>
 

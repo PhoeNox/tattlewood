@@ -17,9 +17,14 @@ export const historyPanelTexts = {
     de: (playerName: string) => `${playerName} hat eine Momentaufnahme erhalten.`,
     en: (playerName: string) => `${playerName} received a Snapshot.`,
   },
+  voters: {
+    de: (names: string) => `Dafür: ${names}`,
+    en: (names: string) => `For: ${names}`,
+  },
+  // the no-break space keeps the weight on the line of its name
   weighted: {
-    de: (playerName: string, weight: number) => `${playerName} ×${weight}`,
-    en: (playerName: string, weight: number) => `${playerName} ×${weight}`,
+    de: (playerName: string, weight: number) => `${playerName}\u00a0×${weight}`,
+    en: (playerName: string, weight: number) => `${playerName}\u00a0×${weight}`,
   },
   nobody: { de: "niemand", en: "nobody" },
 } satisfies Texts;

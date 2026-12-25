@@ -9,9 +9,12 @@ import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
+import { viewFor } from "../../table/playerView";
+import { giveSeat } from "../../table/seats";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer, openerNamed } from "../table/drawers.fixtures";
 import { openSeatDetails } from "../table/seatMenu.fixtures";
+import { renderPlayer } from "../player/playerScreen.fixtures";
 import { renderModerator, takeStep } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -46,6 +49,13 @@ function played(extra: ModeratorAction[] = []): Game {
   );
 }
 
+/** What each entry says, the newest first. */
+function entries(): (string | undefined)[] {
+  const history = within(screen.getByRole("region", { name: "History" }));
+  return history.getAllByRole("listitem")
+    .map((item) => item.textContent?.replace(/\s+/g, " ").trim());
+}
+
 test("the History tells by day and night, newest first, who nominated whom, who voted and what else happened", async () => {
   const storage = emptyGameStorage();
   storage.keepGame(played());
@@ -59,30 +69,64 @@ test("the History tells by day and night, newest first, who nominated whom, who 
     "Day 1",
     "Night 1",
   ]);
-  expect(history.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+  expect(entries()).toEqual([
     "Dora returned to life.",
-    "Clara nominates Anna: 0 votes nobody",
-    "Anna nominates Ben: 3 votes Clara ×2, Dora",
+    "Clara nominates Anna: 0 votes For: nobody",
+    "Anna nominates Ben: 3 votes For: Clara ×2, Dora",
     "Dora died.",
     "Anna received a Snapshot. View Snapshot",
   ]);
 });
 
-test("a nomination by a Seat deleted since still names everyone who took part", async () => {
+test("a vote corrected at its Seat reads corrected in the History", async () => {
   const user = userEvent.setup();
   const storage = emptyGameStorage();
-  storage.keepGame(played([{ type: "deleteSeat", seat: "s3" }]));
+  storage.keepGame(played());
+  renderModerator(inMemoryRoom().host(), storage);
+  await openDrawer("History");
+
+  await openSeatDetails(user, "Anna");
+  const vote = within(screen.getByRole("group", { name: "Day 1: Clara nominates Anna" }));
+  await user.click(vote.getByRole("checkbox", { name: "Hand raised" }));
+
+  expect(entries()).toContain("Clara nominates Anna: 1 vote For: Anna");
+
+  await user.clear(vote.getByRole("spinbutton", { name: "Weight" }));
+  await user.type(vote.getByRole("spinbutton", { name: "Weight" }), "0");
+  await user.tab();
+
+  expect(entries()).toContain("Clara nominates Anna: 0 votes For: Anna ×0");
+});
+
+test("a Seat deleted or handed over since is still named as it was", async () => {
+  const user = userEvent.setup();
+  const storage = emptyGameStorage();
+  const handedOver = giveSeat(giveSeat(played(), "s2", "Emil"), "s4", "Finn");
+  const game = applyModeratorAction(handedOver, { type: "deleteSeat", seat: "s3" }, Math.random);
+  storage.keepGame(game);
   renderModerator(inMemoryRoom().host(), storage);
 
   await openDrawer("History");
 
-  const history = within(screen.getByRole("region", { name: "History" }));
-  const [, second, first] = history.getAllByRole("listitem");
-  expect(second).toHaveTextContent("Clara nominates Anna: 0 votes nobody");
-  expect(first).toHaveTextContent("Anna nominates Ben: 3 votes Clara ×2, Dora");
+  expect(entries()).toEqual([
+    "Dora returned to life.",
+    "Clara nominates Anna: 0 votes For: nobody",
+    "Anna nominates Ben: 3 votes For: Clara ×2, Dora",
+    "Dora died.",
+    "Anna received a Snapshot. View Snapshot",
+  ]);
 
   await openSeatDetails(user, "Anna");
   expect(screen.getByRole("group", { name: "Day 1: Clara nominates Anna" })).toBeVisible();
+});
+
+test("a Player has no History", () => {
+  const view = viewFor(played(), "s1", 0);
+
+  renderPlayer({ view });
+
+  expect(screen.queryByRole("button", { name: /^History/ })).toBeNull();
+  expect(screen.queryByRole("region", { name: "History" })).toBeNull();
 });
 
 test("an opened Snapshot stays open while the History grows", async () => {
