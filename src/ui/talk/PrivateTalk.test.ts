@@ -172,6 +172,23 @@ test.each([
   expect(get(ben.talks).asked).toEqual([]);
 });
 
+test("of several Talk Requests only the first is offered as what is due", async () => {
+  const { user, ben, clara, annasSeat } = await screenOfAnna();
+  const accepts = () => screen.queryAllByRole("button", { name: "Accept" });
+  ben.talk({ type: "ask", to: annasSeat });
+  await vi.waitFor(() => expect(accepts()).toHaveLength(1));
+  clara.talk({ type: "ask", to: annasSeat });
+  await vi.waitFor(() => expect(accepts()).toHaveLength(2));
+  const [bens, claras] = accepts();
+  expect(bens).toHaveClass("due");
+  expect(claras).not.toHaveClass("due");
+
+  await user.click(screen.getAllByRole("button", { name: "Decline" })[0]);
+
+  await vi.waitFor(() => expect(accepts()).toEqual([claras]));
+  expect(claras).toHaveClass("due");
+});
+
 test("a Talk Request that is accepted closes the Player's open Snapshot", async () => {
   const { user, moderator, ben, annasSeat } = await screenOfAnna();
   moderator.act({ type: "sendSnapshot", seat: annasSeat, madeAt: 0 });

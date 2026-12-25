@@ -70,12 +70,12 @@
   aria-live="polite"
   {@attach droppingDoubleClicks}
 >
-  {#each talks.askedBy as from (from)}
+  {#each talks.askedBy as from, place (from)}
     <li class="notice">
       <span>{requestText(from)}</span>
       <button
         type="button"
-        class="due"
+        class:due={place === 0}
         onclick={() => page.talk({ type: "answer", from, accepted: true })}
       >
         {texts.accept[currentLanguage.value]}
