@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { Game } from "../table/game";
 import { theModerator, type PersonId } from "../table/person";
+import { isNightAtTable } from "../table/phase";
+import { phaseThatCounts } from "../table/stage";
 
 /** Random, because counting up would tell by day that there was a Private Talk by night. */
 export type TalkId = string;
@@ -50,6 +53,11 @@ export const noTalks: Talks = { talks: [], requests: [], refusals: [] };
 
 /** Whether the Cameras at the table are shown decides who may do and know what. */
 export type TableCameras = "shown" | "hidden";
+
+export function tableCameras(game: Game): TableCameras {
+  const phase = phaseThatCounts(game);
+  return isNightAtTable({ phase, winner: game.winner }) ? "hidden" : "shown";
+}
 
 /** By day everyone may, by night only the Moderator. */
 export function mayStartTalks(person: PersonId, cameras: TableCameras): boolean {

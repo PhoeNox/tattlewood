@@ -1,15 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { gameFacts } from "../media/gameFacts";
 import { emptyGame, type Game, type SeatId } from "../table/game";
 import { theModerator, type PersonId } from "../table/person";
 import { endsTalks } from "./endsTalks";
 import { settled } from "./settled";
 import { applyTalkAction, type TalkAction } from "./talkAction";
 import {
-  nextLapse, noTalks, withoutLapsed, withoutPerson,
-  type TableCameras, type TalkId, type Talks,
+  nextLapse, noTalks, tableCameras, withoutLapsed, withoutPerson,
+  type TalkId, type Talks,
 } from "./talks";
 import { talksViewFor, type TalksView } from "./talksView";
 
@@ -126,10 +125,6 @@ function withRulesApplied(next: PrivateTalks): PrivateTalks {
 
 function withTalks(privateTalks: PrivateTalks, talks: Talks): PrivateTalks {
   return talks === privateTalks.talks ? privateTalks : { ...privateTalks, talks };
-}
-
-function tableCameras(game: Game): TableCameras {
-  return gameFacts(game).camerasHidden ? "hidden" : "shown";
 }
 
 /** Only they can be asked, as the Moderator always can. */
