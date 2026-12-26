@@ -108,6 +108,47 @@ test.each(supportedTables)("$seatCount Seats in $window: nothing covers anything
     .toBeGreaterThan(17);
 });
 
+/** From more Seats on, hands raised by neighbours may lie on each other or on a picture. */
+const mostSeatsWithClearHands = {
+  "1280x720": 14, "1280x720 with the right drawer": 12, "1920x1080": 15,
+};
+
+test.each(supportedTables)("$seatCount Seats in $window: hands raised to speak lie beside their discs, larger than on them, and cover nothing", ({ seatCount, window }) => {
+  const { table, covered } = tables[window];
+  const { seats, moderatorPicture, moderatorHand, middle } = layoutOf(seatCount, window);
+  const isAmple = seatCount <= mostSeatsWithClearHands[window];
+  const hands = [...seats.map(({ raisedHand }) => raisedHand), moderatorHand]
+    .map((place, index) => discIn(`hand ${index + 1}`, place));
+  const written: Part[] = [
+    { name: "middle", ...middle },
+    { name: "controls", ...covered, left: table.width - covered.width, top: 0 },
+    ...seats.flatMap((place) => [
+      { name: "Markers", ...place.innerSide }, { name: "name", ...nameOf(place) },
+      discIn("sign", place.vote),
+    ]),
+  ];
+  const shown: Part[] = [
+    { name: "picture of the Moderator", ...moderatorPicture },
+    ...seats.flatMap((place) => [{ name: "picture", ...place.picture }, discOf(place)]),
+  ];
+
+  const faults = hands.flatMap((hand, index) => {
+    const mustBeClear = isAmple ? [...written, ...shown, ...hands.slice(index + 1)] : written;
+    const covering = mustBeClear.filter((part) => overlap(hand, part));
+    const outside = isWithin(hand, table) ? [] : [{ name: "the edge" }];
+    return [...covering, ...outside].map((part) => `${hand.name} and ${part.name}`);
+  });
+
+  expect(faults).toEqual([]);
+  // the hand on a disc is less than half as high as that
+  expect(hands[0].width).toBeGreaterThan(seats[0].disc.width / 2);
+  const farthest = Math.max(...seats.map(({ raisedHand, disc: { left, top, width } }) => {
+    const [hand, disc] = [middleOf(raisedHand), { x: left + width / 2, y: top + width / 2 }];
+    return Math.hypot(hand.x - disc.x, hand.y - disc.y) - (raisedHand.width + width) / 2;
+  }));
+  expect(farthest).toBeLessThan(35);
+});
+
 test.each(tablesOfEverySize)("$seatCount Seats in $window: a line of notes and a symbol lie apart in the picture, clear of the name and the disc", ({ seatCount, window }) => {
   const { seats } = layoutOf(seatCount, window);
 
@@ -198,11 +239,15 @@ test.each(supportedTables)("$seatCount Seats in $window: the Pointer hangs besid
   expect(Math.max(...distances.map(({ own }) => own))).toBeLessThan(60);
 });
 
-test("a table too small for its Seats still has a place for each of them", () => {
-  const { seats } = circleLayout(20, { width: 400, height: 260 }, controls);
+test.each([
+  { width: 400, height: 260 }, { width: 400, height: 60 }, { width: 30, height: 260 },
+  { width: 1, height: 1 },
+])("a table of $width x $height, too small for its Seats, still has a place for each of them", (table) => {
+  const { seats, moderatorHand } = circleLayout(20, table, controls);
 
   expect(seats).toHaveLength(20);
-  expect(seats.flatMap(({ picture, disc }) => [picture, disc])
+  expect(seats.flatMap(({ picture, disc, raisedHand }) => [picture, disc, raisedHand])
+    .concat(moderatorHand)
     .flatMap(({ left, top, width, height }) => [left, top, width, height])
     .every(Number.isFinite)).toBe(true);
 });

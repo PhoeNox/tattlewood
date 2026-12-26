@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { freePart, nameHeight, nameLineHeight, notesIn } from "./pictureParts";
+import { pointingTo, raisedHandsAt, type HandPlace } from "./raisedHands";
 import {
-  along, boxOf, distance, overlap, reachOf, squareAround, touches, turned, type Box, type Direction,
-  type Disc, type Point, type Position, type Rectangle, type Size,
+  along, boxOf, distance, overlap, reachOf, squareAround, touches, turned, turnsFromInwards,
+  type Box, type Direction, type Disc, type Point, type Position, type Rectangle, type Size,
 } from "./tableGeometry";
 
 /**
@@ -40,10 +41,15 @@ export interface SeatPlace {
   readonly nameAt: "top" | "bottom";
   readonly disc: Box;
   readonly innerSide: InnerSide;
-  /** For the sign of a raised hand, on the edge of the disc. */
+  /** For the sign of a hand raised as a vote, on the edge of the disc. */
   readonly hand: Box;
   /** For the sign of a vote after death, likewise. */
   readonly vote: Box;
+  /**
+   * On the inner side, beside the disc. The Pointer may hang there as well, since no hand is raised
+   * to speak while it is at the table.
+   */
+  readonly raisedHand: HandPlace;
   /** Where the Pointer hangs while it is at the Seat. */
   readonly pointer: Box;
   /** Between the inner side and the middle of the table, for an arrow to another Seat. */
@@ -66,6 +72,7 @@ export interface CircleLayout {
   readonly moderatorPicture: Box;
   /** The part of the picture that the name plate leaves. */
   readonly moderatorFree: Box;
+  readonly moderatorHand: HandPlace;
   /** Clear of all else, for what is written in the middle of the table. */
   readonly middle: Box;
   readonly envelopeWidth: number;
@@ -123,9 +130,6 @@ const ampleMiddleHeight = 220;
 const roomForArrow = 14;
 
 const farthestPointer = 40;
-/** In degrees from the direction towards the middle, both ways in turn. */
-const turnsFromInwards = Array.from({ length: 41 }, (_, index) =>
-  (index % 2 === 0 ? 5 : -5) * Math.ceil(index / 2));
 
 /** The superellipse with the exponent 2 is an ellipse; a larger one has straighter sides. */
 const exponents = [2, 2.3, 2.6, 3];
@@ -139,7 +143,7 @@ const gaps = {
 export const gapBeforeMiddle = gaps.middle;
 export const widthOfArrowHead = 10;
 
-interface PlacedSeat {
+export interface PlacedSeat {
   /** Towards the middle of the table, at a right angle to the ellipse. */
   readonly inwards: Direction;
   readonly picture: Rectangle;
@@ -155,7 +159,7 @@ interface Additions {
   readonly pointer: Rectangle;
 }
 
-interface PlacedTable {
+export interface PlacedTable extends Size {
   readonly middle: Position;
   readonly moderatorPicture: Rectangle;
   readonly controls: Rectangle;
@@ -210,6 +214,7 @@ function placedTable(
     y: Math.max(1, middle.y - top - picture.height / 2),
   };
   return {
+    ...table,
     middle,
     moderatorPicture: { x: moderator.width / 2, y: moderator.height / 2, ...moderator },
     controls: { x: table.width - controls.width / 2, y: controls.height / 2, ...controls },
@@ -426,15 +431,20 @@ function heightBesideArrow(height: number): number {
 }
 
 function completed(
-  { seats, moderatorPicture, middle }: PlacedTable, additions: readonly Additions[], room: Size,
-  isCrowded: boolean,
+  placed: PlacedTable, additions: readonly Additions[], room: Size, isCrowded: boolean,
 ): CircleLayout {
+  const { seats, moderatorPicture, middle } = placed;
   const middleRoom = { ...middle, ...room };
+  const votes = additions.map(({ vote }) => vote);
+  const filled = { ...placed, votes, middle: middleRoom };
+  const { hands, moderatorHand } = raisedHandsAt(filled);
+  const handBoxes = [...hands, moderatorHand].map(squareAround);
   const moderatorPlate = { ...moderatorPicture, y: nameLineHeight / 2, height: nameLineHeight };
   const moderatorFree = freePart(moderatorPicture, moderatorPlate);
   return {
     moderatorPicture: boxOf(moderatorPicture),
     moderatorFree: boxOf(moderatorFree),
+    moderatorHand: pointingTo(middle, moderatorHand),
     middle: boxOf(middleRoom),
     envelopeWidth: (seats[0]?.picture.width ?? 0) * envelopePerPicture,
     seats: seats.map((seat, index) => {
@@ -454,8 +464,9 @@ function completed(
         },
         hand: boxAround(hand),
         vote: boxAround(vote),
+        raisedHand: pointingTo(middle, hands[index]),
         pointer: boxOf(pointer),
-        ...arrowEndsAt(seat, seats, middleRoom),
+        ...arrowEndsAt(seat, seats, middleRoom, handBoxes),
         noteLine: noteLine && boxOf(noteLine),
         noteLineBesideSymbol: noteLineBesideSymbol && boxOf(noteLineBesideSymbol),
         free: boxOf(free),
@@ -474,9 +485,11 @@ function boxAround(disc: Disc): Box {
 /** As near to straight ahead of the Seat as nothing at another one is in the way. */
 function arrowEndsAt(
   seat: PlacedSeat, seats: readonly PlacedSeat[], middle: Rectangle,
+  hands: readonly Rectangle[],
 ): Pick<SeatPlace, "arrowStart" | "arrowTips"> {
   const atOthers = seats.filter((other) => other !== seat)
-    .flatMap(({ picture, disc, innerSide }) => [picture, squareAround(disc), innerSide]);
+    .flatMap(({ picture, disc, innerSide }) => [picture, squareAround(disc), innerSide])
+    .concat(hands);
   const ends = turnsFromInwards.map((turn) => {
     const direction = turned(seat.inwards, turn);
     return { turn, direction, end: arrowEndTowards(seat, direction) };

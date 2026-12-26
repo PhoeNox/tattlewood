@@ -27,14 +27,16 @@ function distanceTo({ left, top, width, height }: Box, point: Point): number {
 
 test.each(supportedTables)("$seatCount Seats in $window: an arrow between any two of them passes nothing that is written or shown", ({ seatCount, window }) => {
   const layout = layoutOf(seatCount, window);
-  const { seats, middle } = layout;
+  const { seats, middle, moderatorHand } = layout;
 
   const pairs = seats.flatMap((from, index) => seats.slice(index + 1)
     .map((to, further) => ({ from, to, name: `${index + 1} to ${index + further + 2}` })));
   const touched = pairs.filter(({ from, to }) => {
     const route = arrowRoute(layout, from, to);
     const points = pointsAlong(route.points);
-    const atSeats = seats.flatMap(({ picture, innerSide }) => [picture, innerSide]);
+    const atSeats = seats
+      .flatMap(({ picture, innerSide, raisedHand }) => [picture, innerSide, raisedHand])
+      .concat(moderatorHand);
     return points.some((point) => distanceTo(middle, point) < 2.5
       || atSeats.some((box) => distanceTo(box, point) < 0.5));
   });

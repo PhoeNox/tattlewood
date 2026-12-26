@@ -58,7 +58,7 @@ export interface ArrowRoute {
 
 /** From Seat to Seat on the shortest way that passes nothing which stands at the table. */
 export function arrowRoute(
-  { seats, middle }: Pick<CircleLayout, "seats" | "middle">, from: SeatPlace, to: SeatPlace,
+  { seats, middle, moderatorHand }: CircleLayout, from: SeatPlace, to: SeatPlace,
 ): ArrowRoute {
   const around = (box: Box, wide: number, tight: number): Obstacle =>
     [widened(box, wide), widened(box, tight), widened(box, closest)];
@@ -67,7 +67,8 @@ export function arrowRoute(
       around(middle, ofMiddle, tightest.ofMiddle),
       ...seats.map(({ innerSide }) => around(innerSide, ofSeats, tightest.ofSeats)),
     ];
-    const outer = seats.flatMap(({ picture, disc }) => [picture, disc])
+    const outer = seats.flatMap(({ picture, disc, raisedHand }) => [picture, disc, raisedHand])
+      .concat(moderatorHand)
       .map((box) => around(box, ofSeats, tightest.ofSeats));
     const route = shortestRoute(from, to, inner, outer, ofSeats * cutPerClearance);
     if (route !== undefined) return route;

@@ -39,6 +39,10 @@ export function between(left: number, right: number, top: number, bottom: number
   };
 }
 
+/** In degrees from the direction towards the middle of the table, both ways in turn. */
+export const turnsFromInwards = Array.from({ length: 41 }, (_, index) =>
+  (index % 2 === 0 ? 5 : -5) * Math.ceil(index / 2));
+
 export function turned({ x, y }: Direction, degrees: number): Direction {
   const radians = (degrees * Math.PI) / 180;
   const [cos, sin] = [Math.cos(radians), Math.sin(radians)];
