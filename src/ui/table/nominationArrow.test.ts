@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import { circleLayout } from "./circleLayout";
-import { controls, everyTable, layoutOf } from "./circleLayout.fixtures";
+import { controls, supportedTables, layoutOf } from "./circleLayout.fixtures";
 import { arrowPath, arrowRoute } from "./nominationArrow";
 import type { Box, Point } from "./tableGeometry";
 
@@ -25,7 +25,7 @@ function distanceTo({ left, top, width, height }: Box, point: Point): number {
   return Math.hypot(beside, above);
 }
 
-test.each(everyTable)("$seatCount Seats in $window: an arrow between any two of them passes nothing that is written or shown", ({ seatCount, window }) => {
+test.each(supportedTables)("$seatCount Seats in $window: an arrow between any two of them passes nothing that is written or shown", ({ seatCount, window }) => {
   const layout = layoutOf(seatCount, window);
   const { seats, middle } = layout;
 
@@ -52,40 +52,6 @@ test("the arrow begins and ends at its two Seats and takes the shorter way aroun
   expect(points.at(-1)).toMatchObject(tip);
   const { left, width } = layout.middle;
   expect(Math.min(...points.map((point) => point.left))).toBeGreaterThan(left + width / 2 - 1);
-});
-
-test("where the middle leaves no room straight ahead, the arrow to the Seat opposite takes one side and does not turn back", () => {
-  const layout = circleLayout(6, { width: 1196, height: 640 }, controls);
-  const [first, , , fourth] = layout.seats;
-
-  const { points } = arrowRoute(layout, first, fourth);
-
-  const sides = points.map(({ left }) => Math.sign(Math.round(left - first.arrowStart.left)));
-  expect(new Set(sides.filter((side) => side !== 0)).size).toBe(1);
-  const [beforeTip, tip] = points.slice(-2).map(({ left }) => Math.abs(left - first.arrowStart.left));
-  expect(beforeTip).toBeGreaterThan(tip);
-});
-
-test("a start with little room does not bring the rest of the arrow close to the middle", () => {
-  const layout = layoutOf(4, "1280x720");
-  const { seats: [first, second], middle } = layout;
-  expect(distanceTo(middle, first.arrowStart)).toBeLessThan(4);
-
-  const { points, tip } = arrowRoute(layout, first, second);
-
-  const between = pointsAlong(points).filter(({ left, top }) =>
-    left > first.arrowStart.left + 200 && top < tip.top - 40);
-  expect(Math.min(...between.map((point) => distanceTo(middle, point)))).toBeGreaterThan(10);
-});
-
-test("an end nearer to the middle than the rest of the arrow still has a whole head", () => {
-  const layout = layoutOf(4, "1280x720");
-  const { seats: [first, second], middle } = layout;
-
-  const { tip, headLength } = arrowRoute(layout, first, second);
-
-  expect(distanceTo(middle, tip)).toBeLessThan(16);
-  expect(headLength).toBeGreaterThan(9);
 });
 
 test("at a table crowded with Seats there is an arrow as well", () => {

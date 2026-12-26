@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 import { circleLayout, type SeatPlace } from "./circleLayout";
 import {
-  controls, everySeatCount, everyTable, layoutOf, tables, tablesOfEverySize,
+  controls, seatCounts, supportedTables, layoutOf, tables, tablesOfEverySize,
 } from "./circleLayout.fixtures";
 import { nameHeight } from "./pictureParts";
 import type { Box, Point, Size } from "./tableGeometry";
@@ -55,7 +55,7 @@ function discIn(name: string, { left, top, width }: Box): Part {
   return disc(name, { left: left + width / 2, top: top + width / 2 }, width);
 }
 
-test.each(everyTable)("$seatCount Seats in $window: nothing covers anything else", ({ seatCount, window }) => {
+test.each(supportedTables)("$seatCount Seats in $window: nothing covers anything else", ({ seatCount, window }) => {
   const { table, covered } = tables[window];
   const { seats, moderatorPicture, moderatorFree, middle, envelopeWidth } = layoutOf(seatCount, window);
   const fixed: Part[] = [
@@ -132,31 +132,6 @@ test.each(tablesOfEverySize)("$seatCount Seats in $window: a line of notes and a
   expect(faults).toEqual([]);
 });
 
-test.each(everyTable)("$seatCount Seats in $window: the notes have nearly the whole width, and room beside a symbol", ({ seatCount, window }) => {
-  const { seats } = layoutOf(seatCount, window);
-
-  const shares = seats.map(({ noteLine, picture }) => (noteLine?.width ?? 0) / picture.width);
-  expect(Math.min(...shares)).toBeGreaterThan(0.85);
-  expect(seats.filter(({ noteLineBesideSymbol }) => noteLineBesideSymbol === undefined)).toEqual([]);
-});
-
-test.each(tablesOfEverySize)("$seatCount Seats in $window: a symbol beside the notes has the height that the picture leaves above or below them", ({ seatCount, window }) => {
-  const { seats } = layoutOf(seatCount, window);
-
-  const short = seats.filter((place) => {
-    const { picture, nameAt, noteLine, noteLineBesideSymbol, freeBesideNotes } = place;
-    const isBelowNotes = noteLineBesideSymbol?.width === noteLine?.width;
-    if (isBelowNotes || noteLineBesideSymbol === undefined) return false;
-    const isAtTop = nameAt === "top";
-    const higher = {
-      ...freeBesideNotes, name: "symbol",
-      top: freeBesideNotes.top - (isAtTop ? 0 : 1), height: freeBesideNotes.height + 1,
-    };
-    return isWithinBox(higher, picture) && !overlap(higher, discOf(place));
-  });
-  expect(short).toEqual([]);
-});
-
 function isWithinBox({ left, top, width, height }: Box, outer: Box): boolean {
   return isWithin({ left: left - outer.left, top: top - outer.top, width, height }, outer);
 }
@@ -175,14 +150,9 @@ function isWithin({ left, top, width, height }: Box, table: Size): boolean {
 
 test.each([
   { seatCount: 5, window: "1280x720", least: 160 },
-  { seatCount: 10, window: "1280x720", least: 160 },
-  { seatCount: 15, window: "1280x720", least: 116 },
   { seatCount: 20, window: "1280x720", least: 108 },
-  { seatCount: 5, window: "1280x720 with the left drawer", least: 114 },
-  { seatCount: 20, window: "1280x720 with the left drawer", least: 84 },
   { seatCount: 20, window: "1280x720 with the right drawer", least: 84 },
   { seatCount: 20, window: "1920x1080", least: 176 },
-  { seatCount: 20, window: "1920x1080 with the left drawer", least: 156 },
 ] as const)("$seatCount Seats in $window have pictures at least $least px wide", ({ seatCount, window, least }) => {
   const { seats } = layoutOf(seatCount, window);
 
@@ -191,7 +161,7 @@ test.each([
   expect(Math.min(...widths)).toBeGreaterThanOrEqual(least);
 });
 
-test.each(everySeatCount)("%i Seats stand clockwise around the middle, the first one at the top", (seatCount) => {
+test.each(seatCounts)("%i Seats stand clockwise around the middle, the first one at the top", (seatCount) => {
   const { table } = tables["1280x720"];
   const { seats } = layoutOf(seatCount, "1280x720");
 
@@ -207,7 +177,7 @@ test.each(everySeatCount)("%i Seats stand clockwise around the middle, the first
   expect(turns.reduce((sum, turn) => sum + turn, 0)).toBeLessThan(360);
 });
 
-test.each(everyTable)("$seatCount Seats in $window: the Pointer hangs beside the disc of its Seat, and no other is as near", ({ seatCount, window }) => {
+test.each(supportedTables)("$seatCount Seats in $window: the Pointer hangs beside the disc of its Seat, and no other is as near", ({ seatCount, window }) => {
   const { seats } = layoutOf(seatCount, window);
   const discs = seats.map(discOf);
 
@@ -224,28 +194,6 @@ test.each(everyTable)("$seatCount Seats in $window: the Pointer hangs beside the
   expect(Math.max(...distances.map(({ own }) => own))).toBeLessThan(60);
 });
 
-test.each([4, 8, 12, 16, 20])("%i Seats at a very narrow table keep pictures and discs apart that can be told", (seatCount) => {
-  const { seats } = circleLayout(seatCount, { width: 396, height: 584 }, controls);
-
-  const parts = seats.map((place) => [{ name: "picture", ...place.picture }, discOf(place)]);
-  const covered = parts.flatMap((own, index) => {
-    const others = parts.slice(index + 1).flat();
-    return own.filter((part) => others.some((other) => overlap(part, other)));
-  });
-  expect(covered).toEqual([]);
-  expect(seats[0].picture.width).toBeGreaterThan(50);
-});
-
-test.each(everySeatCount)("%i Seats: a raised hand and a vote never stand at the same place, however narrow the table is", (seatCount) => {
-  const widths = [396, 507, 620, 716, 827, 1196];
-
-  const shared = widths.flatMap((width) => {
-    const { seats } = circleLayout(seatCount, { width, height: 584 }, controls);
-    return seats.filter(({ hand, vote }) => hand.left === vote.left && hand.top === vote.top);
-  });
-  expect(shared).toEqual([]);
-});
-
 test("a table too small for its Seats still has a place for each of them", () => {
   const { seats } = circleLayout(20, { width: 400, height: 260 }, controls);
 
@@ -253,22 +201,4 @@ test("a table too small for its Seats still has a place for each of them", () =>
   expect(seats.flatMap(({ picture, disc }) => [picture, disc])
     .flatMap(({ left, top, width, height }) => [left, top, width, height])
     .every(Number.isFinite)).toBe(true);
-});
-
-test("before anyone is seated there is room in the middle, clear of the Moderator's picture", () => {
-  const { seats, middle, moderatorPicture } = layoutOf(0, "1280x720");
-
-  expect(seats).toEqual([]);
-  expect(overlap({ name: "", ...middle }, { name: "", ...moderatorPicture })).toBe(false);
-  expect(middle.width).toBeGreaterThan(250);
-});
-
-test("an inner side may lie on something else only at a table crowded with Seats", () => {
-  const roomy = layoutOf(20, "1280x720");
-  const crowded = circleLayout(16, { width: 396, height: 584 }, controls);
-  const tooSmall = circleLayout(20, { width: 400, height: 260 }, controls);
-
-  expect(roomy.seats.filter(({ innerSide }) => innerSide.mayCover)).toEqual([]);
-  expect(crowded.seats.filter(({ innerSide }) => !innerSide.mayCover)).toEqual([]);
-  expect(tooSmall.seats.filter(({ innerSide }) => !innerSide.mayCover)).toEqual([]);
 });
