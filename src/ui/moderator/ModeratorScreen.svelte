@@ -27,8 +27,8 @@
   import type { SeatPlace } from "../table/circleLayout";
   import { drawerTexts } from "../table/drawerTexts";
   import { nominationPart } from "../table/nominationPart";
+  import { OpenAtSeats } from "../table/openAtSeats.svelte";
   import { OpenDrawers } from "../table/openDrawers.svelte";
-  import { OpenMenu } from "../table/openMenu.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import RoleList from "../table/RoleList.svelte";
   import SeatToken from "../table/SeatToken.svelte";
@@ -74,26 +74,24 @@
   const { game, tableTime, connectedSeats, mesh, talks } = session;
   const entry = new NominationEntry(game, session.act);
   const opened = new OpenDrawers();
-  const openMenu = new OpenMenu(() => $game.seats);
+  const openAtSeats = new OpenAtSeats<"role" | "markers">(
+    () => ({ ...$game, ownTalk: $talks.ownTalk }),
+  );
 
   providePageTalks(() => ({ session, ownPerson: theModerator, seats: $game.seats }));
   providePageChats(() => ({ session, isModerator: true, seats: $game.seats }));
 
-  /** Whose Role is being chosen in the dialog. */
-  let roleSeatId = $state<SeatId>();
-  /** Whose Markers the dialog is open for. */
-  let markerSeatId = $state<SeatId>();
-  /** Markers typed and not yet placed, which stay while their dialog is closed. */
-  let markerDrafts = $state<Partial<Record<SeatId, string>>>({});
   let isChoosingGame = $state(false);
   /** To be dealt. After a reload the Roles on the Seats are all that is left of the choice. */
   let chosenRoles = $state.raw<readonly RoleId[]>(
     untrack(() => $game.seats.flatMap((seat) => seat.trueRole ?? [])),
   );
 
-  const menuSeat = $derived($game.seats.find((seat) => seat.id === openMenu.person));
-  const roleSeat = $derived($game.seats.find((seat) => seat.id === roleSeatId));
-  const markerSeat = $derived($game.seats.find((seat) => seat.id === markerSeatId));
+  const menuSeat = $derived($game.seats.find((seat) => seat.id === openAtSeats.menu));
+  const roleSeat = $derived($game.seats.find((seat) => seat.id === openAtSeats.seatOf("role")));
+  const markerSeat = $derived(
+    $game.seats.find((seat) => seat.id === openAtSeats.seatOf("markers")),
+  );
   const away = $derived(awayFromTable($talks));
   const stage = $derived(stageOf($game));
   const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
@@ -136,24 +134,13 @@
 
   // each would hide who hears the Moderator now; the choice of a game keeps what was chosen
   onNewcomer(() => {
-    openMenu.close();
     entry.cancel();
     isChoosingGame = false;
-    roleSeatId = undefined;
-    markerSeatId = undefined;
   });
 
   openNightOrderAtNightfall(opened, () => phase?.kind);
 
   $effect(() => (isPicking ? closingOnEscape(entry.cancel) : undefined));
-
-  const gameNumber = $derived($game.gameNumber);
-
-  // a cleared game keeps its Seats, but nothing that was typed for them
-  $effect(() => {
-    void gameNumber;
-    markerDrafts = {};
-  });
 
   /** While a nomination is entered, a click on any part of a Seat picks it instead. */
   function clickSeat(seat: SeatId, open: (seat: SeatId) => void) {
@@ -166,21 +153,21 @@
   }
 
   function toggleMenu(seat: SeatId) {
-    openMenu.toggle(seat);
+    openAtSeats.toggleMenu(seat);
   }
 
   /** The menu goes first, so that it gives the focus back to the picture. */
   function nominateBy(seat: Seat) {
-    openMenu.close();
+    openAtSeats.closeMenu();
     entry.start(seat);
   }
 
   function chooseRole(seat: SeatId) {
-    roleSeatId = seat;
+    openAtSeats.openDialog("role", seat);
   }
 
   function openMarkers(seat: SeatId) {
-    markerSeatId = seat;
+    openAtSeats.openDialog("markers", seat);
   }
 
   function removeMarker(seat: SeatId, marker: number) {
@@ -253,7 +240,7 @@
             nomination={nomination?.state === "closed" ? undefined : nomination}
             pointer={nomination?.pointer?.at}
             timetable={nomination?.timetable}
-            {openMenu}
+            {openAtSeats}
           >
             {#snippet menu()}
               {#if menuSeat}
@@ -299,7 +286,7 @@
                 {vote}
                 absent={!connected}
                 away={away.has(tableSeat.id)}
-                isMenuOpen={tableSeat.id === openMenu.person}
+                isMenuOpen={tableSeat.id === openAtSeats.menu}
                 onselect={() => clickSeat(tableSeat.id, toggleMenu)}
                 ondisc={stage.kind === "noGame"
                   ? undefined
@@ -336,16 +323,16 @@
     roleSet={stage.roleSet}
     rolesShown={stage.kind === "running"}
     onact={session.act}
-    onclose={() => (roleSeatId = undefined)}
+    onclose={openAtSeats.closeDialog}
   />
 {/if}
 {#if markerSeat}
   <SeatMarkerDialog
     seat={markerSeat}
     game={$game}
-    bind:draft={markerDrafts[markerSeat.id]}
+    bind:draft={openAtSeats.draft}
     onact={session.act}
-    onclose={() => (markerSeatId = undefined)}
+    onclose={openAtSeats.closeDialog}
   />
 {/if}
 

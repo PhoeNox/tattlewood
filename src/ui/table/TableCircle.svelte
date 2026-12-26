@@ -16,7 +16,7 @@
   import { frameMedia, frameTitle, type FrameMedia, type FramePlace } from "./frameMedia";
   import NamePlate from "./NamePlate.svelte";
   import NominationArrow from "./NominationArrow.svelte";
-  import type { OpenMenu } from "./openMenu.svelte";
+  import type { OpenAtSeats } from "./openAtSeats.svelte";
   import {
     boxStyle, freeStyle, menuAnchor, sideTowardsMiddle, type PicturePlace,
   } from "./placeStyle";
@@ -45,11 +45,12 @@
     /** Beside the picture of the person it is open for. */
     menu?: Snippet;
     /** On the page of a Player it makes the Moderator's frame a button, as a Seat is one. */
-    openMenu?: OpenMenu;
+    openAtSeats?: Pick<OpenAtSeats<string>, "menu" | "toggleMenu" | "closeMenu">;
   }
 
   const {
-    seats, seat, centre, ownSeat, mesh, away, nomination, pointer, timetable, menu, openMenu,
+    seats, seat, centre, ownSeat, mesh, away, nomination, pointer, timetable, menu,
+    openAtSeats,
   }: Props = $props();
 
   let table: HTMLElement;
@@ -82,7 +83,7 @@
   });
 
   const menuPlace = $derived.by(() => {
-    const person = openMenu?.person;
+    const person = openAtSeats?.menu;
     if (person === theModerator) {
       return { title: texts.moderator[language], side: "right" as const };
     }
@@ -103,10 +104,10 @@
   const lowestAmpleMiddle = 290;
   const isMiddleLow = $derived(layout.middle.height < lowestAmpleMiddle);
 
-  const isModeratorMenuOpen = $derived(openMenu?.person === theModerator);
+  const isModeratorMenuOpen = $derived(openAtSeats?.menu === theModerator);
 
   function toggleModeratorMenu() {
-    openMenu?.toggle(theModerator);
+    openAtSeats?.toggleMenu(theModerator);
   }
 
   /** Names the Moderator's button, and tells as a Seat does that they are away. */
@@ -149,7 +150,7 @@
       {@render camera(moderatorPlace, texts.moderatorCamera[language], moderatorMedia)}
       <div class="picture named" style={boxStyle(layout.moderatorPicture)}>
         <NamePlate name={texts.moderator[language]} at="top" />
-        {#if openMenu && ownSeat !== undefined}
+        {#if openAtSeats && ownSeat !== undefined}
           <FrameButton
             aria-label={moderatorLabel}
             aria-expanded={isModeratorMenuOpen}
@@ -176,9 +177,9 @@
     {#if pointer !== undefined}
       <TickingPointer {seats} {layout} at={pointer} {timetable} />
     {/if}
-    {#if menu && openMenu && menuPlace}
-      {#key openMenu.person}
-        <SeatMenu {...menuPlace} anchor={menuAnchor} {circle} onclose={openMenu.close}>
+    {#if menu && openAtSeats && menuPlace}
+      {#key openAtSeats.menu}
+        <SeatMenu {...menuPlace} anchor={menuAnchor} {circle} onclose={openAtSeats.closeMenu}>
           {@render menu()}
         </SeatMenu>
       {/key}

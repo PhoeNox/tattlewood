@@ -6,8 +6,8 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
-import { newGame } from "../../table/newGame";
 import { viewFor } from "../../table/playerView";
+import { giveSeat } from "../../table/seats";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { discOf } from "../table/disc.fixtures";
 import { openDrawer } from "../table/drawers.fixtures";
@@ -128,7 +128,7 @@ test("a Player removes short notes at the Seat, by a tag or in the dialog", asyn
   expect(listed()).toEqual([["Ben", "Second"]]);
 });
 
-test("a half-typed note is offered again at its Seat until added or the game is cleared", async () => {
+test("a half-typed note is offered again at its Seat until added or somebody else has the Seat", async () => {
   const user = userEvent.setup();
   const { rerender } = renderNoting(viewFor(game, "s1", 0));
   const field = () => screen.getByRole("textbox", { name: "New note" });
@@ -147,8 +147,9 @@ test("a half-typed note is offered again at its Seat until added or the game is 
   await user.click(plus("Ben"));
   expect(field()).toHaveValue("");
   await user.type(field(), "Was awake");
-  await user.keyboard("{Escape}");
-  await rerender({ view: viewFor(newGame(game), "s1", 0) });
-  await user.click(plus("Ben"));
+  await rerender({ view: viewFor(giveSeat(game, "s2", "Finn"), "s1", 0) });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(tagsAt("Finn")).toEqual(["Claims the lantern"]);
+  await user.click(plus("Finn"));
   expect(field()).toHaveValue("");
 });

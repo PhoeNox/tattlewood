@@ -12,10 +12,15 @@ import { pageTalks } from "./pageTalks.svelte";
  */
 export function onNewcomer(react: () => void): void {
   const page = pageTalks();
+  onNewcomerTo(() => page.talks.ownTalk, react);
+}
+
+/** As `onNewcomer`, for the talk given. */
+export function onNewcomerTo(ownTalk: () => RunningTalk | undefined, react: () => void): void {
   let seen: RunningTalk | undefined;
 
   $effect(() => {
-    const talk = page.talks.ownTalk;
+    const talk = ownTalk();
     const isNews = bringsNewcomer(seen, talk);
     seen = talk;
     if (isNews) untrack(react);

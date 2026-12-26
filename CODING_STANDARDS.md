@@ -39,8 +39,11 @@ A new dialog, menu, sheet or panel:
 - keeps outside itself a text that is typed and not yet added, because it can be closed while someone types.
 - that Escape closes does so through `closingOnEscape`, so that one Escape closes one thing, the one opened last.
 
-A dialog of a Player is also closed by `closeDialogs` and gets `footer={handInDialog}`.
-Without the first it comes back by itself with a later game, without the second it hides the hand button during a Vote.
+A dialog at a Seat gets a name in the type of the `OpenAtSeats` of its screen and is opened there.
+That closes it for a newcomer, a new game or another Occupant, and keeps its `draft` for as long as it counts.
+
+A dialog of a Player gets `footer={handInDialog}`.
+Without it, it hides the hand button during a Vote.
 
 A field in what lies over the page that commits on `change` also commits when it is taken away, as in `SeatVotes.svelte`.
 Otherwise what was typed is lost when it is removed before it loses the focus.
