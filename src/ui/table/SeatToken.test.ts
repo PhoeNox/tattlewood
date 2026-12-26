@@ -6,22 +6,17 @@ import { beforeEach, expect, test } from "vitest";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { layoutOf } from "./circleLayout.fixtures";
 import SeatToken from "./SeatToken.svelte";
+import { noClicks, plainSeat } from "./shownSeat.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
 const [place] = layoutOf(4, "1280x720").seats;
 
-test.each([
-  { room: "a line", noteLine: place.noteLine },
-  { room: "no line", noteLine: undefined },
-])("with $room for the notes beside a part in a Nomination, the button tells them once", ({ noteLine }) => {
+test("without a line for the notes beside a part in a Nomination, the button still tells them once", () => {
+  const anna = plainSeat({ playerName: "Anna" });
   render(SeatToken, {
-    place: { ...place, noteLine }, playerName: "Anna", part: "nominator",
-    labels: { told: [], notes: ["Tide Reader"] }, onselect: () => undefined,
-    tagging: {
-      addName: "Add", removeName: () => "Remove",
-      onopen: () => undefined, onremove: () => undefined,
-    },
+    place: { ...place, noteLine: undefined }, id: "s1", clicks: noClicks,
+    shown: { ...anna, part: "nominator", notes: ["Tide Reader"] },
   });
 
   const button = screen.getByRole("button", { name: /^Anna/ });

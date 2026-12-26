@@ -6,22 +6,25 @@
   import { standingInForFocus } from "../focusReturn";
   import type { InnerSide } from "./circleLayout";
   import { boxStyle } from "./placeStyle";
-  import type { ShownTag } from "./seatLabels";
   import SeatTag from "./SeatTag.svelte";
   import { seatTagsTexts as texts } from "./seatTagsTexts";
-  import type { Tagging } from "./tagging";
+  import type { ShownTag } from "./shownSeat";
   import type { TipSide } from "./tipTrigger.svelte";
 
   interface Props {
     place: InnerSide;
     tags: readonly ShownTag[];
-    tagging: Tagging;
+    /** Names the plus. */
+    addName: string;
     tipSide: TipSide;
     /** Greyed out with the rest of the Seat. */
     away: boolean;
+    /** At a click on the plus, or on what stands for the tags without room. */
+    onopen: () => void;
+    onremove: (tag: number) => void;
   }
 
-  const { place, tags, tagging, tipSide, away }: Props = $props();
+  const { place, tags, addName, tipSide, away, onopen, onremove }: Props = $props();
 
   /** As many as the inner side has room for. */
   const mostRows = 2;
@@ -34,7 +37,7 @@
   /** After a key press the focus stays at the Seat, on a button that takes nothing away. */
   function remove({ detail }: MouseEvent, tag: number) {
     if (detail === 0) plus.focus();
-    tagging.onremove(tag);
+    onremove(tag);
   }
 </script>
 
@@ -49,7 +52,7 @@
     <span class="list" role="list">
       {#each shown as tag (tag.id)}
         <SeatTag
-          label={tagging.removeName(tag.text)}
+          label={tag.removeName}
           lines={[tag.text]}
           hint={texts.removes[currentLanguage.value]}
           {tipSide}
@@ -60,7 +63,7 @@
         </SeatTag>
       {/each}
       {#if further.length > 0}
-        <SeatTag lines={further} {tipSide} {away} onclick={() => tagging.onopen()}>
+        <SeatTag lines={further} {tipSide} {away} onclick={onopen}>
           +{further.length}
           <span class="visually-hidden">{further.join(", ")}</span>
         </SeatTag>
@@ -72,8 +75,8 @@
     type="button"
     class="add"
     class:away
-    aria-label={tagging.addName}
-    onclick={() => tagging.onopen()}
+    aria-label={addName}
+    onclick={onopen}
   >+</button>
 </span>
 

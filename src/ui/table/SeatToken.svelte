@@ -2,20 +2,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Life } from "../../table/life";
+  import type { SeatId } from "../../table/game";
   import type { ShownVote } from "../../table/shownVote";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatPlace } from "./circleLayout";
   import { lifeTexts } from "./lifeTexts";
   import NamePlate from "./NamePlate.svelte";
-  import type { NominationPart } from "./nominationPart";
   import { nominationTexts } from "./nominationTexts";
   import { boxStyle, menuAnchor, sideTowardsMiddle, within } from "./placeStyle";
   import RoleDisc from "./RoleDisc.svelte";
-  import type { SeatLabels } from "./seatLabels";
+  import type { SeatClicks } from "./seatClicks";
   import SeatTags from "./SeatTags.svelte";
+  import type { ShownSeat } from "./shownSeat";
   import { tableTexts } from "./tableTexts";
-  import type { Tagging } from "./tagging";
   import VoteMark from "./VoteMark.svelte";
 
   interface Props {
@@ -23,36 +22,24 @@
     place: SeatPlace;
     /** What the symbols in the picture mean. */
     pictureTitle?: string;
-    playerName: string;
-    labels: SeatLabels;
-    /** A Pending Death is passed only to the Moderator's table. */
-    life?: Life;
-    /** Shown only for the dead, because the living always can. */
-    canVote?: boolean;
-    /** In the open Nomination. */
-    part?: NominationPart;
-    /** Raised in the latest Nomination. */
-    hand?: boolean;
-    /** Shown on the disc instead of the Role. */
-    vote?: ShownVote;
-    /** Nobody sits there at the moment. */
-    absent?: boolean;
+    id: SeatId;
+    shown: ShownSeat;
     /** Greyed out, because the Player is in a Private Talk. */
     away?: boolean;
     /** Beside the picture. */
     isMenuOpen?: boolean;
-    /** At a click on the picture. */
-    onselect: () => void;
-    /** At a click on the disc, which is a button only with it. */
-    ondisc?: () => void;
-    /** For the inner side. */
-    tagging: Tagging;
+    clicks: SeatClicks;
   }
 
   const {
-    place, pictureTitle, playerName, labels, life = "alive", canVote = false, part,
-    hand = false, vote, absent = false, away = false, isMenuOpen = false, onselect, ondisc, tagging,
+    place, pictureTitle, id, shown, away = false, isMenuOpen = false, clicks,
   }: Props = $props();
+  // each on its own, so that a new value draws anew only what differs
+  const {
+    playerName, role, team, isNoted, caption, told, notes, life, canVote, part, hand, vote,
+    absent = false, tags, addTagName,
+  } = $derived(shown);
+  const { ondisc } = $derived(clicks);
 
   const language = $derived(currentLanguage.value);
   const hasVoteInDeath = $derived(life === "dead" && canVote);
@@ -66,15 +53,14 @@
       return `${nominationTexts.voteOf[language](playerName)}: ${toldVote(vote)}`;
     }
     const roleOf = tableTexts.roleOf[language](playerName);
-    const shown = [labels.role, labels.caption, labels.team?.name]
-      .filter((part) => part !== undefined);
-    return shown.length > 0 ? `${roleOf}: ${shown.join(", ")}` : roleOf;
+    const onDisc = [role, caption, team?.name].filter((part) => part !== undefined);
+    return onDisc.length > 0 ? `${roleOf}: ${onDisc.join(", ")}` : roleOf;
   });
   const tipSide = $derived(sideTowardsMiddle(place));
 
-  function toldVote(shown: ShownVote): string {
-    if (typeof shown === "number") return nominationTexts.countSoFar[language](shown);
-    return nominationTexts[shown === "raised" ? "handRaised" : shown][language];
+  function toldVote(vote: ShownVote): string {
+    if (typeof vote === "number") return nominationTexts.countSoFar[language](vote);
+    return nominationTexts[vote === "raised" ? "handRaised" : vote][language];
   }
 </script>
 
@@ -88,7 +74,7 @@
   aria-expanded={isMenuOpen}
   style={boxStyle(place.picture)}
   style:anchor-name={isMenuOpen ? menuAnchor : undefined}
-  onclick={onselect}
+  onclick={() => clicks.onpicture(id)}
 >
   <NamePlate
     name={playerName}
@@ -96,7 +82,7 @@
     noteLine={place.noteLine && within(place.noteLine, place.picture)}
     isDead={life === "dead"}
     {part}
-    notes={labels.notes}
+    {notes}
   />
   {#if hand}
     <span class="visually-hidden">{nominationTexts.handRaised[language]}</span>
@@ -114,16 +100,16 @@
 <div class="disc-place" class:away style={boxStyle(place.disc)}>
   <RoleDisc
     label={discLabel}
-    role={labels.role}
-    team={labels.team}
-    isNoted={labels.isNoted}
-    caption={labels.caption}
+    {role}
+    {team}
+    {isNoted}
+    {caption}
     {vote}
-    told={labels.told}
+    {told}
     {tipSide}
     size={place.disc.width}
     {life}
-    onclick={ondisc}
+    onclick={ondisc && (() => ondisc(id))}
   />
 </div>
 {#if hand && vote === undefined}
@@ -140,7 +126,15 @@
     style:font-size="{place.vote.width * 0.68}px"
     aria-hidden="true">🗳️</span>
 {/if}
-<SeatTags place={place.innerSide} tags={labels.tags ?? []} {tagging} {tipSide} {away} />
+<SeatTags
+  place={place.innerSide}
+  {tags}
+  addName={addTagName}
+  {tipSide}
+  {away}
+  onopen={() => clicks.ontags(id)}
+  onremove={(tag: number) => clicks.onremovetag(id, tag)}
+/>
 
 <style>
   .picture,

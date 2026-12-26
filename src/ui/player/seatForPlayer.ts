@@ -6,22 +6,51 @@ import type { TeamId } from "../../content/rulebook";
 import type { Language } from "../../language";
 import type { RevealedRole } from "../../table/endView";
 import type { SeatId } from "../../table/game";
-import type { PlayerView } from "../../table/playerView";
+import type { PublicNomination } from "../../table/nominationView";
+import type { PlayerView, PublicSeat } from "../../table/playerView";
 import { bluffOf, type PrivateNotes } from "../../table/privateNotes";
+import { shownVote } from "../../table/shownVote";
 import { nameOf } from "../table/nameOf";
+import { nominationPart } from "../table/nominationPart";
 import { roleTexts } from "../table/roleTexts";
-import type { SeatLabels } from "../table/seatLabels";
+import type { SeatLabels, ShownSeat, ShownTag } from "../table/shownSeat";
 import { shownTeam } from "../table/shownTeam";
 import { tableTexts } from "../table/tableTexts";
 import { toldByItself, toldRole, type ToldRole } from "../table/toldRole";
 import { notedRoleTexts } from "./notedRoleTexts";
 import { playerScreenTexts } from "./playerScreenTexts";
+import { seatNoteTexts } from "./seatNoteTexts";
 
-export function playerSeatLabels(
-  view: PlayerView, notes: PrivateNotes, seat: SeatId, language: Language,
-): SeatLabels {
-  const labels = discLabels(view, notes, seat, language);
-  return { ...labels, tags: notes.notes[seat] };
+/** What this Seat shows at the table of the Player whose view it is. */
+export function seatForPlayer(
+  view: PlayerView, notes: PrivateNotes, { id, playerName, alive, canVote }: PublicSeat,
+  language: Language,
+): ShownSeat {
+  const nomination = shownNomination(view);
+  // what is revealed at the end counts more than a Vote still open
+  const shownOnDisc = view.revealedRoles === undefined ? nomination : undefined;
+  return {
+    ...discLabels(view, notes, id, language),
+    playerName,
+    life: alive ? "alive" : "dead",
+    canVote,
+    part: nomination && nominationPart(nomination, id),
+    hand: view.nomination?.hands.includes(id) ?? false,
+    vote: shownOnDisc && shownVote(shownOnDisc, id),
+    tags: noteTags(notes, id, language),
+    addTagName: seatNoteTexts.add[language](playerName),
+  };
+}
+
+/** The one whose signs are on the table, until it is closed or there is a winner. */
+export function shownNomination({ nomination, winner }: PlayerView): PublicNomination | undefined {
+  return winner !== undefined || nomination?.state === "closed" ? undefined : nomination;
+}
+
+export function noteTags({ notes }: PrivateNotes, seat: SeatId, language: Language): ShownTag[] {
+  const placed = notes[seat] ?? [];
+  return placed.map(({ id, text }) =>
+    ({ id, text, removeName: seatNoteTexts.remove[language](text) }));
 }
 
 /** Once everything is revealed, every disc shows its Role and Team and nothing that was noted. */

@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { currentLanguage } from "../currentLanguage.svelte";
-  import type { ShownTag } from "./seatLabels";
+  import type { ShownTag } from "./shownSeat";
   import TableDialog from "./TableDialog.svelte";
   import { tagDialogTexts as texts } from "./tagDialogTexts";
 
@@ -17,8 +17,6 @@
     title: string;
     /** On the Seat already, each in full. */
     tags: readonly ShownTag[];
-    /** Names the click on one of them, which takes it away. */
-    removeName: (text: string) => string;
     /** A group without tags is left out. */
     offered?: readonly OfferedTags[];
     /** Names the field for a text of one's own. */
@@ -34,8 +32,7 @@
   }
 
   let {
-    title, tags, removeName, offered = [], ownLabel, draft = $bindable(), advice, onadd, onremove,
-    onclose,
+    title, tags, offered = [], ownLabel, draft = $bindable(), advice, onadd, onremove, onclose,
   }: Props = $props();
   const id = $props.id();
 
@@ -65,7 +62,7 @@
           <button
             type="button"
             class="wooden-tag"
-            aria-label={removeName(tag.text)}
+            aria-label={tag.removeName}
             onclick={() => finish(() => onremove(tag.id))}
           >
             {tag.text} <span aria-hidden="true">×</span>

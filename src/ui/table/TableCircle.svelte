@@ -11,25 +11,30 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import { standingInForFocus } from "../focusReturn";
   import CameraFrame from "./CameraFrame.svelte";
-  import { circleLayout, type SeatPlace } from "./circleLayout";
+  import { circleLayout } from "./circleLayout";
   import FrameButton from "./FrameButton.svelte";
   import { frameMedia, frameTitle, type FrameMedia, type FramePlace } from "./frameMedia";
   import NamePlate from "./NamePlate.svelte";
   import NominationArrow from "./NominationArrow.svelte";
   import type { OpenAtSeats } from "./openAtSeats.svelte";
+  import { placeBeside } from "./placeBeside";
   import {
     boxStyle, freeStyle, menuAnchor, sideTowardsMiddle, type PicturePlace,
   } from "./placeStyle";
   import SeatMenu from "./SeatMenu.svelte";
+  import type { SeatClicks } from "./seatClicks";
   import { seatPlaceOf } from "./seatPlaceOf";
+  import SeatToken from "./SeatToken.svelte";
+  import type { ShownSeat } from "./shownSeat";
   import { tableTexts as texts } from "./tableTexts";
   import TickingPointer from "./TickingPointer.svelte";
 
   interface Props {
     /** Clockwise from the top. */
     seats: readonly TableSeat[];
-    /** The last one says what the symbols in the picture mean, which the Seat lies over. */
-    seat: Snippet<[TableSeat, SeatPlace, string | undefined]>;
+    /** A function, so that `seats` and all that is laid out by them stay the same during a Vote. */
+    shownSeat: (seat: TableSeat) => ShownSeat;
+    clicks: SeatClicks;
     centre: Snippet;
     /** The Seat of this browser's Player; the Moderator has none. */
     ownSeat?: SeatId;
@@ -45,7 +50,7 @@
   }
 
   const {
-    seats, seat, centre, ownSeat, mesh, away, nomination, menu, openAtSeats,
+    seats, shownSeat, clicks, centre, ownSeat, mesh, away, nomination, menu, openAtSeats,
   }: Props = $props();
 
   let table: HTMLElement;
@@ -86,11 +91,6 @@
     if (seat === undefined || place === undefined) return undefined;
     return { title: seat.playerName, side: sideTowardsMiddle(place) };
   });
-
-  /** The notes make room for a symbol in the picture. */
-  function placeBeside({ away, disconnected }: FrameMedia, place: SeatPlace): SeatPlace {
-    return away || disconnected ? { ...place, noteLine: place.noteLineBesideSymbol } : place;
-  }
 
   const nominatorPlace = $derived(seatPlaceOf(nomination?.nominator, seats, layout));
   const nomineePlace = $derived(seatPlaceOf(nomination?.nominee, seats, layout));
@@ -163,7 +163,15 @@
         {@const label = texts.camera[language](tableSeat.playerName)}
         {@const shown = frameMedia(tableSeat.id, media, atTable)}
         <li>
-          {@render seat(tableSeat, placeBeside(shown, place), frameTitle(shown, language))}
+          <SeatToken
+            place={placeBeside(shown, place)}
+            pictureTitle={frameTitle(shown, language)}
+            id={tableSeat.id}
+            shown={shownSeat(tableSeat)}
+            away={shown.away}
+            isMenuOpen={tableSeat.id === openAtSeats?.menu}
+            {clicks}
+          />
           {@render camera(place, label, shown)}
         </li>
       {/each}

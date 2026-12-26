@@ -10,7 +10,7 @@
   import type { ModeratorAction } from "../../table/moderatorAction";
   import { currentLanguage } from "../currentLanguage.svelte";
   import TagDialog from "../table/TagDialog.svelte";
-  import { markerTags } from "./moderatorSeatLabels";
+  import { markerTags } from "./seatForModerator";
   import { seatMarkersTexts as texts } from "./seatMarkersTexts";
 
   interface Props {
@@ -55,7 +55,6 @@
 <TagDialog
   title={texts.title[language](seat.playerName)}
   tags={markerTags(seat, language)}
-  removeName={texts.remove[language]}
   {offered}
   ownLabel={texts.own[language]}
   bind:draft

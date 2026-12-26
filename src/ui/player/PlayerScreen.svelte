@@ -5,26 +5,24 @@
   import type { Attachment } from "svelte/attachments";
   import { textIn } from "../../content/text";
   import type { MediaMesh } from "../../media/mesh";
+  import type { SeatId } from "../../table/game";
   import type { PlayerAction } from "../../table/playerAction";
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
-  import { shownVote } from "../../table/shownVote";
   import type { SeenView } from "../../table/viewAt";
   import { awayFromTable } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import LanguageSwitch from "../LanguageSwitch.svelte";
-  import type { SeatPlace } from "../table/circleLayout";
   import { drawerTexts } from "../table/drawerTexts";
   import { keepInReach } from "../table/keptInReach";
   import NominationCentre from "../table/NominationCentre.svelte";
-  import { nominationPart } from "../table/nominationPart";
   import { OpenAtSeats } from "../table/openAtSeats.svelte";
   import { OpenDrawers } from "../table/openDrawers.svelte";
   import PersonActions from "../table/PersonActions.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import { phaseName } from "../table/phaseName";
   import RoleList from "../table/RoleList.svelte";
-  import SeatToken from "../table/SeatToken.svelte";
+  import type { SeatClicks } from "../table/seatClicks";
   import ShortcutList from "../table/ShortcutList.svelte";
   import { tellingKey } from "../table/shortcuts.svelte";
   import SideDrawers, { type Drawer } from "../table/SideDrawers.svelte";
@@ -43,10 +41,9 @@
   import { notesPanelTexts } from "./notesPanelTexts";
   import OwnSeatHints from "./OwnSeatHints.svelte";
   import { playerScreenTexts as texts } from "./playerScreenTexts";
-  import { playerSeatLabels } from "./playerSeatLabels";
   import PlayerSnapshot from "./PlayerSnapshot.svelte";
+  import { seatForPlayer, shownNomination } from "./seatForPlayer";
   import SeatNoteDialog from "./SeatNoteDialog.svelte";
-  import { seatNoteTexts } from "./seatNoteTexts";
 
   interface Props {
     view: SeenView;
@@ -62,7 +59,7 @@
   const page = pageTalks();
   const opened = new OpenDrawers();
   /** A Guess or the Bluff is chosen in the one, short notes are written in the other. */
-  const openAtSeats = new OpenAtSeats<"notedRole" | "shortNotes">(() => view);
+  const openAtSeats = new OpenAtSeats<"notedRole" | "shortNotes", PublicSeat>(() => view);
 
   // A dialog can cover the hand button in the middle of the table.
   keepInReach(() => handWhileVoting);
@@ -75,19 +72,14 @@
     return () => (handInMiddle = undefined);
   };
 
-  const notedSeat = $derived(
-    view.seats.find((seat) => seat.id === openAtSeats.seatOf("notedRole")),
-  );
-  const shortNoteSeat = $derived(
-    view.seats.find((seat) => seat.id === openAtSeats.seatOf("shortNotes")),
-  );
-  /** As the middle tells of it, which a winner takes over. */
-  const openNomination = $derived.by(() => {
-    const { nomination, winner } = view;
-    return winner !== undefined || nomination?.state === "closed" ? undefined : nomination;
+  const notedSeat = $derived(openAtSeats.seatOf("notedRole"));
+  const shortNoteSeat = $derived(openAtSeats.seatOf("shortNotes"));
+  const clicks = $derived<SeatClicks>({
+    onpicture: (seat: SeatId) => openAtSeats.toggleMenu(seat),
+    ondisc: view.roleSet && ((seat: SeatId) => openAtSeats.openDialog("notedRole", seat)),
+    ontags: (seat: SeatId) => openAtSeats.openDialog("shortNotes", seat),
+    onremovetag: (seat: SeatId, note: number) => onnote({ seat, removeNote: note }),
   });
-  /** What is revealed at the end counts more than a Vote still open. */
-  const shownOnDiscs = $derived(view.revealedRoles === undefined ? openNomination : undefined);
   const away = $derived(awayFromTable(page.talks));
   const drawers = $derived.by((): Drawer[] => {
     const language = currentLanguage.value;
@@ -148,10 +140,12 @@
       <TalkCover {mesh}>
         <TableCircle
           seats={view.seats}
+          shownSeat={(seat: PublicSeat) => seatForPlayer(view, notes, seat, currentLanguage.value)}
+          {clicks}
           ownSeat={view.ownSeat}
           {mesh}
           {away}
-          nomination={openNomination}
+          nomination={shownNomination(view)}
           {openAtSeats}
         >
           {#snippet menu()}
@@ -189,32 +183,6 @@
             {#if view.roleSet && view.nomination === undefined}
               <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>
             {/if}
-          {/snippet}
-          {#snippet seat(
-            { id, playerName, alive, canVote }: PublicSeat, place: SeatPlace, pictureTitle?: string,
-          )}
-            {@const language = currentLanguage.value}
-            <SeatToken
-              {place}
-              {pictureTitle}
-              {playerName}
-              life={alive ? "alive" : "dead"}
-              {canVote}
-              labels={playerSeatLabels(view, notes, id, language)}
-              part={openNomination && nominationPart(openNomination, id)}
-              hand={view.nomination?.hands.includes(id)}
-              vote={shownOnDiscs && shownVote(shownOnDiscs, id)}
-              away={away.has(id)}
-              isMenuOpen={id === openAtSeats.menu}
-              onselect={() => openAtSeats.toggleMenu(id)}
-              ondisc={view.roleSet && (() => openAtSeats.openDialog("notedRole", id))}
-              tagging={{
-                addName: seatNoteTexts.add[language](playerName),
-                removeName: seatNoteTexts.remove[language],
-                onopen: () => openAtSeats.openDialog("shortNotes", id),
-                onremove: (note: number) => onnote({ seat: id, removeNote: note }),
-              }}
-            />
           {/snippet}
         </TableCircle>
       </TalkCover>

@@ -6,9 +6,11 @@ import type { Game, Seat, SeatId } from "../../table/game";
 import { occupantKey, occupantsOf, type Occupants } from "../../table/occupant";
 import type { PersonId } from "../../table/person";
 
+type OccupiedSeat = Pick<Seat, "id" | "handOvers">;
+
 /** What ends something open at a Seat, as the page is told it. */
-interface TablePage extends Pick<Game, "gameNumber"> {
-  readonly seats: readonly Pick<Seat, "id" | "handOvers">[];
+interface TableInGame<TableSeat extends OccupiedSeat> extends Pick<Game, "gameNumber"> {
+  readonly seats: readonly TableSeat[];
 }
 
 /**
@@ -17,19 +19,21 @@ interface TablePage extends Pick<Game, "gameNumber"> {
  * the game, and everything at a Seat ends once that is gone or has another Occupant. What has ended
  * stays so, also when the Moderator's browser returns with an earlier game.
  */
-export class OpenAtSeats<Dialog extends string> {
+export class OpenAtSeats<Dialog extends string, TableSeat extends OccupiedSeat = OccupiedSeat> {
+  readonly #table: () => TableInGame<TableSeat>;
   #menu = $state.raw<PersonId>();
   #dialog = $state.raw<{ readonly name: Dialog; readonly seat: SeatId }>();
   #drafts = $state.raw<Readonly<Record<SeatId, Partial<Record<Dialog, string>>>>>({});
 
   /** Called while a component is created. */
-  constructor(page: () => TablePage) {
-    let seen = untrack(() => seenOf(page()));
+  constructor(table: () => TableInGame<TableSeat>) {
+    this.#table = table;
+    let seen = untrack(() => seenOf(table()));
 
     // ahead of what the component draws, so that nothing that has ended is drawn once more
     $effect.pre(() => {
       const before = seen;
-      seen = seenOf(page());
+      seen = seenOf(table());
       untrack(() => this.#endBetween(before, seen));
     });
   }
@@ -47,9 +51,11 @@ export class OpenAtSeats<Dialog extends string> {
     this.#menu = undefined;
   };
 
-  /** Which Seat this dialog is open for. */
-  seatOf(name: Dialog): SeatId | undefined {
-    return this.#dialog?.name === name ? this.#dialog.seat : undefined;
+  /** The Seat this dialog is open for. */
+  seatOf(name: Dialog): TableSeat | undefined {
+    const dialog = this.#dialog;
+    if (dialog?.name !== name) return undefined;
+    return this.#table().seats.find(({ id }) => id === dialog.seat);
   }
 
   openDialog(name: Dialog, seat: SeatId) {
@@ -91,7 +97,7 @@ interface Seen {
   readonly occupants: Occupants;
 }
 
-function seenOf({ gameNumber, seats }: TablePage): Seen {
+function seenOf({ gameNumber, seats }: TableInGame<OccupiedSeat>): Seen {
   const occupants = occupantsOf(seats);
   return { gameNumber, occupants };
 }

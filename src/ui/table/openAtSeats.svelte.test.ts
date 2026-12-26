@@ -41,7 +41,7 @@ test.each<[string, Game, Partial<typeof allOpen>, string?]>([
   _, changed, left, draftLeft,
 ) => {
   const { open, change } = openPage();
-  const whatIsOpen = () => ({ menu: open.menu, dialog: open.seatOf("notes") });
+  const whatIsOpen = () => ({ menu: open.menu, dialog: open.seatOf("notes")?.id });
   open.toggleMenu("s1");
   open.openDialog("notes", "s1");
   open.draft = typed;

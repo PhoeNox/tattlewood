@@ -7,6 +7,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import TagDialog from "../table/TagDialog.svelte";
   import { notesPanelTexts } from "./notesPanelTexts";
+  import { noteTags } from "./seatForPlayer";
   import { seatNoteTexts as texts } from "./seatNoteTexts";
 
   interface Props {
@@ -33,8 +34,7 @@
 
 <TagDialog
   title={texts.title[language](seat.playerName)}
-  tags={notes.notes[seat.id] ?? []}
-  removeName={texts.remove[language]}
+  tags={noteTags(notes, seat.id, language)}
   ownLabel={texts.own[language]}
   bind:draft
   advice={notesPanelTexts.onlyHere[language]}

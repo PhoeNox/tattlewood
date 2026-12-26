@@ -9,6 +9,7 @@ import { fakeMesh } from "../../media/fakeMesh.fixtures";
 import { stubAnimate } from "../animate.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { renderedPlaces } from "../table/circleLayout.fixtures";
+import { noClicks, plainSeat } from "../table/shownSeat.fixtures";
 import TableCircle from "../table/TableCircle.svelte";
 import { contextOfChats } from "./pageChats.fixtures";
 
@@ -37,7 +38,8 @@ test("one Envelope flies from the Seat of the sender to that of the receiver", a
     playerName,
   }));
   const props = {
-    seats, seat: nothing, centre: nothing, mesh: fakeMesh(), away: new Set<string>(),
+    seats, shownSeat: plainSeat, clicks: noClicks, centre: nothing, mesh: fakeMesh(),
+    away: new Set<string>(),
   };
   render(TableCircle, { props, context });
 

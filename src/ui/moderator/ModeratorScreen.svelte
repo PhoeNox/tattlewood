@@ -13,25 +13,20 @@
   import type { ArrivalId } from "../../session/seatLinks";
   import { systemClock } from "../../shared/clock";
   import type { Seat, SeatId } from "../../table/game";
-  import { lifeOf } from "../../table/life";
-  import { canVote, currentNomination } from "../../table/nomination";
   import { publicNomination } from "../../table/nominationView";
   import { theModerator } from "../../table/person";
   import { publicRoleSet } from "../../table/roleView";
-  import { shownVote } from "../../table/shownVote";
   import { stageOf } from "../../table/stage";
   import { awayFromTable } from "../../talk/talksView";
   import { providePageChats } from "../chat/pageChats.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { endingOnEscape } from "../lyingOver";
-  import type { SeatPlace } from "../table/circleLayout";
   import { drawerTexts } from "../table/drawerTexts";
-  import { nominationPart } from "../table/nominationPart";
   import { OpenAtSeats } from "../table/openAtSeats.svelte";
   import { OpenDrawers } from "../table/openDrawers.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import RoleList from "../table/RoleList.svelte";
-  import SeatToken from "../table/SeatToken.svelte";
+  import type { SeatClicks } from "../table/seatClicks";
   import SideDrawers, { type Drawer } from "../table/SideDrawers.svelte";
   import TableCircle from "../table/TableCircle.svelte";
   import TableLayout from "../table/TableLayout.svelte";
@@ -46,7 +41,6 @@
   import { historyPanelTexts } from "./historyPanelTexts";
   import ModeratorCentre from "./ModeratorCentre.svelte";
   import ModeratorMenu from "./ModeratorMenu.svelte";
-  import { duringVote, moderatorSeatLabels } from "./moderatorSeatLabels";
   import ModeratorSeatMenu from "./ModeratorSeatMenu.svelte";
   import { openNightOrderAtNightfall } from "./nightOrderAtNightfall.svelte";
   import NightOrderPanel from "./NightOrderPanel.svelte";
@@ -54,8 +48,8 @@
   import { NominationEntry } from "./nominationEntry.svelte";
   import RoleSetup from "./RoleSetup.svelte";
   import RoomProblems from "./RoomProblems.svelte";
+  import { seatForModerator } from "./seatForModerator";
   import SeatMarkerDialog from "./SeatMarkerDialog.svelte";
-  import { seatMarkersTexts } from "./seatMarkersTexts";
   import SeatRoleDialog from "./SeatRoleDialog.svelte";
   import { turnRelaySetting } from "./turnRelaySetting";
 
@@ -74,7 +68,7 @@
   const { game, tableTime, connectedSeats, mesh, talks } = session;
   const entry = new NominationEntry(game, session.act);
   const opened = new OpenDrawers();
-  const openAtSeats = new OpenAtSeats<"role" | "markers">(() => $game);
+  const openAtSeats = new OpenAtSeats<"role" | "markers", Seat>(() => $game);
 
   providePageTalks(() => ({ session, ownPerson: theModerator, seats: $game.seats }));
   providePageChats(() => ({ session, isModerator: true, seats: $game.seats }));
@@ -86,20 +80,13 @@
   );
 
   const menuSeat = $derived($game.seats.find((seat) => seat.id === openAtSeats.menu));
-  const roleSeat = $derived($game.seats.find((seat) => seat.id === openAtSeats.seatOf("role")));
-  const markerSeat = $derived(
-    $game.seats.find((seat) => seat.id === openAtSeats.seatOf("markers")),
-  );
+  const roleSeat = $derived(openAtSeats.seatOf("role"));
+  const markerSeat = $derived(openAtSeats.seatOf("markers"));
   const away = $derived(awayFromTable($talks));
   const stage = $derived(stageOf($game));
   const phase = $derived(stage.kind === "running" ? stage.phase : undefined);
   const isPicking = $derived(entry.nominator !== undefined);
   const nomination = $derived(publicNomination($game, $tableTime));
-  const weights = $derived.by(() => {
-    const hands = currentNomination($game, $tableTime)?.hands ?? [];
-    const bySeat = hands.map(({ seat, weight }) => [seat, weight] as const);
-    return new Map(bySeat);
-  });
   /** Before a game they stand in the middle, unless that is covered or gone. */
   const areArrivalsNotices = $derived(
     stage.kind === "running" || isChoosingGame || $talks.ownTalk !== undefined,
@@ -141,31 +128,30 @@
   $effect(() => (isPicking ? endingOnEscape(entry.cancel) : undefined));
 
   /** While a nomination is entered, a click on any part of a Seat picks it instead. */
-  function clickSeat(seat: SeatId, open: (seat: SeatId) => void) {
+  function clickSeat(seat: SeatId, open: () => void) {
     if (isPicking) entry.pick(seat);
-    else open(seat);
+    else open();
   }
 
-  function voteOf(seat: SeatId) {
-    return nomination && shownVote(nomination, seat, (voter) => weights.get(voter) ?? 1);
+  function shownSeat(seat: Seat) {
+    const connected = $connectedSeats.has(seat.id);
+    return seatForModerator($game, seat, $tableTime, connected, currentLanguage.value);
   }
 
-  function toggleMenu(seat: SeatId) {
-    openAtSeats.toggleMenu(seat);
-  }
+  const clicks = $derived<SeatClicks>({
+    onpicture: (seat: SeatId) => clickSeat(seat, () => openAtSeats.toggleMenu(seat)),
+    ondisc: stage.kind === "noGame"
+      ? undefined
+      : (seat: SeatId) => clickSeat(seat, () => openAtSeats.openDialog("role", seat)),
+    ontags: (seat: SeatId) => clickSeat(seat, () => openAtSeats.openDialog("markers", seat)),
+    onremovetag: (seat: SeatId, marker: number) =>
+      clickSeat(seat, () => removeMarker(seat, marker)),
+  });
 
   /** The menu goes first, so that it gives the focus back to the picture. */
   function nominateBy(seat: Seat) {
     openAtSeats.closeMenu();
     entry.start(seat);
-  }
-
-  function chooseRole(seat: SeatId) {
-    openAtSeats.openDialog("role", seat);
-  }
-
-  function openMarkers(seat: SeatId) {
-    openAtSeats.openDialog("markers", seat);
   }
 
   function removeMarker(seat: SeatId, marker: number) {
@@ -233,6 +219,8 @@
         <TalkCover {mesh}>
           <TableCircle
             seats={$game.seats}
+            {shownSeat}
+            {clicks}
             {mesh}
             {away}
             nomination={nomination?.state === "closed" ? undefined : nomination}
@@ -263,37 +251,6 @@
                 onadmit={session.admit}
                 onact={session.act}
                 onchoosegame={() => (isChoosingGame = true)}
-              />
-            {/snippet}
-            {#snippet seat(tableSeat: Seat, place: SeatPlace, pictureTitle?: string)}
-              {@const connected = $connectedSeats.has(tableSeat.id)}
-              {@const language = currentLanguage.value}
-              {@const labels = moderatorSeatLabels($game, tableSeat, connected, language)}
-              {@const vote = voteOf(tableSeat.id)}
-              <SeatToken
-                {place}
-                {pictureTitle}
-                playerName={tableSeat.playerName}
-                labels={vote === undefined ? labels : duringVote(labels)}
-                life={lifeOf(tableSeat)}
-                canVote={canVote($game, tableSeat)}
-                part={nomination && nominationPart(nomination, tableSeat.id)}
-                hand={nomination?.hands.includes(tableSeat.id)}
-                {vote}
-                absent={!connected}
-                away={away.has(tableSeat.id)}
-                isMenuOpen={tableSeat.id === openAtSeats.menu}
-                onselect={() => clickSeat(tableSeat.id, toggleMenu)}
-                ondisc={stage.kind === "noGame"
-                  ? undefined
-                  : () => clickSeat(tableSeat.id, chooseRole)}
-                tagging={{
-                  addName: seatMarkersTexts.add[language](tableSeat.playerName),
-                  removeName: seatMarkersTexts.remove[language],
-                  onopen: () => clickSeat(tableSeat.id, openMarkers),
-                  onremove: (marker: number) =>
-                    clickSeat(tableSeat.id, (seat) => removeMarker(seat, marker)),
-                }}
               />
             {/snippet}
           </TableCircle>

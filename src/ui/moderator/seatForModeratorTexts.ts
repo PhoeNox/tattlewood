@@ -3,6 +3,6 @@
 
 import type { Texts } from "../texts";
 
-export const moderatorSeatLabelsTexts = {
+export const seatForModeratorTexts = {
   offline: { de: "offline", en: "offline" },
 } satisfies Texts;

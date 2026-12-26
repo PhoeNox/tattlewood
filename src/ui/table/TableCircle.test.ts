@@ -10,12 +10,11 @@ import type { OtherMedia } from "../../media/mesh";
 import type { PublicNomination } from "../../table/nominationView";
 import { contextOfChats } from "../chat/pageChats.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import type { SeatPlace } from "./circleLayout";
+import { noClicks, plainSeat } from "./shownSeat.fixtures";
 import TableCircle from "./TableCircle.svelte";
 
 beforeEach(() => currentLanguage.choose("en"));
 
-const seat = createRawSnippet(() => ({ render: () => "<button type=\"button\">Seat</button>" }));
 const centre = createRawSnippet(() => ({ render: () => "<p>Centre</p>" }));
 
 const nobody = new Set<string>();
@@ -23,25 +22,11 @@ const nobody = new Set<string>();
 /** The circle as the first of these Players sees it, at the Seats s1, s2 and so on. */
 function renderCircle(names: readonly string[], mesh = fakeMesh()) {
   const seats = names.map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
-  const props = { seats, seat, centre, ownSeat: "s1", mesh, away: nobody };
+  const props = {
+    seats, shownSeat: plainSeat, clicks: noClicks, centre, ownSeat: "s1", mesh, away: nobody,
+  };
   return render(TableCircle, { props, context: contextOfChats() });
 }
-
-test("the line for notes only makes room for a symbol in the pictures that show one", () => {
-  const seatWithNotes = createRawSnippet((_seat: () => object, place: () => SeatPlace) =>
-    ({ render: () => `<p>${place().noteLine === place().noteLineBesideSymbol}</p>` }));
-  const seats = ["s1", "s2"].map((id) => ({ id, playerName: id }));
-  const props = {
-    seats, seat: seatWithNotes, centre, ownSeat: "s1", away: new Set(["s2"]), mesh: fakeMesh(),
-  };
-
-  render(TableCircle, { props, context: contextOfChats() });
-
-  const circle = screen.getByRole("list", { name: "Seats" });
-  const makesRoom = within(circle).getAllByRole("listitem")
-    .map((item) => within(item).getByRole("paragraph").textContent);
-  expect(makesRoom).toEqual(["false", "true"]);
-});
 
 test("each Seat tells whether its Player speaks or is muted", () => {
   const status = { microphoneOn: true, sendsPicture: false, speaking: true, camerasHidden: false };
