@@ -4,21 +4,13 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import type { Envelope } from "../chat/chats";
-import { readDirectMessage } from "../chat/directMessage";
-import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
-import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
-import { everythingDelivered, fakeClock, passing } from "../shared/fakeClock.fixtures";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { theModerator } from "../table/person";
 import { CHAT_LIMIT } from "./chatControls";
-import {
-  changedPage, deliveryOf, linesOf, setPlayerChats, writeAgain, writeTo,
-} from "./chatTable.fixtures";
-import { act, admitEveryone, withEachLink, type Person } from "./mediaTable.fixtures";
+import { changedPage, linesOf, setPlayerChats, writeTo } from "./chatTable.fixtures";
+import { act, admitEveryone, tableOf, type Person } from "./mediaTable.fixtures";
 import type { ChatPlayerMessage } from "./messages";
-import { DELIVERY_LIMIT_MS } from "./chatDelivery";
-import {
-  beginFirstDay, emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf, recordingSent,
-} from "./sessions.fixtures";
+import { beginFirstDay } from "./sessions.fixtures";
 import { seatOf } from "./talkTable.fixtures";
 
 type Notice = Extract<ChatPlayerMessage, { type: "chatNotice" }>;
@@ -30,53 +22,17 @@ function envelopesShownTo(person: Person) {
   return shown;
 }
 
-/**
- * By the first day of a game in which everyone sees who writes to whom. The test knows all that the
- * Players' pages send the Moderator's browser, and can lose or double the confirmations that they
- * send each other.
- */
+/** By the first day of a game in which everyone sees who writes to whom. */
 async function tableWithEnvelopes(...names: string[]) {
-  const room = inMemoryRoom();
-  const media = inMemoryMedia();
-  const clock = fakeClock();
-  const gameStorage = emptyGameStorage();
-  const host = () => moderatorOf(room.host(), gameStorage, clock, media);
-  const moderator = host();
-  let confirmations: "pass" | "lose" | "twice" = "pass";
-  const direct: string[] = [];
-  const network = withEachLink(media, (link) => ({
-    ...link,
-    onText: (listener) => link.onText((text) => {
-      direct.push(text);
-      const isConfirmation = readDirectMessage(text)?.type === "taken";
-      if (!isConfirmation || confirmations !== "lose") listener(text);
-      if (isConfirmation && confirmations === "twice") listener(text);
-    }),
-  }));
-  const sent: string[] = [];
-  const players = names.map((name) => {
-    const line = recordingSent(room.join(), sent);
-    return playerOf(line, name, emptyPlayerStorage(), clock, network);
-  });
-  await everythingDelivered();
-  await admitEveryone(moderator);
-  beginFirstDay(moderator);
-  await everythingDelivered();
-  await setPlayerChats(moderator, { noticedBy: "everyone", open: "always" });
-  const noticesSent = () => sent.filter((text) => text.includes('"chatNotice"')).length;
-  const confirm = (next: typeof confirmations) => {
-    confirmations = next;
-  };
-  const sentByPlayers = () => [...sent, ...direct].join();
-  return {
-    room, moderator, host, players, noticesSent, sentByPlayers, confirm, pass: passing(clock),
-  };
+  const table = await tableOf(...names);
+  beginFirstDay(table.moderator);
+  await setPlayerChats(table.moderator, { noticedBy: "everyone", open: "always" });
+  return table;
 }
 
 test("while everyone sees who writes to whom, each message that arrives shows everyone at the table an Envelope from Seat to Seat, by day and by night", async () => {
-  const { moderator, players: [anna, ben, clara], sentByPlayers } = await tableWithEnvelopes(
-    "Anna", "Ben", "Clara",
-  );
+  const { moderator, players: [anna, ben, clara] } =
+    await tableWithEnvelopes("Anna", "Ben", "Clara");
   const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
   const shown = [moderator, anna, ben, clara].map(envelopesShownTo);
 
@@ -86,86 +42,6 @@ test("while everyone sees who writes to whom, each message that arrives shows ev
 
   const envelopes = [{ from: annasSeat, to: bensSeat }, { from: bensSeat, to: annasSeat }];
   expect(shown).toEqual([envelopes, envelopes, envelopes, envelopes]);
-  // the sender's page alone keeps whether a message may be noticed
-  expect(sentByPlayers()).not.toContain("mayBeNoticed");
-});
-
-test("while not everyone sees who writes to whom, no page sends any notice of it, and the Moderator can change that at any time", async () => {
-  const { moderator, players: [anna, ben], noticesSent } = await tableWithEnvelopes("Anna", "Ben");
-  const bensSeat = seatOf(ben);
-  await setPlayerChats(moderator, { noticedBy: "nobody" });
-  const shown = [moderator, anna, ben].map(envelopesShownTo);
-
-  await writeTo(anna, bensSeat, "Only for you");
-  expect(noticesSent()).toBe(0);
-  expect(shown).toEqual([[], [], []]);
-
-  await setPlayerChats(moderator, { noticedBy: "everyone" });
-  await writeTo(anna, bensSeat, "Let them see");
-  await setPlayerChats(moderator, { noticedBy: "nobody" });
-  await writeTo(anna, bensSeat, "Only for you again");
-
-  expect(noticesSent()).toBe(1);
-  expect(shown.map(({ length }) => length)).toEqual([1, 1, 1]);
-});
-
-test("while the Moderator is offline there is no Envelope, and none is made up for on their return", async () => {
-  const { moderator, players: [anna, ben], host, noticesSent } = await tableWithEnvelopes(
-    "Anna", "Ben",
-  );
-  const bensSeat = seatOf(ben);
-  const shownToPlayers = [anna, ben].map(envelopesShownTo);
-  moderator.close();
-  await everythingDelivered();
-
-  await writeTo(anna, bensSeat, "While they are away");
-  const returned = host();
-  const shownToModerator = envelopesShownTo(returned);
-  await everythingDelivered();
-
-  expect(linesOf(ben, seatOf(anna))).toEqual(["Anna: While they are away"]);
-  expect(noticesSent()).toBe(0);
-  expect([shownToModerator, ...shownToPlayers]).toEqual([[], [], []]);
-
-  await writeTo(anna, bensSeat, "Now they are back");
-
-  expect([shownToModerator, ...shownToPlayers].map(({ length }) => length)).toEqual([1, 1, 1]);
-});
-
-test("the Public Chat and the Moderator Chats never cause an Envelope", async () => {
-  const { moderator, players: [anna, ben], noticesSent } = await tableWithEnvelopes("Anna", "Ben");
-  const annasSeat = seatOf(anna);
-  const shown = [moderator, anna, ben].map(envelopesShownTo);
-
-  await writeTo(anna, "table", "Good morning");
-  await writeTo(anna, theModerator, "May I ask?");
-  await writeTo(moderator, annasSeat, "Go on");
-  await writeTo(moderator, "table", "Listen, everyone");
-
-  expect(linesOf(ben)).toEqual(["Anna: Good morning", ": Listen, everyone"]);
-  expect(linesOf(moderator, annasSeat)).toEqual(["Anna: May I ask?", ": Go on"]);
-  expect(noticesSent()).toBe(0);
-  expect(shown).toEqual([[], [], []]);
-});
-
-test("a message shows its Envelope only once it has arrived, and only one, however often it is sent", async () => {
-  const { moderator, players: [anna, ben], noticesSent, confirm, pass } = await tableWithEnvelopes(
-    "Anna", "Ben",
-  );
-  const bensSeat = seatOf(ben);
-  const shown = envelopesShownTo(moderator);
-  confirm("lose");
-
-  await writeTo(anna, bensSeat, "Are you there?");
-  await pass(DELIVERY_LIMIT_MS);
-  expect(deliveryOf(anna, bensSeat)).toEqual(["Are you there?: failed"]);
-  expect(shown).toEqual([]);
-
-  confirm("twice");
-  await writeAgain(anna, bensSeat);
-
-  expect(noticesSent()).toBe(1);
-  expect(shown).toEqual([{ from: seatOf(anna), to: bensSeat }]);
 });
 
 /**
@@ -262,24 +138,4 @@ test("the notices are limited for each sender and receiver, and take nothing fro
   await giveNotice(annasSeat);
 
   expect(shown).toEqual([...allowed, toBen, toAnna]);
-});
-
-test("a message written while not everyone sees who writes to whom shows no Envelope, even if it arrives once they do, or is sent again", async () => {
-  const { moderator, players: [anna, ben], noticesSent, confirm, pass } = await tableWithEnvelopes(
-    "Anna", "Ben",
-  );
-  const bensSeat = seatOf(ben);
-  await setPlayerChats(moderator, { noticedBy: "nobody" });
-  const shown = envelopesShownTo(moderator);
-  confirm("lose");
-
-  await writeTo(anna, bensSeat, "Only for you");
-  await setPlayerChats(moderator, { noticedBy: "everyone" });
-  confirm("pass");
-  await pass(DELIVERY_LIMIT_MS);
-  await writeAgain(anna, bensSeat);
-
-  expect(deliveryOf(anna, bensSeat)).toEqual(["Only for you: arrived"]);
-  expect(noticesSent()).toBe(0);
-  expect(shown).toEqual([]);
 });

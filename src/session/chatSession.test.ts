@@ -8,11 +8,11 @@ import { islandPair } from "../content/testing/islandContent";
 import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { theModerator } from "../table/person";
 import { CHAT_LIMIT } from "./chatControls";
+import { DELIVERY_LIMIT_MS } from "./chatDelivery";
 import {
   changedPage, chatOf, deliveryOf, linesOf, publicChatOf, setChats, write, writeTo,
 } from "./chatTable.fixtures";
 import { act, admitEveryone, cuttable, tableOf, type Person } from "./mediaTable.fixtures";
-import { DELIVERY_LIMIT_MS } from "./chatDelivery";
 import { beginFirstDay, emptyPlayerStorage, intercepted, playerOf } from "./sessions.fixtures";
 import { beginTalk, seatOf } from "./talkTable.fixtures";
 

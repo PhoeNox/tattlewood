@@ -183,8 +183,20 @@ test("what another Player writes is confirmed each time and shown once, whatever
 
   write("ben", "Mine");
   hear("ben", { ...fromBen, id: "message 1", text: "Not yours" });
-  expect(messages().at(-1)).toBe("Mine: underWay");
+  expect(messages().slice(2)).toEqual(["Mine: underWay"]);
   expect(toPlayers).toHaveLength(4);
+});
+
+test("nobody keeps a message from being sent again by using its id in another Chat", () => {
+  const { write, writeAgain, hear, confirm, pass, messages } = pageOfAnna();
+  write("ben", "Mine");
+  hear("clara", { ...fromBen, id: "message 1", text: "Same id" });
+  pass(10_000);
+
+  writeAgain("message 1");
+  expect(messages()).toEqual(["Mine: underWay", "Same id: arrived"]);
+  confirm("message 1");
+  expect(messages()).toEqual(["Same id: arrived", "Mine: arrived"]);
 });
 
 test("what the settings do not allow, what is of another game and what nobody at a Seat has written is neither shown nor confirmed", () => {

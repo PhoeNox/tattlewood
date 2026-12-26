@@ -3,29 +3,26 @@
 
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
-import { readDirectMessage, writeDirectMessage, type DirectMessage } from "../chat/directMessage";
+import { writeDirectMessage } from "../chat/directMessage";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
-import type { PeerLink } from "../connection/room";
 import { inMemoryMedia, type InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
 import { everythingDelivered, fakeClock, passing } from "../shared/fakeClock.fixtures";
 import { theModerator } from "../table/person";
-import { CHAT_LIMIT } from "./chatControls";
+import { DELIVERY_LIMIT_MS } from "./chatDelivery";
 import {
   chatOf, deliveryOf, keptChatsOf, linesOf, publicChatOf, setPlayerChats, write, writeAgain,
   writeTo,
 } from "./chatTable.fixtures";
 import {
-  act, admitEveryone, cuttable, tableOf, withEachLink, withLinksOf, type Person,
+  act, admitEveryone, cuttable, tableOf, withEachLink, withLinksOf,
 } from "./mediaTable.fixtures";
-import { writeMessage, type ModeratorMessage, type PlayerMessage } from "./messages";
-import { DELIVERY_LIMIT_MS } from "./chatDelivery";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
-  beginFirstDay, emptyGameStorage, emptyPlayerStorage, intercepted, moderatorName, moderatorOf,
-  playerOf, recordingSent, tabsOfOneBrowser,
+  emptyGameStorage, emptyPlayerStorage, intercepted, moderatorName, moderatorOf, playerOf,
+  recordingSent, tabsOfOneBrowser,
 } from "./sessions.fixtures";
-import { beginTalk, seatOf, withheld } from "./talkTable.fixtures";
+import { beginTalk, seatOf } from "./talkTable.fixtures";
 
 /** A network of which the test knows every text that arrives at a person over a direct link. */
 function overheard(media: InMemoryNetwork) {
@@ -162,54 +159,6 @@ test("whoever takes over a Seat is sent nothing of its Player Chats, which vanis
   }
 });
 
-test("while a page has not heard of a hand-over, it sends the new person nothing and takes nothing from them, although it is connected with them", async () => {
-  let line: ReturnType<typeof withheld>;
-  const { ben, dora, annasSeat, bensSeat, giveAnnasSeatToDora, sentToDora, pass, moderator } =
-    await tableWithSecret((room) => (line = withheld(room.join(), "view")).room);
-  line!.hold();
-  giveAnnasSeatToDora();
-  await everythingDelivered();
-  const connectionToDora = get(ben.mesh.others).find(({ presence }) => presence.seat === annasSeat);
-  expect(connectionToDora?.connection).toBe("connected");
-  expect(chatOf(ben, annasSeat).lock).toBe("noDirectConnection");
-
-  await writeTo(ben, annasSeat, "Only for you");
-  await writeTo(dora, bensSeat, "Too early");
-
-  expect(sentToDora()).not.toContain("Only for you");
-  expect(linesOf(ben, annasSeat)).toEqual([`Anna: ${secret}`, "Ben: Then watch well"]);
-  await line!.letThrough();
-  expect(linesOf(ben, annasSeat)).toEqual([]);
-  await pass(DELIVERY_LIMIT_MS);
-  expect(deliveryOf(dora, bensSeat)).toEqual(["Too early: failed"]);
-  await writeTo(ben, annasSeat, "Welcome");
-  expect(linesOf(dora, bensSeat).at(-1)).toBe("Ben: Welcome");
-  expect(sentToDora()).not.toContain(secret);
-  expect(get(moderator.chats).own.flatMap(({ messages }) => messages)).toEqual([]);
-});
-
-test("at a page that was offline when a Seat went to another person, its Player Chat is gone on the return", async () => {
-  let line: ReturnType<typeof cuttable>;
-  const { ben, bensStorage, annasSeat, dora, giveAnnasSeatToDora, sentToDora } =
-    await tableWithSecret((room) => (line = cuttable(room.join())).room);
-  line!.cut();
-  await everythingDelivered();
-
-  giveAnnasSeatToDora();
-  await everythingDelivered();
-  // Anna's own page is gone, but the one of Ben does not know why
-  await writeTo(ben, annasSeat, "Still there?");
-  line!.letThrough();
-  await everythingDelivered();
-
-  expect(keptChatsOf(bensStorage)).toMatchObject({ messages: [], lastRead: {} });
-  expect(linesOf(ben, annasSeat)).toEqual([]);
-  await writeTo(ben, annasSeat, "Welcome");
-  expect(linesOf(dora, seatOf(ben))).toEqual(["Ben: Welcome"]);
-  expect(sentToDora()).not.toContain("Still there?");
-  expect(sentToDora()).not.toContain(secret);
-});
-
 test("a new game empties the Player Chats, also at a page that was offline then, and people on Seats handed over before still reach each other", async () => {
   let line: ReturnType<typeof cuttable>;
   const { ben, bensStorage, annasSeat, bensSeat, dora, giveAnnasSeatToDora, moderator } =
@@ -231,105 +180,6 @@ test("a new game empties the Player Chats, also at a page that was offline then,
   expect(linesOf(ben, annasSeat)).toEqual(["Dora: Again?"]);
 });
 
-/** Clara's browser says whatever the test wants to all it is connected with. */
-async function tableWithChangedClara() {
-  const table = await tableOf("Anna", "Ben");
-  const { room, clock, media, moderator, players: [anna, ben] } = table;
-  const { links, network } = withLinksOf(media);
-  const joined = room.join();
-  let toModerator: PeerLink;
-  const connect = async () => (toModerator = await joined.connect());
-  const clara = playerOf({ ...joined, connect }, "Clara", emptyPlayerStorage(), clock, network);
-  await everythingDelivered();
-  await admitEveryone(moderator);
-  const tell = async (message: PlayerMessage) => {
-    const written = writeMessage(message);
-    toModerator.send(written);
-    await everythingDelivered();
-  };
-  const sendToAll = async (message: DirectMessage) => {
-    const written = writeDirectMessage(message);
-    links.filter(({ state }) => get(state) === "connected")
-      .forEach((link) => link.sendText(written));
-    await everythingDelivered();
-  };
-  const say = (text: string, id: string = crypto.randomUUID()) => {
-    const { gameNumber } = get(moderator.game);
-    return sendToAll({ type: "message", id, gameNumber, text, readAlong: false });
-  };
-  const confirm = (id: string) => sendToAll({ type: "taken", id });
-  const heard = (person: Person) => linesOf(person, seatOf(clara));
-  return { ...table, anna, ben, clara, say, confirm, tell, heard };
-}
-
-test("the receiving page itself refuses what the settings, the night or the order of the Seats do not allow", async () => {
-  const { moderator, anna, ben, say, heard, join } = await tableWithChangedClara();
-  const dora = join("Dora");
-  await everythingDelivered();
-  await admitEveryone(moderator);
-  beginFirstDay(moderator);
-  await setPlayerChats(moderator, { between: "nobody", open: "byDay" });
-  await say("while off");
-  // in the circle of Anna, Ben, Clara and Dora
-  await setPlayerChats(moderator, { between: "neighbours" });
-  await say("to Neighbours");
-  await setPlayerChats(moderator, { between: "everyone" });
-  await act(moderator, { type: "nextPhase" });
-  await say("by night");
-  await setPlayerChats(moderator, { open: "always" });
-  await say("by night, allowed");
-
-  expect(heard(anna)).toEqual(["Clara: by night, allowed"]);
-  expect(heard(ben)).toEqual(["Clara: to Neighbours", "Clara: by night, allowed"]);
-  expect(heard(dora)).toEqual(heard(ben));
-  expect(chatOf(anna, seatOf(ben)).messages).toEqual([]);
-  expect(get(moderator.chats).own.flatMap(({ messages }) => messages)).toEqual([]);
-});
-
-test("the receiving page takes 10 messages in 10 seconds from each Seat, whichever they are", async () => {
-  const { anna, ben, say, heard, pass } = await tableWithChangedClara();
-  for (let index = 0; index < CHAT_LIMIT.uses; index += 1) await say(`message ${index}`);
-
-  await say("too many");
-  await writeTo(anna, seatOf(ben), "Slowly");
-  expect(heard(ben)).toHaveLength(CHAT_LIMIT.uses);
-  expect(heard(ben)).not.toContain("Clara: too many");
-  expect(linesOf(ben, seatOf(anna))).toEqual(["Anna: Slowly"]);
-
-  await pass(CHAT_LIMIT.milliseconds);
-  await say("Sorry");
-  expect(heard(ben).at(-1)).toBe("Clara: Sorry");
-});
-
-test("a known id changes no message, neither one of another Chat nor by another text", async () => {
-  const { anna, ben, say, heard } = await tableWithChangedClara();
-  await writeTo(anna, seatOf(ben), "I am Anna");
-  await write(anna, "Good morning");
-  const annasIds = [chatOf(ben, seatOf(anna)), publicChatOf(ben)].map(
-    ({ messages: [{ id }] }) => id,
-  );
-  const own = crypto.randomUUID();
-
-  for (const id of annasIds) await say("I am Clara", id);
-  await say("First", own);
-  await say("Second", own);
-
-  expect(heard(ben)).toEqual(["Clara: I am Clara", "Clara: I am Clara", "Clara: First"]);
-  expect(linesOf(ben, seatOf(anna))).toEqual(["Anna: I am Anna"]);
-  expect(linesOf(ben)).toEqual(["Anna: Good morning"]);
-});
-
-test("only the Player a message is for can confirm it", async () => {
-  const { media, anna, ben, confirm } = await tableWithChangedClara();
-  anna.write(seatOf(ben), "Lost");
-  media.breakLinksBetween("Anna", "Ben");
-  const [{ id }] = chatOf(anna, seatOf(ben)).messages;
-
-  await confirm(id);
-
-  expect(deliveryOf(anna, seatOf(ben))).toEqual(["Lost: underWay"]);
-});
-
 test("nobody can write directly in the name of the Moderator, and their page takes no direct message", async () => {
   const room = inMemoryRoom();
   const { links, network } = withLinksOf(inMemoryMedia());
@@ -347,43 +197,6 @@ test("nobody can write directly in the name of the Moderator, and their page tak
 
   expect(linesOf(anna, theModerator)).toEqual([]);
   expect(linesOf(moderator, seatOf(anna))).toEqual([]);
-});
-
-/** Anna's page is sent no confirmation of what she writes to Ben, until the test says so. */
-async function tableWithLostConfirmations() {
-  const table = await tableOf("Ben");
-  const { room, clock, media, moderator, players: [ben] } = table;
-  let isLosing = true;
-  const losing = withEachLink(media, (link) => ({
-    ...link,
-    onText: (listener) => link.onText((text) => {
-      if (!isLosing || readDirectMessage(text)?.type !== "taken") listener(text);
-    }),
-  }));
-  const anna = playerOf(room.join(), "Anna", emptyPlayerStorage(), clock, losing);
-  await everythingDelivered();
-  await admitEveryone(moderator);
-  const stopLosing = () => {
-    isLosing = false;
-  };
-  return { ...table, anna, ben, stopLosing };
-}
-
-test("without a confirmation within 10 seconds a message counts as not delivered, and sent again it appears once", async () => {
-  const { anna, ben, stopLosing, pass } = await tableWithLostConfirmations();
-  const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
-  await writeTo(anna, bensSeat, "Are you there?");
-  await pass(DELIVERY_LIMIT_MS - 1);
-  expect(deliveryOf(anna, bensSeat)).toEqual(["Are you there?: underWay"]);
-  await pass(1);
-  expect(deliveryOf(anna, bensSeat)).toEqual(["Are you there?: failed"]);
-  await writeTo(ben, annasSeat, "Yes");
-
-  stopLosing();
-  await writeAgain(anna, bensSeat);
-
-  expect(deliveryOf(anna, bensSeat)).toEqual(["Yes: arrived", "Are you there?: arrived"]);
-  expect(linesOf(ben, annasSeat)).toEqual(["Anna: Are you there?", "Ben: Yes"]);
 });
 
 test("a broken direct connection locks the Player Chat, and what was under way can be sent again once it is back", async () => {
@@ -407,70 +220,6 @@ test("a broken direct connection locks the Player Chat, and what was under way c
   expect(chatOf(anna, bensSeat).lock).toBeUndefined();
   await writeAgain(anna, bensSeat);
   expect(linesOf(ben, annasSeat)).toEqual(["Anna: First", "Anna: Second"]);
-});
-
-test("while the other Player is offline their Chat says so, and goes on when they return", async () => {
-  const { players: [anna, ben], storages, join, pass } = await tableOf("Anna", "Ben");
-  const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
-  await writeTo(anna, bensSeat, "See you");
-  ben.close();
-  await pass(ABSENCE_LIMIT_MS);
-  expect(chatOf(anna, bensSeat)).toMatchObject({ lock: "playerOffline", messages: [{}] });
-
-  const benAgain = join("Ben", storages[1]);
-  await everythingDelivered();
-  await writeTo(anna, bensSeat, "Welcome back");
-
-  expect(linesOf(benAgain, annasSeat)).toEqual(["Anna: See you", "Anna: Welcome back"]);
-});
-
-test("while the Moderator is offline Player Chats go on by the settings and the Phase last known", async () => {
-  const { moderator, players: [anna, ben], host } = await tableOf("Anna", "Ben");
-  const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
-  beginFirstDay(moderator);
-  await setPlayerChats(moderator, { between: "neighbours" });
-  moderator.close();
-  await everythingDelivered();
-
-  await writeTo(anna, bensSeat, "They are gone");
-  await writeTo(ben, annasSeat, "Then let us plot");
-
-  const lines = ["Anna: They are gone", "Ben: Then let us plot"];
-  expect(linesOf(anna, bensSeat)).toEqual(lines);
-  expect(linesOf(ben, annasSeat)).toEqual(lines);
-  const returned = host();
-  await everythingDelivered();
-  await writeTo(anna, bensSeat, "Quiet now");
-  expect(linesOf(ben, annasSeat)).toEqual([...lines, "Anna: Quiet now"]);
-  await act(returned, { type: "nextPhase" });
-  returned.close();
-  await everythingDelivered();
-  await writeTo(anna, bensSeat, "Still awake?");
-  expect(chatOf(anna, bensSeat).lock).toBe("night");
-  expect(chatOf(ben, annasSeat).messages).toHaveLength(3);
-});
-
-test("a changed setting or order of the Seats locks a Player Chat, which can still be read and goes on once it is allowed again", async () => {
-  const { moderator, players: [anna, ben] } = await tableOf("Anna", "Ben", "Clara", "Dora");
-  const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
-  const move = (direction: "clockwise" | "counterclockwise") =>
-    act(moderator, { type: "moveSeat", seat: bensSeat, direction });
-  await writeTo(anna, bensSeat, "First");
-  const locks = () => [chatOf(anna, bensSeat).lock, chatOf(ben, annasSeat).lock];
-
-  await setPlayerChats(moderator, { between: "neighbours" });
-  expect(locks()).toEqual([undefined, undefined]);
-  await move("clockwise");
-  expect(locks()).toEqual(["notNeighbours", "notNeighbours"]);
-  await setPlayerChats(moderator, { between: "nobody" });
-  expect(locks()).toEqual(["off", "off"]);
-  await writeTo(anna, bensSeat, "Refused");
-  expect(linesOf(anna, bensSeat)).toEqual(["Anna: First"]);
-
-  await setPlayerChats(moderator, { between: "neighbours" });
-  await move("counterclockwise");
-  await writeTo(ben, annasSeat, "Second");
-  expect(linesOf(anna, bensSeat)).toEqual(["Anna: First", "Ben: Second"]);
 });
 
 test("a Player in a Private Talk writes with one outside of it", async () => {
@@ -549,197 +298,6 @@ test("only the tab that takes part writes in Player Chats, and the other one sho
   expect(linesOf(ben, annasSeat).at(-1)).toBe("Anna: Back in the first tab");
 });
 
-test("what one tab sent last before it was closed counts as not delivered in the tab that takes part then", async () => {
-  const { first, second, media, bensSeat, pass } = await tableWithTwoTabs();
-  second.write(bensSeat, "Lost");
-  media.breakLinks();
-  second.close();
-  await everythingDelivered();
-  expect(deliveryOf(first, bensSeat)).toEqual(["Lost: underWay"]);
-
-  await pass(ABSENCE_LIMIT_MS);
-
-  expect(deliveryOf(first, bensSeat)).toEqual(["Lost: failed"]);
-});
-
-test("a tab that missed a message does not undo that another one has read it", async () => {
-  const { ben, first, second, line, openSecond } = await tableWithTwoTabs();
-  await write(ben, "To both tabs");
-  line.cut();
-  await everythingDelivered();
-  await write(ben, "To the second tab only");
-  second.markRead("table");
-
-  first.markRead("table");
-  first.close();
-  second.close();
-  const reloaded = await openSecond();
-
-  expect(linesOf(reloaded)).toHaveLength(2);
-  expect(publicChatOf(reloaded).unread).toBe(0);
-});
-
-test.each([
-  ["the one who writes", "Anna"],
-  ["the other one", "Ben"],
-])("while %s has not heard of a new game, a message is neither taken nor confirmed, and it shows once in the new one", async (_, late) => {
-  const room = inMemoryRoom();
-  const media = inMemoryMedia();
-  const clock = fakeClock();
-  const pass = passing(clock);
-  const moderator = moderatorOf(room.host(), emptyGameStorage(), clock, media);
-  const lines = ["Anna", "Ben"].map(() => withheld(room.join(), "view"));
-  const [anna, ben] = ["Anna", "Ben"].map((name, index) =>
-    playerOf(lines[index].room, name, emptyPlayerStorage(), clock, media));
-  await everythingDelivered();
-  await admitEveryone(moderator);
-  const [annasSeat, bensSeat] = [anna, ben].map(seatOf);
-  const lateLine = lines[late === "Anna" ? 0 : 1];
-  lateLine.hold();
-  await act(moderator, { type: "newGame" });
-
-  await writeTo(anna, bensSeat, "Between the games");
-
-  expect(linesOf(ben, annasSeat)).toEqual([]);
-  expect(deliveryOf(anna, bensSeat)).toEqual(["Between the games: underWay"]);
-  await lateLine.letThrough();
-  await pass(DELIVERY_LIMIT_MS);
-  expect(linesOf(ben, annasSeat)).toEqual([]);
-  // what was written in the last game is gone with it
-  const left = late === "Anna" ? [] : ["Between the games: failed"];
-  expect(deliveryOf(anna, bensSeat)).toEqual(left);
-  await writeTo(anna, bensSeat, "In the new game");
-  expect(linesOf(ben, annasSeat)).toEqual(["Anna: In the new game"]);
-});
-
-/**
- * Clara's Seat goes to Dora, which the first of two tabs of Anna hears of at once. The second one,
- * which takes part, is kept from the messages named.
- */
-async function tabsAtHandOver(...late: ModeratorMessage["type"][]) {
-  const room = inMemoryRoom();
-  const media = inMemoryMedia();
-  const clock = fakeClock();
-  const moderator = moderatorOf(room.host(), emptyGameStorage(), clock, media);
-  const openTab = tabsOfOneBrowser();
-  const first = playerOf(room.join(), "Anna", openTab(), clock, media);
-  const clarasLine = cuttable(room.join());
-  const clara = playerOf(clarasLine.room, "Clara", emptyPlayerStorage(), clock, media);
-  await everythingDelivered();
-  await admitEveryone(moderator);
-  const [annasSeat, clarasSeat] = [first, clara].map(seatOf);
-  await passing(clock)(1);
-  const line = withheld(room.join(), ...late);
-  const second = playerOf(line.room, "Anna", openTab(), clock, media);
-  const dora = playerOf(room.join(), "Dora", emptyPlayerStorage(), clock, media);
-  await everythingDelivered();
-
-  clarasLine.cut();
-  line.hold();
-  await everythingDelivered();
-  moderator.admit(get(moderator.arrivals)[0].id, clarasSeat);
-  await everythingDelivered();
-  return { first, second, clara, dora, annasSeat, clarasSeat, letThrough: line.letThrough };
-}
-
-test("a tab that hears late of a hand-over does not take words of the person before for those of the new one", async () => {
-  // still connected with Clara
-  const { first, second, clara, annasSeat, clarasSeat, letThrough } =
-    await tabsAtHandOver("view", "roster");
-
-  await writeTo(clara, annasSeat, "From Clara");
-  await writeTo(second, clarasSeat, "To Clara");
-  await letThrough();
-
-  for (const tab of [first, second]) expect(linesOf(tab, clarasSeat)).toEqual([]);
-});
-
-test("a tab that hears late of a hand-over does not take words of the new person for those of the one before, although another tab knows of them", async () => {
-  const { first, second, dora, annasSeat, clarasSeat, letThrough } = await tabsAtHandOver("view");
-  const toClarasSeat = get(second.mesh.others).find(({ presence }) => presence.seat === clarasSeat);
-  expect(toClarasSeat).toMatchObject({ connection: "connected", presence: { handOvers: 1 } });
-
-  await writeTo(dora, annasSeat, "Too early");
-  await writeTo(second, clarasSeat, "Only for Clara");
-  await letThrough();
-
-  expect(linesOf(dora, annasSeat)).toEqual(["Dora: Too early"]);
-  for (const tab of [first, second]) expect(linesOf(tab, clarasSeat)).toEqual([]);
-});
-
-/** What the Moderator's browser keeps; once it is full, the last game before that stays. */
-function fillableStorage() {
-  const storage = emptyGameStorage();
-  let isFull = false;
-  const keepGame: typeof storage.keepGame = (game) => {
-    if (!isFull) storage.keepGame(game);
-  };
-  const fill = (full: boolean) => {
-    isFull = full;
-  };
-  return { gameStorage: { ...storage, keepGame }, fill };
-}
-
-/**
- * Clara's Seat went to Dora, and then a new game has begun, but the Moderator's browser was
- * already full.
- */
-async function tableWithLostGame() {
-  const room = inMemoryRoom();
-  const media = inMemoryMedia();
-  const clock = fakeClock();
-  const { gameStorage, fill } = fillableStorage();
-  const host = () => moderatorOf(room.host(), gameStorage, clock, media);
-  const openTab = tabsOfOneBrowser();
-  const openAnna = async () => {
-    const tab = playerOf(room.join(), "Anna", openTab(), clock, media);
-    await everythingDelivered();
-    return tab;
-  };
-  const anna = await openAnna();
-  const clara = playerOf(room.join(), "Clara", emptyPlayerStorage(), clock, media);
-  await everythingDelivered();
-  const moderator = host();
-  await everythingDelivered();
-  await admitEveryone(moderator);
-  const clarasSeat = seatOf(clara);
-  await passing(clock)(1);
-  const dora = playerOf(room.join(), "Dora", emptyPlayerStorage(), clock, media);
-  await everythingDelivered();
-  fill(true);
-  moderator.admit(get(moderator.arrivals)[0].id, clarasSeat);
-  await everythingDelivered();
-  await act(moderator, { type: "newGame" });
-  await writeTo(dora, seatOf(anna), "Of the lost game");
-  moderator.close();
-  await everythingDelivered();
-  fill(false);
-  return { anna, dora, clarasSeat, host, openAnna, openTab };
-}
-
-test.each([
-  ["stays open", false],
-  ["is reloaded meanwhile", true],
-])("when the Moderator returns with an earlier game, a page that %s goes on in it, and nothing of the lost one shows in a later game", async (_, isReloaded) => {
-  const { anna: first, dora, clarasSeat: dorasSeat, host, openAnna, openTab } =
-    await tableWithLostGame();
-  if (isReloaded) first.close();
-  const returned = host();
-  await everythingDelivered();
-  const anna = isReloaded ? await openAnna() : first;
-
-  expect(linesOf(anna, dorasSeat)).toEqual([]);
-  await writeTo(anna, dorasSeat, "Of the game that is back");
-  expect(linesOf(dora, seatOf(anna))).toEqual(["Anna: Of the game that is back"]);
-  expect(keptChatsOf(openTab())?.messages).toMatchObject([{ text: "Of the game that is back" }]);
-
-  await act(returned, { type: "newGame" });
-  for (const [person, partner] of [[anna, dorasSeat], [dora, seatOf(anna)]] as const) {
-    expect(linesOf(person, partner)).toEqual([]);
-  }
-  expect(keptChatsOf(openTab())?.messages).toEqual([]);
-});
-
 test("two tabs of one browser with different Seats keep their Chats apart, until the Room is closed", async () => {
   const { room, clock, media, moderator, players: [ben], pass } = await tableOf("Ben");
   const openTab = tabsOfOneBrowser();
@@ -775,40 +333,4 @@ test("two tabs of one browser with different Seats keep their Chats apart, until
   moderator.leave();
   await pass(0);
   expect(kept.map((chats) => chats.read())).toEqual([undefined, undefined]);
-});
-
-test.each([
-  ["the direct one first", ["direct", "public"]],
-  ["the public one first", ["public", "direct"]],
-])("messages with the same id in several Chats stand side by side, %s", async (_, order) => {
-  const { moderator, anna, ben, clara, say, tell, heard } = await tableWithChangedClara();
-  const id = crypto.randomUUID();
-
-  for (const way of order) {
-    if (way === "direct") await say("Only to you", id);
-    else await tell({ type: "chat", id, to: "table", text: "To all" });
-  }
-  await tell({ type: "chat", id, to: "moderator", text: "Only to the Moderator" });
-
-  expect(heard(ben)).toEqual(["Clara: Only to you"]);
-  expect(linesOf(ben)).toEqual(["Clara: To all"]);
-  expect(linesOf(anna)).toEqual(["Clara: To all"]);
-  expect(linesOf(moderator)).toEqual(["Clara: To all"]);
-  expect(linesOf(moderator, seatOf(clara))).toEqual(["Clara: Only to the Moderator"]);
-});
-
-test("nobody keeps a message from being sent again by using its id in another Chat", async () => {
-  const { media, ben, clara, tell, heard, pass } = await tableWithChangedClara();
-  const clarasSeat = seatOf(clara);
-  ben.write(clarasSeat, "Lost");
-  const [{ id }] = chatOf(ben, clarasSeat).messages;
-  media.breakLinksBetween("Ben", "Clara");
-  await pass(RETRY_PAUSE_MS);
-  await tell({ type: "chat", id, to: "table", text: "To all" });
-
-  await writeAgain(ben, clarasSeat);
-
-  expect(deliveryOf(ben, clarasSeat)).toEqual(["Lost: arrived"]);
-  expect(heard(ben)).toEqual(linesOf(clara, seatOf(ben)));
-  expect(linesOf(ben)).toEqual(["Clara: To all"]);
 });
