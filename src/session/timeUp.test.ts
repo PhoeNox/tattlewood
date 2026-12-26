@@ -13,12 +13,17 @@ function openedPage({ lateness = 0 } = {}) {
   const clock = fakeClock();
   const told: TimerId[] = [];
   const page = { isCertain: true, endAfterSleep: undefined as number | undefined };
-  const timeUp = openTimeUp(clockWithLateTimers(clock, lateness), () => {
+  const lateClock = clockWithLateTimers(clock, lateness);
+  const catchUp = () => {
     const end = page.endAfterSleep;
     page.endAfterSleep = undefined;
-    if (end !== undefined) timeUp.follow({ ...timer, end });
+    if (end !== undefined) {
+      const moved = { ...timer, end };
+      timeUp.follow(moved);
+    }
     return page.isCertain;
-  }, ({ id }) => told.push(id));
+  };
+  const timeUp = openTimeUp(lateClock, catchUp, ({ id }) => told.push(id));
   return { clock, told, page, timeUp };
 }
 
@@ -44,10 +49,11 @@ test("a Timer that is over when the page opens is not told", () => {
 
 test("a Timer is told once, also when its end is moved later afterwards", () => {
   const { clock, told, timeUp } = openedPage();
+  const movedLater = { ...timer, end: 60_050 };
   timeUp.follow(timer);
   clock.advance(60_000);
 
-  timeUp.follow({ ...timer, end: 60_050 });
+  timeUp.follow(movedLater);
   clock.advance(60_000);
 
   expect(told).toEqual(["t1"]);
@@ -55,13 +61,16 @@ test("a Timer is told once, also when its end is moved later afterwards", () => 
 
 test("a Timer replaced, stopped or silenced ahead of its end is not told, but one stopped after it is", () => {
   const { clock, told, timeUp } = openedPage({ lateness: 1_000 });
+  const stopped = { ...timer, id: "t2" };
+  const silenced = { ...timer, id: "t3" };
+  const stoppedAfterItsEnd = { ...timer, id: "t4", end: 119_000 };
   timeUp.follow(timer);
-  timeUp.follow({ ...timer, id: "t2" });
+  timeUp.follow(stopped);
   timeUp.follow(undefined);
-  timeUp.follow({ ...timer, id: "t3" });
+  timeUp.follow(silenced);
   timeUp.silence();
   clock.advance(60_000);
-  timeUp.follow({ ...timer, id: "t4", end: 119_000 });
+  timeUp.follow(stoppedAfterItsEnd);
   clock.advance(59_500);
 
   timeUp.follow(undefined);

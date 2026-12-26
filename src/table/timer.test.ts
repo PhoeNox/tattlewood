@@ -7,8 +7,9 @@ import { caughtUp } from "./timer";
 const timer = { id: "t1", message: "", end: 60_000, endBySystemClock: 90_000 };
 
 test("small corrections of the system clock move no Timer", () => {
-  const corrected = [-1_000, 1_000]
-    .map((correction) => caughtUp(timer, { steady: 10_000, system: 40_000 + correction }));
+  const moments = [39_000, 41_000].map((system) => ({ steady: 10_000, system }));
+
+  const corrected = moments.map((now) => caughtUp(timer, now));
 
   expect(corrected).toEqual([timer, timer]);
 });

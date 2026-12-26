@@ -53,7 +53,8 @@ test("a Hand under way is last in the order, and once a Vote runs neither shown 
   const raisingHand = { type: "moveHand", raised: true } as const;
   const asked = after(nominatedGame(), raisingHand);
   const view = viewFor(asked, "s1", 0);
-  const votingView = viewFor(after(asked, startVote), "s1", 0);
+  const voting = after(asked, startVote);
+  const votingView = viewFor(voting, "s1", 0);
 
   const shown = withClickUnderWay(view, raisingHand);
 

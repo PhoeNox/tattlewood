@@ -147,11 +147,11 @@ test("a hand and a weight that the Moderator gives before the start stay without
 
   const given = actions(nominated, { ...change, raised: true }, start);
   const weighted = actions(nominated, change, start);
+  const givenLater = actions(weighted, { ...change, weight: undefined, raised: true });
 
   expect(clarasVote(given)).toEqual([true, 2]);
   expect(clarasVote(weighted)).toEqual([false, 0]);
-  expect(clarasVote(actions(weighted, { ...change, weight: undefined, raised: true })))
-      .toEqual([true, 2]);
+  expect(clarasVote(givenLater)).toEqual([true, 2]);
 });
 
 describe("correcting a closed vote", () => {

@@ -14,7 +14,8 @@ function openedLink() {
   const commonTime = openCommonTime(clock, () => {});
   const seen = openSeenTimer(clock, commonTime);
   const answer = (moderatorTime: number) => {
-    commonTime.take({ askedAt: clock.steadyNow(), moderatorTime });
+    const time = { askedAt: clock.steadyNow(), moderatorTime };
+    commonTime.take(time);
     seen.followTime();
   };
   commonTime.measure();
@@ -36,13 +37,15 @@ test("on a new link a new Timer is shown only once the time of that page of the 
 
 test("while the time is measured anew, a Timer stays where it is and a new one is shown at once", () => {
   const { commonTime, seen, answer } = openedLink();
+  const moved = { ...timer, end: 80_000 };
+  const newOne = { ...moved, id: "t2" };
   answer(0);
   seen.show(timer);
   commonTime.measure();
 
-  seen.show({ ...timer, end: 80_000 });
+  seen.show(moved);
   expect(seen.current()?.end).toBe(60_000);
-  seen.show({ ...timer, id: "t2", end: 80_000 });
+  seen.show(newOne);
   expect(seen.current()?.end).toBe(80_000);
   answer(20_000);
 

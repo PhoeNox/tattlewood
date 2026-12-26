@@ -87,7 +87,8 @@ test("Players raise and lower their hands from the start of the vote until it cl
 });
 
 test("a new nomination begins without hands", () => {
-  const raised = hands(nominated(dayOne(), "s1", "s2"), true, "s3");
+  const voting = nominated(dayOne(), "s1", "s2");
+  const raised = hands(voting, true, "s3");
 
   const replaced = actions(raised, { type: "nominate", nominator: "s2", nominee: "s3" });
 
@@ -102,7 +103,8 @@ test("whoever gets a Seat before the vote inherits its weight and a hand set by 
     { type: "changeVote", nomination: 0, seat: "s4", raised: true },
   );
 
-  const handedOver = giveSeat(giveSeat(given, "s3", "Finn"), "s4", "Greta");
+  const withFinn = giveSeat(given, "s3", "Finn");
+  const handedOver = giveSeat(withFinn, "s4", "Greta");
   const voting = actions(handedOver, { type: "startVote", pace: 1000, start: 0 });
   const raised = hands(voting, true, "s3");
 
