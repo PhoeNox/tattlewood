@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { everythingDelivered, fakeClock } from "../shared/fakeClock.fixtures";
 import { writable } from "../shared/readable";
@@ -111,4 +112,27 @@ test("a text that arrives after the connection was closed is not heard", async (
   await everythingDelivered();
 
   expect(heardByBen).not.toHaveBeenCalled();
+});
+
+test.each([
+  {
+    when: "by day from a talk with someone else, without the voice", camerasHidden: false,
+    talkWith: "s3", isSeen: true, isHeard: false,
+  },
+  { when: "by night at the table", camerasHidden: true, isSeen: false, isHeard: true },
+])("a picture that still arrives is shown $when: $isSeen", async ({ camerasHidden, talkWith, isSeen, isHeard }) => {
+  const { anna, ben, media } = await connectedPlayers();
+  ben.turnCamera(true);
+  ben.turnMicrophone(true);
+  await everythingDelivered();
+  const talk = talkWith === undefined ? undefined : { size: 2, reached: new Set([talkWith]) };
+
+  anna.followPlace({ camerasHidden, seatCount: 3, talk });
+
+  const [{ picture }] = media.cameras;
+  const [{ sound }] = media.microphones;
+  expect(media.arriving("anna", "ben")).toMatchObject({ picture, sound });
+  const ofBen = get(anna.others).find(({ presence }) => presence.id === "ben");
+  expect(ofBen?.picture).toBe(isSeen ? picture : undefined);
+  expect(ofBen?.sound).toBe(isHeard ? sound : undefined);
 });
