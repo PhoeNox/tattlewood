@@ -11,7 +11,7 @@
   import Tip from "./Tip.svelte";
   import { TipTrigger, type TipSide } from "./tipTrigger.svelte";
   import type { ToldRole } from "./toldRole";
-  import VoteMark from "./VoteMark.svelte";
+  import SignMark from "./SignMark.svelte";
 
   interface Props {
     /** Names the button for assistive technology. */
@@ -60,9 +60,9 @@
     {#if typeof vote === "number"}
       {vote}
     {:else if vote === "raised"}
-      <VoteMark shows="hand" />
+      <SignMark shows="hand" />
     {:else if vote === "none"}
-      <span class="no-vote"><VoteMark shows="cross" /></span>
+      <span class="no-vote"><SignMark shows="cross" /></span>
     {/if}
   </span>
 {/snippet}

@@ -15,7 +15,7 @@
   import SeatTags from "./SeatTags.svelte";
   import type { ShownSeat } from "./shownSeat";
   import { tableTexts } from "./tableTexts";
-  import VoteMark from "./VoteMark.svelte";
+  import SignMark from "./SignMark.svelte";
 
   interface Props {
     /** On the table; the picture itself is drawn there already. */
@@ -117,7 +117,7 @@
     class="sign hand"
     style={boxStyle(place.hand)}
     style:font-size="{place.hand.width * 0.7}px"
-    aria-hidden="true"><VoteMark shows="hand" /></span>
+    aria-hidden="true"><SignMark shows="hand" /></span>
 {/if}
 {#if hasVoteInDeath}
   <span
