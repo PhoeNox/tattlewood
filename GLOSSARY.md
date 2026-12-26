@@ -58,6 +58,11 @@ The question of one person to another whether they want to talk in private, whic
 Once it is accepted, the two are in one Private Talk: in the one that either of them is in already, or in a new one.
 _Avoid_: Invitation (the link to the Room), Call, Knock
 
+**Recall**:
+The Moderator's request by day that everyone come back to the table, which all see for a moment, also those who are at it.
+It forces nobody: whoever does not follow it stays in the Private Talk.
+_Avoid_: Callback, Summons, End of talks
+
 **Chat**:
 Written messages between people of a Room, either a Public Chat, a Moderator Chat or a Player Chat.
 _Avoid_: Private Talk (spoken), Channel, Conversation
@@ -147,6 +152,12 @@ _Avoid_: Ghost vote, Dead vote, Vote token
 What goes around the circle clockwise in a Vote taken in turn and locks the vote of each Seat it reaches.
 It sets out from the nominated Seat, whose vote it locks last.
 _Avoid_: Clock hand, Cursor, Timer
+
+**Timer**:
+The time the Moderator gives the table, which everyone sees run down, with a message if they add one, such as what follows when it is over.
+A Room has at most one; it cannot be paused, runs on during a Nomination and a Vote, and ends early with the Phase, a new game or when the Moderator stops it.
+When it is over, everyone is told so for a moment, and nothing else happens by itself.
+_Avoid_: Countdown (before the Pointer sets out), Pointer, Clock, Deadline
 
 **History**:
 The record of what happened in a game, above all nominations and votes, for the Moderator to look things up.
