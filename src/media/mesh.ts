@@ -14,7 +14,8 @@ import { isSamePictureSize, pictureSizeFor, type PictureSize } from "./pictureSi
 import { personOf, type Presence, type PresenceId, type Roster } from "./presence";
 import { isReplaced, rosterChanges, takesPart } from "./rosterChanges";
 import { theModerator, type PersonId } from "../table/person";
-import { sharedWith, type Place } from "./sharing";
+import { mayHear, maySee, type Place } from "./secrecy";
+import { sharedWith } from "./sharing";
 import {
   openSteadyLink, RETRY_PAUSE_MS, type LinkMedia, type SharedMedia, type SteadyLink,
 } from "./steadyLink";
@@ -184,16 +185,15 @@ export function openMediaMesh(
     update();
   }
 
-  function placeOf(presence: Presence): Place {
+  /**
+   * Whoever is at the table knows of no other place. `ifNotReached` is the answer for someone whom
+   * the own Private Talk does not reach.
+   */
+  function placeOf(presence: Presence, ifNotReached: Place): Place {
     const { talk } = ownPlace;
     if (talk === undefined) return "sameTable";
     const person = personOf(presence);
-    return talk.reached.has(person) ? "sameTalk" : "elsewhere";
-  }
-
-  /** By night nobody is shown at the table, this person included. */
-  function hidesPictureAt(place: Place) {
-    return ownPlace.camerasHidden && place !== "sameTalk";
+    return talk.reached.has(person) ? "sameTalk" : ifNotReached;
   }
 
   function resizePictures() {
@@ -212,22 +212,23 @@ export function openMediaMesh(
       size: pictureSize,
     };
     const { camerasHidden } = ownPlace;
-    const receiver = {
-      place: placeOf(presence), isModerator: personOf(presence) === theModerator, camerasHidden,
-    };
+    const place = placeOf(presence, "outsideTalk");
+    const isModerator = personOf(presence) === theModerator;
+    const receiver = { place, isModerator, camerasHidden };
     return sharedWith(own, receiver);
   }
 
   function ownNow(): OwnMedia {
-    const { ownSeat, talk } = ownPlace;
+    const { ownSeat, talk, camerasHidden } = ownPlace;
     const place = talk === undefined ? "sameTable" : "sameTalk";
+    const isSeen = maySee({ place, camerasHidden });
     return {
       takesPart: isPresent,
       replaced: isReplaced(self, ownSeat, lastRoster),
       microphone: microphoneNow.deviceState,
       camera: cameraNow.deviceState,
       speaking: isSpeaking,
-      picture: hidesPictureAt(place) ? undefined : cameraNow.device?.picture,
+      picture: isSeen ? cameraNow.device?.picture : undefined,
     };
   }
 
@@ -283,14 +284,17 @@ export function openMediaMesh(
     neighbours.delete(id);
   }
 
+  /** Drops as well what the others still send because they are not told yet of what holds now. */
   function show() {
+    const { camerasHidden } = ownPlace;
     const shown = [...neighbours.values()].map(({ presence, media }): OtherMedia => {
-      const place = placeOf(presence);
+      // whoever is in another talk sends nothing here, so all others count as at the table
+      const receiver = { place: placeOf(presence, "awayInTalk"), camerasHidden };
       return {
         ...media,
         presence,
-        picture: hidesPictureAt(place) ? undefined : media.picture,
-        sound: place === "elsewhere" ? undefined : media.sound,
+        picture: maySee(receiver) ? media.picture : undefined,
+        sound: mayHear(receiver) ? media.sound : undefined,
       };
     });
     others.set(shown);

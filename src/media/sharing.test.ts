@@ -13,7 +13,7 @@ const player = { isModerator: false };
 const moderator = { isModerator: true };
 const table = { place: "sameTable" } as const;
 const talk = { place: "sameTalk" } as const;
-const outside = { place: "elsewhere" } as const;
+const outside = { place: "outsideTalk" } as const;
 
 test.each([
   {

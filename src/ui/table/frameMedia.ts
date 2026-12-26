@@ -4,6 +4,7 @@
 import type { Language } from "../../language";
 import type { OtherMedia, OwnMedia } from "../../media/mesh";
 import { personOf } from "../../media/presence";
+import { mayHear, mayKnowMicrophone, maySee, type Receiver } from "../../media/secrecy";
 import { theModerator, type PersonId } from "../../table/person";
 import { tableTexts as texts } from "./tableTexts";
 
@@ -100,18 +101,22 @@ function shownAtTable(
   person: PersonId, media: PersonMedia, { camerasHidden, away }: AtTable, viewer?: PersonId,
 ): FrameMedia {
   const isAway = away.has(person);
-  // by night a microphone would tell Players whom the Moderator speaks with in private
-  const mayKnowMicrophone = viewer === theModerator || !camerasHidden;
+  const receiver: Receiver = {
+    place: isAway ? "outsideTalk" : "sameTable",
+    isModerator: viewer === theModerator,
+    camerasHidden,
+  };
+  const isSeen = maySee(receiver);
   return {
     // by night the page may have a picture all the same, but only for its Private Talk
-    picture: isAway || camerasHidden ? undefined : media.picture,
+    picture: isSeen ? media.picture : undefined,
     mirrored: media.isOwn,
     away: isAway,
     disconnected: !media.isConnected,
     connecting: false,
-    microphoneOff: mayKnowMicrophone && media.microphoneOff,
-    speaking: !isAway && media.speaking,
-    unseen: media.isOwnCameraOn && camerasHidden && !isAway,
+    microphoneOff: mayKnowMicrophone(receiver) && media.microphoneOff,
+    speaking: mayHear(receiver) && media.speaking,
+    unseen: media.isOwnCameraOn && !isSeen && !isAway,
   };
 }
 
