@@ -78,7 +78,8 @@ test("in a Vote all at once every hand stays open", () => {
 
 test("a hand the Moderator gives to a Seat admitted during the Vote counts from the beginning", () => {
   const voting = raised(actions(dayOne(), nominate, startVote), 0, "s3");
-  const admitted = ["Emil", "Frida"].map((playerName, index) => ({ id: `s${index + 5}`, playerName }));
+  const admitted = ["Emil", "Frida"]
+    .map((playerName, index) => ({ id: `s${index + 5}`, playerName }));
   const joined = { ...voting, seats: [...voting.seats, ...admitted] };
   const given = actions(joined, { type: "changeVote", nomination: 0, seat: "s5", raised: true });
 

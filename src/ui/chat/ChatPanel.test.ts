@@ -250,7 +250,9 @@ test("each Player Chat says whether the Moderator reads it, and a change shows i
   ]));
 
   setReadBy(moderator, "moderatorToo");
-  await vi.waitFor(() => expect(messages("Ben").at(-1)).toBe("The Moderator reads along from here"));
+  await vi.waitFor(
+    () => expect(messages("Ben").at(-1)).toBe("The Moderator reads along from here"),
+  );
   const waiting = /^What the Moderator reads here reaches them once/;
   expect(chat("Ben").queryByText(waiting)).not.toBeInTheDocument();
   moderator.close();

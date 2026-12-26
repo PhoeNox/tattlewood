@@ -64,7 +64,8 @@ test("those in a talk do not hear the table, and nobody outside is told that the
   media.microphones.forEach(({ speak }) => speak(true));
   await everythingDelivered();
 
-  expect(speakersFor(anna)).toEqual({ heard: [seatOf(ben)], lit: [undefined, seatOf(ben), seatOf(clara)] });
+  expect(speakersFor(anna))
+    .toEqual({ heard: [seatOf(ben)], lit: [undefined, seatOf(ben), seatOf(clara)] });
   expect(speakersFor(clara)).toEqual({ heard: [undefined], lit: [undefined] });
   expect(speakersFor(moderator)).toEqual({ heard: [seatOf(clara)], lit: [seatOf(clara)] });
   expect(media.arriving("Clara", "Anna")?.told).toHaveLength(toldBefore ?? 0);
@@ -177,8 +178,8 @@ function recorded(room: JoinedRoom) {
 }
 
 /**
- * Clara's messages are recorded from the moment on at which everyone sits. The test can cut her game
- * connection.
+ * Clara's messages are recorded from the moment on at which everyone sits. The test can cut her
+ * game connection.
  */
 async function tableWithRecordedClara() {
   const table = await tableOf("Anna", "Ben");
@@ -842,7 +843,8 @@ async function nightTalkWithLaggingAnna(...types: ModeratorMessage["type"][]) {
 }
 
 test("the morning told directly takes a page out of its talk, on the screen as in what it sends, while the game connection lags", async () => {
-  const { moderator, anna, media, hold, letThrough } = await nightTalkWithLaggingAnna("talks", "view");
+  const { moderator, anna, media, hold, letThrough } =
+    await nightTalkWithLaggingAnna("talks", "view");
   hold();
 
   await act(moderator, { type: "nextPhase" });
@@ -856,7 +858,8 @@ test("the morning told directly takes a page out of its talk, on the screen as i
 });
 
 test("nobody outside is told that a Player speaks by night, when the news that the talk is over comes first", async () => {
-  const { moderator, anna, media, pass, hold, holdStatuses } = await nightTalkWithLaggingAnna("view");
+  const { moderator, anna, media, pass, hold, holdStatuses } =
+    await nightTalkWithLaggingAnna("view");
   const told = () => media.arriving("Clara", "Anna")?.told ?? [];
   const toldBefore = told().length;
   hold();

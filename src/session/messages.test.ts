@@ -85,7 +85,9 @@ test("a message to the table passes without a sender, a name or a Phase", () => 
 
 const copy = { id: messageId, to: "s2", handOvers: 1, text: "Meet me", age: 5.5 };
 const copies = (changed: object, frame: object = {}) =>
-  JSON.stringify({ type: "chatCopies", gameNumber: 2, messages: [{ ...copy, ...changed }], ...frame });
+  JSON.stringify({
+    type: "chatCopies", gameNumber: 2, messages: [{ ...copy, ...changed }], ...frame,
+  });
 
 test.each([
   ["no game", copies({}, { gameNumber: undefined })],

@@ -69,7 +69,8 @@ test("a frame stays lit between words and goes out only after a longer silence, 
   expect(litFor(moderator, moderator, "Moderator")).toEqual(["Anna"]);
   await pass(1);
   expect(litFor(moderator, moderator, "Moderator")).toEqual([]);
-  const changes = lit.map(([isLit]) => isLit).filter((isLit, index, all) => isLit !== all[index - 1]);
+  const changes = lit.map(([isLit]) => isLit)
+    .filter((isLit, index, all) => isLit !== all[index - 1]);
   expect(changes).toEqual([false, true, false]);
 });
 

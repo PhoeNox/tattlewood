@@ -116,7 +116,8 @@ const dialogsAtBen = [
 ];
 
 test.each(dialogsAtBen)(
-  "the $dialogName offers the hand button while the Vote takes hands", async ({ opener, field }) => {
+  "the $dialogName offers the hand button while the Vote takes hands",
+  async ({ opener, field }) => {
     const user = userEvent.setup();
     const game: Game = { ...islandGame(), phase: { kind: "day", number: 1 } };
     const onact = vi.fn();

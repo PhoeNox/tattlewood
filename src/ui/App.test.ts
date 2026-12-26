@@ -73,7 +73,9 @@ test("a Moderator keeps the Room while opening its Invitation", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Open a Room" }));
   const invitation = (await screen.findByLabelText<HTMLInputElement>("Invitation")).value;
 
-  const followed = new Promise((resolve) => addEventListener("hashchange", resolve, { once: true }));
+  const followed = new Promise(
+    (resolve) => addEventListener("hashchange", resolve, { once: true }),
+  );
   location.href = invitation;
   await followed;
 
@@ -123,7 +125,9 @@ test("a Moderator who leaves the Room for good can open a new one with a new Inv
   const first = openTab();
   await userEvent.click(first.getByRole("button", { name: "Open a Room" }));
   const invitation = (await first.findByLabelText<HTMLInputElement>("Invitation")).value;
-  const followed = new Promise((resolve) => addEventListener("hashchange", resolve, { once: true }));
+  const followed = new Promise(
+    (resolve) => addEventListener("hashchange", resolve, { once: true }),
+  );
   location.href = invitation;
   await followed;
   const second = openTab();

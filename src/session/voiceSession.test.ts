@@ -16,7 +16,8 @@ type Person = ModeratorSession | PlayerSession;
 
 /** Whom this person hears. */
 function voicesHeardBy(person: Person, moderator: ModeratorSession) {
-  const heard = get(person.mesh.others).filter(({ sound }) => sound !== undefined && sound !== silence);
+  const heard = get(person.mesh.others)
+    .filter(({ sound }) => sound !== undefined && sound !== silence);
   return heard.map(({ presence }) => nameAt(presence.seat, moderator)).sort();
 }
 

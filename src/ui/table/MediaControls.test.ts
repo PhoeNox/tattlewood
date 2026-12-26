@@ -45,9 +45,18 @@ test("whoever does not take part can turn nothing on", () => {
 });
 
 test.each([
-  { state: "refused", en: /Allow it for this page/, de: [/Erlaube es dieser Seite/, /Erlaube sie dieser Seite/] },
-  { state: "missing", en: /finds no.*Connect one/, de: [/kein Mikrofon.*Schließe eines an/, /keine Kamera.*Schließe eine an/] },
-  { state: "failed", en: /Close the other program/, de: [/Mikrofon liefert keinen Ton/, /Kamera liefert kein Bild/] },
+  {
+    state: "refused", en: /Allow it for this page/,
+    de: [/Erlaube es dieser Seite/, /Erlaube sie dieser Seite/],
+  },
+  {
+    state: "missing", en: /finds no.*Connect one/,
+    de: [/kein Mikrofon.*Schließe eines an/, /keine Kamera.*Schließe eine an/],
+  },
+  {
+    state: "failed", en: /Close the other program/,
+    de: [/Mikrofon liefert keinen Ton/, /Kamera liefert kein Bild/],
+  },
 ] as const)("two devices that are $state are both reported in both languages, with what to change", async ({ state, en, de }) => {
   const turned = renderControls({ microphone: state, camera: state });
 

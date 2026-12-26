@@ -41,15 +41,42 @@ function frameOfBen(viewer: PersonId, place: FramePlace, media: Partial<OtherMed
 }
 
 test.each([
-  { when: "by day at the table", place: byDay, viewer: anna, speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true } },
-  { when: "by day at the table", place: byDay, viewer: theModerator, speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true } },
-  { when: "by night at the table", place: byNight, viewer: anna, speaking: { speaking: true }, muted: {} },
-  { when: "by night at the table", place: byNight, viewer: theModerator, speaking: { speaking: true }, muted: { microphoneOff: true } },
-  { when: "away by day", place: awayByDay, viewer: anna, speaking: { away: true }, muted: { away: true, microphoneOff: true } },
-  { when: "away by day", place: awayByDay, viewer: theModerator, speaking: { away: true }, muted: { away: true, microphoneOff: true } },
-  { when: "away by night", place: awayByNight, viewer: theModerator, speaking: { away: true }, muted: { away: true, microphoneOff: true } },
-  { when: "in the same talk", place: inTalk, viewer: anna, speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true } },
-  { when: "in the same talk", place: inTalk, viewer: theModerator, speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true } },
+  {
+    when: "by day at the table", place: byDay, viewer: anna,
+    speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true },
+  },
+  {
+    when: "by day at the table", place: byDay, viewer: theModerator,
+    speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true },
+  },
+  {
+    when: "by night at the table", place: byNight, viewer: anna,
+    speaking: { speaking: true }, muted: {},
+  },
+  {
+    when: "by night at the table", place: byNight, viewer: theModerator,
+    speaking: { speaking: true }, muted: { microphoneOff: true },
+  },
+  {
+    when: "away by day", place: awayByDay, viewer: anna,
+    speaking: { away: true }, muted: { away: true, microphoneOff: true },
+  },
+  {
+    when: "away by day", place: awayByDay, viewer: theModerator,
+    speaking: { away: true }, muted: { away: true, microphoneOff: true },
+  },
+  {
+    when: "away by night", place: awayByNight, viewer: theModerator,
+    speaking: { away: true }, muted: { away: true, microphoneOff: true },
+  },
+  {
+    when: "in the same talk", place: inTalk, viewer: anna,
+    speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true },
+  },
+  {
+    when: "in the same talk", place: inTalk, viewer: theModerator,
+    speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true },
+  },
 ])("$when the frame of someone else shows to $viewer only what they may see", ({ place, viewer, speaking, muted }) => {
   expect(frameOfBen(viewer, place, { status: loud })).toEqual(frame(speaking));
   expect(frameOfBen(viewer, place, { status: silent })).toEqual(frame(muted));
@@ -63,16 +90,43 @@ function ownFrame(viewer: PersonId, place: FramePlace, media: Partial<OwnMedia> 
 const pictureHidden = { picture: undefined };
 
 test.each([
-  { when: "by day at the table", place: byDay, viewer: anna, media: {}, shown: { picture, speaking: true } },
-  { when: "by day at the table", place: byDay, viewer: theModerator, media: {}, shown: { picture, speaking: true } },
-  { when: "by night at the table", place: byNight, viewer: anna, media: pictureHidden, shown: { speaking: true, unseen: true } },
-  { when: "by night at the table", place: byNight, viewer: theModerator, media: pictureHidden, shown: { speaking: true, unseen: true } },
-  { when: "by night at the table, whose Camera is seen in a talk", place: byNight, viewer: anna, media: {}, shown: { speaking: true, unseen: true } },
-  { when: "by night at the table, without a Camera", place: byNight, viewer: anna, media: { camera: "off", picture: undefined }, shown: { speaking: true } },
+  {
+    when: "by day at the table", place: byDay, viewer: anna,
+    media: {}, shown: { picture, speaking: true },
+  },
+  {
+    when: "by day at the table", place: byDay, viewer: theModerator,
+    media: {}, shown: { picture, speaking: true },
+  },
+  {
+    when: "by night at the table", place: byNight, viewer: anna,
+    media: pictureHidden, shown: { speaking: true, unseen: true },
+  },
+  {
+    when: "by night at the table", place: byNight, viewer: theModerator,
+    media: pictureHidden, shown: { speaking: true, unseen: true },
+  },
+  {
+    when: "by night at the table, whose Camera is seen in a talk", place: byNight, viewer: anna,
+    media: {}, shown: { speaking: true, unseen: true },
+  },
+  {
+    when: "by night at the table, without a Camera", place: byNight, viewer: anna,
+    media: { camera: "off", picture: undefined }, shown: { speaking: true },
+  },
   { when: "away by day", place: awayByDay, viewer: anna, media: {}, shown: { away: true } },
-  { when: "away by night", place: awayByNight, viewer: theModerator, media: {}, shown: { away: true } },
-  { when: "in the own talk", place: inTalk, viewer: anna, media: {}, shown: { picture, speaking: true } },
-  { when: "in the own talk", place: inTalk, viewer: theModerator, media: {}, shown: { picture, speaking: true } },
+  {
+    when: "away by night", place: awayByNight, viewer: theModerator,
+    media: {}, shown: { away: true },
+  },
+  {
+    when: "in the own talk", place: inTalk, viewer: anna,
+    media: {}, shown: { picture, speaking: true },
+  },
+  {
+    when: "in the own talk", place: inTalk, viewer: theModerator,
+    media: {}, shown: { picture, speaking: true },
+  },
 ] as const)("$when $viewer sees themselves as in a mirror, and is told when nobody sees the Camera", ({ place, viewer, media, shown }) => {
   expect(ownFrame(viewer, place, media)).toEqual(frame({ mirrored: true, ...shown }));
 });
@@ -94,9 +148,21 @@ test("whoever does not take part has no microphone that could be off", () => {
 });
 
 test.each([
-  { state: "the first attempt runs", media: { connection: "connecting" }, atTable: { disconnected: true }, inTheTalk: { connecting: true } },
-  { state: "a later attempt runs", media: { connection: "connecting", isRetry: true }, atTable: { disconnected: true }, inTheTalk: { disconnected: true } },
-  { state: "the attempt failed", media: { connection: "failed" }, atTable: { disconnected: true }, inTheTalk: { disconnected: true } },
+  {
+    state: "the first attempt runs",
+    media: { connection: "connecting" },
+    atTable: { disconnected: true }, inTheTalk: { connecting: true },
+  },
+  {
+    state: "a later attempt runs",
+    media: { connection: "connecting", isRetry: true },
+    atTable: { disconnected: true }, inTheTalk: { disconnected: true },
+  },
+  {
+    state: "the attempt failed",
+    media: { connection: "failed" },
+    atTable: { disconnected: true }, inTheTalk: { disconnected: true },
+  },
   { state: "nothing is told yet", media: { connection: "connected" }, atTable: {}, inTheTalk: {} },
 ] as const)("while $state, only a talk tells the first attempt from a missing connection", ({ media, atTable, inTheTalk }) => {
   const withoutPicture = { picture: undefined, ...media };

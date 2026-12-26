@@ -54,7 +54,8 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
 
   const circle = await screen.findByRole("list", { name: "Seats" });
   const seats = within(circle).getAllByRole("listitem");
-  expect(seats.map((seat) => within(seat).getAllByText(/./)[0].textContent)).toEqual(["Ben", "Anna"]);
+  expect(seats.map((seat) => within(seat).getAllByText(/./)[0].textContent))
+    .toEqual(["Ben", "Anna"]);
   expect(within(seats[1]).getByText("you")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Choose a game" })).toBeNull();
   await vi.waitFor(() => expect(screen.queryByRole("img", { name: "Not connected" })).toBeNull());
@@ -62,7 +63,8 @@ test("an admitted Player sees the circle with their own Seat, until the Seat is 
   const frame = screen.getByRole("group", { name: "Camera of Anna" });
   await vi.waitFor(() => expect(frame.querySelector("video")).toBeInTheDocument());
   const annasPicture = frame.querySelector("video")?.srcObject;
-  expect(get(moderator.mesh.others).map(({ picture }) => picture)).toEqual([undefined, annasPicture]);
+  expect(get(moderator.mesh.others).map(({ picture }) => picture))
+    .toEqual([undefined, annasPicture]);
   await userEvent.click(screen.getByRole("button", { name: "Turn microphone on" }));
   await vi.waitFor(() => expect(sharedMedia.voicesReceived()).toHaveLength(2));
   sharedMedia.breakLinks();
@@ -89,7 +91,8 @@ test("a tab that a later one of the same Seat has replaced is silent, with disab
 
   const laterTab = openPlayerSession(room.join(), storage, "Anna", systemClock, annasMedia);
 
-  expect(await screen.findByRole("status")).toHaveTextContent(/Another tab of this Seat takes part/);
+  expect(await screen.findByRole("status"))
+    .toHaveTextContent(/Another tab of this Seat takes part/);
   expect(screen.getByRole("button", { name: "Turn microphone on" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Turn Camera on" })).toBeDisabled();
   expect(document.querySelector("audio")).toBeNull();

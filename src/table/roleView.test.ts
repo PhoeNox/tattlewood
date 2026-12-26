@@ -42,7 +42,8 @@ test("showing fills an empty Believed Role from the true one and an empty Team t
 
   const shown = show(prepared);
 
-  expect(identityFor(shown, "s2")).toEqual({ believedRole: "false-pilot", believedTeam: "wreckers" });
+  expect(identityFor(shown, "s2"))
+    .toEqual({ believedRole: "false-pilot", believedTeam: "wreckers" });
   expect(identityFor(shown, "s3")).toEqual({
     believedRole: "lantern-thief",
     believedTeam: "islanders",
@@ -73,13 +74,15 @@ test("a prepared Believed Role brings the Team of its Role Type, not the true Te
 
   const shown = show(prepared);
 
-  expect(identityFor(shown, "s2")).toEqual({ believedRole: "net-mender", believedTeam: "islanders" });
+  expect(identityFor(shown, "s2"))
+    .toEqual({ believedRole: "net-mender", believedTeam: "islanders" });
 });
 
 test("a later change of a true value stays secret until the believed value changes", () => {
   const shown = show(dealtGame());
 
-  const changedTruth = change(change(shown, "s2", "trueRole", "goat-keeper"), "s2", "team", "islanders");
+  const changedTruth =
+    change(change(shown, "s2", "trueRole", "goat-keeper"), "s2", "team", "islanders");
   expect(identityFor(changedTruth, "s2")).toEqual({
     believedRole: "false-pilot",
     believedTeam: "wreckers",
@@ -87,7 +90,8 @@ test("a later change of a true value stays secret until the believed value chang
   expect(changedTruth.seats[1]).toMatchObject({ trueRole: "goat-keeper", team: "islanders" });
 
   const told = change(changedTruth, "s2", "believedRole", "goat-keeper");
-  expect(identityFor(told, "s2")).toEqual({ believedRole: "goat-keeper", believedTeam: "wreckers" });
+  expect(identityFor(told, "s2"))
+    .toEqual({ believedRole: "goat-keeper", believedTeam: "wreckers" });
 });
 
 test("changing a Role never changes a Team, nor the reverse", () => {
@@ -119,7 +123,8 @@ test("a Player sees every Role of the Role Set without hints, Markers or Night O
     name: { de: "Komplize", en: "Accomplice" },
     defaultTeam: "wreckers",
   });
-  expect(roleSet?.teams[1]).toEqual({ id: "wreckers", name: { de: "Strandräuber", en: "Wreckers" } });
+  expect(roleSet?.teams[1])
+    .toEqual({ id: "wreckers", name: { de: "Strandräuber", en: "Wreckers" } });
   expect(Object.keys(roleSet ?? {}).sort()).toEqual(["name", "roleTypes", "roles", "teams"]);
 });
 

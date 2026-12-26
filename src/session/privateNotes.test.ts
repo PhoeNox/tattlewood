@@ -180,7 +180,8 @@ test("a Player keeps the Seat but loses their Guesses and notes when another gam
   expect(get(anna.notes)).toEqual(noNotes);
   expect(storage.notes()?.notes).toEqual(noNotes);
   expect(get(anna.state)).toBe("seated");
-  expect(get(anna.view)).toMatchObject({ ownSeat: own, roleSet: { name: islandPair().roleSet.name } });
+  expect(get(anna.view))
+    .toMatchObject({ ownSeat: own, roleSet: { name: islandPair().roleSet.name } });
   expect(get(moderator.connectedSeats)).toEqual(connected);
   expect(connected.size).toBe(2);
 });

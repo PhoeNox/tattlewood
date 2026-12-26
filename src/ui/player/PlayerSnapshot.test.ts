@@ -51,7 +51,10 @@ test("a Player opens their Snapshot, closes it and opens it again", async () => 
   const dialog = screen.getByRole("dialog", { name: "Snapshot" });
   expect(within(dialog).getByText(/^As of Night 2, /)).toBeInTheDocument();
   expect(rowsOf(dialog).slice(1)).toEqual([
-    ["Muddled Cooper, believes Tide Reader", "Islanders", "Pending Death", "Sheltered, Owes a favour"],
+    [
+      "Muddled Cooper, believes Tide Reader", "Islanders", "Pending Death",
+      "Sheltered, Owes a favour",
+    ],
     ["", "", "dead", ""],
   ]);
   expect(within(dialog).getAllByRole("rowheader").map((cell) => cell.textContent))

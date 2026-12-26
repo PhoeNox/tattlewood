@@ -57,7 +57,8 @@ function discIn(name: string, { left, top, width }: Box): Part {
 
 test.each(supportedTables)("$seatCount Seats in $window: nothing covers anything else", ({ seatCount, window }) => {
   const { table, covered } = tables[window];
-  const { seats, moderatorPicture, moderatorFree, middle, envelopeWidth } = layoutOf(seatCount, window);
+  const { seats, moderatorPicture, moderatorFree, middle, envelopeWidth } =
+    layoutOf(seatCount, window);
   const fixed: Part[] = [
     { name: "picture of the Moderator", ...moderatorPicture },
     { name: "middle", ...middle },
@@ -90,7 +91,8 @@ test.each(supportedTables)("$seatCount Seats in $window: nothing covers anything
   partsOf.forEach(({ solid, passing, name, signs, free, envelope }, index) => {
     const [, ownDisc, ownMarkers] = solid;
     const elsewhere = partsOf.filter((_, other) => other !== index).flatMap((other) => other.solid);
-    [...solid, ...passing, ...signs].forEach((part) => check(index, part, [...elsewhere, ...fixed]));
+    [...solid, ...passing, ...signs]
+      .forEach((part) => check(index, part, [...elsewhere, ...fixed]));
     passing.forEach((part) => check(index, part, [...solid, ...signs]));
     signs.forEach((part) => check(index, part, [name, ownMarkers]));
     check(index, ownDisc, [name, ownMarkers]);
@@ -140,7 +142,9 @@ function isWithinBox({ left, top, width, height }: Box, outer: Box): boolean {
 function nameLineOf(place: SeatPlace): Box {
   const name = nameOf(place);
   const height = 19;
-  return { ...name, height, top: place.nameAt === "top" ? name.top : name.top + name.height - height };
+  return {
+    ...name, height, top: place.nameAt === "top" ? name.top : name.top + name.height - height,
+  };
 }
 
 function isWithin({ left, top, width, height }: Box, table: Size): boolean {

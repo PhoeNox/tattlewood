@@ -29,7 +29,8 @@
           type="button"
           class="choice"
           aria-pressed={lastVote === choice}
-          onclick={() => onact({ type: "changeLastVote", seat: seat.id, spent: choice === "spent" })}
+          onclick={() =>
+            onact({ type: "changeLastVote", seat: seat.id, spent: choice === "spent" })}
         >
           {texts[choice][currentLanguage.value]}
         </button>

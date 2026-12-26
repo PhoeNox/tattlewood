@@ -35,7 +35,8 @@ test("the Moderator enters, changes and removes a TURN relay, which the browser 
   await user.click(screen.getByRole("button", { name: "Save" }));
   const first = { url: "turn:turn.example:3478", username: "table", credential: "hidden-word" };
   expect(told).toEqual([undefined, first]);
-  expect(await screen.findByText(/counts for every connection that opens from now on/)).toBeVisible();
+  expect(await screen.findByText(/counts for every connection that opens from now on/))
+    .toBeVisible();
 
   cleanup();
   stopListening();

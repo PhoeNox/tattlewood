@@ -45,7 +45,9 @@ function overheard(media: InMemoryNetwork) {
   return { network: { adaptersOf }, heardBy };
 }
 
-/** A table where the test knows all that arrives at the Moderator's browser and at each Player's. */
+/**
+ * A table where the test knows all that arrives at the Moderator's browser and at each Player's.
+ */
 async function overheardTable(...names: string[]) {
   const room = inMemoryRoom();
   const media = inMemoryMedia();
@@ -151,7 +153,8 @@ test("whoever takes over a Seat is sent nothing of its Player Chats, which vanis
   const lines = ["Ben: Welcome", "Dora: Thank you"];
   expect(linesOf(ben, annasSeat)).toEqual(lines);
   expect(linesOf(dora, bensSeat)).toEqual(lines);
-  expect(keptChatsOf(bensStorage)?.messages.map(({ text }) => text)).toEqual(["Welcome", "Thank you"]);
+  expect(keptChatsOf(bensStorage)?.messages.map(({ text }) => text))
+    .toEqual(["Welcome", "Thank you"]);
   expect(sentToDora()).toContain("Welcome");
   for (const text of [secret, "Then watch well", "Only for you"]) {
     expect(sentToDora()).not.toContain(text);

@@ -19,7 +19,8 @@ test.each([
     place: { ...place, noteLine }, playerName: "Anna", part: "nominator",
     labels: { told: [], notes: ["Tide Reader"] }, onselect: () => undefined,
     tagging: {
-      addName: "Add", removeName: () => "Remove", onopen: () => undefined, onremove: () => undefined,
+      addName: "Add", removeName: () => "Remove",
+      onopen: () => undefined, onremove: () => undefined,
     },
   });
 

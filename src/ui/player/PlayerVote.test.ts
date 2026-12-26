@@ -79,7 +79,8 @@ test("a dead Player raises a hand only with a last vote left, which everyone see
   const takenWhileRaised = { ...raised, seats: spent.seats };
   const { rerender } = renderPlayer({ view: seenFrom(game, "s3", 0) });
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
-  expect(seats.map((seat) => seat.textContent?.includes("has a vote"))).toEqual([false, false, true]);
+  expect(seats.map((seat) => seat.textContent?.includes("has a vote")))
+    .toEqual([false, false, true]);
   expect(screen.getByRole("button", { name: "Raise hand" })).toBeVisible();
 
   await rerender({ view: seenFrom(takenWhileRaised, "s3", 0) });
@@ -158,7 +159,9 @@ test.each<[string, ModeratorAction]>([
 ])("Role, Bluff and Guess give way to the hands during a Vote and are back once it is %s", async (_, ending) => {
   const day = votingInTurn();
   const dealt = applyModeratorAction(
-    day, { type: "changeIdentity", seat: "s1", field: "trueRole", value: "tide-reader" }, Math.random,
+    day,
+    { type: "changeIdentity", seat: "s1", field: "trueRole", value: "tide-reader" },
+    Math.random,
   );
   const voting = applyPlayerAction(dealt, "s2", raising, 0);
   const notes = { ...noNotes, guesses: { s3: "goat-keeper" }, bluffs: { s1: "net-mender" } };

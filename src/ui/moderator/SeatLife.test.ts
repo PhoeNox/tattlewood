@@ -34,7 +34,8 @@ test("the Moderator marks a death in secret, reveals it and brings the Player ba
   await user.click(seat("Ben"));
   await user.click(screen.getByRole("button", { name: "Pending Death" }));
 
-  expect(screen.getByRole("button", { name: "Pending Death" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Pending Death" }))
+    .toHaveAttribute("aria-pressed", "true");
   expect(within(seat("Ben")).getByText("Pending Death")).toBeVisible();
   await vi.waitFor(() => expect(annaSees()).toEqual([["Anna", true], ["Ben", true]]));
 

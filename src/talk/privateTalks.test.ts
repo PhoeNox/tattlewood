@@ -411,8 +411,8 @@ test("by night a Player leaves the talk alone, and when the Moderator leaves all
 });
 
 /**
- * The Moderator and Anna talk, and the Moderator has asked Ben, which is possible at any time. Clara
- * and Dora talk as well if Players may.
+ * The Moderator and Anna talk, and the Moderator has asked Ben, which is possible at any time.
+ * Clara and Dora talk as well if Players may.
  */
 function talksAndRequestAfter(...before: ModeratorAction[]) {
   const table = talksAmong("anna", "ben", "clara", "dora");

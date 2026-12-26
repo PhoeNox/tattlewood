@@ -68,7 +68,9 @@ test("the History lists what happened, newest first and grouped by day and night
     },
     {
       phase: { kind: "night", number: 1 },
-      events: [{ type: "snapshotSent", playerName: "Anna", snapshot: expect.anything() as unknown }],
+      events: [
+        { type: "snapshotSent", playerName: "Anna", snapshot: expect.anything() as unknown },
+      ],
     },
   ]);
 });

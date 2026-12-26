@@ -36,13 +36,16 @@ test("one Envelope flies from the Seat of the sender to that of the receiver", a
     id: `s${index + 1}`,
     playerName,
   }));
-  const props = { seats, seat: nothing, centre: nothing, mesh: fakeMesh(), away: new Set<string>() };
+  const props = {
+    seats, seat: nothing, centre: nothing, mesh: fakeMesh(), away: new Set<string>(),
+  };
   render(TableCircle, { props, context });
 
   show({ from: "s3", to: "s2" });
   await tick();
 
-  const envelopes = screen.getByRole("img", { name: "Clara writes to Ben" }).querySelectorAll("svg");
+  const envelopes = screen.getByRole("img", { name: "Clara writes to Ben" })
+    .querySelectorAll("svg");
   expect(envelopes).toHaveLength(1);
   const [from, to] = [2, 1].map((index) => {
     const { left, top } = renderedPlaces(seats.length)[index].envelope;

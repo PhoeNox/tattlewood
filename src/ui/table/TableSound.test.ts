@@ -20,10 +20,12 @@ function other(name: string, sound?: MediaStream): OtherMedia {
 /** What starts to play, in this order, while the browser answers each time like this. */
 function browserPlaying(answer: () => Promise<void>) {
   const playing: unknown[] = [];
-  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
-    playing.push(this.srcObject);
-    return answer();
-  });
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(
+    function (this: HTMLMediaElement) {
+      playing.push(this.srcObject);
+      return answer();
+    },
+  );
   return { playing, answerWith: (next: () => Promise<void>) => (answer = next) };
 }
 
@@ -33,7 +35,9 @@ const failWith = (name: string) => () => Promise.reject(new DOMException("no", n
 test("each voice plays by itself, and starts anew only when it is another one", async () => {
   const { playing } = browserPlaying(accept);
 
-  const { rerender } = render(TableSound, { others: [other("Anna", annas), other("Ben"), other("Clara", bens)] });
+  const { rerender } = render(TableSound, {
+    others: [other("Anna", annas), other("Ben"), other("Clara", bens)],
+  });
   expect(playing).toEqual([annas, bens]);
 
   await rerender({ others: [other("Anna", annas), other("Ben"), other("Clara", bens)] });

@@ -24,7 +24,8 @@ async function tableWithCuttableLines(...names: string[]) {
 }
 
 test("Players go on seeing and hearing each other while the Moderator is offline, and what they turn on or off meanwhile takes effect", async () => {
-  const { moderator, players: [anna, ben, clara], media, pass } = await tableOf("Anna", "Ben", "Clara");
+  const { moderator, players: [anna, ben, clara], media, pass } =
+    await tableOf("Anna", "Ben", "Clara");
   await turnOn(anna, "camera", "microphone");
   await turnOn(ben, "microphone");
   const annaSeenByBen = "connected, picture picture 1, voice voice 1, microphone on";
@@ -82,7 +83,8 @@ test.each(orders)(
 
     const [seenByAnna, seenByBen, seenByClara] = watched;
     expect(seenByAnna.Ben).toEqual(["connected, picture none, voice voice 2, microphone on"]);
-    expect(seenByAnna.Clara).toEqual(["connected, picture picture 2, voice silence, microphone off"]);
+    expect(seenByAnna.Clara)
+      .toEqual(["connected, picture picture 2, voice silence, microphone off"]);
     expect(seenByBen.Anna).toEqual(["connected, picture picture 1, voice voice 1, microphone on"]);
     expect(seenByClara.Ben).toEqual(["connected, picture none, voice voice 2, microphone on"]);
     expect(seenBy(returned, returned)).toEqual({
@@ -124,7 +126,8 @@ test("a Player who arrives late connects with everyone again after the Moderator
 });
 
 test("a brief break of the game connection of one Player interrupts neither their picture nor their voice, and what they turn off meanwhile takes effect", async () => {
-  const { moderator, lines, players: [anna, ben], pass } = await tableWithCuttableLines("Anna", "Ben");
+  const { moderator, lines, players: [anna, ben], pass } =
+    await tableWithCuttableLines("Anna", "Ben");
   await turnOn(anna, "camera", "microphone");
   const seenByBen = watching(ben, moderator);
   const seenByModerator = watching(moderator, moderator);

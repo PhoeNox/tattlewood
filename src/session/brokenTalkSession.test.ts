@@ -270,7 +270,8 @@ test("only a report from the running talk about someone in it separates anyone",
 });
 
 test.each(["closes", "reloads"] as const)(
-  "when the Moderator %s the page, all talks end and Players may find each other at the table", async (event) => {
+  "when the Moderator %s the page, all talks end and Players may find each other at the table",
+  async (event) => {
     const { moderator, anna, ben, media, sent, host, pass } = await tableWithEverythingOn();
     await beginTalk(anna, ben);
 

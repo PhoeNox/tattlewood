@@ -217,7 +217,9 @@ test.each([
 
     await act(moderator, action);
 
-    const byDay = { microphoneOn: false, sendsPicture: true, speaking: false, camerasHidden: false };
+    const byDay = {
+      microphoneOn: false, sendsPicture: true, speaking: false, camerasHidden: false,
+    };
     expect(get(clara.mesh.camerasHidden)).toBe(false);
     expect(camerasSeenBy(moderator, moderator)).toContain("Clara");
     expect(lastTold(media, "Anna", "Clara")).toEqual(byDay);

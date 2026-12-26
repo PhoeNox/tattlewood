@@ -32,7 +32,9 @@ function firstNight(): Game {
 }
 
 function act(game: Game, ...actions: ModeratorAction[]): Game {
-  return actions.reduce((current, action) => applyModeratorAction(current, action, Math.random), game);
+  return actions.reduce(
+    (current, action) => applyModeratorAction(current, action, Math.random), game,
+  );
 }
 
 function tick(entry: number, ticked = true): ModeratorAction {

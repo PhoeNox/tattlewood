@@ -60,7 +60,8 @@ test("the Moderator enters and changes the winner, then shows all Roles", async 
 
   expect(screen.getByText("Team Islanders wins")).toBeVisible();
   await vi.waitFor(() => {
-    expect(viewsOf(players).map((view) => view?.winner)).toEqual(["islanders", "islanders", "islanders"]);
+    expect(viewsOf(players).map((view) => view?.winner))
+      .toEqual(["islanders", "islanders", "islanders"]);
   });
   expect(viewsOf(players)[0]?.revealedRoles).toBeUndefined();
 
@@ -91,7 +92,9 @@ test("a new game clears everything but the Seats once the Moderator confirms it"
   const seats = [...screen.getByRole("list", { name: "Seats" }).children];
   expect(seats.map((seat) => seat.querySelector(".name")?.textContent)).toEqual(names);
   expect(seats.map((seat) => seat.querySelector(".role"))).toEqual([null, null, null]);
-  await vi.waitFor(() => expect(viewsOf(players).map((view) => view?.gameNumber)).toEqual([3, 3, 3]));
+  await vi.waitFor(
+    () => expect(viewsOf(players).map((view) => view?.gameNumber)).toEqual([3, 3, 3]),
+  );
   expect(Object.keys(viewsOf(players)[0] ?? {}).sort())
     .toEqual(["chatSettings", "gameNumber", "ownSeat", "rolesShown", "seatingNumber", "seats"]);
 });

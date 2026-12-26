@@ -50,5 +50,6 @@ test("the Moderator confirms the name of the receiver before a Snapshot is sent"
   expect(storage.game()?.seats.map((seat) => seat.snapshot?.phase))
     .toEqual([undefined, { kind: "night", number: 2 }]);
   expect(within(section()).getByText(/^Holds a Snapshot from Night 2, /)).toBeInTheDocument();
-  expect(within(section()).getByRole("button", { name: "Send a new Snapshot" })).toBeInTheDocument();
+  expect(within(section()).getByRole("button", { name: "Send a new Snapshot" }))
+    .toBeInTheDocument();
 });

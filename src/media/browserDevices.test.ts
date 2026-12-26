@@ -61,9 +61,14 @@ test.each([
 
 test.each([
   { camera: "a Camera", answer: () => Promise.resolve() },
-  { camera: "a Camera that cannot take it", answer: () => Promise.reject(new DOMException("no", "OverconstrainedError")) },
+  {
+    camera: "a Camera that cannot take it",
+    answer: () => Promise.reject(new DOMException("no", "OverconstrainedError")),
+  },
 ])("$camera is told the new size of its running picture without asking the browser again", async ({ answer }) => {
-  const track = Object.assign(new EventTarget(), { stop: vi.fn(), applyConstraints: vi.fn(answer) });
+  const track = Object.assign(
+    new EventTarget(), { stop: vi.fn(), applyConstraints: vi.fn(answer) },
+  );
   const captured = { getTracks: () => [track], getVideoTracks: () => [track] };
   const asked = browserAnswering(() => Promise.resolve(captured));
   const camera = await openCamera(size);

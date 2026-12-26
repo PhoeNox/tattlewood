@@ -11,7 +11,10 @@ const quantaPerReport = Math.ceil((sampleRate * VOICE_METER_INTERVAL) / quantum)
 /** Runs the source as a browser does in the thread of the sound. */
 async function workletProcessor() {
   const reported: number[] = [];
-  const registered: Record<string, new () => { process: (inputs: Float32Array[][]) => boolean }> = {};
+  const registered: Record<
+    string,
+    new () => { process: (inputs: Float32Array[][]) => boolean }
+  > = {};
   class AudioWorkletProcessor {
     readonly port = { postMessage: (level: number) => reported.push(level) };
   }

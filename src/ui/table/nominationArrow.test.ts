@@ -72,7 +72,8 @@ test("the corners of the way are rounded, and cut off by no more than there is r
 
   const path = arrowPath(points);
 
-  const [, into, outOf] = /^M0\.0 0\.0L(\S+) 0\.0Q200\.0 0\.0 200\.0 (\S+)L200\.0 200\.0$/.exec(path)!;
+  const [, into, outOf] =
+    /^M0\.0 0\.0L(\S+) 0\.0Q200\.0 0\.0 200\.0 (\S+)L200\.0 200\.0$/.exec(path)!;
   const radius = 200 - Number(into);
   expect(Number(outOf)).toBeCloseTo(radius, 0);
   // the middle of the bend lies this far from the corner

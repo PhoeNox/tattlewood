@@ -284,7 +284,9 @@ test("each vote of today is judged by the votes needed when it closed", () => {
   const thenThree = twoVotesFor(revived, "s3");
   expect(standingOf(thenThree)).toEqual({ leaders: ["Ben"], votes: 2, needed: 2, suffices: true });
 
-  const oneMore = actions(thenThree, { type: "changeVote", nomination: 0, seat: "s2", raised: false });
+  const oneMore = actions(
+    thenThree, { type: "changeVote", nomination: 0, seat: "s2", raised: false },
+  );
   expect(standingOf(oneMore)).toEqual({ leaders: ["Clara"], votes: 2, needed: 3, suffices: false });
 });
 

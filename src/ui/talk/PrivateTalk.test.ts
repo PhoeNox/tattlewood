@@ -426,7 +426,9 @@ test("a weight still being typed outlasts other news and counts once a talk clos
 
 test("joining a talk closes the Moderator's open Snapshot, and one opened again in it closes with a newcomer", async () => {
   const day = byDay([{ id: "s1", playerName: "Clara" }]);
-  const sent = applyModeratorAction(day, { type: "sendSnapshot", seat: "s1", madeAt: 0 }, Math.random);
+  const sent = applyModeratorAction(
+    day, { type: "sendSnapshot", seat: "s1", madeAt: 0 }, Math.random,
+  );
   const { user, anna, ben } = await screenOfModerator(sent);
   await openDrawer("History");
   await user.click(await screen.findByRole("button", { name: "View Snapshot" }));

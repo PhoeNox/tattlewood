@@ -64,11 +64,12 @@ test("the History tells by day and night, newest first, who nominated whom, who 
   await openDrawer("History");
 
   const history = within(screen.getByRole("region", { name: "History" }));
-  expect(history.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
-    "Night 2",
-    "Day 1",
-    "Night 1",
-  ]);
+  expect(history.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent))
+    .toEqual([
+      "Night 2",
+      "Day 1",
+      "Night 1",
+    ]);
   expect(entries()).toEqual([
     "Dora returned to life.",
     "Clara nominates Anna: 0 votes For: nobody",

@@ -37,7 +37,9 @@ test("each Seat gets the default Team of its Role Type", () => {
 });
 
 test("dealing again replaces every Role, Team and prepared believed value", () => {
-  const prepared = dealRoles(islandGame("Anna", "Ben"), ["tide-reader", "lantern-thief"], Math.random);
+  const prepared = dealRoles(
+    islandGame("Anna", "Ben"), ["tide-reader", "lantern-thief"], Math.random,
+  );
   const seats = prepared.seats.map((seat) => ({
     ...seat,
     believedRole: "goat-keeper",

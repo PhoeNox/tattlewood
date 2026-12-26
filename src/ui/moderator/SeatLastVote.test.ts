@@ -47,7 +47,8 @@ test("the Moderator takes a last vote away and gives it back", async () => {
 
   await openSeatDetails(user, "Ben");
   const lastVote = within(screen.getByRole("region", { name: "Last vote" }));
-  expect(lastVote.getByRole("button", { name: "Available" })).toHaveAttribute("aria-pressed", "true");
+  expect(lastVote.getByRole("button", { name: "Available" }))
+    .toHaveAttribute("aria-pressed", "true");
   await user.click(lastVote.getByRole("button", { name: "Spent" }));
 
   expect(lastVote.getByRole("button", { name: "Spent" })).toHaveAttribute("aria-pressed", "true");

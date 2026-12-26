@@ -24,7 +24,9 @@ function textsOf(seat: SeatMarkers): Marker[] {
 }
 
 function act(game: Game, ...actions: ModeratorAction[]): Game {
-  return actions.reduce((before, action) => applyModeratorAction(before, action, Math.random), game);
+  return actions.reduce(
+    (before, action) => applyModeratorAction(before, action, Math.random), game,
+  );
 }
 
 test("the Moderator places Markers on a Seat and removes any one of them", () => {
@@ -82,7 +84,9 @@ test("the Markers of each Role in play are offered once, in the order of the Rol
 test("a Marker that two Roles in play share is offered once", () => {
   const game = dealtGame();
   const roles = game.roleSet!.roles.map((role) =>
-    role.id === "lantern-thief" ? { ...role, markers: [{ de: "Geborgen", en: "Sheltered" }] } : role,
+    role.id === "lantern-thief"
+      ? { ...role, markers: [{ de: "Geborgen", en: "Sheltered" }] }
+      : role,
   );
 
   expect(offeredMarkers({ ...game, roleSet: { ...game.roleSet!, roles } })).toEqual([

@@ -12,7 +12,9 @@ function withSnapshot(): Game {
     { id: "s2", playerName: "Ben", trueRole: "lantern-thief" },
   ];
   const game: Game = { ...emptyGame, ...islandPair(), seats, rolesShown: true };
-  return applyModeratorAction(game, { type: "sendSnapshot", seat: "s2", madeAt: 1_000 }, Math.random);
+  return applyModeratorAction(
+    game, { type: "sendSnapshot", seat: "s2", madeAt: 1_000 }, Math.random,
+  );
 }
 
 test("a Snapshot names the Phase only once the Roles are shown", () => {

@@ -105,7 +105,9 @@ test("the Players stay connected with each other while the Moderator has no netw
   await admitEveryone(moderator);
   const [anna, ben, clara] = lines;
   const bensConnections: unknown[] = [];
-  ben.player.mesh.others.subscribe(() => bensConnections.push(othersOf(ben.player, moderator).Anna));
+  ben.player.mesh.others.subscribe(
+    () => bensConnections.push(othersOf(ben.player, moderator).Anna),
+  );
 
   lines.forEach((line) => line.cut());
   await pass(10 * ABSENCE_LIMIT_MS);
@@ -432,7 +434,8 @@ test("an absent Player counts as not connected until they no longer take part", 
 
   players[1].close();
   await pass(ABSENCE_LIMIT_MS - 1);
-  expect(othersOf(moderator, moderator)).toEqual({ Anna: "connected", Ben: expect.any(String) as string });
+  expect(othersOf(moderator, moderator))
+    .toEqual({ Anna: "connected", Ben: expect.any(String) as string });
   expect(othersOf(players[0], moderator).Ben).not.toBe("connected");
 
   await pass(1);
@@ -498,7 +501,9 @@ test("the TURN relay of the Moderator serves every direct connection, a new one 
   const second: TurnRelay = { ...first, url: "turn:two.example" };
   const setting = writable<TurnRelay | undefined>(first);
   const moderator = moderatorOf(room.host(), emptyGameStorage(), clock, media, setting);
-  ["Anna", "Ben"].forEach((name) => playerOf(room.join(), name, emptyPlayerStorage(), clock, media));
+  ["Anna", "Ben"].forEach(
+    (name) => playerOf(room.join(), name, emptyPlayerStorage(), clock, media),
+  );
   await everythingDelivered();
   await admitEveryone(moderator);
   expect(media.turnRelays).toEqual(Array(6).fill(first));

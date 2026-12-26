@@ -108,8 +108,10 @@ test("both sides swap their picture and their sound on the open connection, howe
   links[0].send({ sound: sounds[0].stream }, size);
   links[1].send({ picture: pictures[1].stream }, size);
   await delivered();
-  expect([offering.arriving("audio"), offering.arriving("video")]).toEqual([null, pictures[1].track]);
-  expect([answering.arriving("audio"), answering.arriving("video")]).toEqual([sounds[0].track, null]);
+  expect([offering.arriving("audio"), offering.arriving("video")])
+    .toEqual([null, pictures[1].track]);
+  expect([answering.arriving("audio"), answering.arriving("video")])
+    .toEqual([sounds[0].track, null]);
   expect(connections.all).toHaveLength(2);
 });
 
@@ -151,8 +153,13 @@ test("pictures use VP8 at both sides, whatever else the browser knows", async ()
 
 test.each([
   { problem: "cannot list its codecs", options: {}, listsCodecs: false },
-  { problem: "has no choice of codecs", options: { codecPreferences: "missing" }, listsCodecs: true },
-  { problem: "refuses the list of codecs", options: { codecPreferences: "refused" }, listsCodecs: true },
+  {
+    problem: "has no choice of codecs", options: { codecPreferences: "missing" }, listsCodecs: true,
+  },
+  {
+    problem: "refuses the list of codecs", options: { codecPreferences: "refused" },
+    listsCodecs: true,
+  },
 ] as const)("a browser that $problem still connects both sides, with its own codecs", async ({ options, listsCodecs }) => {
   if (!listsCodecs) vi.stubGlobal("RTCRtpSender", {});
   const connections = fakeConnections(options);
@@ -168,7 +175,8 @@ test("each side sends its picture to the other one at the size it is given, whic
   const connections = fakeConnections();
   const { links } = connectPair(connections.create);
   await delivered();
-  const [{ stream }, { stream: other }] = [captured("video", "offering"), captured("video", "answering")];
+  const [{ stream }, { stream: other }] =
+    [captured("video", "offering"), captured("video", "answering")];
   const encodingsOfPictures = () => connections.all.map(({ transceivers }) =>
     structuredClone(transceivers[1].sender.getParameters().encodings));
 
@@ -235,7 +243,9 @@ test("texts go through beside the status, and neither is taken for the other", a
   links[1].onStatus(statuses);
   links[1].onText(texts);
   await delivered();
-  const status = { microphoneOn: false, sendsPicture: false, speaking: false, camerasHidden: false };
+  const status = {
+    microphoneOn: false, sendsPicture: false, speaking: false, camerasHidden: false,
+  };
   const later = { sendsPicture: false, speaking: false, camerasHidden: true };
 
   links[0].tell(status);

@@ -31,7 +31,9 @@ function shownGame(): Game {
 }
 
 function act(game: Game, ...actions: ModeratorAction[]): Game {
-  return actions.reduce((current, action) => applyModeratorAction(current, action, Math.random), game);
+  return actions.reduce(
+    (current, action) => applyModeratorAction(current, action, Math.random), game,
+  );
 }
 
 test("the Roles of the others stay hidden until the Moderator shows all of them", () => {

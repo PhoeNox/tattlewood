@@ -9,7 +9,9 @@ import {
   emptyGameStorage, emptyPlayerStorage, everythingDelivered, helloOf, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
-/** Anna listens on a bare link, so that every message to her is seen; Ben and Clara are sessions. */
+/**
+ * Anna listens on a bare link, so that every message to her is seen; Ben and Clara are sessions.
+ */
 async function dealtTable() {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host(), emptyGameStorage());
@@ -26,7 +28,9 @@ async function dealtTable() {
   moderator.act({ type: "chooseGame", ...islandPair() });
   // its random numbers are all 0, which gives Anna, Ben and Clara the second, third and first Role
   moderator.act({ type: "dealRoles", roles: ["muddled-cooper", "net-mender", "lantern-thief"] });
-  moderator.act({ type: "changeIdentity", seat: seatIds[2], field: "believedRole", value: "tide-reader" });
+  moderator.act({
+    type: "changeIdentity", seat: seatIds[2], field: "believedRole", value: "tide-reader",
+  });
   moderator.act({ type: "showRoles" });
   moderator.act({ type: "placeMarker", seat: seatIds[0], marker: "Owes Ben a favour" });
   moderator.act({ type: "changeLife", seat: seatIds[0], life: "pendingDeath" });
@@ -80,7 +84,8 @@ test("a Snapshot reaches only the chosen Player and stays as it was made", async
 
   moderator.act({ type: "sendSnapshot", seat: benSeat, madeAt: 2_000 });
   await everythingDelivered();
-  expect(get(ben.view)?.snapshot).toMatchObject({ madeAt: 2_000, seats: [{ life: "dead" }, {}, {}] });
+  expect(get(ben.view)?.snapshot)
+    .toMatchObject({ madeAt: 2_000, seats: [{ life: "dead" }, {}, {}] });
 });
 
 test("a Player keeps their Snapshot after a reload, but not into a new game", async () => {

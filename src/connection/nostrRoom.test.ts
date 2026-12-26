@@ -6,7 +6,9 @@ import { writable } from "../session/readable";
 import { fakeConnections } from "./fakeConnection.fixtures";
 import { fakeRelays } from "./fakeRelays.fixtures";
 import { watchForIdle } from "./idle.fixtures";
-import { createRoomIdentity, readInvitation, type RoomIdentity, writeInvitation } from "./invitation";
+import {
+  createRoomIdentity, readInvitation, type RoomIdentity, writeInvitation,
+} from "./invitation";
 import { createSigningKey, publicKeyOf, type NostrEvent } from "./nostrEvent";
 import {
   ANSWER_LIMIT_MS, hostRoom, joinRoom, OFFER_LIMIT_MS, PROBLEM_CHECK_MS, REPEAT_MS,

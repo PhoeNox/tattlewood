@@ -373,7 +373,8 @@ test("a list of ids names the Roles that the Rulebook lacks", () => {
 });
 
 test("a Night Order in a list of ids is accepted with a notice", () => {
-  const file = '[{ "id": "_meta", "name": "Calm Sea", "otherNight": ["net-mender"] }, "net-mender"]';
+  const file =
+    '[{ "id": "_meta", "name": "Calm Sea", "otherNight": ["net-mender"] }, "net-mender"]';
 
   expect(readRoleSet(file, "file")).toMatchObject({
     accepted: true,

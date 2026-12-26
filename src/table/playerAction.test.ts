@@ -60,7 +60,10 @@ test.each<[string, Game, OwnHand | undefined, number?]>([
   ["no nomination", dayOne, undefined],
   ["vote not started", entered, "canRaise"],
   ["vote not started, hand raised", clarasHand(entered, true), "canLower"],
-  ["vote not started, dead without a last vote", actions(entered, kill, takeLastVote), "cannotVote"],
+  [
+    "vote not started, dead without a last vote", actions(entered, kill, takeLastVote),
+    "cannotVote",
+  ],
   ["vote closed", actions(raised, { type: "closeVote" }), undefined],
 ])("%s: the view tells the Player what their hand can do, and only that is accepted", (
   _, game, ownHand, now = 0,

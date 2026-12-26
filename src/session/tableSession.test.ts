@@ -17,7 +17,8 @@ import { writeMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS } from "./playerSession";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf,
+  playerOf,
 } from "./sessions.fixtures";
 
 function waitingNames(moderator: ModeratorSession): string[] {
@@ -29,7 +30,8 @@ test("several Players who join at the same time wait at the Moderator by name", 
   const moderator = moderatorOf(room.host());
 
   const players = ["Anna", "Ben", "Clara"].map((name) => playerOf(room.join(), name));
-  expect(players.map((player) => get(player.state))).toEqual(["connecting", "connecting", "connecting"]);
+  expect(players.map((player) => get(player.state)))
+    .toEqual(["connecting", "connecting", "connecting"]);
   await everythingDelivered();
 
   expect(waitingNames(moderator)).toEqual(["Anna", "Ben", "Clara"]);
@@ -420,7 +422,9 @@ test("no True Role, true Team or Role of another Seat reaches a Player", async (
   moderator.act({ type: "dealRoles", roles: ["muddled-cooper", "false-pilot", "lantern-thief"] });
   expect(get(moderator.game).seats.map((seat) => seat.trueRole))
     .toEqual(["false-pilot", "lantern-thief", "muddled-cooper"]);
-  moderator.act({ type: "changeIdentity", seat: clara, field: "believedRole", value: "tide-reader" });
+  moderator.act({
+    type: "changeIdentity", seat: clara, field: "believedRole", value: "tide-reader",
+  });
   moderator.act({ type: "showRoles" });
   moderator.act({ type: "changeIdentity", seat: anna, field: "trueRole", value: "kelp-farmer" });
   moderator.act({ type: "changeIdentity", seat: anna, field: "team", value: "islanders" });
@@ -435,7 +439,8 @@ test("no True Role, true Team or Role of another Seat reaches a Player", async (
   const secrets = ["lantern-thief", "muddled-cooper", "tide-reader", "kelp-farmer", "islanders"];
   secrets.forEach((secret) => expect(JSON.stringify(besidesRoleSet)).not.toContain(secret));
   expect(get(others[0].view)).toMatchObject({ ownSeat: ben, believedRole: "lantern-thief" });
-  expect(get(others[1].view)).toMatchObject({ believedRole: "tide-reader", believedTeam: "islanders" });
+  expect(get(others[1].view))
+    .toMatchObject({ believedRole: "tide-reader", believedTeam: "islanders" });
 });
 
 test("the Moderator ignores a malformed message and still takes a valid one", async () => {

@@ -18,7 +18,9 @@ const setting = writable<TurnRelay | undefined>(undefined, (set) => {
   return browserStorage.onChangeElsewhere(storageKey, follow);
 });
 
-/** The TURN relay the Moderator has entered, in this tab or another one; the browser remembers it. */
+/**
+ * The TURN relay the Moderator has entered, in this tab or another one; the browser remembers it.
+ */
 export const turnRelaySetting: Writable<TurnRelay | undefined> = {
   subscribe: setting.subscribe,
   set: (turnRelay) => {
