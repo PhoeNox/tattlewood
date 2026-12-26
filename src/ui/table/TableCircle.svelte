@@ -14,6 +14,7 @@
   import { circleLayout } from "./circleLayout";
   import FrameButton from "./FrameButton.svelte";
   import { frameMedia, frameTitle, type FrameMedia, type FramePlace } from "./frameMedia";
+  import { handNumberOf } from "./handNumberOf";
   import NamePlate from "./NamePlate.svelte";
   import NominationArrow from "./NominationArrow.svelte";
   import type { OpenAtSeats } from "./openAtSeats.svelte";
@@ -110,13 +111,8 @@
     openAtSeats?.toggleMenu(theModerator);
   }
 
-  function wishNumberOf(person: PersonId): number | undefined {
-    const index = wishes.indexOf(person);
-    return index === -1 ? undefined : index + 1;
-  }
-
   const moderatorsWish = $derived.by(() => {
-    const number = wishNumberOf(theModerator);
+    const number = handNumberOf(theModerator, wishes);
     return number && texts.wantsToSpeak[language](number);
   });
 
@@ -186,7 +182,7 @@
             id={tableSeat.id}
             shown={shownSeat(tableSeat)}
             away={shown.away}
-            wishNumber={wishNumberOf(tableSeat.id)}
+            wishNumber={handNumberOf(tableSeat.id, wishes)}
             isMenuOpen={tableSeat.id === openAtSeats?.menu}
             {clicks}
           />

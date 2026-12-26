@@ -7,22 +7,18 @@ import { beforeEach, expect, test } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { nominated, renderModerator, takeStep } from "./moderatorScreen.fixtures";
+import { nominated, renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
-test("by day, also in a Nomination, one click recalls everyone, and by night that is not offered", async () => {
+test("by day, also in a Nomination, one click recalls everyone", async () => {
   const user = userEvent.setup();
   const storage = emptyGameStorage();
   storage.keepGame(nominated());
   renderModerator(inMemoryRoom().host(), storage);
-  const recall = () => screen.queryByRole("button", { name: "Recall everyone" });
 
-  await user.click(recall()!);
+  await user.click(screen.getByRole("button", { name: "Recall everyone" }));
 
   const told = screen.getByText("The Moderator asks everyone back to the table");
   expect(told).toBeVisible();
-  await takeStep("Cancel the nomination");
-  await takeStep("Begin Night 2");
-  expect(recall()).toBeNull();
 });

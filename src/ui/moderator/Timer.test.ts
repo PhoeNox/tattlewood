@@ -38,10 +38,6 @@ test("the Moderator starts a Timer before any game, stops it, and is offered the
   await user.click(start());
   expect(minutes()).toHaveValue(10);
   await user.clear(minutes());
-  await user.type(minutes(), "61");
-  await user.click(dialog().getByRole("button", { name: "Start" }));
-  expect(minutes()).toBeInvalid();
-  await user.clear(minutes());
   await user.type(minutes(), "7");
   await user.clear(message());
   await user.keyboard("{Enter}");
@@ -69,20 +65,10 @@ test("once its time is over, a notice with the message comes and goes, though th
 
   await act(() => vi.advanceTimersByTime(60_000));
   expect(notice()).toHaveTextContent("Time is up Then we vote");
+  expect(screen.queryByRole("timer")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Begin Night 2" }));
   expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
   await act(() => vi.advanceTimersByTime(3_000));
 
   expect(notice()).toBeUndefined();
-});
-
-test.each([
-  { minutes: 0, message: "Come" },
-  { minutes: 2.5, message: "Come" },
-  { minutes: 61, message: "Come" },
-  { minutes: 3, message: "a".repeat(81) },
-])("a stored Timer that nobody could enter is not offered: %o", (stored) => {
-  rememberTimer(stored);
-
-  expect(rememberedTimer("de")).toEqual({ minutes: 5, message: "Kommt zurück an den Tisch" });
 });

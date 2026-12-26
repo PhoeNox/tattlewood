@@ -6,6 +6,7 @@
   import { systemClock } from "../../shared/clock";
   import type { Timer } from "../../table/timer";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { timeLeftText } from "./timeLeftText";
   import { timerTexts as texts } from "./timerTexts";
 
   interface Props {
@@ -27,16 +28,14 @@
   const language = $derived(currentLanguage.value);
   const { end, message } = $derived(timer);
 
-  let secondsLeft = $state(0);
-  const minutes = $derived(Math.floor(secondsLeft / 60));
-  const seconds = $derived(String(secondsLeft % 60).padStart(2, "0"));
+  let time = $state("");
 
   $effect.pre(() => {
     let cancel = () => {};
 
     function showTime() {
       const left = Math.max(0, end - systemClock.steadyNow());
-      secondsLeft = Math.ceil(left / 1000);
+      time = timeLeftText(left);
       isRunning = left > 0;
       if (left === 0) return;
       const untilNextSecond = left % 1000 || 1000;
@@ -51,7 +50,7 @@
 {#if isRunning}
   <div class:one-line={isOneLine}>
     <!-- the role keeps screen readers from announcing each second -->
-    <span class="time" role="timer">{minutes}:{seconds}</span>
+    <span class="time" role="timer">{time}</span>
     {#if onstop}
       <button type="button" aria-label={texts.stopTimer[language]} onclick={onstop}>
         {texts.stop[language]}
