@@ -30,6 +30,7 @@ _Avoid_: Slot, Position, Chair
 The Player on a Seat until the Moderator gives it to someone else or deletes it.
 A new game or an absence does not change who it is, but each hand-over makes a new one, even if the same person returns.
 What was meant for one Occupant never reaches or counts for the next.
+The exception is a hand that is already raised in a running Vote or that the Moderator has set: it stays with the Seat and counts under the name of the next one.
 _Avoid_: Holder, Owner, Successor
 
 **Invitation**:
