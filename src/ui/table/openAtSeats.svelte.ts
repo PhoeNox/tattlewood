@@ -1,54 +1,46 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { untrack } from "svelte";
 import type { Game, Seat, SeatId } from "../../table/game";
-import { occupantKey, occupantsOf } from "../../table/occupant";
+import { occupantKey, occupantsOf, type Occupants } from "../../table/occupant";
 import type { PersonId } from "../../table/person";
-import type { RunningTalk } from "../../talk/talks";
-import { onNewcomerTo } from "../talk/onNewcomer.svelte";
 
 /** What ends something open at a Seat, as the page is told it. */
 interface TablePage extends Pick<Game, "gameNumber"> {
   readonly seats: readonly Pick<Seat, "id" | "handOvers">[];
-  readonly ownTalk?: RunningTalk;
 }
 
 /**
  * What a page has open at which Seat: the menu of one person and one of its dialogs, whose names
- * are `Dialog`, with what is typed in each and not yet added. Both close when someone new can hear
- * this person. The dialog and the drafts also end with the game, and everything at a Seat ends once
- * that is gone or has another Occupant. Created while a component is, whose end it shares.
+ * are `Dialog`, with what is typed in each and not yet added. The dialog and the drafts end with
+ * the game, and everything at a Seat ends once that is gone or has another Occupant. What has ended
+ * stays so, also when the Moderator's browser returns with an earlier game.
  */
 export class OpenAtSeats<Dialog extends string> {
-  /** Each key names what it was opened for, so that it matches nothing that comes after that. */
-  #menu = $state.raw<{ readonly person: PersonId; readonly key: string }>();
-  #dialog = $state.raw<{
-    readonly name: Dialog; readonly seat: SeatId; readonly key: string;
-  }>();
-  readonly #drafts = $state<Record<string, string | undefined>>({});
-  readonly #page: () => TablePage;
-  readonly #gameNumber = $derived.by(() => this.#page().gameNumber);
-  /** The Moderator is not among them. */
-  readonly #occupants = $derived.by(() => occupantsOf(this.#page().seats));
+  #menu = $state.raw<PersonId>();
+  #dialog = $state.raw<{ readonly name: Dialog; readonly seat: SeatId }>();
+  #drafts = $state.raw<Readonly<Record<SeatId, Partial<Record<Dialog, string>>>>>({});
 
+  /** Called while a component is created. */
   constructor(page: () => TablePage) {
-    this.#page = page;
-    onNewcomerTo(() => page().ownTalk, () => {
-      this.closeMenu();
-      this.closeDialog();
+    let seen = untrack(() => seenOf(page()));
+
+    // ahead of what the component draws, so that nothing that has ended is drawn once more
+    $effect.pre(() => {
+      const before = seen;
+      seen = seenOf(page());
+      untrack(() => this.#endBetween(before, seen));
     });
   }
 
   /** Whose picture has its menu open. */
   get menu(): PersonId | undefined {
-    const menu = this.#menu;
-    if (menu === undefined) return undefined;
-    return menu.key === this.#menuKey(menu.person) ? menu.person : undefined;
+    return this.#menu;
   }
 
   toggleMenu(person: PersonId) {
-    if (this.menu === person) this.closeMenu();
-    else this.#menu = { person, key: this.#menuKey(person) };
+    this.#menu = this.#menu === person ? undefined : person;
   }
 
   readonly closeMenu = () => {
@@ -57,13 +49,11 @@ export class OpenAtSeats<Dialog extends string> {
 
   /** Which Seat this dialog is open for. */
   seatOf(name: Dialog): SeatId | undefined {
-    const dialog = this.#dialog;
-    if (dialog?.name !== name) return undefined;
-    return dialog.key === this.#dialogKey(name, dialog.seat) ? dialog.seat : undefined;
+    return this.#dialog?.name === name ? this.#dialog.seat : undefined;
   }
 
   openDialog(name: Dialog, seat: SeatId) {
-    this.#dialog = { name, seat, key: this.#dialogKey(name, seat) };
+    this.#dialog = { name, seat };
   }
 
   /** What is typed in it stays for the next time. */
@@ -73,18 +63,35 @@ export class OpenAtSeats<Dialog extends string> {
 
   /** What is typed in the open dialog and not yet added. */
   get draft(): string | undefined {
-    return this.#dialog && this.#drafts[this.#dialog.key];
+    return this.#dialog && this.#drafts[this.#dialog.seat]?.[this.#dialog.name];
   }
 
   set draft(typed: string | undefined) {
-    if (this.#dialog) this.#drafts[this.#dialog.key] = typed;
+    if (this.#dialog === undefined) return;
+    const { name, seat } = this.#dialog;
+    const atSeat = { ...this.#drafts[seat], [name]: typed };
+    this.#drafts = { ...this.#drafts, [seat]: atSeat };
   }
 
-  #menuKey(person: PersonId): string {
-    return occupantKey(this.#occupants, person);
-  }
+  #endBetween(before: Seen, now: Seen) {
+    const isNewGame = before.gameNumber !== now.gameNumber;
+    // the Moderator is never among the Occupants
+    const isGone = (person: PersonId) =>
+      occupantKey(before.occupants, person) !== occupantKey(now.occupants, person);
 
-  #dialogKey(name: Dialog, seat: SeatId): string {
-    return `${this.#gameNumber} ${name} ${occupantKey(this.#occupants, seat)}`;
+    if (this.#menu !== undefined && isGone(this.#menu)) this.closeMenu();
+    if (this.#dialog && (isNewGame || isGone(this.#dialog.seat))) this.closeDialog();
+    const drafts = Object.entries(this.#drafts).filter(([seat]) => !isNewGame && !isGone(seat));
+    this.#drafts = Object.fromEntries(drafts);
   }
+}
+
+interface Seen {
+  readonly gameNumber: number;
+  readonly occupants: Occupants;
+}
+
+function seenOf({ gameNumber, seats }: TablePage): Seen {
+  const occupants = occupantsOf(seats);
+  return { gameNumber, occupants };
 }

@@ -4,8 +4,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { droppingDoubleClicks } from "../clickGuards";
-  import { closingOnClickBeside } from "../closingOnClickBeside";
-  import { closingOnEscape } from "../closingOnEscape";
+  import { lyingOver } from "../lyingOver";
 
   interface Props {
     title: string;
@@ -14,7 +13,7 @@
     children: Snippet;
     /** In a strip at the lower edge, which stays in sight while the rest scrolls. */
     footer?: Snippet;
-    /** Escape or a click beside it; takes the dialog away, as does a choice made in it. */
+    /** Takes the dialog away, as does a choice made in it. */
     onclose: () => void;
   }
 
@@ -23,9 +22,7 @@
 
   let dialog: HTMLDialogElement;
 
-  $effect(() => closingOnEscape(onclose));
-  // its content fills it, so what is clicked of the dialog itself lies beside it
-  $effect(() => closingOnClickBeside((target) => target === dialog, onclose));
+  const overThePage = lyingOver({ close: () => onclose() });
 
   /** Until it is taken away, which gives the focus back to where it was opened. */
   function openModally() {
@@ -42,7 +39,8 @@
   {@attach openModally}
   {@attach droppingDoubleClicks}
 >
-  <div>
+  <!-- This fills the dialog, so what is clicked of the dialog itself lies beside it. -->
+  <div {@attach overThePage}>
     <header>
       <h2 id={titleId}>{title}</h2>
       {@render tools?.()}

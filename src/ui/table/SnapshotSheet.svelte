@@ -4,8 +4,8 @@
 <script lang="ts">
   import { textIn, type Text } from "../../content/text";
   import type { Snapshot } from "../../table/snapshot";
-  import { closingOnEscape } from "../closingOnEscape";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { lyingOver, type LyingOver } from "../lyingOver";
   import { lifeTexts } from "./lifeTexts";
   import { snapshotMoment } from "./snapshotMoment";
   import { tableTexts } from "./tableTexts";
@@ -13,7 +13,7 @@
 
   interface Props {
     snapshot: Snapshot;
-    onclose: () => void;
+    onclose: LyingOver["close"];
   }
 
   const { snapshot, onclose }: Props = $props();
@@ -22,7 +22,9 @@
   let closeButton = $state<HTMLButtonElement>();
 
   $effect(() => closeButton?.focus());
-  $effect(() => closingOnEscape(onclose));
+
+  /** Nor is it modal, because a Talk Request has to stay answerable while it lies there. */
+  const overThePage = lyingOver({ close: (by) => onclose(by), staysAtClickBeside: true });
 
   /** The true value, followed by the believed one where it differs. */
   function withBelief(value: Text | undefined, believed: Text | undefined): string {
@@ -34,10 +36,10 @@
   }
 </script>
 
-<dialog open aria-labelledby={headingId}>
+<dialog open aria-labelledby={headingId} {@attach overThePage}>
   <header>
     <h2 id={headingId}>{texts.title[currentLanguage.value]}</h2>
-    <button type="button" bind:this={closeButton} onclick={onclose}>
+    <button type="button" bind:this={closeButton} onclick={() => onclose("user")}>
       {texts.close[currentLanguage.value]}
     </button>
   </header>

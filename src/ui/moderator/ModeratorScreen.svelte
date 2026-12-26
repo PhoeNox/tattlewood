@@ -22,8 +22,8 @@
   import { stageOf } from "../../table/stage";
   import { awayFromTable } from "../../talk/talksView";
   import { providePageChats } from "../chat/pageChats.svelte";
-  import { closingOnEscape } from "../closingOnEscape";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { endingOnEscape } from "../lyingOver";
   import type { SeatPlace } from "../table/circleLayout";
   import { drawerTexts } from "../table/drawerTexts";
   import { nominationPart } from "../table/nominationPart";
@@ -74,9 +74,7 @@
   const { game, tableTime, connectedSeats, mesh, talks } = session;
   const entry = new NominationEntry(game, session.act);
   const opened = new OpenDrawers();
-  const openAtSeats = new OpenAtSeats<"role" | "markers">(
-    () => ({ ...$game, ownTalk: $talks.ownTalk }),
-  );
+  const openAtSeats = new OpenAtSeats<"role" | "markers">(() => $game);
 
   providePageTalks(() => ({ session, ownPerson: theModerator, seats: $game.seats }));
   providePageChats(() => ({ session, isModerator: true, seats: $game.seats }));
@@ -140,7 +138,7 @@
 
   openNightOrderAtNightfall(opened, () => phase?.kind);
 
-  $effect(() => (isPicking ? closingOnEscape(entry.cancel) : undefined));
+  $effect(() => (isPicking ? endingOnEscape(entry.cancel) : undefined));
 
   /** While a nomination is entered, a click on any part of a Seat picks it instead. */
   function clickSeat(seat: SeatId, open: (seat: SeatId) => void) {

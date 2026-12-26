@@ -61,9 +61,7 @@
   const page = pageTalks();
   const opened = new OpenDrawers();
   /** A Guess or the Bluff is chosen in the one, short notes are written in the other. */
-  const openAtSeats = new OpenAtSeats<"notedRole" | "shortNotes">(
-    () => ({ ...view, ownTalk: page.talks.ownTalk }),
-  );
+  const openAtSeats = new OpenAtSeats<"notedRole" | "shortNotes">(() => view);
 
   /** The one in the middle of the table. */
   let handInMiddle: HTMLButtonElement | undefined;

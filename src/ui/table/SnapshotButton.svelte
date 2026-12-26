@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { Snapshot } from "../../table/snapshot";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { onNewcomer } from "../talk/onNewcomer.svelte";
+  import type { ClosedBy } from "../lyingOver";
   import { pageSheets } from "./pageSheets.svelte";
   import { snapshotButtonTexts as texts } from "./snapshotButtonTexts";
   import SnapshotSheet from "./SnapshotSheet.svelte";
@@ -15,17 +15,15 @@
   let isOpen = $state(false);
   let openButton = $state<HTMLButtonElement>();
 
-  // the sheet would hide who hears this person now
-  onNewcomer(() => (isOpen = false));
-
   $effect(() => {
     if (isOpen) return sheets.show(sheet);
   });
 
   /** Whatever beside the sheet has taken the focus meanwhile keeps it. */
-  function close() {
+  function close(by: ClosedBy) {
     const focused = document.activeElement;
     isOpen = false;
+    if (by === "newcomer") return;
     if (focused === document.body || focused?.closest("dialog")) focusOpener();
   }
 

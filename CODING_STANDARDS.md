@@ -31,16 +31,11 @@ Rules for writing and reviewing changes that neither the code at hand nor a chec
 
 ## What lies over the page
 
-A new dialog, menu, sheet or panel:
-
-- closes when someone new can hear this person (`onNewcomer`), because it would hide who is listening.
-- carries `holdingShortcuts` if it is no `<dialog>`, so that no key acts beneath it.
-  The table menu and the large overlay of a Private Talk leave it out, because keys act beside them.
-- keeps outside itself a text that is typed and not yet added, because it can be closed while someone types.
-- that Escape closes does so through `closingOnEscape`, so that one Escape closes one thing, the one opened last.
+A new dialog, menu, sheet or panel gets its behaviour from `lyingOver`, as a `TableDialog` does by itself.
+It can be closed while someone types, so it keeps outside itself a text that is typed and not yet added.
 
 A dialog at a Seat gets a name in the type of the `OpenAtSeats` of its screen and is opened there.
-That closes it for a newcomer, a new game or another Occupant, and keeps its `draft` for as long as it counts.
+That closes it for a new game or another Occupant, and keeps its `draft` for as long as it counts.
 
 A dialog of a Player gets `footer={handInDialog}`.
 Without it, it hides the hand button during a Vote.

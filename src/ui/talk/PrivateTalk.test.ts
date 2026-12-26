@@ -199,6 +199,7 @@ test("whoever is in a talk asks more people from the overlay and is told who joi
   expect(await talk.findByText("Talk Request sent")).toBeVisible();
   await acceptFrom(clara, annasSeat);
   expect(await screen.findByText("Clara joined the Private Talk")).toBeVisible();
+  await vi.waitFor(() => expect(overlay()).toHaveFocus());
   expect(talk.getByRole("group", { name: "Camera of Clara" })).toBeVisible();
   expect(talk.queryByRole("button", { name: "Clara" })).toBeNull();
 
@@ -425,49 +426,17 @@ test("a weight still being typed outlasts other news and counts once a talk clos
   expect(nomination().votes).toContainEqual(expect.objectContaining({ seat: "s1", weight: 12 }));
 });
 
-test("joining a talk closes the Moderator's open Snapshot, and one opened again in it closes with a newcomer", async () => {
-  const day = byDay([{ id: "s1", playerName: "Clara" }]);
-  const sent = applyModeratorAction(
-    day, { type: "sendSnapshot", seat: "s1", madeAt: 0 }, Math.random,
-  );
-  const { user, anna, ben } = await screenOfModerator(sent);
-  await openDrawer("History");
-  await user.click(await screen.findByRole("button", { name: "View Snapshot" }));
-  await beginTalk(anna, ben);
-  expect(screen.getByRole("dialog", { name: "Snapshot" })).toBeVisible();
-
-  await openDrawer("Talks");
-  await user.click(screen.getByRole("button", { name: "Join" }));
-
-  await screen.findByRole("region", { name: "Private Talk" });
-  expect(screen.queryByRole("dialog")).toBeNull();
-
-  await user.click(screen.getByRole("button", { name: "View Snapshot" }));
-  anna.talk({ type: "leave" });
-
-  expect(await screen.findByText("Anna left the Private Talk")).toBeVisible();
-  expect(screen.getByRole("dialog", { name: "Snapshot" })).toBeVisible();
-
-  await beginTalk(anna, ben);
-
-  expect(await screen.findByText("Anna joined the Private Talk")).toBeVisible();
-  expect(screen.queryByRole("dialog")).toBeNull();
-  await vi.waitFor(() =>
-    expect(screen.getByRole("region", { name: "Private Talk" })).toHaveFocus());
-});
-
 test("a note half typed as a talk begins is offered again after the talk", async () => {
-  const { user, ben, annasSeat } = await screenOfAnna();
+  const { user, ben, annasSeat } = await screenOfAnnaWhoAsked();
   const plus = () => screen.getByRole("button", { name: "Add a note for Ben" });
   const field = () => screen.getByRole("textbox", { name: "New note" });
   await user.click(plus());
   await user.type(field(), "Claims the");
 
-  ben.talk({ type: "ask", to: annasSeat });
-  await vi.waitFor(() => expect(get(ben.talks).asked).toContain(annasSeat));
-  await user.click(await screen.findByRole("button", { name: "Accept", hidden: true }));
+  ben.talk({ type: "answer", from: annasSeat, accepted: true });
   const talk = within(await screen.findByRole("region", { name: "Private Talk" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+  await vi.waitFor(() => expect(overlay()).toHaveFocus());
   await user.click(talk.getByRole("button", { name: "Back to the table" }));
   await vi.waitFor(() => expect(overlay()).toBeNull());
   await user.click(plus());

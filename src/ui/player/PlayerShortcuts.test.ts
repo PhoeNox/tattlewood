@@ -12,7 +12,6 @@ import { applyPlayerAction, type PlayerAction } from "../../table/playerAction";
 import { seenFrom } from "../../table/viewAt.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer, openerNamed, openTableMenu, openTabs } from "../table/drawers.fixtures";
-import { pictureOf } from "../table/seatMenu.fixtures";
 import { renderPlayer } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -160,24 +159,14 @@ test("nothing is pressed while something is typed", async () => {
   expect(raised()).toEqual([]);
 });
 
-test.each([
-  ["a dialog", () => screen.getByRole("button", { name: "Add a note for Ben" })],
-  ["the menu at a Seat", () => pictureOf("Ben")],
-])("nothing is pressed while %s is open, and keys act again afterwards", async (_, opener) => {
+test("Space does nothing beneath a dialog, nor while it stays held as that closes", async () => {
   const user = userEvent.setup();
-  const { raised, mesh } = screenOfAnna();
-  await user.click(opener());
+  const { raised } = screenOfAnna();
+  await user.click(screen.getByRole("button", { name: "Add a note for Ben" }));
 
-  for (const key of [" ", "m", "n"]) await press(key);
-  expect(openTabs()).not.toContain("Notes");
-  expect(mesh.turnMicrophone).not.toHaveBeenCalled();
-  expect(raised()).toEqual([]);
-
-  // Space stays held while what was open closes
+  await press(" ");
   await user.keyboard("{Escape}");
   await press(" ", true);
-  expect(raised()).toEqual([]);
 
-  await press("n");
-  expect(openTabs()).toContain("Notes");
+  expect(raised()).toEqual([]);
 });

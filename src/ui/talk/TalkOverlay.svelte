@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import { theModerator, type PersonId } from "../../table/person";
   import type { OwnTalk } from "../../talk/talksView";
@@ -48,14 +48,16 @@
    * that is done can it be told whether the keyboard focus went with it; a field someone types in
    * elsewhere keeps it.
    */
-  onNewcomer(() => void tick().then(takeLostFocus));
-
-  function takeLostFocus() {
+  async function takeLostFocus() {
+    await tick();
     const focused = document.activeElement;
     const isLost = focused === null || focused === document.body
       || focused.closest("[hidden], [inert]") !== null;
     if (isLost) overlay?.focus();
   }
+
+  onMount(() => void takeLostFocus());
+  onNewcomer(() => void takeLostFocus());
 
   const everyone = $derived([theModerator, ...seats.map((seat) => seat.id)]);
   const outside = $derived(
@@ -96,6 +98,10 @@
   </figure>
 {/snippet}
 
+<!--
+  Even large it does without `lyingOver`: it closes neither by Escape nor by a click beside it, and
+  the keys of the page act beside it.
+-->
 <section bind:this={overlay} class:small={isSmall} tabindex="-1" aria-labelledby={titleId}>
   <!-- Small, the pictures speak for themselves; the title goes on naming the overlay. -->
   <h2 id={titleId} class:visually-hidden={isSmall}>{texts.privateTalk[currentLanguage.value]}</h2>

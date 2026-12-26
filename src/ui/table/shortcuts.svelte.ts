@@ -3,6 +3,7 @@
 
 import { getContext, setContext, tick, untrack } from "svelte";
 import type { Language } from "../../language";
+import { areKeysHeld } from "../lyingOver";
 import { shortcutTexts as texts } from "./shortcutTexts";
 
 /**
@@ -32,13 +33,9 @@ export interface Shortcut {
   readonly button: () => HTMLButtonElement | undefined;
 }
 
-/** Marks what lies over the page and is no `<dialog>`: while it is there, no shortcut acts. */
-export const holdingShortcuts = { "data-holds-shortcuts": "" };
-
 /** Marks a drawer: Space is its own while it can scroll what was clicked or has the focus. */
 export const keepingSpace = { "data-keeps-space": "" };
 
-const lyingOver = "dialog[open], [data-holds-shortcuts]";
 const typedInto = "input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable]";
 const pressedBySpace = "button, a[href], summary, input, [role=button]";
 /** Besides the commands, which come with `ctrlKey`, `altKey` or `metaKey`. */
@@ -116,7 +113,7 @@ export class PageShortcuts {
     if (ctrlKey || altKey || metaKey || isComposing) return false;
     const focused = event.target as Element;
     const isTyped = focused.closest(typedInto) !== null;
-    if (isTyped || isSomethingOverThePage()) return false;
+    if (isTyped || areKeysHeld()) return false;
     if (key !== " ") return true;
     // there the Player may want to scroll, and a raised hand is seen by everyone
     if (isInScrollingDrawer(focused) || isInScrollingDrawer(this.#pointedAt)) return false;
@@ -133,10 +130,6 @@ function isInScrollingDrawer(element: Element | null | undefined): boolean {
   return isInScrollingDrawer(element.parentElement);
 }
 
-function isSomethingOverThePage(): boolean {
-  return document.querySelector(lyingOver) !== null;
-}
-
 /**
  * Whether the key says that the keyboard now uses the focus of the page. One pressed in a dialog or
  * a menu says nothing about the button that opened it, to which the focus returns, and neither does
@@ -144,7 +137,7 @@ function isSomethingOverThePage(): boolean {
  */
 function usesFocus({ key, ctrlKey, altKey, metaKey }: KeyboardEvent): boolean {
   if (ctrlKey || altKey || metaKey || keysBesideTheFocus.has(key)) return false;
-  return !isSomethingOverThePage();
+  return !areKeysHeld();
 }
 
 function isOnButton(event: KeyboardEvent): boolean {

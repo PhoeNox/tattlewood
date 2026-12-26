@@ -4,10 +4,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { droppingDoubleClicks } from "../clickGuards";
-  import { closingOnClickBeside } from "../closingOnClickBeside";
-  import { closingOnEscape } from "../closingOnEscape";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { onNewcomer } from "../talk/onNewcomer.svelte";
+  import { lyingOver, type ClosedBy } from "../lyingOver";
   import { tableMenuTexts as texts } from "./tableMenuTexts";
 
   const { children }: { children: Snippet } = $props();
@@ -17,26 +15,18 @@
   let openButton: HTMLButtonElement;
   let menu: HTMLDivElement;
 
-  // it would hide who hears this person now
-  onNewcomer(() => (isOpen = false));
+  const overThePage = lyingOver({ close, leavesKeys: true });
 
-  $effect(() => {
-    if (isOpen) return closingOnEscape(close);
-  });
-
-  $effect(() => {
-    if (isOpen) return closingOnClickBeside((target) => !menu.contains(target), close);
-  });
-
-  /** Whatever else has taken the focus with that click keeps it. */
-  function close() {
+  /** Whatever else has taken the focus with a click beside the menu keeps it. */
+  function close(by: ClosedBy) {
     const focused = document.activeElement;
     isOpen = false;
+    if (by === "newcomer") return;
     if (focused === document.body || menu.contains(focused)) openButton.focus();
   }
 </script>
 
-<div bind:this={menu} class="menu">
+<div bind:this={menu} class="menu" {@attach isOpen && overThePage}>
   <button
     type="button"
     bind:this={openButton}

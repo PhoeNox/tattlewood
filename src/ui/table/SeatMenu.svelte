@@ -4,9 +4,7 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
   import { on } from "svelte/events";
-  import { closingOnClickBeside } from "../closingOnClickBeside";
-  import { closingOnEscape } from "../closingOnEscape";
-  import { holdingShortcuts } from "./shortcuts.svelte";
+  import { lyingOver } from "../lyingOver";
   import type { TipSide } from "./tipTrigger.svelte";
 
   interface Props {
@@ -17,7 +15,7 @@
     /** Takes the focus if the picture is gone when the menu closes. */
     circle: HTMLElement | undefined;
     children: Snippet;
-    /** Escape, a click beside it, or the focus going elsewhere; takes the menu away. */
+    /** Takes the menu away, also when the focus goes elsewhere. */
     onclose: () => void;
   }
 
@@ -29,8 +27,7 @@
 
   const steps: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 
-  $effect(() => closingOnEscape(onclose));
-  $effect(() => closingOnClickBeside(isBeside, onclose));
+  const overThePage = lyingOver({ toggledBy: () => picture, close: () => onclose() });
 
   function controls(): HTMLElement[] {
     return [...menu.querySelectorAll<HTMLElement>("button, input, select")];
@@ -106,9 +103,9 @@
   aria-labelledby={titleId}
   tabindex="-1"
   popover="manual"
-  {...holdingShortcuts}
   style:position-anchor={anchor}
   {@attach open}
+  {@attach overThePage}
   {@attach keepingFocus}
 >
   <h2 id={titleId}>{title}</h2>

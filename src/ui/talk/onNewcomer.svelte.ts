@@ -6,28 +6,24 @@ import type { RunningTalk } from "../../talk/talks";
 import { talkChanges } from "../../talk/talksView";
 import { pageTalks } from "./pageTalks.svelte";
 
-/**
- * Reacts whenever someone can hear this person who could not before: a talk has begun for this
- * person, or somebody has joined it. No other news of talks count.
- */
+/** Reacts to each newcomer in the talk of this person, and to no other news of talks. */
 export function onNewcomer(react: () => void): void {
   const page = pageTalks();
-  onNewcomerTo(() => page.talks.ownTalk, react);
-}
-
-/** As `onNewcomer`, for the talk given. */
-export function onNewcomerTo(ownTalk: () => RunningTalk | undefined, react: () => void): void {
-  let seen: RunningTalk | undefined;
+  let seen = untrack(() => page.talks.ownTalk);
 
   $effect(() => {
-    const talk = ownTalk();
-    const isNews = bringsNewcomer(seen, talk);
-    seen = talk;
+    const { ownTalk } = page.talks;
+    const isNews = bringsNewcomer(seen, ownTalk);
+    seen = ownTalk;
     if (isNews) untrack(react);
   });
 }
 
-function bringsNewcomer(before?: RunningTalk, after?: RunningTalk): boolean {
+/**
+ * Whether someone can hear this person now who could not before: a talk has begun for this person,
+ * or somebody has joined it.
+ */
+export function bringsNewcomer(before?: RunningTalk, after?: RunningTalk): boolean {
   if (after === undefined) return false;
   return after.id !== before?.id
     || talkChanges(before, after).some(({ change }) => change === "joined");
