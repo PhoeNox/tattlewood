@@ -40,6 +40,7 @@ async function runCheck(exitCodes) {
     typecheck: `node part.cjs typecheck ${exitCodes.typecheck}`,
     "lint:eslint": `node part.cjs eslint ${exitCodes.eslint}`,
     "lint:stylelint": `node part.cjs stylelint ${exitCodes.stylelint}`,
+    "lint:knip": `node part.cjs knip ${exitCodes.knip}`,
     test: `node part.cjs test ${exitCodes.test}`,
   };
   const manifest = JSON.stringify({ scripts });
@@ -49,14 +50,16 @@ async function runCheck(exitCodes) {
 }
 
 test("the check passes when all parts pass", async () => {
-  const { status, stdout } = await runCheck({ typecheck: 0, eslint: 0, stylelint: 0, test: 0 });
+  const exitCodes = { typecheck: 0, eslint: 0, stylelint: 0, knip: 0, test: 0 };
+
+  const { status, stdout } = await runCheck(exitCodes);
 
   expect(status).toBe(0);
   expect(stdout).not.toContain("Failed");
 });
 
 test("a failing part fails the check, which runs all parts and keeps their output apart", async () => {
-  const exitCodes = { typecheck: 0, eslint: 1, stylelint: 1, test: 0 };
+  const exitCodes = { typecheck: 0, eslint: 1, stylelint: 0, knip: 1, test: 0 };
 
   const { status, stdout } = await runCheck(exitCodes);
 
@@ -65,7 +68,8 @@ test("a failing part fails the check, which runs all parts and keeps their outpu
   const parts = [
     { part: "typecheck", name: "typecheck", verdict: "passed" },
     { part: "lint:eslint", name: "eslint", verdict: "failed" },
-    { part: "lint:stylelint", name: "stylelint", verdict: "failed" },
+    { part: "lint:stylelint", name: "stylelint", verdict: "passed" },
+    { part: "lint:knip", name: "knip", verdict: "failed" },
     { part: "test", name: "test", verdict: "passed" },
   ];
   for (const { part, name, verdict } of parts) {
@@ -74,5 +78,5 @@ test("a failing part fails the check, which runs all parts and keeps their outpu
     const unmixedSection = expect.stringMatching(unmixed);
     expect(sections).toContainEqual(unmixedSection);
   }
-  expect(stdout).toContain("Failed: lint:eslint, lint:stylelint");
+  expect(stdout).toContain("Failed: lint:eslint, lint:knip");
 });

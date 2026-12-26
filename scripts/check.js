@@ -7,6 +7,7 @@ const commands = {
   typecheck: "npm run typecheck",
   "lint:eslint": "npm run lint:eslint",
   "lint:stylelint": "npm run lint:stylelint",
+  "lint:knip": "npm run lint:knip",
   // Fewer test workers, so that no test nears its time limit beside the other parts.
   test: "npm test -- --maxWorkers=50%",
 };
