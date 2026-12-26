@@ -8,10 +8,22 @@ import svelte from "eslint-plugin-svelte";
 import globals from "globals";
 import ts from "typescript-eslint";
 
-const pathOffLimits = /(\.\.|src)\/(talk|chat)($|\/)/.source;
-const reasonOffLimits =
-  "src/media must not import from src/talk, which builds on it, nor from src/chat, because it "
-  + "carries texts without knowing what they are.";
+/** Keeps the files of one folder in src from importing others there. */
+function keepingOut(folder, foldersOffLimits, reason) {
+  const path = String.raw`(\.\.|src)\/(${foldersOffLimits.join("|")})($|\/)`;
+  const message = `src/${folder} must not import from ${reason}`;
+  return {
+    files: [`src/${folder}/**`],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{ regex: path, message }] }],
+      // The rule above does not see import() calls and types.
+      "no-restricted-syntax": [
+        "error",
+        { selector: `:matches(ImportExpression, TSImportType)[source.value=/${path}/]`, message },
+      ],
+    },
+  };
+}
 
 // Titles of tests and texts, such as those of the interface and of import messages, may be longer.
 const text = /("(\\.|[^"\\])*"|`(\\.|[^`\\])*`)/.source;
@@ -58,21 +70,10 @@ export default defineConfig(
     files: ["**/*.svelte", "**/*.svelte.ts"],
     languageOptions: { parserOptions: { parser: ts.parser } },
   },
-  {
-    files: ["src/media/**"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        { patterns: [{ regex: pathOffLimits, message: reasonOffLimits }] },
-      ],
-      // The rule above does not see import() calls and types.
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: `:matches(ImportExpression, TSImportType)[source.value=/${pathOffLimits}/]`,
-          message: reasonOffLimits,
-        },
-      ],
-    },
-  },
+  keepingOut(
+    "media", ["talk", "chat", "session"],
+    "src/talk and src/session, which build on it, nor from src/chat, because it carries texts "
+    + "without knowing what they are.",
+  ),
+  keepingOut("connection", ["session"], "src/session, which builds on it."),
 );
