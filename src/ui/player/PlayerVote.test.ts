@@ -14,6 +14,9 @@ import { renderPlayer } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
+/** Where the button for the vote stands, unlike the one to ask to speak. */
+const inMiddle = () => within(screen.getByRole("main"));
+
 /** In the first Nomination. */
 const raising: PlayerAction = { type: "raiseHand", raised: true, attempt: 1 };
 
@@ -55,7 +58,7 @@ test("a Player raises their hand and sees the hands, the count and the votes nee
   expect(screen.getByText("Anna nominates Ben")).toBeVisible();
   expect(screen.getByText("Day 1")).toBeVisible();
 
-  await user.click(screen.getByRole("button", { name: "Raise hand" }));
+  await user.click(inMiddle().getByRole("button", { name: "Raise hand" }));
   await rerender({ view: seenFrom(game, "s1", 0) });
 
   expect(acted).toEqual([raising]);
@@ -63,7 +66,7 @@ test("a Player raises their hand and sees the hands, the count and the votes nee
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
   expect(seats[0]).toHaveTextContent("hand raised");
   expect(seats[1]).not.toHaveTextContent("hand raised");
-  expect(screen.getByRole("button", { name: "Lower hand" })).toBeVisible();
+  expect(inMiddle().getByRole("button", { name: "Lower hand" })).toBeVisible();
 });
 
 test("a dead Player raises a hand only with a last vote left, which everyone sees", async () => {
@@ -79,15 +82,15 @@ test("a dead Player raises a hand only with a last vote left, which everyone see
   const seats = within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
   expect(seats.map((seat) => seat.textContent?.includes("has a vote")))
     .toEqual([false, false, true]);
-  expect(screen.getByRole("button", { name: "Raise hand" })).toBeVisible();
+  expect(inMiddle().getByRole("button", { name: "Raise hand" })).toBeVisible();
 
   await rerender({ view: seenFrom(takenWhileRaised, "s3", 0) });
-  expect(screen.getByRole("button", { name: "Lower hand" })).toBeVisible();
+  expect(inMiddle().getByRole("button", { name: "Lower hand" })).toBeVisible();
 
   await rerender({ view: seenFrom(spent, "s3", 0) });
 
   expect(seats[2]).not.toHaveTextContent("has a vote");
-  expect(screen.queryByRole("button", { name: "Raise hand" })).toBeNull();
+  expect(inMiddle().queryByRole("button", { name: "Raise hand" })).toBeNull();
   expect(screen.getByText("You do not vote.")).toBeVisible();
 });
 
@@ -112,7 +115,7 @@ test("a Player sees the result and the standing of the day, also during the next
   expect(standing()).toHaveTextContent("Ben leads with 1 vote. 1 vote needed. That is enough.");
 
   await rerender({ view: seenFrom(votingAgain, "s1", 0) });
-  expect(screen.getByRole("button", { name: "Raise hand" })).toBeVisible();
+  expect(inMiddle().getByRole("button", { name: "Raise hand" })).toBeVisible();
   expect(standing()).toHaveTextContent("Ben leads with 1 vote.");
 
   const change = { type: "changeVote", nomination: 1, seat: "s2", raised: true } as const;
@@ -146,6 +149,6 @@ test("in a vote in turn a Player sees where the pointer is and that their vote s
   renderPlayer({ view: seenFrom(raised, "s1", 4000) });
 
   expect(screen.getByRole("status", { name: "Pointer" })).toHaveTextContent("Pointer at Anna");
-  expect(screen.queryByRole("button", { name: "Lower hand" })).toBeNull();
+  expect(inMiddle().queryByRole("button", { name: "Lower hand" })).toBeNull();
   expect(screen.getByText("Your vote stands: hand raised.")).toBeVisible();
 });

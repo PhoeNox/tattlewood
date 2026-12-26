@@ -114,16 +114,6 @@ describe("spending the last vote", () => {
     expect(claraCanVote(actions(raised, { type: "nextPhase" }))).toBe(true);
   });
 
-  test("a hand raised before the vote spends nothing until the vote closes", () => {
-    const nominate = { type: "nominate", nominator: "s1", nominee: "s2" } as const;
-    const shown = clarasHand(actions(dayOne("onePerGame"), nominate), true);
-    const started = actions(shown, { type: "startVote", pace: 1000, start: 0 });
-
-    expect([claraRaised(shown), claraRaised(started)]).toEqual([true, true]);
-    expect([claraCanVote(shown), claraCanVote(started)]).toEqual([true, true]);
-    expect(claraCanVote(actions(started, { type: "closeVote" }))).toBe(false);
-  });
-
   test("in a vote in turn the pointer locks it, and aborting does not spend it", () => {
     const raised = clarasHand(opened(dayOne("onePerGame", "inTurn")), true);
     const reached = clarasHand(raised, false, 5000);
@@ -147,42 +137,21 @@ describe("spending the last vote", () => {
   });
 });
 
-describe("a vote lost between raising the hand and the start", () => {
-  const nominate = { type: "nominate", nominator: "s1", nominee: "s2" } as const;
+test("a hand and a weight that the Moderator gives before the start stay without a vote of the Seat", () => {
+  const nominated = actions(
+    dayOne("none"), { type: "nominate", nominator: "s1", nominee: "s2" },
+  );
   const start = { type: "startVote", pace: 1000, start: 0 } as const;
-  const change = { type: "changeVote", nomination: 0, seat: clara } as const;
+  const change = { type: "changeVote", nomination: 0, seat: clara, weight: 2 } as const;
   const clarasVote = (game: Game) => [claraRaised(game), viewFor(game, "s1", 0).nomination?.votes];
 
-  test.each<[string, Game, ModeratorAction]>([
-    ["dead with no vote for the dead", actions(dayOne("none"), revive), kill],
-    ["the last vote taken away", dayOne("onePerDeath"), takeAway],
-  ])("%s: the Player's hand does not go into the vote", (_, before, loss) => {
-    const raised = clarasHand(actions(before, nominate), true);
+  const given = actions(nominated, { ...change, raised: true }, start);
+  const weighted = actions(nominated, change, start);
 
-    const started = actions(raised, loss, start);
-
-    expect(clarasVote(started)).toEqual([false, 0]);
-  });
-
-  test("a hand and a weight the Moderator gave stay", () => {
-    const nominated = actions(dayOne("none"), nominate);
-    const given = actions(nominated, { ...change, raised: true, weight: 2 }, start);
-    const weighted = clarasHand(actions(dayOne("none"), revive, nominate), true);
-    const lost = actions(weighted, { ...change, weight: 2 }, kill, start);
-    const givenAgain = actions(lost, { ...change, raised: true });
-
-    expect(clarasVote(given)).toEqual([true, 2]);
-    expect([clarasVote(lost), clarasVote(givenAgain)]).toEqual([[false, 0], [true, 2]]);
-  });
-
-  test("a hand the Player raises again is their own once more", () => {
-    const nominated = actions(dayOne("none"), revive, nominate);
-    const given = actions(nominated, { ...change, raised: true });
-
-    const ownAgain = clarasHand(clarasHand(given, false), true);
-
-    expect(clarasVote(actions(ownAgain, kill, start))).toEqual([false, 0]);
-  });
+  expect(clarasVote(given)).toEqual([true, 2]);
+  expect(clarasVote(weighted)).toEqual([false, 0]);
+  expect(clarasVote(actions(weighted, { ...change, weight: undefined, raised: true })))
+      .toEqual([true, 2]);
 });
 
 describe("correcting a closed vote", () => {

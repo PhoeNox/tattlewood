@@ -104,9 +104,8 @@ test("ending the Pointer early aborts the vote, and the Nomination stands", () =
 
   const aborted = actions(raised, { type: "abortVote" });
 
-  expect(seenFrom(aborted, "s3", 17_000)).toMatchObject({
-    ownHand: "canRaise", nomination: { state: "entered", hands: [], votes: 0 },
-  });
+  expect(viewFor(aborted, "s3", 17_000).nomination)
+    .toMatchObject({ state: "entered", hands: [], votes: 0 });
   expect(closeVoteInTime(aborted, 30_000)).toBe(aborted);
   const listed = historyOf(aborted).flatMap(({ events }) => events);
   expect(listed.filter((event) => event.type === "nominated")).toEqual([]);
@@ -115,12 +114,11 @@ test("ending the Pointer early aborts the vote, and the Nomination stands", () =
     .toEqual([{ at: "s2", countdown: "go" }, { at: "s3" }]);
 });
 
-test("the count grows as the Pointer reaches the raised hands, also those raised before", () => {
-  const entered = actions(dayOne(), nominate);
-  const started = actions(hands(entered, true, 9_000, "s3", "s1"), startVote);
+test("the count grows as the Pointer reaches the raised hands", () => {
+  const raised = hands(voting(), true, 10_000, "s3", "s1");
 
   const nominations = [10_000, 15_000, 17_000, 19_000].map(
-    (now) => viewFor(started, "s1", now).nomination!,
+    (now) => viewFor(raised, "s1", now).nomination!,
   );
 
   expect(nominations.map(({ hands }) => hands)).toEqual(Array(4).fill(["s3", "s1"]));

@@ -39,7 +39,7 @@ test("one Envelope flies from the Seat of the sender to that of the receiver", a
   }));
   const props = {
     seats, shownSeat: plainSeat, clicks: noClicks, centre: nothing, mesh: fakeMesh(),
-    away: new Set<string>(),
+    away: new Set<string>(), wishes: [],
   };
   render(TableCircle, { props, context });
 

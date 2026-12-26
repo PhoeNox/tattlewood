@@ -14,7 +14,7 @@ export interface PublicNomination {
   readonly nomineeName: string;
   readonly state: NominationState;
   readonly attempt: VoteAttempt;
-  /** The Seats whose hand is raised. */
+  /** The Seats whose hand is raised as a vote; none before the Vote, whatever the Moderator set. */
   readonly hands: readonly SeatId[];
   readonly votes: number;
   /** Missing when the Rulebook asks for no minimum. */
@@ -36,7 +36,7 @@ export function publicNomination(game: Game, now: number): PublicNomination | un
     nomineeName: nominee.playerName,
     state,
     attempt: game.voteAttempt,
-    hands: hands.map(({ seat }) => seat),
+    hands: state === "entered" ? [] : hands.map(({ seat }) => seat),
     votes,
     needed,
     timetable,

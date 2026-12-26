@@ -11,6 +11,7 @@ import type { Readable } from "../shared/readable";
 import type { Game, SeatId } from "../table/game";
 import type { Random } from "../table/random";
 import { withoutConnection } from "../talk/directConnection";
+import { awayFromTable, type TalksView } from "../talk/talksView";
 import type { ChatControls } from "./chatControls";
 import type { GameStorage } from "./gameStorage";
 import { openPagePlace } from "./pagePlace";
@@ -73,7 +74,14 @@ export function openModeratorSession(
     talks.followMissingConnections(missing);
   }
 
+  /** By night as well, since the Moderator knows of every talk. */
+  function followTalkers(view: TalksView) {
+    const away = awayFromTable(view);
+    game.followTalkers([...away]);
+  }
+
   talks.own.talks.subscribe(place.followTalks);
+  talks.own.talks.subscribe(followTalkers);
   mesh.others.subscribe(followConnections);
   game.own.game.subscribe(followGame);
 

@@ -52,9 +52,9 @@ function nominated(game: Game, nominator: SeatId, nominee: SeatId): Game {
   );
 }
 
-test("Players raise and lower their hands from the Nomination until the vote closes", () => {
+test("Players raise and lower their hands from the start of the vote until it closes", () => {
   const entered = actions(dayOne(), { type: "nominate", nominator: "s1", nominee: "s2" });
-  const early = hands(hands(entered, true, "s3", "s4"), false, "s4");
+  const early = hands(entered, true, "s3", "s4");
   expect(viewFor(early, "s3", 0).nomination).toEqual({
     nominator: "s1",
     nominee: "s2",
@@ -62,14 +62,14 @@ test("Players raise and lower their hands from the Nomination until the vote clo
     nomineeName: "Ben",
     state: "entered",
     attempt: 1,
-    hands: ["s3"],
+    hands: [],
     votes: 0,
     needed: 3,
   });
 
   const voting = actions(early, { type: "startVote", pace: 1000, start: 0 });
-  expect(viewFor(voting, "s1", 0).nomination).toMatchObject({ hands: ["s3"], votes: 1 });
-  const raised = hands(voting, true, "s4", "s5");
+  expect(viewFor(voting, "s1", 0).nomination).toMatchObject({ hands: [], votes: 0 });
+  const raised = hands(voting, true, "s3", "s4", "s5");
   const changedMind = hands(raised, false, "s4");
   const closed = actions(changedMind, { type: "closeVote" });
   const tooLate = hands(closed, true, "s1");
@@ -87,28 +87,27 @@ test("Players raise and lower their hands from the Nomination until the vote clo
 });
 
 test("a new nomination begins without hands", () => {
-  const entered = actions(dayOne(), { type: "nominate", nominator: "s1", nominee: "s2" });
-  const raised = hands(entered, true, "s3");
+  const raised = hands(nominated(dayOne(), "s1", "s2"), true, "s3");
 
   const replaced = actions(raised, { type: "nominate", nominator: "s2", nominee: "s3" });
 
   expect(viewFor(replaced, "s1", 0).nomination?.hands).toEqual([]);
 });
 
-test("whoever gets a Seat before the vote inherits its weight and a hand set by the Moderator, but no opinion", () => {
-  const entered = actions(dayOne(), { type: "nominate", nominator: "s1", nominee: "s2" });
-  const raised = actions(
-    hands(entered, true, "s3"),
+test("whoever gets a Seat before the vote inherits its weight and a hand set by the Moderator", () => {
+  const given = actions(
+    dayOne(),
+    { type: "nominate", nominator: "s1", nominee: "s2" },
     { type: "changeVote", nomination: 0, seat: "s3", weight: 2 },
     { type: "changeVote", nomination: 0, seat: "s4", raised: true },
   );
 
-  const handedOver = giveSeat(giveSeat(raised, "s3", "Finn"), "s4", "Greta");
-  const raisedAgain = hands(handedOver, true, "s3");
-  const voting = actions(raisedAgain, { type: "startVote", pace: 1000, start: 0 });
+  const handedOver = giveSeat(giveSeat(given, "s3", "Finn"), "s4", "Greta");
+  const voting = actions(handedOver, { type: "startVote", pace: 1000, start: 0 });
+  const raised = hands(voting, true, "s3");
 
-  expect(viewFor(handedOver, "s1", 0).nomination?.hands).toEqual(["s4"]);
-  expect(viewFor(voting, "s1", 0).nomination).toMatchObject({ hands: ["s3", "s4"], votes: 3 });
+  expect(viewFor(voting, "s1", 0).nomination).toMatchObject({ hands: ["s4"], votes: 1 });
+  expect(viewFor(raised, "s1", 0).nomination).toMatchObject({ hands: ["s3", "s4"], votes: 3 });
 });
 
 test("whoever gets a Seat during the vote inherits its hand", () => {

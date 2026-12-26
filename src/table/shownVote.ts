@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { TeamId } from "../content/rulebook";
 import type { SeatId } from "./game";
+import { areHandsVotes } from "./nomination";
 import type { PublicNomination } from "./nominationView";
 import type { Pointer, Timetable } from "./timetable";
 
@@ -10,6 +12,14 @@ import type { Pointer, Timetable } from "./timetable";
  * by the running count of the votes up to it, itself included.
  */
 export type ShownVote = "undecided" | "raised" | "none" | number;
+
+/** Whether its hand is raised as a vote; in a closed Vote all are down again. */
+export function hasRaisedHand(
+  table: { readonly winner?: TeamId; readonly nomination?: PublicNomination }, seat: SeatId,
+): boolean {
+  const isRaised = table.nomination?.hands.includes(seat) ?? false;
+  return isRaised && areHandsVotes(table);
+}
 
 /** Only the Moderator knows the weight of a vote, so for a Player each hand counts once. */
 export function shownVote(

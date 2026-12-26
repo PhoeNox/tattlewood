@@ -1,18 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { RaiseHand } from "./nomination";
+import { areHandsVotes, type RaiseHand } from "./nomination";
 import type { PlayerView } from "./playerView";
 import { LATE_HAND_MS, lockTime } from "./timetable";
 
-/** What a Player can do with their hand in the open nomination, or why they can do nothing. */
+/** What a Player can do with their hand in the running Vote, or why they can do nothing. */
 export type OwnHand =
   | "canRaise" | "canLower"
   /** Locked by the Pointer. */
   | "standsRaised" | "standsLowered"
   | "cannotVote";
 
-/** Undefined without an open nomination. */
+/** Undefined while hands are no votes. */
 export function ownHand(view: PlayerView, now: number): OwnHand | undefined {
   const isLocked = ownLockTime(view) <= now;
   return ownHandWhen(view, isLocked);
@@ -36,7 +36,7 @@ export function isHandAccepted(view: PlayerView, click: RaiseHand, now: number):
  */
 function ownHandWhen(view: PlayerView, isLocked: boolean): OwnHand | undefined {
   const { nomination, ownSeat } = view;
-  if (nomination === undefined || nomination.state === "closed") return undefined;
+  if (nomination === undefined || !areHandsVotes(view)) return undefined;
   if (nomination.hands.includes(ownSeat)) return isLocked ? "standsRaised" : "canLower";
   if (!mayVote(view)) return "cannotVote";
   return isLocked ? "standsLowered" : "canRaise";

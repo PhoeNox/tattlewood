@@ -11,6 +11,7 @@ import type { SeatMarkers } from "./markers";
 import type { NominationRecord, SeatLastVote } from "./nomination";
 import type { PhaseState } from "./phase";
 import type { SeatSnapshot } from "./snapshot";
+import type { WishRecord } from "./wishToSpeak";
 
 export type SeatId = string;
 
@@ -26,7 +27,8 @@ export interface Seat
 }
 
 /** The authoritative state of a Room, held by the Moderator. Seats stand clockwise. */
-export interface Game extends GameContent, PhaseState, NominationRecord, HistoryRecord {
+export interface Game
+  extends GameContent, PhaseState, NominationRecord, HistoryRecord, WishRecord {
   /** Counts the games played in the Room, so that a Player's browser can tell a new one. */
   readonly gameNumber: number;
   readonly seats: readonly Seat[];
@@ -52,6 +54,7 @@ export const emptyGame: Game = {
   nightProgress: [],
   nominations: [],
   voteAttempt: 0,
+  wishesToSpeak: [],
   history: [],
   chatSettings: defaultChatSettings,
 };

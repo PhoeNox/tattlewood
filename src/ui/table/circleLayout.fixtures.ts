@@ -5,7 +5,7 @@ import { circleLayout, type CircleLayout, type SeatPlace } from "./circleLayout"
 import type { Size } from "./tableGeometry";
 
 const nothing: Size = { width: 0, height: 0 };
-export const controls: Size = { width: 130, height: 54 };
+export const controls: Size = { width: 182, height: 54 };
 
 /** What the tabs and at most one drawer leave of a window, and what the controls cover of it. */
 export const tables = {

@@ -17,11 +17,13 @@ import {
   type AbortVote, type CancelNomination, type ChangeLastVote, type ChangeVote, type CloseVote,
   type Nominate, type StartVote,
 } from "./nomination";
+import { theModerator } from "./person";
 import type { Random } from "./random";
 import { revealEverything, type RevealEverything } from "./revealEverything";
 import { deleteSeat, moveSeat, type DeleteSeat, type MoveSeat } from "./seats";
 import { showRoles, type ShowRoles } from "./showRoles";
 import { sendSnapshot, type SendSnapshot } from "./snapshot";
+import { wishToSpeak, type WishToSpeak } from "./wishToSpeak";
 
 export type ModeratorAction =
   | MoveSeat
@@ -46,6 +48,7 @@ export type ModeratorAction =
   | CloseVote
   | AbortVote
   | ChangeVote
+  | WishToSpeak
   | ChangeChatSettings;
 
 type Apply<Action extends ModeratorAction> = (game: Game, action: Action, random: Random) => Game;
@@ -74,6 +77,7 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   closeVote,
   abortVote,
   changeVote,
+  wishToSpeak: (game, action) => wishToSpeak(game, theModerator, action),
   changeChatSettings,
 };
 

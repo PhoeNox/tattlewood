@@ -8,11 +8,13 @@ import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAc
 import {
   abortVoteInTurn, closeVoteInTime, runningTimetable, type StartVote,
 } from "../table/nomination";
+import { theModerator, type PersonId } from "../table/person";
 import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor, type PlayerView } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
+import { withoutWishesOf } from "../table/wishToSpeak";
 import { atNextStep } from "./atNextStep";
 import type { GameStorage } from "./gameStorage";
 
@@ -58,6 +60,11 @@ export interface GameControls {
 export interface RoomGame extends SeatedGame {
   /** The Moderator's own. */
   readonly own: GameControls;
+  /**
+   * Takes everyone who is in a Private Talk now. Their Hands go down, and none of them can ask to
+   * speak at the table until they are back.
+   */
+  readonly followTalkers: (people: readonly PersonId[]) => void;
   /** Lets time change nothing more by itself, for the end of the Moderator's session. */
   readonly close: () => void;
 }
@@ -69,6 +76,7 @@ export function openRoomGame(
   let kept: Game = abortVoteInTurn({ ...emptyGame, ...storage.game() });
   const game = writable(kept);
   const tableTime = writable(clock.steadyNow());
+  let talkers: readonly PersonId[] = [];
   let tellChange = () => {};
   let cancelStep = () => {};
 
@@ -83,7 +91,12 @@ export function openRoomGame(
     return hasSeat(due, seat) ? viewFor(due, seat, now) : undefined;
   }
 
+  function mayDo(person: PersonId, { type }: PlayerAction | TableAction) {
+    return type !== "wishToSpeak" || !talkers.includes(person);
+  }
+
   function actAsPlayer(seat: SeatId, action: PlayerAction) {
+    if (!mayDo(seat, action)) return false;
     const { now, due } = gameByNow();
     const next = applyPlayerAction(due, seat, action, now);
     // against what is stored, so that the closing of a vote whose time is over is a change as well
@@ -133,7 +146,14 @@ export function openRoomGame(
       : seatPlayer(current, emptySeat(seat, playerName)));
   }
 
+  function followTalkers(people: readonly PersonId[]) {
+    talkers = people;
+    const haveWished = kept.wishesToSpeak.some((person) => people.includes(person));
+    if (haveWished) change((current) => withoutWishesOf(current, ...people));
+  }
+
   function act(action: TableAction) {
+    if (!mayDo(theModerator, action)) return;
     change((current, now) => {
       const timed = action.type === "startVote" ? { ...action, start: now } : action;
       return applyModeratorAction(current, timed, random);
@@ -149,6 +169,7 @@ export function openRoomGame(
     },
     giveSeat: giveSeatTo,
     act: actAsPlayer,
+    followTalkers,
     close: () => cancelStep(),
   };
 }

@@ -5,13 +5,11 @@
   import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import { droppingDoubleClicks } from "../clickGuards";
-  import { currentLanguage } from "../currentLanguage.svelte";
   import { standingInForFocus } from "../focusReturn";
   import TalkNotices from "../talk/TalkNotices.svelte";
   import MediaControls from "./MediaControls.svelte";
   import { providePageSheets } from "./pageSheets.svelte";
   import { providePageShortcuts } from "./shortcuts.svelte";
-  import { shortcutTexts } from "./shortcutTexts";
   import TableMenu from "./TableMenu.svelte";
   import TableSound from "./TableSound.svelte";
 
@@ -23,21 +21,14 @@
     menu: Snippet;
     /** The table, or whatever a screen shows in its place. */
     children: Snippet;
-    /** Of a Player: the button that moves their hand, which is there only while they can. */
-    ownHandButton?: () => HTMLButtonElement | undefined;
+    /** The button for it, beside those for microphone and Camera. */
+    hand: Snippet;
   }
 
-  const { mesh, notices, menu, children, ownHandButton }: Props = $props();
+  const { mesh, notices, menu, hand, children }: Props = $props();
   const { others } = $derived(mesh);
   const sheets = providePageSheets();
   const shortcuts = providePageShortcuts();
-
-  $effect(() => {
-    if (ownHandButton === undefined) return;
-    return shortcuts.offer(() => [
-      { id: "hand", label: shortcutTexts.hand[currentLanguage.value], button: ownHandButton },
-    ]);
-  });
 </script>
 
 <svelte:window onkeydown={shortcuts.press} onpointerdowncapture={shortcuts.notePointer} />
@@ -49,6 +40,7 @@
       <TableSound others={$others} />
       <div class="screen-notices" {@attach droppingDoubleClicks}>{@render notices()}</div>
       <MediaControls {mesh}>
+        {@render hand()}
         <TableMenu>{@render menu()}</TableMenu>
       </MediaControls>
     </div>
@@ -66,7 +58,7 @@
   /* The two sizes are what the controls need of the upper edge of the window. */
   .page {
     --controls-height: 62px;
-    --controls-width: 172px;
+    --controls-width: 224px;
 
     display: grid;
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);

@@ -16,8 +16,8 @@ import { renderPlayer } from "./playerScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
-/** Anna nominates Ben, and the Vote of all at once takes hands. */
-function votingGame(): Game {
+/** Anna nominates Ben. */
+function nominatedGame(): Game {
   const seats = [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }];
   const { rulebook, roleSet } = islandPair();
   const actions: ModeratorAction[] = [
@@ -25,12 +25,17 @@ function votingGame(): Game {
     { type: "showRoles" },
     { type: "nextPhase" },
     { type: "nominate", nominator: "s1", nominee: "s2" },
-    { type: "startVote", pace: 1000, start: 0 },
   ];
   return actions.reduce(
     (game, action) => applyModeratorAction(game, action, Math.random),
     { ...emptyGame, seats } as Game,
   );
+}
+
+/** The Vote of all at once takes hands. */
+function votingGame(): Game {
+  const nominated = nominatedGame();
+  return applyModeratorAction(nominated, { type: "startVote", pace: 1000, start: 0 }, Math.random);
 }
 
 /** A keydown outside all controls, which is answered with whether the browser still acts on it. */
@@ -39,8 +44,8 @@ function press(key: string, repeat = false) {
 }
 
 /** Anna's screen, whose hand moves as the Moderator would have it move. */
-function screenOfAnna() {
-  let game = votingGame();
+function screenOfAnna(before = votingGame()) {
+  let game = before;
   const acted: PlayerAction[] = [];
   const onact = (action: PlayerAction) => {
     acted.push(action);
@@ -51,7 +56,7 @@ function screenOfAnna() {
   const mesh = fakeMesh();
   const { rerender } = renderPlayer({ view, mesh, onact });
   const raised = () => acted.map((action) => action.type === "raiseHand" && action.raised);
-  return { raised, mesh };
+  return { acted, raised, mesh, rerender };
 }
 
 test("Space raises the own hand and lowers it again", async () => {
@@ -61,9 +66,27 @@ test("Space raises the own hand and lowers it again", async () => {
   await user.keyboard(" ");
   expect(raised()).toEqual([true]);
   expect(screen.getByRole("button", { name: "Lower hand" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Raise hand" })).toBeDisabled();
 
   await user.keyboard(" ");
   expect(raised()).toEqual([true, false]);
+});
+
+test("before the Vote Space presses the button beside the microphone, with which Anna asks to speak, and a press as it starts is no vote", async () => {
+  const user = userEvent.setup();
+  const { acted, rerender } = screenOfAnna(nominatedGame());
+
+  await user.keyboard(" ");
+  await user.click(screen.getByRole("button", { name: "Lower hand" }));
+
+  expect(acted).toEqual([
+    { type: "wishToSpeak", raised: true }, { type: "wishToSpeak", raised: false },
+  ]);
+  expect(screen.getByRole("button", { name: "Raise hand" })).toBeEnabled();
+
+  await rerender({ view: seenFrom(votingGame(), "s1", 0) });
+  await user.keyboard(" ");
+  expect(acted).toHaveLength(2);
 });
 
 test.each([

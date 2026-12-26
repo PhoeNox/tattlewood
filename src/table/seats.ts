@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { changeSeat, type Game, type Seat, type SeatId } from "./game";
-import { withoutOpenVoteOf, withoutOpinionOf } from "./nomination";
+import { withoutOpenVoteOf } from "./nomination";
 import { handOversOf } from "./occupant";
 import { seatAfter } from "./seatLifetimes";
+import { withoutWishesOf } from "./wishToSpeak";
 
 export type MoveSeat = {
   type: "moveSeat";
@@ -24,7 +25,7 @@ export function giveSeat(game: Game, seat: SeatId, playerName: string): Game {
     return { ...seatAfter("newPlayer", other), playerName, handOvers };
   });
   const counted = { ...handedOver, seatingNumber: game.seatingNumber + 1 };
-  return withoutOpinionOf(counted, seat);
+  return withoutWishesOf(counted, seat);
 }
 
 /** Swaps the Seat with its neighbour, across the start of the circle as well. */
@@ -46,5 +47,6 @@ export function deleteSeat(game: Game, { seat }: DeleteSeat): Game {
   if (deleted === undefined) return game;
   const seats = game.seats.filter((other) => other !== deleted);
   const remaining = { ...game, seats, seatingNumber: game.seatingNumber + 1 };
-  return withoutOpenVoteOf(remaining, deleted);
+  const silent = withoutWishesOf(remaining, seat);
+  return withoutOpenVoteOf(silent, deleted);
 }

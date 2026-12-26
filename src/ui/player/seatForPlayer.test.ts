@@ -171,13 +171,13 @@ test("a Player sees parts, hands and votes until the Vote is closed, but no weig
   const [, selfNominated] = signsIn(byThemselves, 0);
 
   expect(beforeVote).toEqual([
-    ["nominator", true, undefined], ["nominee", false, undefined], [undefined, false, undefined],
+    ["nominator", false, undefined], ["nominee", false, undefined], [undefined, false, undefined],
   ]);
   expect(atAnna).toEqual([
     ["nominator", true, 1], ["nominee", false, "undecided"], [undefined, false, "none"],
   ]);
   expect(afterVote).toEqual([
-    [undefined, true, undefined], [undefined, false, undefined], [undefined, false, undefined],
+    [undefined, false, undefined], [undefined, false, undefined], [undefined, false, undefined],
   ]);
   expect(selfNominated).toEqual(["both", false, undefined]);
 });
@@ -190,7 +190,7 @@ test("a winner ends what is shown of an open Nomination, and revealed Roles only
   const afterReveal = signsIn(revealed, 5_000);
 
   expect(afterWin).toEqual([
-    [undefined, true, undefined], [undefined, false, undefined], [undefined, false, undefined],
+    [undefined, false, undefined], [undefined, false, undefined], [undefined, false, undefined],
   ]);
   expect(afterReveal).toEqual([
     ["nominator", true, undefined], ["nominee", false, undefined], [undefined, false, undefined],

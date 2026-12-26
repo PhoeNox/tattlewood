@@ -11,7 +11,7 @@ import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
 import { viewAt } from "./viewAt";
 
-/** In the first Nomination. */
+/** In the Vote on the first Nomination. */
 const raising: RaiseHand = { type: "raiseHand", raised: true, attempt: 1 };
 const lowering: RaiseHand = { ...raising, raised: false };
 
@@ -31,8 +31,15 @@ function nominatedGame(): Game {
   );
 }
 
+const startVote: ModeratorAction = { type: "startVote", pace: 1000, start: 0 };
+
+/** The Pointer reaches Anna after 4 seconds. */
+function votingGame(): Game {
+  return after(nominatedGame(), startVote);
+}
+
 test("a click under way shows what the Moderator's answer will show, except the count", () => {
-  const lowered = nominatedGame();
+  const lowered = votingGame();
   const raised = applyPlayerAction(lowered, "s1", raising, 0);
 
   const loweredView = viewFor(lowered, "s1", 0);
@@ -42,9 +49,22 @@ test("a click under way shows what the Moderator's answer will show, except the 
   expect(withHandUnderWay(raisedView, lowering)).toEqual(loweredView);
 });
 
+test("a Hand under way is last in the order, and once a Vote runs neither shown nor refused", () => {
+  const wish = { type: "wishToSpeak", raised: true } as const;
+  const asked = after(nominatedGame(), wish);
+  const view = viewFor(asked, "s1", 0);
+  const votingView = viewFor(after(asked, startVote), "s1", 0);
+
+  const shown = withHandUnderWay(view, wish);
+
+  expect(shown.wishesToSpeak).toEqual(["moderator", "s1"]);
+  expect(withHandUnderWay(shown, { ...wish, raised: false })).toEqual(view);
+  expect(withHandUnderWay(votingView, wish)).toEqual(votingView);
+  expect(isHandRefused(votingView, wish)).toBe(false);
+});
+
 test("a click under way when the Pointer locks the Seat still shows, locked", () => {
-  const voting = after(nominatedGame(), { type: "startVote", pace: 1000, start: 0 });
-  const view = viewFor(voting, "s1", 4000);
+  const view = viewFor(votingGame(), "s1", 4000);
 
   const shown = withHandUnderWay(view, raising);
 
@@ -54,8 +74,7 @@ test("a click under way when the Pointer locks the Seat still shows, locked", ()
 });
 
 test("whoever lost the vote after raising the hand can lower it, but not raise it again", () => {
-  const nominated = nominatedGame();
-  const raised = applyPlayerAction(nominated, "s1", raising, 0);
+  const raised = applyPlayerAction(votingGame(), "s1", raising, 0);
   const spent = after(
     raised,
     { type: "changeLife", seat: "s1", life: "dead" },
@@ -72,9 +91,7 @@ test("whoever lost the vote after raising the hand can lower it, but not raise i
 });
 
 test("a click changes nothing in a closed vote, where it is refused, and nothing without a Nomination", () => {
-  const closed = after(
-    nominatedGame(), { type: "startVote", pace: 1000, start: 0 }, { type: "closeVote" },
-  );
+  const closed = after(votingGame(), { type: "closeVote" });
   const cancelled = after(nominatedGame(), { type: "cancelNomination" });
   const closedView = viewFor(closed, "s1", 0);
   const cancelledView = viewFor(cancelled, "s1", 0);
@@ -88,7 +105,7 @@ test("a click changes nothing in a closed vote, where it is refused, and nothing
 
 test("a click meant for an earlier Nomination neither shows in a new one nor counts as refused", () => {
   const renominated = after(
-    nominatedGame(), { type: "nominate", nominator: "s2", nominee: "s1" },
+    nominatedGame(), { type: "nominate", nominator: "s2", nominee: "s1" }, startVote,
   );
   const view = viewFor(renominated, "s1", 0);
 

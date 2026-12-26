@@ -188,17 +188,18 @@ function readPresenceClaim(claim: unknown): PresenceClaim | undefined {
 }
 
 function readAct({ number, action }: Record<string, unknown>): PlayerMessage | undefined {
-  if (
-    typeof number !== "number"
-    || !isRecord(action)
-    || action.type !== "raiseHand"
-    || typeof action.raised !== "boolean"
-    || typeof action.attempt !== "number"
-  ) {
-    return undefined;
-  }
-  const { raised, attempt } = action;
-  return { type: "act", number, action: { type: "raiseHand", raised, attempt } };
+  const playerAction = isRecord(action) ? readPlayerAction(action) : undefined;
+  if (typeof number !== "number" || playerAction === undefined) return undefined;
+  return { type: "act", number, action: playerAction };
+}
+
+/** Two kinds, so that a click meant to ask to speak never counts in a Vote begun meanwhile. */
+function readPlayerAction(action: Record<string, unknown>): PlayerAction | undefined {
+  const { type, raised, attempt } = action;
+  if (typeof raised !== "boolean") return undefined;
+  if (type === "wishToSpeak") return { type, raised };
+  return type === "raiseHand" && typeof attempt === "number"
+    ? { type, raised, attempt } : undefined;
 }
 
 function readAskTime({ askedAt }: Record<string, unknown>): PlayerMessage | undefined {

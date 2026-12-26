@@ -7,7 +7,7 @@ import { pointerOf } from "./timetable";
 
 /** The table as the Player's page shows it. */
 export interface SeenView extends PlayerView {
-  /** Only while a nomination is open. */
+  /** Only while hands are votes. */
   readonly ownHand?: OwnHand;
 }
 

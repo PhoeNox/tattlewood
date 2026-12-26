@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 const viewers = ["moderator", "player"];
-const moments = ["day", "night", "vote"];
+const moments = ["day", "night", "hands", "vote"];
 const scenes = viewers.flatMap((viewer) => moments.map((moment) => `${viewer}-${moment}`));
 
 const usage = `Usage: npm run scene -- <scene> <width>x<height> [seats, 8 unless given]

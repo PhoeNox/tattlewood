@@ -11,7 +11,7 @@ import { inMemoryRoom } from "../../src/connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../src/content/testing/islandContent";
 import {
   emptyGameStorage, emptyPlayerStorage, moderatorName, moderatorOf, playerOf, raise, seatEveryone,
-  sharedMedia,
+  sharedMedia, wish,
 } from "../../src/session/sessions.fixtures";
 import { systemClock } from "../../src/shared/clock";
 import { everythingDelivered } from "../../src/shared/fakeClock.fixtures";
@@ -22,7 +22,8 @@ import { rememberedVotePace } from "../../src/ui/moderator/votePaceSetting";
 
 interface Scene {
   readonly viewer: "moderator" | "player";
-  readonly moment: "day" | "night" | "vote";
+  /** With `hands` everyone wants to speak in a Nomination, before its Vote. */
+  readonly moment: "day" | "night" | "hands" | "vote";
   readonly seatCount: number;
 }
 
@@ -67,9 +68,14 @@ async function playedRoom({ moment, seatCount }: Scene) {
     const dead = seats[Math.floor(seats.length / 2)];
     moderator.act({ type: "changeLife", seat: dead, life: "dead" });
   }
-  if (moment === "vote") {
+  if (moment === "hands" || moment === "vote") {
     const [nominator, nominee = nominator] = seats;
     moderator.act({ type: "nominate", nominator, nominee });
+  }
+  if (moment === "hands") {
+    // whoever has not seen the table yet cannot act
+    await everythingDelivered();
+    [moderator, ...players].forEach((person) => wish(person, true));
   }
   await everythingDelivered();
   return { room, storage, moderator, players };

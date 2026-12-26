@@ -14,7 +14,7 @@ import type { TableAction } from "./roomGame";
 import { ACTION_LIMIT } from "./seatActions";
 import { LATE_NOTE_MS } from "./seenTable";
 import {
-  beginFirstDay, handOf, moderatorOf, playerOf, raise, seatEveryone,
+  beginFirstDay, handOf, moderatorOf, playerOf, raise, seatEveryone, wish,
 } from "./sessions.fixtures";
 
 const DELAY_MS = 400;
@@ -38,6 +38,9 @@ async function tableWithSlowAnna() {
   await pass(DELAY_MS);
   return { moderator, line, anna, ben, annaSeat, benSeat, pass };
 }
+
+/** Leaves everyone all the time a test takes. */
+const startSlowVote = { type: "startVote", pace: 60_000 } as const;
 
 /** Every change of the own hand as the Player sees it, from now on. */
 function handsSeenBy(player: PlayerSession) {
@@ -75,6 +78,8 @@ test("the own hand follows the click at once, and the count follows with the vie
 
 test("every quick change of mind counts, and no view sent before it arrived sets the hand back", async () => {
   const { moderator, anna, ben, annaSeat, benSeat, pass } = await tableWithSlowAnna();
+  moderator.act(startSlowVote);
+  await pass(DELAY_MS);
   const seen = handsSeenBy(anna);
 
   raise(anna, true);
@@ -156,7 +161,7 @@ test.each<{ change: string; actions: (seat: SeatId) => ModeratorAction[] }>([
   actions(benSeat).forEach(moderator.act);
   await pass(DELAY_MS);
 
-  expect(get(anna.view)?.ownHand).toBe("canRaise");
+  expect(get(anna.view)?.nomination?.state).toBe("entered");
   expect(get(anna.clickCameTooLate)).toBe(false);
 });
 
@@ -196,7 +201,7 @@ test.each<{ change: string; actions: (seat: SeatId) => TableAction[] }>([
     ],
   },
 ])("a click under way when $change does not raise the hand there", async ({ actions }) => {
-  const { moderator, anna, ben, annaSeat, benSeat, pass } = await tableWithSlowAnna();
+  const { moderator, anna, ben, benSeat, pass } = await tableWithSlowAnna();
   moderator.act({ type: "startVote", pace: 1000 });
   await pass(DELAY_MS);
   const seen = handsSeenBy(anna);
@@ -214,23 +219,28 @@ test.each<{ change: string; actions: (seat: SeatId) => TableAction[] }>([
   expect(seen.slice(0, 2)).toEqual(upAndDown);
   expect(seen.slice(2)).not.toContain(true);
   expect(get(anna.clickCameTooLate)).toBe(false);
-  raise(anna, true);
-  await pass(DELAY_MS);
-  expect(get(ben.view)?.nomination?.hands).toEqual([annaSeat]);
 });
 
-test("a click under way when the vote starts counts in it", async () => {
+test("a Hand to speak that is under way when the vote starts goes down again, is no vote and is not called late", async () => {
   const { moderator, anna, ben, annaSeat, pass } = await tableWithSlowAnna();
 
-  raise(anna, true);
-  moderator.act({ type: "startVote", pace: 1000 });
-  await pass(DELAY_MS);
+  wish(anna, true);
+  expect(get(anna.view)?.wishesToSpeak).toEqual([annaSeat]);
+  moderator.act(startSlowVote);
+  await pass(2 * DELAY_MS);
 
-  expect(get(ben.view)?.nomination).toMatchObject({ state: "voting", hands: [annaSeat] });
+  for (const player of [anna, ben]) {
+    expect(get(player.view)).toMatchObject({
+      wishesToSpeak: [], nomination: { state: "voting", hands: [], votes: 0 },
+    });
+  }
+  expect(get(anna.clickCameTooLate)).toBe(false);
 });
 
 test("a click under way when the connection breaks is dropped, and after the return the hand is as the Moderator has it", async () => {
-  const { line, anna, ben, benSeat, annaSeat, pass } = await tableWithSlowAnna();
+  const { moderator, line, anna, ben, benSeat, annaSeat, pass } = await tableWithSlowAnna();
+  moderator.act(startSlowVote);
+  await pass(DELAY_MS);
 
   raise(anna, true);
   await pass(DELAY_MS);

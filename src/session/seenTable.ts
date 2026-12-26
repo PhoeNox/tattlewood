@@ -21,8 +21,8 @@ export interface SeenTable {
   /** Its timetable goes by the steady clock of the Player's own page. */
   readonly view: Readable<SeenView | undefined>;
   /**
-   * For a while after the Moderator did not accept the hand, at most until the next click or until
-   * the hand can be raised or lowered again.
+   * For a while after the Moderator did not accept a vote, at most until the next click or until
+   * the hand can be raised or lowered again as a vote, or another Vote is to come.
    */
   readonly clickCameTooLate: Readable<boolean>;
   /**
@@ -100,7 +100,8 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
     told = next;
     isModeratorHere = true;
     const hand = ownHand(next, moderatorTime);
-    if (hand === "canRaise" || hand === "canLower") clearNote();
+    const isAheadOfVote = next.nomination?.state === "entered";
+    if (isAheadOfVote || hand === "canRaise" || hand === "canLower") clearNote();
     if (underWay !== undefined && underWay.number <= lastAction) {
       if (isHandRefused(next, underWay.action)) noteLateClick();
       underWay = undefined;

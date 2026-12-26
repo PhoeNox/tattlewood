@@ -4,6 +4,7 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
+import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import {
   clockWithLateTimers, everythingDelivered, fakeClock, passing,
 } from "../shared/fakeClock.fixtures";
@@ -14,7 +15,7 @@ import {
   moderatorOf, playerOf, raise, seatEveryone,
 } from "./sessions.fixtures";
 
-/** Anna and Ben are seated on the first day, with no Nomination yet. */
+/** Anna and Ben are seated, and a Vote taken all at once runs. */
 async function tableOfTwo({ moderatorsTimersLateBy = 0 } = {}) {
   const room = inMemoryRoom();
   const clock = fakeClock();
@@ -28,7 +29,10 @@ async function tableOfTwo({ moderatorsTimersLateBy = 0 } = {}) {
   playerOf(bensRoom.room, "Ben", undefined, clock);
   await everythingDelivered();
   const [annaSeat] = seatEveryone(moderator);
-  beginFirstDay(moderator);
+  const allAtOnce = votingAllAtOnce(islandPair().rulebook);
+  beginFirstDay(moderator, allAtOnce);
+  moderator.act({ type: "nominate", nominator: annaSeat, nominee: annaSeat });
+  moderator.act({ type: "startVote", pace: 1000 });
   const pass = passing(clock);
   /** Anna's Seat on another page of hers, such as after a reload. */
   const annasOtherPage = () => playerOf(annasRoom.room, "Anna", annasStorage, clock);
@@ -45,9 +49,7 @@ function changeMind(player: PlayerSession, times: number) {
 
 test("a Seat may act only so often within a period, whichever page it uses", async () => {
   const table = await tableOfTwo();
-  const { moderator, gameStorage, bensRoom, anna, annasOtherPage, annaSeat, pass } = table;
-  moderator.act({ type: "nominate", nominator: annaSeat, nominee: annaSeat });
-  await everythingDelivered();
+  const { gameStorage, bensRoom, anna, annasOtherPage, pass } = table;
   const kept = gameStorage.kept();
   const bensViews = bensRoom.views();
 
@@ -70,8 +72,6 @@ test("a Seat may act only so often within a period, whichever page it uses", asy
 
 test("after a burst beyond the limit the page shows the hand as the Moderator has it, told by one answer", async () => {
   const { moderator, annasRoom, anna, annaSeat, pass } = await tableOfTwo();
-  moderator.act({ type: "nominate", nominator: annaSeat, nominee: annaSeat });
-  await everythingDelivered();
   const annasViews = annasRoom.views();
 
   // an even number leaves the hand down, and the last click beyond the limit would raise it
@@ -90,8 +90,6 @@ test("after a burst beyond the limit the page shows the hand as the Moderator ha
 
 test("raising and lowering the hand at a brisk pace counts every time", async () => {
   const { moderator, anna, annaSeat, pass } = await tableOfTwo();
-  moderator.act({ type: "nominate", nominator: annaSeat, nominee: annaSeat });
-  await everythingDelivered();
 
   for (let done = 0; done < 3 * ACTION_LIMIT.uses; done += 1) {
     const raised = done % 2 === 0;
@@ -106,8 +104,6 @@ test("raising and lowering the hand at a brisk pace counts every time", async ()
 test("the limit is over with its period, also when the timers of the Moderator are late", async () => {
   const table = await tableOfTwo({ moderatorsTimersLateBy: 60_000 });
   const { moderator, anna, annaSeat, pass } = table;
-  moderator.act({ type: "nominate", nominator: annaSeat, nominee: annaSeat });
-  await everythingDelivered();
   changeMind(anna, ACTION_LIMIT.uses);
   await pass(ACTION_LIMIT.milliseconds);
 

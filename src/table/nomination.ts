@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { TeamId } from "../content/rulebook";
 import { changeSeat, playerNameAt, type Game, type Seat, type SeatId } from "./game";
 import { isAliveForPlayers } from "./life";
 import { dayNumber, phaseThatCounts } from "./stage";
@@ -24,7 +25,7 @@ interface Vote {
   readonly raised: boolean;
   /** How many votes the raised hand counts as. */
   readonly weight: number;
-  /** The Moderator set the hand, which then stands also for a Seat that cannot vote. */
+  /** The Moderator set the hand, which stands also for a Seat that cannot vote. */
   readonly byModerator?: boolean;
 }
 
@@ -111,6 +112,7 @@ export type ChangeVote = {
   weight?: number;
 };
 export type ChangeLastVote = { type: "changeLastVote"; seat: SeatId; spent: boolean };
+/** A vote, so it counts only while the Vote of that attempt runs. */
 export type RaiseHand = { type: "raiseHand"; raised: boolean; attempt: VoteAttempt };
 
 /** The latest nomination of the current day, whatever its state. */
@@ -170,8 +172,28 @@ export function startVote(game: Game, { pace, start }: StartVote): Game {
   const timetable: Timetable | undefined = isInTurn
     ? { start, pace, order: turnOrder(game, current.nominee) }
     : undefined;
-  const votes = current && votesAtStart(game, current);
-  return changeCurrent(game, "entered", { state: "voting", votes, timetable });
+  const votes = current && votesAtStart(current);
+  const started = changeCurrent(game, "entered", { state: "voting", votes, timetable });
+  return started === game ? game : { ...started, wishesToSpeak: [] };
+}
+
+/**
+ * Whether a raised hand is a vote now. Otherwise it only asks to speak, and so it does once there
+ * is a winner, even if a Vote is still open.
+ */
+export function areHandsVotes(
+  { winner, nomination }: {
+    readonly winner?: TeamId;
+    readonly nomination?: { readonly state: NominationState };
+  },
+): boolean {
+  return winner === undefined && nomination?.state === "voting";
+}
+
+export function areHandsVotesIn(game: Game): boolean {
+  const { winner } = game;
+  const nomination = storedCurrent(game);
+  return areHandsVotes({ winner, nomination });
 }
 
 /** Only while a vote in turn runs. */
@@ -251,14 +273,6 @@ export function changeLastVote(game: Game, { seat: id, spent }: ChangeLastVote):
 export function renewLastVote(game: Game, seat: SeatId): Game {
   if (game.rulebook?.voting.deadVotes !== "onePerDeath") return game;
   return withoutClaims(game, seat, () => true);
-}
-
-/** For a Seat given to someone else: a hand shown before the vote was the opinion of its Player. */
-export function withoutOpinionOf(game: Game, seat: SeatId): Game {
-  const current = storedCurrent(game);
-  if (current === undefined || voteOf(current, seat).byModerator) return game;
-  const lowered = withVote(current, seat, { raised: false });
-  return changeCurrent(game, "entered", lowered);
 }
 
 /** For a Seat being deleted: its hand leaves an open vote, and its last name is kept. */
@@ -356,12 +370,9 @@ function withNewNames(game: Game, nomination: StoredNomination): StoredNominatio
   return { ...nomination, names };
 }
 
-/** A Seat may have lost its vote since its Player raised the hand. */
-function votesAtStart(game: Game, { votes }: StoredNomination): Vote[] {
-  return votes.map((vote) => {
-    const mayVote = game.seats.some((seat) => seat.id === vote.seat && canVote(game, seat));
-    return vote.byModerator || mayVote ? vote : { ...vote, raised: false };
-  });
+/** An earlier version stored the hands that Players raised before the start among the votes. */
+function votesAtStart({ votes }: StoredNomination): Vote[] {
+  return votes.map((vote) => (vote.byModerator ? vote : { ...vote, raised: false }));
 }
 
 /** Clockwise from the Seat after the nominated one, ending at it. */

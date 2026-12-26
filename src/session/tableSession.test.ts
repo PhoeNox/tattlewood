@@ -214,6 +214,7 @@ test("the Moderator sends nothing more to a deleted Seat, even if its Player sta
         ownSeat: seat.id,
         rolesShown: false,
         seats: [{ id: seat.id, playerName: "Anna", alive: true, canVote: true, handOvers: 0 }],
+        wishesToSpeak: [],
         chatSettings: defaultChatSettings,
       },
     },

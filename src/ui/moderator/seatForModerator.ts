@@ -9,7 +9,7 @@ import { lifeOf } from "../../table/life";
 import { markersOf } from "../../table/markers";
 import { canVote, currentNomination } from "../../table/nomination";
 import { publicNomination } from "../../table/nominationView";
-import { shownVote } from "../../table/shownVote";
+import { hasRaisedHand, shownVote } from "../../table/shownVote";
 import { nameOf } from "../table/nameOf";
 import { nominationPart } from "../table/nominationPart";
 import type { SeatLabels, ShownSeat, ShownTag } from "../table/shownSeat";
@@ -24,6 +24,7 @@ export function seatForModerator(
   game: Game, seat: Seat, now: number, connected: boolean, language: Language,
 ): ShownSeat {
   const nomination = publicNomination(game, now);
+  const table = { winner: game.winner, nomination };
   const hands = currentNomination(game, now)?.hands ?? [];
   const weightOf = (voter: SeatId) => hands.find((hand) => hand.seat === voter)?.weight ?? 1;
   const vote = nomination && shownVote(nomination, seat.id, weightOf);
@@ -34,7 +35,7 @@ export function seatForModerator(
     life: lifeOf(seat),
     canVote: canVote(game, seat),
     part: nomination && nominationPart(nomination, seat.id),
-    hand: nomination?.hands.includes(seat.id) ?? false,
+    hand: hasRaisedHand(table, seat.id),
     vote,
     absent: !connected,
     tags: markerTags(seat, language),

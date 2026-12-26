@@ -26,13 +26,15 @@
     shown: ShownSeat;
     /** Greyed out, because the Player is in a Private Talk. */
     away?: boolean;
+    /** The place of a hand raised to speak among all of them. */
+    wishNumber?: number;
     /** Beside the picture. */
     isMenuOpen?: boolean;
     clicks: SeatClicks;
   }
 
   const {
-    place, pictureTitle, id, shown, away = false, isMenuOpen = false, clicks,
+    place, pictureTitle, id, shown, away = false, wishNumber, isMenuOpen = false, clicks,
   }: Props = $props();
   // each on its own, so that a new value draws anew only what differs
   const {
@@ -43,9 +45,10 @@
 
   const language = $derived(currentLanguage.value);
   const hasVoteInDeath = $derived(life === "dead" && canVote);
+  const toldWish = $derived(wishNumber && tableTexts.wantsToSpeak[language](wishNumber));
   const title = $derived.by(() => {
     const vote = hasVoteInDeath ? lifeTexts.hasVote[language] : undefined;
-    const parts = [pictureTitle, vote].filter((part) => part !== undefined);
+    const parts = [pictureTitle, toldWish, vote].filter((part) => part !== undefined);
     return parts.length > 0 ? parts.join("\n") : undefined;
   });
   const discLabel = $derived.by(() => {
@@ -86,6 +89,9 @@
   />
   {#if hand}
     <span class="visually-hidden">{nominationTexts.handRaised[language]}</span>
+  {/if}
+  {#if toldWish !== undefined}
+    <span class="visually-hidden">{toldWish}</span>
   {/if}
   {#if life !== "alive"}
     <span class="visually-hidden">{lifeTexts[life][language]}</span>

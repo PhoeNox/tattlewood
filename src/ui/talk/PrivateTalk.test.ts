@@ -228,11 +228,18 @@ test("beside the large overlay M and drawer keys act, and Space does not reach t
   moderator.act({ type: "chooseGame", ...islandPair() });
   moderator.act({ type: "showRoles" });
   moderator.act({ type: "nextPhase" });
-  moderator.act({ type: "nominate", nominator: seatOf(ben), nominee: seatOf(clara) });
   ben.talk({ type: "ask", to: annasSeat });
   await user.click(await screen.findByRole("button", { name: "Accept" }));
   const talk = within(await screen.findByRole("region", { name: "Private Talk" }));
-  const raise = await screen.findByRole("button", { name: "Raise hand" });
+  const [toSpeak] = screen.getAllByRole("button", { name: "Raise hand" });
+  await vi.waitFor(() => expect(toSpeak).toBeDisabled());
+  moderator.act({ type: "nominate", nominator: seatOf(ben), nominee: seatOf(clara) });
+  moderator.act({ type: "startVote", pace: 60_000 });
+  const inMiddle = within(screen.getByRole("main"));
+  const raise = await inMiddle.findByRole("button", { name: "Raise hand" });
+  const afterPause = Date.now() + 1000;
+  vi.setSystemTime(afterPause);
+  onTestFinished(() => void vi.useRealTimers());
 
   await user.keyboard("c m ");
 
@@ -244,7 +251,7 @@ test("beside the large overlay M and drawer keys act, and Space does not reach t
   await user.click(screen.getByText("Ben nominates Clara"));
   await user.keyboard(" ");
 
-  expect(await screen.findByRole("button", { name: "Lower hand" })).toBeVisible();
+  expect(await inMiddle.findByRole("button", { name: "Lower hand" })).toBeVisible();
 });
 
 test("whoever is separated from this person in a talk keeps the symbol for it, also once the connection is back", async () => {
@@ -415,9 +422,8 @@ test("a weight still being typed outlasts other news and counts once a talk clos
   await user.clear(weight);
   await user.type(weight, "12");
 
-  const attempt = gameStorage.game()!.voteAttempt;
-  ben.act({ type: "raiseHand", raised: true, attempt });
-  await vi.waitFor(() => expect(nomination().votes).toHaveLength(1));
+  ben.act({ type: "wishToSpeak", raised: true });
+  await vi.waitFor(() => expect(gameStorage.game()?.wishesToSpeak).toHaveLength(1));
   expect(weight).toHaveValue(12);
   await acceptFrom(anna, theModerator);
 

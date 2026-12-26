@@ -21,6 +21,7 @@
   import {
     boxStyle, freeStyle, menuAnchor, sideTowardsMiddle, type PicturePlace,
   } from "./placeStyle";
+  import RaisedHand from "./RaisedHand.svelte";
   import SeatMenu from "./SeatMenu.svelte";
   import type { SeatClicks } from "./seatClicks";
   import { seatPlaceOf } from "./seatPlaceOf";
@@ -41,6 +42,8 @@
     mesh: MediaMesh;
     /** Whoever is in a Private Talk that this page may know of. */
     away: ReadonlySet<PersonId>;
+    /** Whose Hand is raised, in the order in which they went up. */
+    wishes: readonly PersonId[];
     /** Only while a Nomination is open. */
     nomination?: PublicNomination;
     /** Beside the picture of the person it is open for. */
@@ -50,7 +53,8 @@
   }
 
   const {
-    seats, shownSeat, clicks, centre, ownSeat, mesh, away, nomination, menu, openAtSeats,
+    seats, shownSeat, clicks, centre, ownSeat, mesh, away, wishes, nomination, menu,
+    openAtSeats,
   }: Props = $props();
 
   let table: HTMLElement;
@@ -106,10 +110,21 @@
     openAtSeats?.toggleMenu(theModerator);
   }
 
-  /** Names the Moderator's button, and tells as a Seat does that they are away. */
+  function wishNumberOf(person: PersonId): number | undefined {
+    const index = wishes.indexOf(person);
+    return index === -1 ? undefined : index + 1;
+  }
+
+  const moderatorsWish = $derived.by(() => {
+    const number = wishNumberOf(theModerator);
+    return number && texts.wantsToSpeak[language](number);
+  });
+
+  /** Names the Moderator's button, and tells as a Seat does of a raised hand and an absence. */
   const moderatorLabel = $derived.by(() => {
-    const name = texts.moderator[language];
-    return away.has(theModerator) ? `${name} ${texts.away[language]}` : name;
+    const awayText = away.has(theModerator) ? texts.away[language] : undefined;
+    return [texts.moderator[language], moderatorsWish, awayText]
+      .filter((part) => part !== undefined).join(" ");
   });
 </script>
 
@@ -154,6 +169,8 @@
             title={frameTitle(moderatorMedia, language)}
             onclick={toggleModeratorMenu}
           />
+        {:else if moderatorsWish !== undefined}
+          <span class="visually-hidden">{moderatorsWish}</span>
         {/if}
       </div>
     </div>
@@ -169,6 +186,7 @@
             id={tableSeat.id}
             shown={shownSeat(tableSeat)}
             away={shown.away}
+            wishNumber={wishNumberOf(tableSeat.id)}
             isMenuOpen={tableSeat.id === openAtSeats?.menu}
             {clicks}
           />
@@ -176,6 +194,15 @@
         </li>
       {/each}
     </ol>
+    <!-- after the discs, so that at a crowded table none of them hides a number -->
+    {#each wishes as person, index (person)}
+      {@const place = person === theModerator
+        ? layout.moderatorHand
+        : seatPlaceOf(person, seats, layout)?.raisedHand}
+      {#if place}
+        <RaisedHand {place} number={wishes.length > 1 ? index + 1 : undefined} />
+      {/if}
+    {/each}
     <!-- after the pictures, so that an Envelope that rests at a Seat lies over them -->
     <Envelopes {seats} {layout} />
     {#if pointerAt !== undefined}

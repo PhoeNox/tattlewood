@@ -94,8 +94,8 @@ test("a Seat shows its part and its hand, and during the Vote its vote by weight
   const afterVote = shownIn(closed, 7_000);
 
   expect(beforeVote).toEqual([
-    ["nominator", true, undefined, []],
-    ["nominee", true, undefined, []],
+    ["nominator", false, undefined, []],
+    ["nominee", false, undefined, []],
     [undefined, false, undefined, []],
   ]);
   expect(atStart).toEqual([
@@ -106,8 +106,8 @@ test("a Seat shows its part and its hand, and during the Vote its vote by weight
   expect(atAnna.map(([, , vote]) => vote)).toEqual([3, "raised", "none"]);
   expect(atBen.map(([, , vote]) => vote)).toEqual([3, 4, "none"]);
   expect(afterVote).toEqual([
-    [undefined, true, undefined, []],
-    [undefined, true, undefined, []],
+    [undefined, false, undefined, []],
+    [undefined, false, undefined, []],
     [undefined, false, undefined, []],
   ]);
 });

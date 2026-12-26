@@ -43,8 +43,9 @@ function votesAt(game: Game, now: number, weightOf?: (seat: SeatId) => number) {
 }
 
 test("before a Vote and after it no disc shows one", () => {
-  const entered = raised(actions(dayOne(), nominate), 0, "s3");
-  const closed = actions(entered, startVote, { type: "closeVote" });
+  const entered = actions(dayOne(), nominate);
+  const voting = raised(actions(entered, startVote), 0, "s3");
+  const closed = actions(voting, { type: "closeVote" });
 
   expect(votesAt(entered, 0)).toEqual(Array(4).fill(undefined));
   expect(votesAt(closed, 0)).toEqual(Array(4).fill(undefined));

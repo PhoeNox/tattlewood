@@ -41,7 +41,7 @@ export interface PlayerSession extends TalkControls, ChatControls {
    * steady clock of the own page.
    */
   readonly view: Readable<SeenView | undefined>;
-  /** For a while after the Moderator did not accept a hand, which has gone back. */
+  /** For a while after the Moderator did not accept a vote, whose hand has gone back. */
   readonly clickCameTooLate: Readable<boolean>;
   readonly notes: Readable<PrivateNotes>;
   readonly mesh: MediaMesh;

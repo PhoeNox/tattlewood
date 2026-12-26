@@ -6,6 +6,7 @@
   import { textIn } from "../../content/text";
   import type { MediaMesh } from "../../media/mesh";
   import type { SeatId } from "../../table/game";
+  import { areHandsVotes } from "../../table/nomination";
   import type { PlayerAction } from "../../table/playerAction";
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
@@ -32,6 +33,7 @@
   import TablePage from "../table/TablePage.svelte";
   import TalkAndChatDrawers from "../table/TalkAndChatDrawers.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
+  import WishButton from "../table/WishButton.svelte";
   import { pageTalks } from "../talk/pageTalks.svelte";
   import TalkCover from "../talk/TalkCover.svelte";
   import HandButton from "./HandButton.svelte";
@@ -62,7 +64,7 @@
   const openAtSeats = new OpenAtSeats<"notedRole" | "shortNotes", PublicSeat>(() => view);
 
   // A dialog can cover the hand button in the middle of the table.
-  keepInReach(() => handWhileVoting);
+  keepInReach(() => voteInReach);
 
   /** The one in the middle of the table. */
   let handInMiddle: HTMLButtonElement | undefined;
@@ -104,10 +106,8 @@
     />
   {/if}
 {/snippet}
-{#snippet handWhileVoting()}
-  {#if view.nomination?.state === "voting"}
-    {@render handButton(false)}
-  {/if}
+{#snippet voteInReach()}
+  {@render handButton(false)}
 {/snippet}
 {#snippet roles()}
   {#if view.roleSet}
@@ -119,7 +119,15 @@
 {/snippet}
 
 <PhaseGround phase={view.phase} />
-<TablePage {mesh} ownHandButton={() => handInMiddle}>
+<TablePage {mesh}>
+  {#snippet hand()}
+    <WishButton
+      isRaised={view.wishesToSpeak.includes(view.ownSeat)}
+      areHandsVotes={areHandsVotes(view)}
+      {onact}
+      voteButton={() => handInMiddle}
+    />
+  {/snippet}
   {#snippet notices()}
     {#if moderatorAway}
       <ModeratorAway />
@@ -145,6 +153,7 @@
           ownSeat={view.ownSeat}
           {mesh}
           {away}
+          wishes={view.wishesToSpeak}
           nomination={shownNomination(view)}
           {openAtSeats}
         >

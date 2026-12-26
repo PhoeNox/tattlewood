@@ -69,10 +69,10 @@ test.each([
   expect(readPlayerMessage(text)).toMatchObject({ playerName: taken });
 });
 
-test("an action passes with nothing but its own fields", () => {
-  const text = JSON.stringify({ type: "act", number: 1, action: { ...raising, seat: "s2" } });
+test.each([raising, { type: "wishToSpeak", raised: true }])("the action %j passes with nothing but its own fields", (action) => {
+  const text = JSON.stringify({ type: "act", number: 1, action: { ...action, seat: "s2" } });
 
-  expect(readPlayerMessage(text)).toEqual({ type: "act", number: 1, action: raising });
+  expect(readPlayerMessage(text)).toEqual({ type: "act", number: 1, action });
 });
 
 test("a message to the table passes without a sender, a name or a Phase", () => {

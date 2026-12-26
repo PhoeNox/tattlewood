@@ -32,6 +32,8 @@ export interface Shortcut {
   readonly label: string;
   /** Which the key presses; while there is none, the key does nothing here. */
   readonly button: () => HTMLButtonElement | undefined;
+  /** Meanwhile a press is dropped. */
+  readonly isPaused?: () => boolean;
 }
 
 /** Marks a drawer: Space is its own while it can scroll what was clicked or has the focus. */
@@ -105,7 +107,7 @@ export class PageShortcuts {
     if (event.repeat) return;
     // Otherwise a button left focused would be pressed as well, as the Space is released.
     if (key === " " && isOnButton(event)) (event.target as HTMLElement).blur();
-    pressByKey(button);
+    if (!shortcut?.isPaused?.()) pressByKey(button);
   };
 
   /** Whether the key is neither typed, nor part of another command, nor for what has the focus. */

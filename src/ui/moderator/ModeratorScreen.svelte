@@ -13,6 +13,7 @@
   import type { ArrivalId } from "../../session/seatLinks";
   import { systemClock } from "../../shared/clock";
   import type { Seat, SeatId } from "../../table/game";
+  import { areHandsVotesIn } from "../../table/nomination";
   import { publicNomination } from "../../table/nominationView";
   import { theModerator } from "../../table/person";
   import { publicRoleSet } from "../../table/roleView";
@@ -32,6 +33,7 @@
   import TableLayout from "../table/TableLayout.svelte";
   import TablePage from "../table/TablePage.svelte";
   import TalkAndChatDrawers from "../table/TalkAndChatDrawers.svelte";
+  import WishButton from "../table/WishButton.svelte";
   import { onNewcomer } from "../talk/onNewcomer.svelte";
   import { providePageTalks } from "../talk/pageTalks.svelte";
   import TalkCover from "../talk/TalkCover.svelte";
@@ -201,6 +203,13 @@
 
 <PhaseGround {phase} />
 <TablePage {mesh}>
+  {#snippet hand()}
+    <WishButton
+      isRaised={$game.wishesToSpeak.includes(theModerator)}
+      areHandsVotes={areHandsVotesIn($game)}
+      onact={session.act}
+    />
+  {/snippet}
   {#snippet notices()}
     <RoomProblems {room} />
     {#if areArrivalsNotices}
@@ -223,6 +232,7 @@
             {clicks}
             {mesh}
             {away}
+            wishes={$game.wishesToSpeak}
             nomination={nomination?.state === "closed" ? undefined : nomination}
             {openAtSeats}
           >
