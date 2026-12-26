@@ -5,8 +5,9 @@
   import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import ControlButton from "./ControlButton.svelte";
   import { deviceTexts, mediaControlsTexts as texts } from "./mediaControlsTexts";
-  import { ariaKey, keyName, pageShortcuts } from "./shortcuts.svelte";
+  import { pageShortcuts } from "./shortcuts.svelte";
   import { shortcutTexts } from "./shortcutTexts";
 
   interface Props {
@@ -53,19 +54,13 @@
 
 <div class="controls">
   {#each devices as { device, state, isOn, onturn } (device)}
-    {@const action = deviceTexts[device][isOn ? "turnOff" : "turnOn"][currentLanguage.value]}
-    <button
-      bind:this={buttons[device]}
-      type="button"
-      class="device"
-      class:on={isOn}
-      class:starting={state === "starting"}
-      aria-label={action}
-      aria-keyshortcuts={device === "microphone" ? ariaKey("microphone") : undefined}
-      title={device === "microphone"
-        ? `${action} (${keyName("microphone", currentLanguage.value)})`
-        : action}
+    <ControlButton
+      bind:element={buttons[device]}
+      label={deviceTexts[device][isOn ? "turnOff" : "turnOn"][currentLanguage.value]}
+      {isOn}
+      shortcut={device === "microphone" ? device : undefined}
       disabled={!$own.takesPart}
+      style={state === "starting" ? "opacity: 0.6" : undefined}
       onclick={() => onturn(!isOn)}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -74,7 +69,7 @@
           <path d="M3 3l18 18" />
         {/if}
       </svg>
-    </button>
+    </ControlButton>
   {/each}
   {@render children?.()}
 </div>
@@ -100,22 +95,6 @@
     right: 12px;
     display: flex;
     gap: 8px;
-  }
-
-  .device {
-    display: grid;
-    place-items: center;
-    padding: 5px 10px;
-  }
-
-  .on {
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--panel);
-  }
-
-  .starting {
-    opacity: 0.6;
   }
 
   svg {
