@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { screen, within } from "@testing-library/svelte";
+import { act, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { renderModerator } from "./moderatorScreen.fixtures";
@@ -51,6 +51,24 @@ test("the Moderator starts a Timer before any game, stops it, and is offered the
   expect(screen.queryByRole("timer")).toBeNull();
   expect(start()).toHaveFocus();
   expect(rememberedTimer("en")).toEqual({ minutes: 7, message: "" });
+});
+
+test("once its time is over, a notice with the message comes and goes, though the browser plays no tone", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
+  const user = userEvent.setup();
+  renderModerator(inMemoryRoom().host());
+  rememberTimer({ minutes: 1, message: "Then we vote" });
+  await user.click(screen.getByRole("button", { name: "Start a timer" }));
+  await user.click(screen.getByRole("button", { name: "Start" }));
+  const notice = () => screen.queryByText("Time is up")?.closest("[aria-live=polite]");
+  expect(notice()).toBeUndefined();
+
+  await act(() => vi.advanceTimersByTime(60_000));
+  expect(notice()).toHaveTextContent("Time is up Then we vote");
+  await act(() => vi.advanceTimersByTime(3_000));
+
+  expect(notice()).toBeUndefined();
 });
 
 test.each([

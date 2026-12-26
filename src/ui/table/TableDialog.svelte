@@ -5,6 +5,7 @@
   import type { Snippet } from "svelte";
   import { droppingDoubleClicks } from "../clickGuards";
   import { lyingOver } from "../lyingOver";
+  import NoticeInDialog from "./NoticeInDialog.svelte";
   import ScrollingBox from "./ScrollingBox.svelte";
 
   interface Props {
@@ -35,6 +36,8 @@
   {@attach openModally}
   {@attach droppingDoubleClicks}
 >
+  <!-- Ahead of the rest, since below it would stick out and give the dialog a scrollbar. -->
+  <NoticeInDialog />
   <!-- This fills the dialog, so what is clicked of the dialog itself lies beside it. -->
   <ScrollingBox {@attach overThePage}>
     <div>

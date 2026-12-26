@@ -6,13 +6,14 @@
   import { providePageChats } from "../chat/pageChats.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import PlayerScreen from "../player/PlayerScreen.svelte";
+  import { providePageNotice } from "../table/pageNotice.svelte";
   import { providePageTalks } from "../talk/pageTalks.svelte";
   import TopBar from "../TopBar.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
   import { joinScreenTexts as texts } from "./joinScreenTexts";
 
   const { session }: { session: PlayerSession } = $props();
-  const { state: playerState, view, clickCameTooLate, notes, mesh } = $derived(session);
+  const { state: playerState, view, clickCameTooLate, notes, mesh, notice } = $derived(session);
 
   const headings: Partial<Record<PlayerState, keyof typeof texts>> = {
     seatDeleted: "seatDeletedHeading",
@@ -25,6 +26,7 @@
 
   providePageTalks(() => ({ session, ownPerson: seenTable?.ownSeat, seats }));
   providePageChats(() => ({ session, isModerator: false, seats }));
+  providePageNotice(() => $notice);
 </script>
 
 {#if seenTable !== undefined}

@@ -8,6 +8,7 @@
   import { standingInForFocus } from "../focusReturn";
   import TalkNotices from "../talk/TalkNotices.svelte";
   import MediaControls from "./MediaControls.svelte";
+  import NoticeOverTable from "./NoticeOverTable.svelte";
   import { providePageSheets } from "./pageSheets.svelte";
   import { providePageShortcuts } from "./shortcuts.svelte";
   import TableMenu from "./TableMenu.svelte";
@@ -52,6 +53,7 @@
       {@render sheet()}
     {/each}
   </div>
+  <NoticeOverTable />
 </div>
 
 <style>

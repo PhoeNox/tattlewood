@@ -25,6 +25,7 @@
   import { drawerTexts } from "../table/drawerTexts";
   import { OpenAtSeats } from "../table/openAtSeats.svelte";
   import { OpenDrawers } from "../table/openDrawers.svelte";
+  import { providePageNotice } from "../table/pageNotice.svelte";
   import PhaseGround from "../table/PhaseGround.svelte";
   import RoleList from "../table/RoleList.svelte";
   import type { SeatClicks } from "../table/seatClicks";
@@ -69,13 +70,14 @@
   const session = untrack(() => openModeratorSession(
     room, storage, systemClock, Math.random, media, turnRelaySetting,
   ));
-  const { game, tableTime, connectedSeats, mesh, talks } = session;
+  const { game, tableTime, connectedSeats, mesh, talks, notice } = session;
   const entry = new NominationEntry(game, session.act);
   const opened = new OpenDrawers();
   const openAtSeats = new OpenAtSeats<"role" | "markers", Seat>(() => $game);
 
   providePageTalks(() => ({ session, ownPerson: theModerator, seats: $game.seats }));
   providePageChats(() => ({ session, isModerator: true, seats: $game.seats }));
+  providePageNotice(() => $notice);
 
   let isChoosingGame = $state(false);
   let isTimerOpen = $state(false);

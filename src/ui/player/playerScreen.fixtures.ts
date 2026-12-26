@@ -7,6 +7,7 @@ import { fakeMesh } from "../../media/fakeMesh.fixtures";
 import type { PlayerView } from "../../table/playerView";
 import { changeNotes, noNotes, type NoteChange } from "../../table/privateNotes";
 import { contextOfChats } from "../chat/pageChats.fixtures";
+import { contextOfNotice } from "../table/pageNotice.fixtures";
 import { contextOfTalks } from "../talk/pageTalks.fixtures";
 import PlayerScreen from "./PlayerScreen.svelte";
 
@@ -26,7 +27,9 @@ export function renderPlayer(
   given: Pick<PlayerScreenProps, "view"> & Partial<PlayerScreenProps>,
 ) {
   const props = { ...besidesView, ...given };
-  const context = new Map([...contextOfTalks(), ...contextOfChats()] as [symbol, unknown][]);
+  const context = new Map<symbol, unknown>([
+    ...contextOfTalks(), ...contextOfChats(), ...contextOfNotice(),
+  ]);
   return render(PlayerScreen, { props, context });
 }
 

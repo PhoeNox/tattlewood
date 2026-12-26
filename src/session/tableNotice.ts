@@ -7,7 +7,7 @@ import type { Timer } from "../table/timer";
 import { openTimeUp, type CatchingUp } from "./timeUp";
 
 /** What the Moderator and everyone with a Seat are told, wherever they are on their page. */
-interface TableNotice {
+export interface TableNotice {
   readonly kind: "timeIsUp";
   /** That of the Timer; empty for none. */
   readonly message: string;
