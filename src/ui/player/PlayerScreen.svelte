@@ -15,6 +15,7 @@
   import LanguageSwitch from "../LanguageSwitch.svelte";
   import type { SeatPlace } from "../table/circleLayout";
   import { drawerTexts } from "../table/drawerTexts";
+  import { keepInReach } from "../table/keptInReach";
   import NominationCentre from "../table/NominationCentre.svelte";
   import { nominationPart } from "../table/nominationPart";
   import { OpenAtSeats } from "../table/openAtSeats.svelte";
@@ -63,6 +64,9 @@
   /** A Guess or the Bluff is chosen in the one, short notes are written in the other. */
   const openAtSeats = new OpenAtSeats<"notedRole" | "shortNotes">(() => view);
 
+  // A dialog can cover the hand button in the middle of the table.
+  keepInReach(() => handWhileVoting);
+
   /** The one in the middle of the table. */
   let handInMiddle: HTMLButtonElement | undefined;
 
@@ -108,8 +112,7 @@
     />
   {/if}
 {/snippet}
-<!-- while the Vote takes hands, because the dialog covers the button in the middle -->
-{#snippet handInDialog()}
+{#snippet handWhileVoting()}
   {#if view.nomination?.state === "voting"}
     {@render handButton(false)}
   {/if}
@@ -229,7 +232,6 @@
     {view}
     roleSet={view.roleSet}
     {notes}
-    footer={handInDialog}
     {onnote}
     onclose={openAtSeats.closeDialog}
   />
@@ -239,7 +241,6 @@
     seat={shortNoteSeat}
     {notes}
     bind:draft={openAtSeats.draft}
-    footer={handInDialog}
     {onnote}
     onclose={openAtSeats.closeDialog}
   />

@@ -2,7 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import type { PublicSeat } from "../../table/playerView";
   import type { NoteChange, PrivateNotes } from "../../table/privateNotes";
   import { currentLanguage } from "../currentLanguage.svelte";
@@ -15,13 +14,11 @@
     notes: PrivateNotes;
     /** As of a TagDialog. */
     draft: string | undefined;
-    /** What the dialog covers of the table and is needed meanwhile. */
-    footer: Snippet;
     onnote: (change: NoteChange) => void;
     onclose: () => void;
   }
 
-  let { seat, notes, draft = $bindable(), footer, onnote, onclose }: Props = $props();
+  let { seat, notes, draft = $bindable(), onnote, onclose }: Props = $props();
 
   const language = $derived(currentLanguage.value);
 
@@ -41,7 +38,6 @@
   ownLabel={texts.own[language]}
   bind:draft
   advice={notesPanelTexts.onlyHere[language]}
-  {footer}
   onadd={add}
   onremove={remove}
   {onclose}

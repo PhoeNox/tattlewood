@@ -7,6 +7,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import { lyingOver } from "../lyingOver";
   import { lifeTexts } from "./lifeTexts";
+  import ScrollingBox from "./ScrollingBox.svelte";
   import { snapshotMoment } from "./snapshotMoment";
   import { tableTexts } from "./tableTexts";
   import { snapshotSheetTexts as texts } from "./snapshotSheetTexts";
@@ -18,75 +19,83 @@
 
   const { snapshot, onclose }: Props = $props();
   const headingId = $props.id();
+  const language = $derived(currentLanguage.value);
 
   let closeButton = $state<HTMLButtonElement>();
 
   $effect(() => closeButton?.focus());
 
-  /** Nor is it modal, because a Talk Request has to stay answerable while it lies there. */
+  // A Talk Request has to stay answerable while the sheet lies there, so the sheet is not modal and
+  // stays open at a click beside it.
   const overThePage = lyingOver({ close: () => onclose(), staysAtClickBeside: true });
 
   /** The true value, followed by the believed one where it differs. */
   function withBelief(value: Text | undefined, believed: Text | undefined): string {
-    const name = value === undefined ? "" : textIn(value, currentLanguage.value);
+    const name = value === undefined ? "" : textIn(value, language);
     if (believed === undefined) return name;
-    const believedName = textIn(believed, currentLanguage.value);
-    const belief = tableTexts.believes[currentLanguage.value](believedName);
+    const believedName = textIn(believed, language);
+    const belief = tableTexts.believes[language](believedName);
     return name === "" ? belief : `${name}, ${belief}`;
   }
 </script>
 
 <dialog open aria-labelledby={headingId} {@attach overThePage}>
-  <header>
-    <h2 id={headingId}>{texts.title[currentLanguage.value]}</h2>
-    <button type="button" bind:this={closeButton} onclick={onclose}>
-      {texts.close[currentLanguage.value]}
-    </button>
-  </header>
-  <p class="soft">
-    {texts.madeAt[currentLanguage.value](snapshotMoment(snapshot, currentLanguage.value))}
-  </p>
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">{texts.name[currentLanguage.value]}</th>
-        <th scope="col">{texts.role[currentLanguage.value]}</th>
-        <th scope="col">{texts.team[currentLanguage.value]}</th>
-        <th scope="col">{texts.life[currentLanguage.value]}</th>
-        <th scope="col">{texts.markers[currentLanguage.value]}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {#each snapshot.seats as seat, index (index)}
-        <tr class:dead={seat.life === "dead"} class:pending-death={seat.life === "pendingDeath"}>
-          <th scope="row">{seat.playerName}</th>
-          <td>{withBelief(seat.trueRole, seat.believedRole)}</td>
-          <td>{withBelief(seat.team, seat.believedTeam)}</td>
-          <td class="life">
-            {(seat.life === "alive" ? texts.alive : lifeTexts[seat.life])[currentLanguage.value]}
-          </td>
-          <td>{seat.markers.map((marker) => textIn(marker, currentLanguage.value)).join(", ")}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+  <ScrollingBox>
+    <div>
+      <header>
+        <h2 id={headingId}>{texts.title[language]}</h2>
+        <button type="button" bind:this={closeButton} onclick={onclose}>
+          {texts.close[language]}
+        </button>
+      </header>
+      <p class="soft">{texts.madeAt[language](snapshotMoment(snapshot, language))}</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{texts.name[language]}</th>
+            <th scope="col">{texts.role[language]}</th>
+            <th scope="col">{texts.team[language]}</th>
+            <th scope="col">{texts.life[language]}</th>
+            <th scope="col">{texts.markers[language]}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each snapshot.seats as seat, index (index)}
+            <tr
+              class:dead={seat.life === "dead"}
+              class:pending-death={seat.life === "pendingDeath"}
+            >
+              <th scope="row">{seat.playerName}</th>
+              <td>{withBelief(seat.trueRole, seat.believedRole)}</td>
+              <td>{withBelief(seat.team, seat.believedTeam)}</td>
+              <td class="life">
+                {(seat.life === "alive" ? texts.alive : lifeTexts[seat.life])[language]}
+              </td>
+              <td>{seat.markers.map((marker) => textIn(marker, language)).join(", ")}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  </ScrollingBox>
 </dialog>
 
 <style>
   dialog {
     position: fixed;
-    inset: 5vh 0;
+    inset: 4vh 0;
     z-index: 20;
     width: min(960px, 90vw);
-    max-height: 90vh;
     margin: 0 auto;
-    padding: 22px 26px;
+    padding: 0;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--panel);
     color: var(--ink);
-    overflow-y: auto;
-    scrollbar-width: thin;
+  }
+
+  div {
+    padding: 22px 26px;
   }
 
   header {
@@ -112,7 +121,6 @@
     border-top: 1px solid var(--line);
     text-align: left;
     vertical-align: top;
-    overflow-wrap: anywhere;
   }
 
   thead th {

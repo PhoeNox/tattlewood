@@ -23,16 +23,12 @@
     advice: string;
     /** Beside the title, before the search. */
     switcher?: Snippet;
-    /** As of a TableDialog. */
-    footer?: Snippet;
     /** Undefined for no Role. The dialog closes after it. */
     onchoose: (role: RoleId | undefined) => void;
     onclose: () => void;
   }
 
-  const {
-    title, roleSet, chosen, none, advice, switcher, footer, onchoose, onclose,
-  }: Props = $props();
+  const { title, roleSet, chosen, none, advice, switcher, onchoose, onclose }: Props = $props();
   const id = $props.id();
   const discSize = 84;
 
@@ -54,7 +50,7 @@
   }
 </script>
 
-<TableDialog {title} {footer} {onclose}>
+<TableDialog {title} {onclose}>
   {#snippet tools()}
     {@render switcher?.()}
     <!-- svelte-ignore a11y_autofocus -->

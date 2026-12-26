@@ -34,11 +34,10 @@ Rules for writing and reviewing changes that neither the code at hand nor a chec
 A new dialog, menu, sheet or panel gets its behaviour from `lyingOver`, as a `TableDialog` does by itself.
 It can be closed while someone types, so it keeps outside itself a text that is typed and not yet added.
 
+What lies over the middle of a Player's page and is no `TableDialog` wraps its content in a `ScrollingBox`, or it covers the hand button during a Vote.
+
 A dialog at a Seat gets a name in the type of the `OpenAtSeats` of its screen and is opened there.
 That closes it for a new game or another Occupant, and keeps its `draft` for as long as it counts.
-
-A dialog of a Player gets `footer={handInDialog}`.
-Without it, it hides the hand button during a Vote.
 
 A field in what lies over the page that commits on `change` also commits when it is taken away, as in `SeatVotes.svelte`.
 Otherwise what was typed is lost when it is removed before it loses the focus.

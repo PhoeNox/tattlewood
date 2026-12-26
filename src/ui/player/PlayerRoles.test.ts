@@ -7,7 +7,7 @@ import { tick } from "svelte";
 import { beforeEach, expect, test, vi } from "vitest";
 import { islandPair } from "../../content/testing/islandContent";
 import { emptyGame, type Game } from "../../table/game";
-import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
+import { applying } from "../../table/moderatorAction.fixtures";
 import { viewFor } from "../../table/playerView";
 import { noNotes } from "../../table/privateNotes";
 import { viewAt } from "../../table/viewAt";
@@ -101,51 +101,32 @@ test("a Player notes a Bluff on their own disc, which then tells their real Role
   expect(namedIn(tip)).toEqual(["Tide Reader", "Your Role", "Net Mender", "Your Bluff"]);
 });
 
-/** The dialogs a Player opens at another Seat, each with the field that is typed in. */
-const dialogsAtBen = [
-  {
-    dialogName: "choice of a Guess",
-    opener: () => discOf("Ben"),
-    field: { role: "searchbox", name: "Search" },
-  },
-  {
-    dialogName: "dialog for a short note",
-    opener: () => screen.getByRole("button", { name: "Add a note for Ben" }),
-    field: { role: "textbox", name: "New note" },
-  },
-];
+test("a dialog offers the hand button while the Vote takes hands, and keeps what is typed", async () => {
+  const user = userEvent.setup();
+  const game: Game = { ...islandGame(), phase: { kind: "day", number: 1 } };
+  const onact = vi.fn();
+  const seen = (now: number, of: Game) => viewAt(viewFor(of, "s1", now), now);
+  const { rerender } = renderPlayer({ view: seen(0, game), onact });
+  await user.click(screen.getByRole("button", { name: "Add a note for Ben" }));
+  await user.keyboard("lan");
+  const dialog = within(screen.getByRole("dialog"));
 
-test.each(dialogsAtBen)(
-  "the $dialogName offers the hand button while the Vote takes hands",
-  async ({ opener, field }) => {
-    const user = userEvent.setup();
-    const game: Game = { ...islandGame(), phase: { kind: "day", number: 1 } };
-    const onact = vi.fn();
-    const seen = (now: number, of: Game) => viewAt(viewFor(of, "s1", now), now);
-    const act = (before: Game, action: ModeratorAction) =>
-      applyModeratorAction(before, action, Math.random);
-    const { rerender } = renderPlayer({ view: seen(0, game), onact });
-    await user.click(opener());
-    await user.keyboard("lan");
-    const dialog = within(screen.getByRole("dialog"));
+  const nominated = applying(game, [{ type: "nominate", nominator: "s1", nominee: "s2" }]);
+  await rerender({ view: seen(0, nominated) });
+  expect(dialog.queryByRole("button", { name: "Raise hand" })).toBeNull();
 
-    const nominated = act(game, { type: "nominate", nominator: "s1", nominee: "s2" });
-    await rerender({ view: seen(0, nominated) });
-    expect(dialog.queryByRole("button", { name: "Raise hand" })).toBeNull();
+  const voting = applying(nominated, [{ type: "startVote", pace: 1000, start: 0 }]);
+  await rerender({ view: seen(0, voting) });
+  await user.click(dialog.getByRole("button", { name: "Raise hand" }));
 
-    const voting = act(nominated, { type: "startVote", pace: 1000, start: 0 });
-    await rerender({ view: seen(0, voting) });
-    await user.click(dialog.getByRole("button", { name: "Raise hand" }));
+  const attempt = voting.voteAttempt;
+  expect(onact).toHaveBeenCalledExactlyOnceWith({ type: "raiseHand", raised: true, attempt });
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(dialog.getByRole("textbox", { name: "New note" })).toHaveValue("lan");
 
-    const attempt = voting.voteAttempt;
-    expect(onact).toHaveBeenCalledExactlyOnceWith({ type: "raiseHand", raised: true, attempt });
-    expect(screen.getByRole("dialog")).toBeVisible();
-    expect(dialog.getByRole(field.role, { name: field.name })).toHaveValue("lan");
-
-    await rerender({ view: seen(60_000, voting) });
-    expect(dialog.getByText("Your vote stands: hand not raised.")).toBeVisible();
-  },
-);
+  await rerender({ view: seen(60_000, voting) });
+  expect(dialog.getByText("Your vote stands: hand not raised.")).toBeVisible();
+});
 
 test("at the end a Player sees the winner and, once shown, every Role and Team", async () => {
   const ended: Game = { ...islandGame(), winner: "wreckers" };

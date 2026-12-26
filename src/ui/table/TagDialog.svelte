@@ -2,7 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { ShownTag } from "./seatLabels";
   import TableDialog from "./TableDialog.svelte";
@@ -28,8 +27,6 @@
     draft: string | undefined;
     /** Says who learns of a tag. */
     advice: string;
-    /** As of a TableDialog. */
-    footer?: Snippet;
     onadd: (text: string) => void;
     onremove: (tag: number) => void;
     /** Also after anything is added or removed here. */
@@ -37,8 +34,8 @@
   }
 
   let {
-    title, tags, removeName, offered = [], ownLabel, draft = $bindable(), advice, footer, onadd,
-    onremove, onclose,
+    title, tags, removeName, offered = [], ownLabel, draft = $bindable(), advice, onadd, onremove,
+    onclose,
   }: Props = $props();
   const id = $props.id();
 
@@ -59,7 +56,7 @@
   }
 </script>
 
-<TableDialog {title} {footer} {onclose}>
+<TableDialog {title} {onclose}>
   {#if tags.length > 0}
     <div role="group" aria-labelledby="{id}-placed">
       <h3 id="{id}-placed">{texts.placed[language]}</h3>

@@ -2,7 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import type { RoleId } from "../../content/roles";
   import type { PlayerView, PublicSeat } from "../../table/playerView";
   import { bluffOf, type NoteChange, type PrivateNotes } from "../../table/privateNotes";
@@ -17,13 +16,11 @@
     view: Pick<PlayerView, "ownSeat" | "believedRole">;
     roleSet: PublicRoleSet;
     notes: PrivateNotes;
-    /** What the dialog covers of the table and is needed meanwhile. */
-    footer: Snippet;
     onnote: (change: NoteChange) => void;
     onclose: () => void;
   }
 
-  const { seat, view, roleSet, notes, footer, onnote, onclose }: Props = $props();
+  const { seat, view, roleSet, notes, onnote, onclose }: Props = $props();
 
   const language = $derived(currentLanguage.value);
   const isOwn = $derived(seat.id === view.ownSeat);
@@ -47,7 +44,6 @@
   {chosen}
   none={texts[isOwn ? "noBluff" : "noGuess"][language]}
   advice={texts.onlyHere[language]}
-  {footer}
   onchoose={choose}
   {onclose}
 />

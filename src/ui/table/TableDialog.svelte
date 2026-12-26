@@ -5,19 +5,18 @@
   import type { Snippet } from "svelte";
   import { droppingDoubleClicks } from "../clickGuards";
   import { lyingOver } from "../lyingOver";
+  import ScrollingBox from "./ScrollingBox.svelte";
 
   interface Props {
     title: string;
     /** Beside the title. */
     tools?: Snippet;
     children: Snippet;
-    /** In a strip at the lower edge, which stays in sight while the rest scrolls. */
-    footer?: Snippet;
     /** Takes the dialog away, as does a choice made in it. */
     onclose: () => void;
   }
 
-  const { title, tools, children, footer, onclose }: Props = $props();
+  const { title, tools, children, onclose }: Props = $props();
   const titleId = $props.id();
 
   let dialog: HTMLDialogElement;
@@ -37,16 +36,15 @@
   {@attach droppingDoubleClicks}
 >
   <!-- This fills the dialog, so what is clicked of the dialog itself lies beside it. -->
-  <div {@attach overThePage}>
-    <header>
-      <h2 id={titleId}>{title}</h2>
-      {@render tools?.()}
-    </header>
-    {@render children()}
-    {#if footer}
-      <footer>{@render footer()}</footer>
-    {/if}
-  </div>
+  <ScrollingBox {@attach overThePage}>
+    <div>
+      <header>
+        <h2 id={titleId}>{title}</h2>
+        {@render tools?.()}
+      </header>
+      {@render children()}
+    </div>
+  </ScrollingBox>
 </dialog>
 
 <style>
@@ -71,27 +69,7 @@
   div {
     display: grid;
     gap: 12px;
-    max-height: 92vh;
     padding: 18px 20px 20px;
-    overflow: hidden auto;
-    overflow-wrap: anywhere;
-    scrollbar-width: thin;
-  }
-
-  div:has(> footer) {
-    padding-bottom: 0;
-    scroll-padding-bottom: 56px;
-  }
-
-  /* Also kept free while empty, so that nothing moves as something appears in it. */
-  footer {
-    position: sticky;
-    bottom: 0;
-    display: grid;
-    place-content: center;
-    height: 56px;
-    background: var(--panel);
-    text-align: center;
   }
 
   header {
