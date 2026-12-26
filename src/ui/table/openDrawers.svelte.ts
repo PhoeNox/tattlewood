@@ -12,10 +12,17 @@ const leastTableWidth = 860;
  * and only until it is reloaded.
  */
 export class OpenDrawers {
-  left = $state<string>();
-  right = $state<string>();
+  readonly #shown: Partial<Record<DrawerSide, string>> = $state({});
   readonly #asked: Partial<Record<DrawerSide, string>> = {};
   #timesAsked = 0;
+
+  get left(): string | undefined {
+    return this.#shown.left;
+  }
+
+  get right(): string | undefined {
+    return this.#shown.right;
+  }
 
   /**
    * What the side was last asked to show, by hand or by code. Unlike `left` and `right` it stays
@@ -37,15 +44,15 @@ export class OpenDrawers {
 
   close(side: DrawerSide) {
     this.#timesAsked++;
-    this[side] = this.#asked[side] = undefined;
+    this.#shown[side] = this.#asked[side] = undefined;
   }
 
   open(side: DrawerSide, id: string) {
     this.#timesAsked++;
-    this[side] = this.#asked[side] = id;
+    this.#shown[side] = this.#asked[side] = id;
     if (hasRoomForBoth()) return;
     const otherSide = side === "left" ? "right" : "left";
-    this[otherSide] = undefined;
+    this.#shown[otherSide] = undefined;
   }
 }
 

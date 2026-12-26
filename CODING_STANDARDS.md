@@ -51,8 +51,6 @@ Otherwise what was typed is lost when it is removed before it loses the focus.
   Its content stays mounted and goes on running.
 - What must stay open when its drawer closes is shown through `pageSheets()`.
   Inside the drawer it would be hidden with it.
-- Drawers are opened and closed by `open`, `toggle` and `close` of `OpenDrawers`, never by assigning `left` or `right`.
-  The Night Order that opens at nightfall goes by what was asked for, which an assignment does not record.
 - `NextStep` stands at one place in `ModeratorCentre.svelte`, outside the branches that change with the game.
   A new instance would lose its pause against a double click and the focus it holds.
 
