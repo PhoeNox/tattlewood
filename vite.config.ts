@@ -15,6 +15,9 @@ export default defineConfig({
   optimizeDeps: { entries: ["index.html"] },
   server: { watch: { ignored: [nestedWorktrees] } },
   test: {
+    // Walks through a screen and tests that start processes take seconds while the other checks
+    // run beside them.
+    testTimeout: 15_000,
     projects: [
       {
         extends: true,
@@ -33,8 +36,6 @@ export default defineConfig({
           environment: "jsdom",
           include: [uiTests],
           restoreMocks: true,
-          // The longest walks through a screen take seconds while the other checks run beside them.
-          testTimeout: 15_000,
           setupFiles: ["src/ui/testSetup.ts"],
         },
       },

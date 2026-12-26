@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import js from "@eslint/js";
+import stylistic from "@stylistic/eslint-plugin";
 import { defineConfig, globalIgnores } from "eslint/config";
 import svelte from "eslint-plugin-svelte";
 import globals from "globals";
@@ -12,9 +13,27 @@ const reasonOffLimits =
   "src/media must not import from src/talk, which builds on it, nor from src/chat, because it "
   + "carries texts without knowing what they are.";
 
+// Titles of tests and texts, such as those of the interface and of import messages, may be longer.
+const text = /("(\\.|[^"\\])*"|`(\\.|[^`\\])*`)/.source;
+// A title may stand with the usual opening of its test behind it, but with no other code.
+const testCall = /((describe|test|it)(\.\w+)?(\(.*\))?|\].*\))/.source;
+const testOptions = /(, (\w+|\{[^{}]*\}))?/.source;
+const functionOpening = /(async )?(\([^()]*\) => \{|\(\{?)/.source;
+const testTitleLine = `^\\s*${testCall}\\(${text}${testOptions}, ${functionOpening}$`;
+const textLine = `^\\s*((de|en): )?${text}[,;]?$`;
+
 export default defineConfig(
   globalIgnores(["dist/", ".claude/", ".scratch/"]),
   js.configs.recommended,
+  {
+    plugins: { "@stylistic": stylistic },
+    rules: {
+      "@stylistic/max-len": [
+        "error",
+        { code: 100, ignorePattern: `${testTitleLine}|${textLine}` },
+      ],
+    },
+  },
   {
     files: ["scripts/**/*.js"],
     languageOptions: { globals: globals.node },
