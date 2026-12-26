@@ -200,9 +200,9 @@ test("a Timer runs on through a Nomination and a Vote, until the Moderator stops
   clock.advance(1_000);
   const started = { end: 301_000, message: "Come back" };
 
-  expect(timerAfter(start)).toEqual(started);
-  expect(timerAfter({ type: "startVote", pace: 1000 })).toEqual(started);
-  expect(timerAfter({ type: "cancelNomination" })).toEqual(started);
+  expect(timerAfter(start)).toMatchObject(started);
+  expect(timerAfter({ type: "startVote", pace: 1000 })).toMatchObject(started);
+  expect(timerAfter({ type: "cancelNomination" })).toMatchObject(started);
 
   expect(timerAfter({ type: "stopTimer" })).toBeUndefined();
   expect(timerAfter(start, { type: "nextPhase" })).toBeUndefined();
@@ -218,7 +218,7 @@ test("a Timer that is over changes nothing in the game", () => {
   clock.advance(120_000);
 
   expect(news()).toEqual([0, 0, 0]);
-  expect(game.viewOf("anna")?.timer).toEqual({ end: 60_000, message: "" });
+  expect(game.viewOf("anna")?.timer).toMatchObject({ end: 60_000, message: "" });
 });
 
 test("a game kept by an earlier version gains the fields it lacks", () => {

@@ -49,6 +49,50 @@ export function clockCorrectedBy(clock: Clock, milliseconds: () => number): Cloc
   return { ...clock, now: () => clock.now() + milliseconds() };
 }
 
+/**
+ * The clock of a page outside Windows whose computer can sleep: meanwhile only its system clock
+ * goes on, and what is due by the steady one comes after it wakes.
+ */
+export function clockThatSleeps(clock: Clock) {
+  let slept = 0;
+  let asleepSince: number | undefined;
+  let held: (() => void)[] = [];
+  const steadyNow = () => (asleepSince ?? clock.steadyNow()) - slept;
+
+  function after(milliseconds: number, callback: () => void) {
+    const due = steadyNow() + milliseconds;
+    let cancel = () => {};
+    let isCancelled = false;
+    function wait() {
+      if (isCancelled) return;
+      cancel = clock.after(due - steadyNow(), () => {
+        if (asleepSince !== undefined) held.push(wait);
+        else if (steadyNow() < due) wait();
+        else callback();
+      });
+    }
+    wait();
+    return () => {
+      isCancelled = true;
+      cancel();
+    };
+  }
+
+  function sleep() {
+    asleepSince = clock.steadyNow();
+  }
+
+  function wake() {
+    slept += clock.steadyNow() - asleepSince!;
+    asleepSince = undefined;
+    const waiting = held;
+    held = [];
+    waiting.forEach((wait) => wait());
+  }
+
+  return { clock: { now: clock.now, steadyNow, after }, sleep, wake };
+}
+
 /** The clock of a page in a hidden tab, whose timers the browser holds back. */
 export function clockWithLateTimers(clock: Clock, lateness: number): Clock {
   return {

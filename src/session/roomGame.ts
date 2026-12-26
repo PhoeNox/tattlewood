@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Clock } from "../shared/clock";
+import { momentOf, type Clock } from "../shared/clock";
 import { writable, type Readable } from "../shared/readable";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
@@ -13,17 +13,17 @@ import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor, type PlayerView } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
-import { resumeTimer, type StartTimer } from "../table/timer";
+import { resumeTimer, withTimerCaughtUp, type StartTimer } from "../table/timer";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
 import { withoutWishesOf } from "../table/wishToSpeak";
 import { atNextStep } from "./atNextStep";
 import type { GameStorage } from "./gameStorage";
 
-/** The game itself sets the time at which a vote or a Timer starts. */
+/** The game itself sets the time at which a vote or a Timer starts, and tells Timers apart. */
 export type TableAction =
   | Exclude<ModeratorAction, StartVote | StartTimer>
   | Omit<StartVote, "start">
-  | Omit<StartTimer, "start">;
+  | Omit<StartTimer, "id" | "start">;
 
 /** What a Seat may know of the game, and what its Player may do in it. */
 export interface SeatedGame {
@@ -59,7 +59,7 @@ export interface GameControls {
 /**
  * Keeps the game of the Room, with all that time does to it. Every change is stored before anyone
  * is told of it. For every view and every action, a vote whose time is over counts as closed,
- * however late the timer is that closes it.
+ * however late the timer is that closes it, and the Timer has caught up with a sleep.
  */
 export interface RoomGame extends SeatedGame {
   /** The Moderator's own. */
@@ -69,6 +69,13 @@ export interface RoomGame extends SeatedGame {
    * speak at the table until they are back.
    */
   readonly followTalkers: (people: readonly PersonId[]) => void;
+  /** To be called now and then: moves the Timer for everyone if the computer has slept. */
+  readonly catchUp: () => void;
+  /**
+   * The steady time for a Player's page that asks for it. Whatever a sleep has changed is told
+   * ahead of it, because by the new time the last view would be wrong.
+   */
+  readonly timeToTell: () => number;
   /** Lets time change nothing more by itself, for the end of the Moderator's session. */
   readonly close: () => void;
 }
@@ -89,14 +96,25 @@ export function openRoomGame(
 
   function openedGame() {
     const stored = { ...emptyGame, ...storage.game() };
-    const now = { steady: clock.steadyNow(), system: clock.now() };
+    const now = momentOf(clock);
     return resumeTimer(abortVoteInTurn(stored), now);
   }
 
   function gameByNow() {
-    const now = clock.steadyNow();
-    const due = closeVoteInTime(kept, now);
+    const moment = momentOf(clock);
+    const now = moment.steady;
+    const due = closeVoteInTime(withTimerCaughtUp(kept, moment), now);
     return { now, due };
+  }
+
+  function catchUp() {
+    const now = momentOf(clock);
+    if (withTimerCaughtUp(kept, now) !== kept) change((current) => current);
+  }
+
+  function timeToTell() {
+    catchUp();
+    return clock.steadyNow();
   }
 
   function viewOf(seat: SeatId) {
@@ -177,7 +195,7 @@ export function openRoomGame(
     if (action.type === "startVote") return { ...action, start: now };
     if (action.type !== "startTimer") return action;
     const start = { steady: now, system: clock.now() };
-    return { ...action, start };
+    return { ...action, id: crypto.randomUUID(), start };
   }
 
   return {
@@ -190,6 +208,8 @@ export function openRoomGame(
     giveSeat: giveSeatTo,
     act: actAsPlayer,
     followTalkers,
+    catchUp,
+    timeToTell,
     close: () => cancelStep(),
   };
 }

@@ -25,6 +25,7 @@ import { openPagePlace } from "./pagePlace";
 import { openPlayerChats } from "./playerChats";
 import type { PlayerStorage } from "./playerStorage";
 import { openSeenTable } from "./seenTable";
+import { openTableNotice, type NoticeControls } from "./tableNotice";
 import { reportSeparations, type TalkControls } from "./talkControls";
 
 /**
@@ -34,7 +35,7 @@ import { reportSeparations, type TalkControls } from "./talkControls";
 export type PlayerState =
   | "connecting" | "waiting" | "seated" | ConnectionFailure | "seatDeleted" | "roomClosed";
 
-export interface PlayerSession extends TalkControls, ChatControls {
+export interface PlayerSession extends TalkControls, ChatControls, NoticeControls {
   readonly state: Readable<PlayerState>;
   /**
    * Shows the own hand as clicked, before the Moderator has answered. Its timetable and its Timer
@@ -79,6 +80,7 @@ export function openPlayerSession(
   const mesh = openMediaMesh(presence.id, transport, media, clock);
   const place = openPagePlace(mesh);
   const chats = openPlayerChats(storage, clock, mesh, say);
+  const tableNotice = openTableNotice(clock, table);
   const { talks } = place;
 
   function close() {
@@ -86,6 +88,7 @@ export function openPlayerSession(
     mesh.close();
     ownNotes.close();
     chats.close();
+    tableNotice.close();
     room.close();
     link?.close();
   }
@@ -178,6 +181,7 @@ export function openPlayerSession(
     link?.send(text);
   }
 
+  table.view.subscribe((view) => tableNotice.followTimer(view?.timer));
   reportSeparations({ talks, talk }, mesh);
   void stayConnected();
 
@@ -194,6 +198,7 @@ export function openPlayerSession(
     writeAgain: chats.writeAgain,
     markRead: chats.markRead,
     onEnvelope: chats.onEnvelope,
+    ...tableNotice.controls,
     act,
     note: ownNotes.note,
     close,

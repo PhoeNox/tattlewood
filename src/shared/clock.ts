@@ -13,6 +13,16 @@ export interface Clock {
   readonly after: (milliseconds: number, callback: () => void) => () => void;
 }
 
+/** The same moment by the two clocks of one page. */
+export interface Moment {
+  readonly steady: number;
+  readonly system: number;
+}
+
+export function momentOf(clock: Clock): Moment {
+  return { steady: clock.steadyNow(), system: clock.now() };
+}
+
 /** The same moment as the animations of this page count it, for a time by its own steady clock. */
 export function onPageTimeline(steadyTime: number): number {
   return steadyTime - performance.timeOrigin;

@@ -20,9 +20,11 @@ import { openRoomGame, type GameControls } from "./roomGame";
 import { openRoomTalks } from "./roomTalks";
 import { openSeatedPages } from "./seatedPages";
 import { openSeatLinks, type Arrival, type ArrivalId } from "./seatLinks";
+import { openTableNotice, type NoticeControls } from "./tableNotice";
 import type { TalkControls } from "./talkControls";
 
-export interface ModeratorSession extends GameControls, TalkControls, ChatControls {
+export interface ModeratorSession
+  extends GameControls, TalkControls, ChatControls, NoticeControls {
   readonly invitation: string;
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
@@ -52,9 +54,12 @@ export function openModeratorSession(
   const talks = openRoomTalks(clock, game.current);
   const chats = openRoomChats(storage, clock);
   const pages = openSeatedPages(presence, storage, clock, turnRelaySetting, game, talks, chats);
-  const links = openSeatLinks(room, clock, pages);
+  const links = openSeatLinks(room, clock, pages, game.timeToTell);
   const mesh = openMediaMesh(presence, pages.meshTransport, media, clock);
   const place = openPagePlace(mesh);
+  const tableNotice = openTableNotice(clock, {
+    catchUp: game.catchUp, isTimerCertain: () => true,
+  });
 
   function followGame(current: Game) {
     const facts = gameFacts(current);
@@ -84,6 +89,7 @@ export function openModeratorSession(
   talks.own.talks.subscribe(followTalkers);
   mesh.others.subscribe(followConnections);
   game.own.game.subscribe(followGame);
+  game.own.game.subscribe(({ timer }) => tableNotice.followTimer(timer));
 
   return {
     invitation: room.invitation,
@@ -93,15 +99,18 @@ export function openModeratorSession(
     ...game.own,
     ...talks.own,
     ...chats.own,
+    ...tableNotice.controls,
     admit,
     leave: () => {
       game.close();
+      tableNotice.close();
       mesh.close();
       storage.forgetRoom();
       links.sayFarewell();
     },
     close: () => {
       game.close();
+      tableNotice.close();
       mesh.close();
       links.close();
     },

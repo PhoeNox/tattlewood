@@ -44,7 +44,9 @@ type Place =
   /** The page is missing if it came back to a Seat that is not theirs any more. */
   | { kind: "admitted"; page?: SeatedPage };
 
-export function openSeatLinks(room: HostedRoom, clock: Clock, pages: SeatedPages): SeatLinks {
+export function openSeatLinks(
+  room: HostedRoom, clock: Clock, pages: SeatedPages, timeToTell: () => number,
+): SeatLinks {
   const arrivals = writable<readonly Arrival[]>([]);
   const places = new Map<PeerLink, Place>();
   const mayAskTime = allowance<PeerLink>(clock, QUESTION_LIMIT);
@@ -110,7 +112,7 @@ export function openSeatLinks(room: HostedRoom, clock: Clock, pages: SeatedPages
 
   function tellTime(link: PeerLink, askedAt: number) {
     if (!mayAskTime(link)) return;
-    const moderatorTime = clock.steadyNow();
+    const moderatorTime = timeToTell();
     send(link, { type: "time", askedAt, moderatorTime });
   }
 

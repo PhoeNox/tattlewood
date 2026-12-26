@@ -14,14 +14,20 @@ export interface CommonTime {
   /** Starts anew with a few questions, each sent once the one before is answered. */
   readonly measure: () => void;
   readonly take: (answer: TimeAnswer) => void;
+  /** False from the first question of a round until its answer. */
+  readonly isMeasured: () => boolean;
   /**
    * Compares with the time at which the Moderator sent something, and asks anew when they are far
-   * apart: one of the two computers may have slept, or the message was only held up.
+   * apart: one of the two computers may have slept, or the message was only held up. It also does
+   * so when an answer seems to be lost, but leaves one that is still to come its time.
    */
   readonly check: (moderatorTime: number) => void;
 }
 
 const QUESTIONS = 5;
+
+/** The Moderator may answer again by then, after leaving questions beyond the limit unanswered. */
+const ANSWER_LIMIT_MS = 10_000;
 
 /** More than a message usually takes. */
 const SUSPICIOUS_GAP_MS = 1_000;
@@ -41,6 +47,8 @@ export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): Co
   let known = 0;
   let fastest = Infinity;
   let asked = 0;
+  let roundStart = 0;
+  let isMeasured = false;
 
   function askNext() {
     asked += 1;
@@ -50,6 +58,8 @@ export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): Co
 
   function askRound() {
     asked = 0;
+    roundStart = clock.steadyNow();
+    isMeasured = false;
     askNext();
   }
 
@@ -67,6 +77,11 @@ export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): Co
   }
 
   function check(moderatorTime: number) {
+    if (!isMeasured) {
+      const isLost = clock.steadyNow() - roundStart >= ANSWER_LIMIT_MS;
+      if (isLost) askRound();
+      return;
+    }
     const gap = Math.abs(now() - moderatorTime);
     if (gap > SUSPICIOUS_GAP_MS) askRound();
   }
@@ -90,8 +105,9 @@ export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): Co
       fastest = roundTrip;
       known = moderatorTime - (askedAt + receivedAt) / 2;
     }
+    if (askedAt >= roundStart) isMeasured = true;
     if (asked < QUESTIONS) askNext();
   }
 
-  return { now, onOwnClock, measure, take, check };
+  return { now, onOwnClock, measure, take, check, isMeasured: () => isMeasured };
 }

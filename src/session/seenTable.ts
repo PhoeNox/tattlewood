@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Clock } from "../shared/clock";
+import { momentOf, type Clock } from "../shared/clock";
 import { writable, type Readable } from "../shared/readable";
 import { isHandRefused, withHandUnderWay } from "../table/handUnderWay";
 import type { PublicNomination } from "../table/nominationView";
 import { ownHand } from "../table/ownHand";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
-import type { Timer } from "../table/timer";
+import { caughtUp, type KeptTimer, type Timer } from "../table/timer";
 import type { Timetable } from "../table/timetable";
 import { viewAt, type SeenView } from "../table/viewAt";
 import { atNextStep } from "./atNextStep";
@@ -46,16 +46,35 @@ export interface SeenTable {
   readonly moderatorLeft: () => void;
   /** Takes the Moderator's answer to a question about the time. */
   readonly takeTime: (answer: TimeAnswer) => void;
+  /**
+   * To be called now and then: if the device seems to have slept, measures the time anew and moves
+   * the Timer by the answer, or by the own clocks if none comes.
+   */
+  readonly catchUp: () => void;
+  /** False while such an answer is awaited, by which the Timer may be over or not. */
+  readonly isTimerCertain: () => boolean;
 }
 
 export const LATE_NOTE_MS = 5_000;
+
+/**
+ * So long the Moderator's answer is awaited after a sleep, which may have cut the link without a
+ * sign. A notice in the meantime is still in time afterwards.
+ */
+const ANSWER_WAIT_MS = 2_000;
 
 export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void): SeenTable {
   const commonTime = openCommonTime(clock, askTime);
   const view = writable<SeenView | undefined>(undefined);
   const clickCameTooLate = writable(false);
   let told: PlayerView | undefined;
+  /** That of the last view, by the clocks of the own page. */
+  let timer: KeptTimer | undefined;
+  /** Where the Timer stands by the own clocks after a sleep, until the Moderator answers. */
+  let guess: { readonly timer: KeptTimer; readonly since: number } | undefined;
   let isModeratorHere = false;
+  /** Whether the Moderator has answered on this link. */
+  let isTimeKnown = false;
   let lastMoment: MeasuringMoment | undefined;
   let lastNumber: ActionNumber = 0;
   /** Only the last one, because it alone says how the hand shall be. */
@@ -73,12 +92,13 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
   }
 
   function inOwnTime(seen: SeenView): SeenView {
-    const { nomination, timer } = seen;
+    const { nomination } = seen;
     const timetable = nomination?.timetable && timetableInOwnTime(nomination.timetable);
     return {
       ...seen,
       ...(timetable && { nomination: { ...nomination, timetable } }),
-      ...(timer && { timer: timerInOwnTime(timer) }),
+      // unknown until the Moderator has answered, but never by the Moderator's clock
+      ...(seen.timer && { timer }),
     };
   }
 
@@ -87,9 +107,38 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
     return { ...timetable, start };
   }
 
-  function timerInOwnTime(timer: Timer): Timer {
-    const end = commonTime.onOwnClock(timer.end);
-    return { ...timer, end };
+  function timerInOwnTime(moderatorsTimer: Timer): KeptTimer {
+    const now = momentOf(clock);
+    const end = commonTime.onOwnClock(moderatorsTimer.end);
+    return { ...moderatorsTimer, end, endBySystemClock: now.system + end - now.steady };
+  }
+
+  /** While the time is being measured, the Timer stays where it was. */
+  function placeTimer() {
+    const latest = told?.timer;
+    const isNew = latest?.id !== timer?.id;
+    if (!isNew && !commonTime.isMeasured()) return;
+    timer = latest && isTimeKnown ? timerInOwnTime(latest) : undefined;
+    guess = undefined;
+  }
+
+  function catchUp() {
+    const last = guess?.timer ?? timer;
+    if (last === undefined) return;
+    const moved = caughtUp(last, momentOf(clock));
+    if (moved !== last) {
+      guess = { timer: moved, since: clock.steadyNow() };
+      if (isModeratorHere) commonTime.measure();
+    }
+    const isWaiting = guess && clock.steadyNow() - guess.since < ANSWER_WAIT_MS;
+    if (guess === undefined || (isModeratorHere && isWaiting)) return;
+    settleForGuess();
+    refresh();
+  }
+
+  function settleForGuess() {
+    if (guess) timer = guess.timer;
+    guess = undefined;
   }
 
   function followTimetable(since: number) {
@@ -111,6 +160,7 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
   }
 
   function show(next: PlayerView, lastAction: ActionNumber, moderatorTime: number) {
+    catchUp();
     told = next;
     isModeratorHere = true;
     const hand = ownHand(next, moderatorTime);
@@ -120,8 +170,9 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
       if (isHandRefused(next, underWay.action)) noteLateClick();
       underWay = undefined;
     }
-    refresh();
     checkTime(next.nomination, moderatorTime);
+    placeTimer();
+    refresh();
   }
 
   function checkTime(nomination: PublicNomination | undefined, moderatorTime: number) {
@@ -133,7 +184,11 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
 
   /** By a better measured time, the Pointer may stand elsewhere. */
   function takeTime(answer: TimeAnswer) {
+    catchUp();
     commonTime.take(answer);
+    isTimeKnown = true;
+    // ahead of the first view of a new link, the last one may be from another page of the Moderator
+    if (isModeratorHere) placeTimer();
     refresh();
   }
 
@@ -148,6 +203,8 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
 
   function moderatorLeft() {
     isModeratorHere = false;
+    isTimeKnown = false;
+    settleForGuess();
     underWay = undefined;
     refresh();
   }
@@ -160,6 +217,8 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
     act,
     moderatorLeft,
     takeTime,
+    catchUp,
+    isTimerCertain: () => guess === undefined,
   };
 }
 

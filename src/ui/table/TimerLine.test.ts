@@ -16,7 +16,7 @@ afterEach(() => {
 
 test("the time runs down by itself each second and is gone with its message once it is over", async () => {
   const end = systemClock.steadyNow() + 61_500;
-  render(TimerLine, { timer: { end, message: "Come back" } });
+  render(TimerLine, { timer: { id: "t1", end, message: "Come back" } });
   const shown = () => screen.queryByRole("timer")?.textContent;
   expect(shown()).toBe("1:02");
 
