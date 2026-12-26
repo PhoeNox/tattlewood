@@ -19,11 +19,15 @@ export interface Timer {
   readonly message: string;
 }
 
-/** As a page keeps it for itself, by both of its clocks. */
-export interface KeptTimer extends Timer {
+/** By both clocks of one page. */
+interface KeptEnd {
+  readonly end: number;
   /** For when the steady clock has stood still, or is that of the next page. */
   readonly endBySystemClock: number;
 }
+
+/** As a page keeps it for itself. */
+export type KeptTimer = Timer & KeptEnd;
 
 export interface TimerRecord {
   readonly timer?: KeptTimer;
@@ -37,9 +41,12 @@ export type StopTimer = { type: "stopTimer" };
 
 export function startTimer(game: Game, { id, minutes, message, start }: StartTimer): Game {
   const duration = minutes * 60_000;
-  const end = start.steady + duration;
-  const endBySystemClock = start.system + duration;
-  return { ...game, timer: { id, end, message, endBySystemClock } };
+  const timer = { id, message, ...endsAfter(duration, start) };
+  return { ...game, timer };
+}
+
+export function endsAfter(milliseconds: number, { steady, system }: Moment): KeptEnd {
+  return { end: steady + milliseconds, endBySystemClock: system + milliseconds };
 }
 
 export function stopTimer(game: Game): Game {
@@ -50,7 +57,8 @@ export function stopTimer(game: Game): Game {
 export function resumeTimer(game: Game, now: Moment): Game {
   if (game.timer === undefined) return game;
   const left = game.timer.endBySystemClock - now.system;
-  return { ...game, timer: { ...game.timer, end: now.steady + left } };
+  const timer = { ...game.timer, ...endsAfter(left, now) };
+  return { ...game, timer };
 }
 
 /** Up to so much the two clocks may disagree, after small corrections of the system clock. */
@@ -66,7 +74,7 @@ export function caughtUp(timer: KeptTimer, now: Moment): KeptTimer {
   const leftBySystem = timer.endBySystemClock - now.system;
   if (Math.abs(leftBySteady - leftBySystem) <= LARGEST_DISAGREEMENT_MS) return timer;
   const left = Math.min(leftBySteady, leftBySystem);
-  return { ...timer, end: now.steady + left, endBySystemClock: now.system + left };
+  return { ...timer, ...endsAfter(left, now) };
 }
 
 /** Returns the same game if its Timer needs no moving. */

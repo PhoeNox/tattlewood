@@ -16,6 +16,8 @@ export interface CommonTime {
   readonly take: (answer: TimeAnswer) => void;
   /** False from the first question of a round until its answer. */
   readonly isMeasured: () => boolean;
+  /** Until it is measured or the answer is overdue, as after a sleep that cut the link. */
+  readonly isAnswerAwaited: () => boolean;
   /**
    * Compares with the time at which the Moderator sent something, and asks anew when they are far
    * apart: one of the two computers may have slept, or the message was only held up. It also does
@@ -28,6 +30,9 @@ const QUESTIONS = 5;
 
 /** The Moderator may answer again by then, after leaving questions beyond the limit unanswered. */
 const ANSWER_LIMIT_MS = 10_000;
+
+/** What is told once this is over is still told in time. */
+const ANSWER_WAIT_MS = 2_000;
 
 /** More than a message usually takes. */
 const SUSPICIOUS_GAP_MS = 1_000;
@@ -109,5 +114,11 @@ export function openCommonTime(clock: Clock, ask: (askedAt: number) => void): Co
     if (asked < QUESTIONS) askNext();
   }
 
-  return { now, onOwnClock, measure, take, check, isMeasured: () => isMeasured };
+  function isAnswerAwaited() {
+    return !isMeasured && clock.steadyNow() - roundStart < ANSWER_WAIT_MS;
+  }
+
+  return {
+    now, onOwnClock, measure, take, check, isMeasured: () => isMeasured, isAnswerAwaited,
+  };
 }

@@ -13,7 +13,8 @@ export type NextPhase = { type: "nextPhase" };
 export function nextPhase(game: Game): Game {
   const phase = comingPhase(game);
   if (phase === undefined) return game;
-  const ended = stopTimer(cancelNomination(game));
+  const cancelled = cancelNomination(game);
+  const ended = stopTimer(cancelled);
   const next = { ...ended, phase, nightProgress: [] };
   return recorded(next, { type: "phaseChanged", phase });
 }

@@ -6,7 +6,7 @@ import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, emptySeat, type Game } from "./game";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
 import { viewFor } from "./playerView";
-import { isNightAtTable, stageOf } from "./stage";
+import { isNightAtTable, mayRecall, stageOf } from "./stage";
 
 function after(...actions: ModeratorAction[]): Game {
   const seated: Game = { ...emptyGame, seats: [emptySeat("s1", "Anna")] };
@@ -67,4 +67,10 @@ test.each([
 
   expect(isNightAtTable(game)).toBe(isNight);
   expect(isNightAtTable(view)).toBe(isNight);
+});
+
+test("the Moderator may recall everyone by day alone, also with a winner", () => {
+  const games = [after(choose), after(choose, show), after(choose, show, nextPhase, win)];
+
+  expect(games.map(mayRecall)).toEqual([false, false, true]);
 });

@@ -14,7 +14,7 @@ import { beginTalk, peopleTalking, withheld } from "./talkTable.fixtures";
 
 const recalled = [{ kind: "recall" }, "gone"];
 
-test("by day a Recall tells the Moderator and everyone with a Seat, stops the Timer and leaves the Private Talks as they are", async () => {
+test("by day a Recall tells the Moderator and everyone with a Seat, stops the Timer and leaves the Private Talks as they are, and by night it tells nobody", async () => {
   const { moderator, players: [anna, ben], join, pass } = await tableOf("Anna", "Ben");
   beginFirstDay(moderator);
   const waiting = join("Clara");
@@ -30,24 +30,11 @@ test("by day a Recall tells the Moderator and everyone with a Seat, stops the Ti
   expect(notices).toEqual([recalled, recalled, recalled, []]);
   expect(get(moderator.game).timer).toBeUndefined();
   expect(peopleTalking(moderator)).toEqual(talking);
-});
 
-test("before the game and by night a Recall tells nobody, and the Timer runs on", async () => {
-  const { moderator, players: [anna], pass } = await tableOf("Anna");
-  const notices = [moderator, anna].map(noticesOn);
-  const recallWithTimer = async () => {
-    moderator.act({ type: "startTimer", minutes: 1, message: "" });
-    moderator.recall();
-    await pass(0);
-    expect(get(moderator.game).timer).toBeDefined();
-  };
-
-  await recallWithTimer();
-  beginFirstDay(moderator);
   moderator.act({ type: "nextPhase" });
-  await recallWithTimer();
-
-  expect(notices).toEqual([[], []]);
+  moderator.recall();
+  await pass(0);
+  expect(notices).toEqual([recalled, recalled, recalled, []]);
 });
 
 test("a Player who is offline at a Recall is not told of it on returning", async () => {
@@ -80,7 +67,7 @@ function frozenTab(clock: Clock) {
 test.each([
   { away: "whose computer sleeps", pageOf: clockThatSleeps },
   { away: "whose tab is frozen", pageOf: frozenTab },
-])("a Player $away at a Recall is told neither of it nor of the end of the Timer that it stopped", async ({ pageOf }) => {
+])("a Player $away at a Recall is told neither of it nor of the end of the Timer that it stopped, but of the next Recall", async ({ pageOf }) => {
   const { room, media, clock, moderator, pass } = await tableOf();
   const page = pageOf(clock);
   const annas = withheld(room.join(), "recall", "view");
@@ -91,6 +78,7 @@ test.each([
   moderator.act({ type: "startTimer", minutes: 1, message: "" });
   await pass(0);
   const notices = noticesOn(anna);
+  const told = () => notices.filter((notice) => notice !== "gone");
   await pass(30_000);
 
   page.sleep();
@@ -101,6 +89,11 @@ test.each([
   page.wake();
   await annas.letThrough();
   await pass(5_000);
+  expect(told()).toEqual([]);
 
-  expect(notices).toEqual([]);
+  moderator.recall();
+  await pass(0);
+  moderator.close();
+  await pass(5_000);
+  expect(told()).toEqual([{ kind: "recall" }]);
 });

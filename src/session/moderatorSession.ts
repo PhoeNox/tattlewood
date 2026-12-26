@@ -60,11 +60,12 @@ export function openModeratorSession(
   const talks = openRoomTalks(clock, game.current);
   const chats = openRoomChats(storage, clock);
   const pages = openSeatedPages(presence, storage, clock, turnRelaySetting, game, talks, chats);
-  const links = openSeatLinks(room, clock, pages, game.timeToTell);
+  const links = openSeatLinks(room, clock, pages, game.catchUp);
   const mesh = openMediaMesh(presence, pages.meshTransport, media, clock);
   const place = openPagePlace(mesh);
-  const tableNotice = openTableNotice(clock, {
-    catchUp: game.catchUp, isTimerCertain: () => true,
+  const tableNotice = openTableNotice(clock, () => {
+    game.catchUp();
+    return true;
   });
 
   function followGame(current: Game) {
@@ -83,8 +84,7 @@ export function openModeratorSession(
   /** Told ahead of the change, so that no page takes the stopped Timer for one that is over. */
   function recall() {
     if (!mayRecall(game.current())) return;
-    tableNotice.silenceTimer();
-    tableNotice.showRecall();
+    tableNotice.recall();
     pages.recall();
     game.own.act({ type: "stopTimer" });
   }

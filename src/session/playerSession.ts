@@ -80,7 +80,7 @@ export function openPlayerSession(
   const mesh = openMediaMesh(presence.id, transport, media, clock);
   const place = openPagePlace(mesh);
   const chats = openPlayerChats(storage, clock, mesh, say);
-  const tableNotice = openTableNotice(clock, table);
+  const tableNotice = openTableNotice(clock, table.catchUp);
   const { talks } = place;
 
   function close() {
@@ -154,8 +154,8 @@ export function openPlayerSession(
     } else if (message?.type === "talks") {
       place.followTalks(message.view);
     } else if (message?.type === "recall") {
-      tableNotice.silenceTimer();
-      table.unlessHeldUp(message.moderatorTime, showRecall);
+      const isLate = table.isLate(message.moderatorTime);
+      tableNotice.recall({ isLate });
     } else if (message !== undefined && isChatModeratorMessage(message)) {
       chats.take(message);
     } else if (message?.type === "seatDeleted" || message?.type === "roomClosed") {
@@ -166,10 +166,6 @@ export function openPlayerSession(
       state.set(message.type);
       close();
     }
-  }
-
-  function showRecall() {
-    if (open) tableNotice.showRecall();
   }
 
   function talk(action: TalkAction) {

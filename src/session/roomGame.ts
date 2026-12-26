@@ -71,11 +71,6 @@ export interface RoomGame extends SeatedGame {
   readonly followTalkers: (people: readonly PersonId[]) => void;
   /** To be called now and then: moves the Timer for everyone if the computer has slept. */
   readonly catchUp: () => void;
-  /**
-   * The steady time for a Player's page that asks for it. Whatever a sleep has changed is told
-   * ahead of it, because by the new time the last view would be wrong.
-   */
-  readonly timeToTell: () => number;
   /** Lets time change nothing more by itself, for the end of the Moderator's session. */
   readonly close: () => void;
 }
@@ -96,25 +91,22 @@ export function openRoomGame(
 
   function openedGame() {
     const stored = { ...emptyGame, ...storage.game() };
+    const reopened = abortVoteInTurn(stored);
     const now = momentOf(clock);
-    return resumeTimer(abortVoteInTurn(stored), now);
+    return resumeTimer(reopened, now);
   }
 
   function gameByNow() {
     const moment = momentOf(clock);
     const now = moment.steady;
-    const due = closeVoteInTime(withTimerCaughtUp(kept, moment), now);
+    const current = withTimerCaughtUp(kept, moment);
+    const due = closeVoteInTime(current, now);
     return { now, due };
   }
 
   function catchUp() {
     const now = momentOf(clock);
     if (withTimerCaughtUp(kept, now) !== kept) change((current) => current);
-  }
-
-  function timeToTell() {
-    catchUp();
-    return clock.steadyNow();
   }
 
   function viewOf(seat: SeatId) {
@@ -209,7 +201,6 @@ export function openRoomGame(
     act: actAsPlayer,
     followTalkers,
     catchUp,
-    timeToTell,
     close: () => cancelStep(),
   };
 }

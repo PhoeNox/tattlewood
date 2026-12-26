@@ -18,24 +18,18 @@ export interface TimeUp {
  */
 export const LATEST_MS = 4_000;
 
-/** What a page does about a sleep of its computer. */
-export interface CatchingUp {
-  /** Moves the end of the Timer after a sleep, at once or a bit later. */
-  readonly catchUp: () => void;
-  /** False while the end may still be moved. */
-  readonly isTimerCertain: () => boolean;
-}
-
 /** So soon after a sleep the page catches up with it. */
 const LOOK_MS = 1_000;
 
 /**
  * Calls back at the end of each Timer that the page has seen running, once and never much later.
- * While one runs, it lets the page catch up with a sleep now and then, and always right before the
- * end.
+ * While one runs, it lets the page catch up with a sleep now and then, and always at the end.
  */
 export function openTimeUp(
-  clock: Clock, { catchUp, isTimerCertain }: CatchingUp, onTimeUp: (timer: Timer) => void,
+  clock: Clock,
+  /** Moves the end after a sleep, which `follow` is told, and returns whether it is certain. */
+  catchUp: () => boolean,
+  onTimeUp: (timer: Timer) => void,
 ): TimeUp {
   let timer: Timer | undefined;
   let seenRunning: TimerId | undefined;
@@ -43,22 +37,19 @@ export function openTimeUp(
   let cancel = () => {};
 
   function look() {
+    // ahead of all else, because it may have looked again within `follow`
+    const isCertain = catchUp();
     cancel();
     if (timer === undefined || timer.id === told) return;
     const late = clock.steadyNow() - timer.end;
     if (late < 0) seenRunning = timer.id;
-    if (late < 0 || !isTimerCertain()) {
+    if (late < 0 || !isCertain) {
       const wait = late < 0 ? Math.min(LOOK_MS, Math.ceil(-late)) : LOOK_MS;
-      cancel = clock.after(wait, lookAgain);
+      cancel = clock.after(wait, look);
     } else if (timer.id === seenRunning && late <= LATEST_MS) {
       told = timer.id;
       onTimeUp(timer);
     }
-  }
-
-  function lookAgain() {
-    catchUp();
-    look();
   }
 
   function follow(next: Timer | undefined) {

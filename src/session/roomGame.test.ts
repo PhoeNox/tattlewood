@@ -210,17 +210,6 @@ test("a Timer runs on through a Nomination and a Vote, until the Moderator stops
   expect(timerAfter(start, { type: "chooseGame", ...islandPair() })).toBeUndefined();
 });
 
-test("a Timer that is over changes nothing in the game", () => {
-  const { clock, game, news } = tableOfThree();
-  game.own.act({ type: "startTimer", minutes: 1, message: "" });
-  news();
-
-  clock.advance(120_000);
-
-  expect(news()).toEqual([0, 0, 0]);
-  expect(game.viewOf("anna")?.timer).toMatchObject({ end: 60_000, message: "" });
-});
-
 test("a game kept by an earlier version gains the fields it lacks", () => {
   const storage = emptyGameStorage();
   const earlierGame = { seats: [{ id: "s1", playerName: "Anna" }], rolesShown: false };

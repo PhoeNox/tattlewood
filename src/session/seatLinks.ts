@@ -45,7 +45,11 @@ type Place =
   | { kind: "admitted"; page?: SeatedPage };
 
 export function openSeatLinks(
-  room: HostedRoom, clock: Clock, pages: SeatedPages, timeToTell: () => number,
+  room: HostedRoom,
+  clock: Clock,
+  pages: SeatedPages,
+  /** Tells every page whatever a sleep of this one has changed. */
+  catchUp: () => void,
 ): SeatLinks {
   const arrivals = writable<readonly Arrival[]>([]);
   const places = new Map<PeerLink, Place>();
@@ -112,7 +116,9 @@ export function openSeatLinks(
 
   function tellTime(link: PeerLink, askedAt: number) {
     if (!mayAskTime(link)) return;
-    const moderatorTime = timeToTell();
+    // ahead of the answer, because by the new time the last view would be wrong
+    catchUp();
+    const moderatorTime = clock.steadyNow();
     send(link, { type: "time", askedAt, moderatorTime });
   }
 

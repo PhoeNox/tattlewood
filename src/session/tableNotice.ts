@@ -4,7 +4,7 @@
 import type { Clock } from "../shared/clock";
 import { writable, type Readable } from "../shared/readable";
 import type { Timer } from "../table/timer";
-import { openTimeUp, type CatchingUp } from "./timeUp";
+import { openTimeUp } from "./timeUp";
 
 /** What the Moderator and everyone with a Seat are told, wherever they are on their page. */
 export type TableNotice =
@@ -22,10 +22,11 @@ export interface NoticeControls {
 
 const NOTICE_MS = 3_000;
 
-export function openTableNotice(clock: Clock, catchingUp: CatchingUp) {
+/** For `catchUp` see `openTimeUp`. */
+export function openTableNotice(clock: Clock, catchUp: () => boolean) {
   const notice = writable<TableNotice | undefined>(undefined);
   const tellTimeUp = ({ message }: Timer) => show({ kind: "timeIsUp", message });
-  const timeUp = openTimeUp(clock, catchingUp, tellTimeUp);
+  const timeUp = openTimeUp(clock, catchUp, tellTimeUp);
   let cancel = () => {};
 
   function show(next: TableNotice) {
@@ -34,8 +35,10 @@ export function openTableNotice(clock: Clock, catchingUp: CatchingUp) {
     cancel = clock.after(NOTICE_MS, () => notice.set(undefined));
   }
 
-  function showRecall() {
-    show({ kind: "recall" });
+  /** Stops the Timer that the page shows, so its time is never up. A late one is not told. */
+  function recall({ isLate = false } = {}) {
+    timeUp.silence();
+    if (!isLate) show({ kind: "recall" });
   }
 
   function close() {
@@ -44,7 +47,5 @@ export function openTableNotice(clock: Clock, catchingUp: CatchingUp) {
   }
 
   const controls: NoticeControls = { notice };
-  /** A Recall stops the Timer that the page shows, so its time is never up. */
-  const silenceTimer = timeUp.silence;
-  return { controls, followTimer: timeUp.follow, silenceTimer, showRecall, close };
+  return { controls, followTimer: timeUp.follow, recall, close };
 }
