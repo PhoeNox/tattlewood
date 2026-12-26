@@ -24,7 +24,7 @@ function renderCircle(names: readonly string[], mesh = fakeMesh()) {
   const seats = names.map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
   const props = {
     seats, shownSeat: plainSeat, clicks: noClicks, centre, ownSeat: "s1", mesh, away: nobody,
-    wishes: [],
+    raisedHands: [],
   };
   return render(TableCircle, { props, context: contextOfChats() });
 }

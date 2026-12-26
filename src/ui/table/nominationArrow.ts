@@ -67,7 +67,7 @@ export function arrowRoute(
       around(middle, ofMiddle, tightest.ofMiddle),
       ...seats.map(({ innerSide }) => around(innerSide, ofSeats, tightest.ofSeats)),
     ];
-    const outer = seats.flatMap(({ picture, disc, raisedHand }) => [picture, disc, raisedHand])
+    const outer = seats.flatMap(({ picture, disc, hand }) => [picture, disc, hand])
       .concat(moderatorHand)
       .map((box) => around(box, ofSeats, tightest.ofSeats));
     const route = shortestRoute(from, to, inner, outer, ofSeats * cutPerClearance);

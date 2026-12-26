@@ -15,6 +15,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import LanguageSwitch from "../LanguageSwitch.svelte";
   import { drawerTexts } from "../table/drawerTexts";
+  import HandButton from "../table/HandButton.svelte";
   import { keepInReach } from "../table/keptInReach";
   import NominationCentre from "../table/NominationCentre.svelte";
   import { OpenAtSeats } from "../table/openAtSeats.svelte";
@@ -34,10 +35,8 @@
   import TalkAndChatDrawers from "../table/TalkAndChatDrawers.svelte";
   import TimerLine from "../table/TimerLine.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
-  import WishButton from "../table/WishButton.svelte";
   import { pageTalks } from "../talk/pageTalks.svelte";
   import TalkCover from "../talk/TalkCover.svelte";
-  import HandButton from "./HandButton.svelte";
   import ModeratorAway from "./ModeratorAway.svelte";
   import NotedRoleDialog from "./NotedRoleDialog.svelte";
   import NotesPanel from "./NotesPanel.svelte";
@@ -47,6 +46,7 @@
   import PlayerSnapshot from "./PlayerSnapshot.svelte";
   import { seatForPlayer, shownNomination } from "./seatForPlayer";
   import SeatNoteDialog from "./SeatNoteDialog.svelte";
+  import VoteButton from "./VoteButton.svelte";
 
   interface Props {
     view: SeenView;
@@ -64,15 +64,15 @@
   /** A Guess or the Bluff is chosen in the one, short notes are written in the other. */
   const openAtSeats = new OpenAtSeats<"notedRole" | "shortNotes", PublicSeat>(() => view);
 
-  // A dialog can cover the hand button in the middle of the table.
+  // A dialog can cover the button to vote in the middle of the table.
   keepInReach(() => voteInReach);
 
   /** The one in the middle of the table. */
-  let handInMiddle: HTMLButtonElement | undefined;
+  let voteButtonInMiddle: HTMLButtonElement | undefined;
 
-  const keepHand: Attachment<HTMLButtonElement> = (button) => {
-    handInMiddle = button;
-    return () => (handInMiddle = undefined);
+  const keepVoteButton: Attachment<HTMLButtonElement> = (button) => {
+    voteButtonInMiddle = button;
+    return () => (voteButtonInMiddle = undefined);
   };
 
   const notedSeat = $derived(openAtSeats.seatOf("notedRole"));
@@ -97,14 +97,14 @@
   });
 </script>
 
-{#snippet handButton(isInMiddle: boolean)}
-  {#if view.nomination && view.ownHand}
-    <HandButton
-      hand={view.ownHand}
+{#snippet voteButton(isInMiddle: boolean)}
+  {#if view.nomination && view.ownVote}
+    <VoteButton
+      vote={view.ownVote}
       attempt={view.nomination.attempt}
       {onact}
       {...isInMiddle ? tellingKey("hand", currentLanguage.value) : {}}
-      {@attach isInMiddle && keepHand}
+      {@attach isInMiddle && keepVoteButton}
     />
   {/if}
 {/snippet}
@@ -114,7 +114,7 @@
   {/if}
 {/snippet}
 {#snippet voteInReach()}
-  {@render handButton(false)}
+  {@render voteButton(false)}
 {/snippet}
 {#snippet roles()}
   {#if view.roleSet}
@@ -128,11 +128,11 @@
 <PhaseGround phase={view.phase} />
 <TablePage {mesh}>
   {#snippet hand()}
-    <WishButton
-      isRaised={view.wishesToSpeak.includes(view.ownSeat)}
+    <HandButton
+      isRaised={view.raisedHands.includes(view.ownSeat)}
       areHandsVotes={areHandsVotes(view)}
       {onact}
-      voteButton={() => handInMiddle}
+      voteButton={() => voteButtonInMiddle}
     />
   {/snippet}
   {#snippet notices()}
@@ -160,7 +160,7 @@
           ownSeat={view.ownSeat}
           {mesh}
           {away}
-          wishes={view.wishesToSpeak}
+          raisedHands={view.raisedHands}
           nomination={shownNomination(view)}
           {openAtSeats}
         >
@@ -184,7 +184,7 @@
                 seats={view.seats}
                 {timer}
               >
-                {@render handButton(true)}
+                {@render voteButton(true)}
                 <p role="status">
                   {#if clickCameTooLate}{texts.clickCameTooLate[currentLanguage.value]}{/if}
                 </p>

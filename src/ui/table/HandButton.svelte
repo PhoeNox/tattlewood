@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { WishToSpeak } from "../../table/wishToSpeak";
+  import type { MoveHand } from "../../table/hand";
   import { isJustAfter } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { pageTalks } from "../talk/pageTalks.svelte";
@@ -17,7 +17,7 @@
     isRaised: boolean;
     /** Then this button cannot be used. */
     areHandsVotes: boolean;
-    onact: (action: WishToSpeak) => void;
+    onact: (action: MoveHand) => void;
     /** Of a Player: the button that moves their hand in a Vote, which the key presses instead. */
     voteButton?: () => HTMLButtonElement | undefined;
   }
@@ -55,7 +55,7 @@
   isOn={isRaised}
   shortcut="hand"
   disabled={!isUsable}
-  onclick={() => onact({ type: "wishToSpeak", raised: !isRaised })}
+  onclick={() => onact({ type: "moveHand", raised: !isRaised })}
 >
   <SignMark shows="hand" />
 </ControlButton>

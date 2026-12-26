@@ -2,19 +2,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, SeatId } from "./game";
-import { raiseHand, type RaiseHand } from "./nomination";
-import { isHandAccepted } from "./ownHand";
+import { moveHand, type MoveHand } from "./hand";
+import { castVote, type CastVote } from "./nomination";
+import { isVoteAccepted } from "./ownVote";
 import { viewFor } from "./playerView";
-import { wishToSpeak, type WishToSpeak } from "./wishToSpeak";
 
 /** All a Player can do at the table; everything else is the Moderator's. */
-export type PlayerAction = RaiseHand | WishToSpeak;
+export type PlayerAction = CastVote | MoveHand;
 
 /** Arriving now; the same game when it is too late or the hand cannot do that. */
 export function applyPlayerAction(
   game: Game, seat: SeatId, action: PlayerAction, now: number,
 ): Game {
-  if (action.type === "wishToSpeak") return wishToSpeak(game, seat, action);
+  if (action.type === "moveHand") return moveHand(game, seat, action);
   const view = viewFor(game, seat, now);
-  return isHandAccepted(view, action, now) ? raiseHand(game, seat, action) : game;
+  return isVoteAccepted(view, action, now) ? castVote(game, seat, action) : game;
 }

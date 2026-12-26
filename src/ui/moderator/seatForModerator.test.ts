@@ -32,7 +32,7 @@ test("the Moderator sees True Role, Team, differing Believed Role, Pending Death
     playerName: "Anna",
     life: "pendingDeath",
     canVote: true,
-    hand: false,
+    hasVoted: false,
     absent: true,
     role: "Muddled Cooper",
     team: shownTeam(pair.rulebook.teams, "wreckers", "en"),
@@ -82,8 +82,8 @@ test("a Seat shows its part and its hand, and during the Vote its vote by weight
   const voting = applying(entered, [{ type: "startVote", pace: 1000, start: 0 }]);
   const closed = applying(voting, [{ type: "closeVote" }]);
   const shownIn = (shownGame: Game, now: number) => shownGame.seats.map((seat) => {
-    const { part, hand, vote, notes } = seatForModerator(shownGame, seat, now, true, "en");
-    return [part, hand, vote, notes];
+    const { part, hasVoted, vote, notes } = seatForModerator(shownGame, seat, now, true, "en");
+    return [part, hasVoted, vote, notes];
   });
 
   // Ben is nominated, so the Pointer reaches Clara 4 seconds after the start, then Anna and Ben

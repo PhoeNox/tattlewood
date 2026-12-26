@@ -65,7 +65,7 @@ interface NamedSeat {
   readonly playerName: string;
 }
 
-interface RaisedHand extends NamedSeat {
+interface CountedVote extends NamedSeat {
   readonly weight: number;
 }
 
@@ -74,7 +74,7 @@ export interface Nomination {
   readonly nominator: NamedSeat;
   readonly nominee: NamedSeat;
   readonly state: NominationState;
-  readonly hands: readonly RaisedHand[];
+  readonly hands: readonly CountedVote[];
   /** The sum of the weights of the hands that count; none before the vote. */
   readonly votes: number;
   /**
@@ -112,8 +112,11 @@ export type ChangeVote = {
   weight?: number;
 };
 export type ChangeLastVote = { type: "changeLastVote"; seat: SeatId; spent: boolean };
-/** A vote, so it counts only while the Vote of that attempt runs. */
-export type RaiseHand = { type: "raiseHand"; raised: boolean; attempt: VoteAttempt };
+/**
+ * Counts only while the Vote of that attempt runs. Its type is what pages of earlier versions call
+ * it, whose Room or Player may be at the other end; a Hand to speak is a `MoveHand`.
+ */
+export type CastVote = { type: "raiseHand"; raised: boolean; attempt: VoteAttempt };
 
 /** The latest nomination of the current day, whatever its state. */
 export function currentNomination(game: Game, now: number): Nomination | undefined {
@@ -174,7 +177,7 @@ export function startVote(game: Game, { pace, start }: StartVote): Game {
     : undefined;
   const votes = current && votesAtStart(current);
   const started = changeCurrent(game, "entered", { state: "voting", votes, timetable });
-  return started === game ? game : { ...started, wishesToSpeak: [] };
+  return started === game ? game : { ...started, raisedHands: [] };
 }
 
 /**
@@ -242,7 +245,7 @@ export function changeVote(game: Game, { nomination, seat, raised, weight }: Cha
 }
 
 /** By the Player, whose hand has to be able to do that. */
-export function raiseHand(game: Game, seat: SeatId, { raised }: RaiseHand): Game {
+export function castVote(game: Game, seat: SeatId, { raised }: CastVote): Game {
   const nomination = storedCurrent(game);
   if (nomination === undefined) return game;
   const changed = withVote(nomination, seat, { raised });

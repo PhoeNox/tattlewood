@@ -7,6 +7,7 @@ import { chooseGame, type ChooseGame } from "./chooseGame";
 import { chooseWinner, type ChooseWinner } from "./chooseWinner";
 import { dealRoles, type DealRoles } from "./dealRoles";
 import type { Game } from "./game";
+import { moveHand, type MoveHand } from "./hand";
 import { changeIdentity, type ChangeIdentity } from "./identity";
 import { placeMarker, removeMarker, type PlaceMarker, type RemoveMarker } from "./markers";
 import { newGame, type NewGame } from "./newGame";
@@ -24,7 +25,6 @@ import { deleteSeat, moveSeat, type DeleteSeat, type MoveSeat } from "./seats";
 import { showRoles, type ShowRoles } from "./showRoles";
 import { sendSnapshot, type SendSnapshot } from "./snapshot";
 import { startTimer, stopTimer, type StartTimer, type StopTimer } from "./timer";
-import { wishToSpeak, type WishToSpeak } from "./wishToSpeak";
 
 export type ModeratorAction =
   | MoveSeat
@@ -49,7 +49,7 @@ export type ModeratorAction =
   | CloseVote
   | AbortVote
   | ChangeVote
-  | WishToSpeak
+  | MoveHand
   | StartTimer
   | StopTimer
   | ChangeChatSettings;
@@ -80,7 +80,7 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   closeVote,
   abortVote,
   changeVote,
-  wishToSpeak: (game, action) => wishToSpeak(game, theModerator, action),
+  moveHand: (game, action) => moveHand(game, theModerator, action),
   startTimer,
   stopTimer,
   changeChatSettings,

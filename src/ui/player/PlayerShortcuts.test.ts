@@ -80,7 +80,7 @@ test("before the Vote Space presses the button beside the microphone, with which
   await user.click(screen.getByRole("button", { name: "Lower hand" }));
 
   expect(acted).toEqual([
-    { type: "wishToSpeak", raised: true }, { type: "wishToSpeak", raised: false },
+    { type: "moveHand", raised: true }, { type: "moveHand", raised: false },
   ]);
   expect(screen.getByRole("button", { name: "Raise hand" })).toBeEnabled();
 

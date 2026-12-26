@@ -65,13 +65,13 @@ test.each(supportedTables)("$seatCount Seats in $window: nothing covers anything
     { name: "controls", ...covered, left: table.width - covered.width, top: 0 },
   ];
   const partsOf = seats.map((place) => {
-    const { picture, innerSide, hand, vote, free, envelope } = place;
+    const { picture, innerSide, vote, voteInDeath, free, envelope } = place;
     const envelopeHeight = (envelopeWidth * 2) / 3;
     return {
       solid: [{ name: "picture", ...picture }, discOf(place), { name: "Markers", ...innerSide }],
       passing: [{ name: "Pointer", ...place.pointer }],
       name: { name: "name", ...nameOf(place) },
-      signs: [discIn("hand", hand), discIn("vote", vote)],
+      signs: [discIn("vote", vote), discIn("vote in death", voteInDeath)],
       free: { name: "free part", ...free },
       envelope: {
         name: "Envelope",
@@ -117,14 +117,14 @@ test.each(supportedTables)("$seatCount Seats in $window: hands raised to speak l
   const { table, covered } = tables[window];
   const { seats, moderatorPicture, moderatorHand, middle } = layoutOf(seatCount, window);
   const isAmple = seatCount <= mostSeatsWithClearHands[window];
-  const hands = [...seats.map(({ raisedHand }) => raisedHand), moderatorHand]
+  const hands = [...seats.map(({ hand }) => hand), moderatorHand]
     .map((place, index) => discIn(`hand ${index + 1}`, place));
   const written: Part[] = [
     { name: "middle", ...middle },
     { name: "controls", ...covered, left: table.width - covered.width, top: 0 },
     ...seats.flatMap((place) => [
       { name: "Markers", ...place.innerSide }, { name: "name", ...nameOf(place) },
-      discIn("sign", place.vote),
+      discIn("sign", place.voteInDeath),
     ]),
   ];
   const shown: Part[] = [
@@ -142,9 +142,9 @@ test.each(supportedTables)("$seatCount Seats in $window: hands raised to speak l
   expect(faults).toEqual([]);
   // the hand on a disc is less than half as high as that
   expect(hands[0].width).toBeGreaterThan(seats[0].disc.width / 2);
-  const farthest = Math.max(...seats.map(({ raisedHand, disc: { left, top, width } }) => {
-    const [hand, disc] = [middleOf(raisedHand), { x: left + width / 2, y: top + width / 2 }];
-    return Math.hypot(hand.x - disc.x, hand.y - disc.y) - (raisedHand.width + width) / 2;
+  const farthest = Math.max(...seats.map(({ hand, disc: { left, top, width } }) => {
+    const [handAt, discAt] = [middleOf(hand), { x: left + width / 2, y: top + width / 2 }];
+    return Math.hypot(handAt.x - discAt.x, handAt.y - discAt.y) - (hand.width + width) / 2;
   }));
   expect(farthest).toBeLessThan(35);
 });
@@ -246,7 +246,7 @@ test.each([
   const { seats, moderatorHand } = circleLayout(20, table, controls);
 
   expect(seats).toHaveLength(20);
-  expect(seats.flatMap(({ picture, disc, raisedHand }) => [picture, disc, raisedHand])
+  expect(seats.flatMap(({ picture, disc, hand }) => [picture, disc, hand])
     .concat(moderatorHand)
     .flatMap(({ left, top, width, height }) => [left, top, width, height])
     .every(Number.isFinite)).toBe(true);

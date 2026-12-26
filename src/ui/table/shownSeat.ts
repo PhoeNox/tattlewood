@@ -41,8 +41,8 @@ export interface ShownSeat extends SeatLabels {
   readonly canVote: boolean;
   /** In the open Nomination. */
   readonly part?: NominationPart;
-  /** Raised in the running Vote. A Hand to speak is no part of what the game shows of a Seat. */
-  readonly hand: boolean;
+  /** In the running Vote. */
+  readonly hasVoted: boolean;
   /** Shown on the disc instead of the Role. */
   readonly vote?: ShownVote;
   /** Nobody sits there at the moment, which only the Moderator is told. */

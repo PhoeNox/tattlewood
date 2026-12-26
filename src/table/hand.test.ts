@@ -3,11 +3,11 @@
 
 import { expect, test } from "vitest";
 import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
+import { withClickUnderWay } from "./clickUnderWay";
 import { emptyGame, type Game } from "./game";
-import { withHandUnderWay } from "./handUnderWay";
 import type { ModeratorAction } from "./moderatorAction";
 import { applying } from "./moderatorAction.fixtures";
-import { ownHand } from "./ownHand";
+import { ownVote } from "./ownVote";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
 import { giveSeat } from "./seats";
@@ -32,8 +32,8 @@ const vote = { type: "raiseHand", raised: true, attempt: entered.voteAttempt } a
 /** Each raises their hand, or lowers it when it is up; the Moderator is one of them. */
 function clicking(game: Game, ...people: string[]): Game {
   return people.reduce((current, person) => {
-    const raised = !current.wishesToSpeak.includes(person);
-    const action = { type: "wishToSpeak", raised } as const;
+    const raised = !current.raisedHands.includes(person);
+    const action = { type: "moveHand", raised } as const;
     return person === "moderator"
       ? applying(current, [action])
       : applyPlayerAction(current, person, action, 0);
@@ -41,7 +41,7 @@ function clicking(game: Game, ...people: string[]): Game {
 }
 
 function handsSeen(game: Game) {
-  return viewFor(game, "s2", 0).wishesToSpeak;
+  return viewFor(game, "s2", 0).raisedHands;
 }
 
 test.each<[string, Game]>([
@@ -71,7 +71,7 @@ test("a Vote takes all hands down, is none of them, and lets nobody ask to speak
   const voted = applyPlayerAction(started, "s1", vote, 0);
 
   expect(clicked).toBe(started);
-  expect(viewFor(started, "s2", 0)).toMatchObject({ wishesToSpeak: [], nomination: { hands: [] } });
+  expect(viewFor(started, "s2", 0)).toMatchObject({ raisedHands: [], nomination: { hands: [] } });
   const endings = (["closeVote", "abortVote", "cancelNomination"] as const)
     .map((type) => applying(voted, [{ type }]));
   expect(endings.map(handsSeen)).toEqual([[], [], []]);
@@ -79,7 +79,7 @@ test("a Vote takes all hands down, is none of them, and lets nobody ask to speak
 });
 
 test("once there is a winner the hands ask to speak, although a Vote is still open, and go down when it goes on", () => {
-  const wish = { type: "wishToSpeak", raised: true } as const;
+  const raisingHand = { type: "moveHand", raised: true } as const;
   const choose = (team?: string) => ({ type: "chooseWinner", team }) as const;
   const open = applying({ ...entered, rulebook: allAtOnce }, [startVote]);
   const voted = applyPlayerAction(open, "s1", vote, 0);
@@ -90,8 +90,8 @@ test("once there is a winner the hands ask to speak, although a Vote is still op
   const goingOn = applying(raised, [choose()]);
 
   expect(handsSeen(raised)).toEqual(["s2", "moderator"]);
-  expect(withHandUnderWay(wonView, wish).wishesToSpeak).toEqual(["s2"]);
-  expect(ownHand(wonView, 0)).toBeUndefined();
+  expect(withClickUnderWay(wonView, raisingHand).raisedHands).toEqual(["s2"]);
+  expect(ownVote(wonView, 0)).toBeUndefined();
   expect(applyPlayerAction(won, "s2", vote, 0)).toBe(won);
   expect(goingOn).toEqual({ ...voted, winner: undefined });
   expect(clicking(goingOn, "s2")).toBe(goingOn);

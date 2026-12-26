@@ -42,14 +42,14 @@ export interface SeatPlace {
   readonly disc: Box;
   readonly innerSide: InnerSide;
   /** For the sign of a hand raised as a vote, on the edge of the disc. */
-  readonly hand: Box;
-  /** For the sign of a vote after death, likewise. */
   readonly vote: Box;
+  /** For the sign of a vote after death, likewise. */
+  readonly voteInDeath: Box;
   /**
    * On the inner side, beside the disc. The Pointer may hang there as well, since no hand is raised
    * to speak while it is at the table.
    */
-  readonly raisedHand: HandPlace;
+  readonly hand: HandPlace;
   /** Where the Pointer hangs while it is at the Seat. */
   readonly pointer: Box;
   /** Between the inner side and the middle of the table, for an arrow to another Seat. */
@@ -154,8 +154,8 @@ export interface PlacedSeat {
 
 /** What stands at a disc once all Seats have their places. */
 interface Additions {
-  readonly hand: Disc;
   readonly vote: Disc;
+  readonly voteInDeath: Disc;
   readonly pointer: Rectangle;
 }
 
@@ -319,10 +319,10 @@ function isInnerSideClear({ innerSide }: PlacedSeat, other: PlacedSeat): boolean
 /** Clear of all else, unless there is no such place for one of them. */
 function additionsTo(seat: PlacedSeat, table: PlacedTable): Additions | undefined {
   const corners = cornersOf(seat);
-  const [hand, vote] = freeOf(corners, seat, table);
-  if (vote === undefined) return undefined;
-  const pointer = pointerAt(seat, table, [hand, vote]);
-  return pointer && { hand, vote, pointer };
+  const [vote, voteInDeath] = freeOf(corners, seat, table);
+  if (voteInDeath === undefined) return undefined;
+  const pointer = pointerAt(seat, table, [vote, voteInDeath]);
+  return pointer && { vote, voteInDeath, pointer };
 }
 
 /** Whatever else stands there. */
@@ -330,9 +330,10 @@ function additionsInCrowd(seat: PlacedSeat, table: PlacedTable): Additions {
   const corners = cornersOf(seat);
   const free = freeOf(corners, seat, table);
   const covered = corners.filter((corner) => !free.includes(corner));
-  const [hand, vote] = [...free, ...covered];
-  const pointer = pointerAt(seat, table, [hand, vote]) ?? pointerBeside(seat, seat.inwards, 0);
-  return { hand, vote, pointer };
+  const [vote, voteInDeath] = [...free, ...covered];
+  const pointer = pointerAt(seat, table, [vote, voteInDeath])
+    ?? pointerBeside(seat, seat.inwards, 0);
+  return { vote, voteInDeath, pointer };
 }
 
 /** The corners clear of names, Markers, other Seats, the Moderator's picture and the controls. */
@@ -435,8 +436,8 @@ function completed(
 ): CircleLayout {
   const { seats, moderatorPicture, middle } = placed;
   const middleRoom = { ...middle, ...room };
-  const votes = additions.map(({ vote }) => vote);
-  const filled = { ...placed, votes, middle: middleRoom };
+  const votesInDeath = additions.map(({ voteInDeath }) => voteInDeath);
+  const filled = { ...placed, votesInDeath, middle: middleRoom };
   const { hands, moderatorHand } = raisedHandsAt(filled);
   const handBoxes = [...hands, moderatorHand].map(squareAround);
   const moderatorPlate = { ...moderatorPicture, y: nameLineHeight / 2, height: nameLineHeight };
@@ -449,7 +450,7 @@ function completed(
     envelopeWidth: (seats[0]?.picture.width ?? 0) * envelopePerPicture,
     seats: seats.map((seat, index) => {
       const { inwards, picture, name, disc, innerSide } = seat;
-      const { hand, vote, pointer } = additions[index];
+      const { vote, voteInDeath, pointer } = additions[index];
       const free = freePart(picture, name, disc);
       const { noteLine, noteLineBesideSymbol, freeBesideNotes } = notesIn(picture, name, disc);
       return {
@@ -462,9 +463,9 @@ function completed(
           align: inwards.x > 0.7 ? "left" : inwards.x < -0.7 ? "right" : "center",
           mayCover: isCrowded,
         },
-        hand: boxAround(hand),
         vote: boxAround(vote),
-        raisedHand: pointingTo(middle, hands[index]),
+        voteInDeath: boxAround(voteInDeath),
+        hand: pointingTo(middle, hands[index]),
         pointer: boxOf(pointer),
         ...arrowEndsAt(seat, seats, middleRoom, handBoxes),
         noteLine: noteLine && boxOf(noteLine),

@@ -14,7 +14,7 @@ import type { TableAction } from "./roomGame";
 import { ACTION_LIMIT } from "./seatActions";
 import { LATE_NOTE_MS } from "./seenTable";
 import {
-  beginFirstDay, handOf, moderatorOf, playerOf, raise, seatEveryone, wish,
+  beginFirstDay, castVote, hasVoted, moderatorOf, moveHand, playerOf, seatEveryone,
 } from "./sessions.fixtures";
 
 const DELAY_MS = 400;
@@ -42,17 +42,17 @@ async function tableWithSlowAnna() {
 /** Leaves everyone all the time a test takes. */
 const startSlowVote = { type: "startVote", pace: 60_000 } as const;
 
-/** Every change of the own hand as the Player sees it, from now on. */
-function handsSeenBy(player: PlayerSession) {
+/** Every change of the own vote as the Player sees it, from now on. */
+function votesSeenBy(player: PlayerSession) {
   const seen: (boolean | undefined)[] = [];
   player.view.subscribe(() => {
-    const hand = handOf(player);
-    if (seen.at(-1) !== hand) seen.push(hand);
+    const isRaised = hasVoted(player);
+    if (seen.at(-1) !== isRaised) seen.push(isRaised);
   });
   return seen;
 }
 
-test("the own hand follows the click at once, and the count follows with the view of the Moderator", async () => {
+test("the own vote follows the click at once, and the count follows with the view of the Moderator", async () => {
   const room = inMemoryRoom();
   const clock = fakeClock();
   const moderator = moderatorOf(room.host(), undefined, clock);
@@ -65,14 +65,14 @@ test("the own hand follows the click at once, and the count follows with the vie
   moderator.act({ type: "startVote", pace: 1000 });
   await everythingDelivered();
 
-  raise(anna, true);
+  castVote(anna, true);
 
   expect(get(anna.view)).toMatchObject({
-    ownHand: "canLower", nomination: { hands: [seat], votes: 0 },
+    ownVote: "canLower", nomination: { hands: [seat], votes: 0 },
   });
   await everythingDelivered();
   expect(get(anna.view)).toMatchObject({
-    ownHand: "canLower", nomination: { hands: [seat], votes: 1 },
+    ownVote: "canLower", nomination: { hands: [seat], votes: 1 },
   });
 });
 
@@ -80,17 +80,17 @@ test("every quick change of mind counts, and no view sent before it arrived sets
   const { moderator, anna, ben, annaSeat, benSeat, pass } = await tableWithSlowAnna();
   moderator.act(startSlowVote);
   await pass(DELAY_MS);
-  const seen = handsSeenBy(anna);
+  const seen = votesSeenBy(anna);
 
-  raise(anna, true);
-  raise(ben, true);
+  castVote(anna, true);
+  castVote(ben, true);
   await pass(DELAY_MS);
   expect(get(ben.view)?.nomination?.hands).toEqual([benSeat, annaSeat]);
   expect(get(anna.view)?.nomination?.hands).toEqual([benSeat, annaSeat]);
-  raise(anna, false);
+  castVote(anna, false);
   await pass(DELAY_MS);
-  raise(anna, true);
-  raise(anna, false);
+  castVote(anna, true);
+  castVote(anna, false);
   await pass(2 * DELAY_MS);
 
   expect(seen).toEqual([false, true, false, true, false]);
@@ -105,16 +105,16 @@ test("a click that came too late sets the hand back, and only its Player is told
   moderator.act({ type: "startVote", pace: 1000 });
   await pass(3990);
 
-  raise(anna, true);
+  castVote(anna, true);
   await pass(DELAY_MS + 200);
   expect(get(ben.view)?.nomination?.pointer?.at).toBe(annaSeat);
   expect(get(anna.view)?.nomination?.pointer?.at).toBe(annaSeat);
-  expect(handOf(anna)).toBe(true);
+  expect(hasVoted(anna)).toBe(true);
   expect(get(anna.clickCameTooLate)).toBe(false);
 
   await pass(DELAY_MS - 200);
-  expect(handOf(anna)).toBe(false);
-  expect(get(anna.view)?.ownHand).toBe("standsLowered");
+  expect(hasVoted(anna)).toBe(false);
+  expect(get(anna.view)?.ownVote).toBe("standsLowered");
   expect(get(anna.clickCameTooLate)).toBe(true);
   expect(get(ben.clickCameTooLate)).toBe(false);
 
@@ -126,13 +126,13 @@ test("the next click takes the note about a late one away, and a new note stays 
   const { moderator, anna, pass } = await tableWithSlowAnna();
   moderator.act({ type: "startVote", pace: 1000 });
   moderator.act({ type: "closeVote" });
-  raise(anna, true);
+  castVote(anna, true);
   await pass(2 * DELAY_MS);
   expect(get(anna.clickCameTooLate)).toBe(true);
 
-  raise(anna, false);
+  castVote(anna, false);
   expect(get(anna.clickCameTooLate)).toBe(false);
-  raise(anna, true);
+  castVote(anna, true);
   await pass(2 * DELAY_MS);
   expect(get(anna.clickCameTooLate)).toBe(true);
 
@@ -154,7 +154,7 @@ test.each<{ change: string; actions: (seat: SeatId) => ModeratorAction[] }>([
   const { moderator, anna, benSeat, pass } = await tableWithSlowAnna();
   moderator.act({ type: "startVote", pace: 1000 });
   await pass(4000);
-  raise(anna, true);
+  castVote(anna, true);
   await pass(2 * DELAY_MS);
   expect(get(anna.clickCameTooLate)).toBe(true);
 
@@ -169,18 +169,18 @@ test("the note goes with a view sent before the lock, also when it arrives after
   const { moderator, anna, ben, pass } = await tableWithSlowAnna();
   moderator.act({ type: "startVote", pace: 1000 });
   await pass(DELAY_MS);
-  for (let click = 0; click < ACTION_LIMIT.uses; click += 1) raise(anna, click % 2 === 0);
-  raise(anna, true);
+  for (let click = 0; click < ACTION_LIMIT.uses; click += 1) castVote(anna, click % 2 === 0);
+  castVote(anna, true);
   await pass(DELAY_MS);
   await pass(ACTION_LIMIT.milliseconds + DELAY_MS);
   expect(get(anna.clickCameTooLate)).toBe(true);
 
   await pass(600);
-  expect(get(anna.view)?.ownHand).toBe("canRaise");
-  raise(ben, true);
+  expect(get(anna.view)?.ownVote).toBe("canRaise");
+  castVote(ben, true);
   await pass(DELAY_MS);
 
-  expect(get(anna.view)?.ownHand).toBe("standsLowered");
+  expect(get(anna.view)?.ownVote).toBe("standsLowered");
   expect(get(anna.clickCameTooLate)).toBe(false);
 });
 
@@ -204,15 +204,15 @@ test.each<{ change: string; actions: (seat: SeatId) => TableAction[] }>([
   const { moderator, anna, ben, benSeat, pass } = await tableWithSlowAnna();
   moderator.act({ type: "startVote", pace: 1000 });
   await pass(DELAY_MS);
-  const seen = handsSeenBy(anna);
+  const seen = votesSeenBy(anna);
 
-  raise(anna, true);
+  castVote(anna, true);
   await pass(10);
   actions(benSeat).forEach(moderator.act);
   await pass(DELAY_MS);
   expect(get(moderator.game).nominations[0].votes).toEqual([]);
   expect(get(ben.view)?.nomination?.hands).toEqual([]);
-  expect(handOf(anna)).toBe(false);
+  expect(hasVoted(anna)).toBe(false);
   await pass(2 * DELAY_MS);
 
   const upAndDown = [false, true];
@@ -224,14 +224,14 @@ test.each<{ change: string; actions: (seat: SeatId) => TableAction[] }>([
 test("a Hand to speak that is under way when the vote starts goes down again, is no vote and is not called late", async () => {
   const { moderator, anna, ben, annaSeat, pass } = await tableWithSlowAnna();
 
-  wish(anna, true);
-  expect(get(anna.view)?.wishesToSpeak).toEqual([annaSeat]);
+  moveHand(anna, true);
+  expect(get(anna.view)?.raisedHands).toEqual([annaSeat]);
   moderator.act(startSlowVote);
   await pass(2 * DELAY_MS);
 
   for (const player of [anna, ben]) {
     expect(get(player.view)).toMatchObject({
-      wishesToSpeak: [], nomination: { state: "voting", hands: [], votes: 0 },
+      raisedHands: [], nomination: { state: "voting", hands: [], votes: 0 },
     });
   }
   expect(get(anna.clickCameTooLate)).toBe(false);
@@ -242,26 +242,26 @@ test("a click under way when the connection breaks is dropped, and after the ret
   moderator.act(startSlowVote);
   await pass(DELAY_MS);
 
-  raise(anna, true);
+  castVote(anna, true);
   await pass(DELAY_MS);
   line.cut();
   await everythingDelivered();
-  raise(anna, true);
-  expect(handOf(anna)).toBe(false);
+  castVote(anna, true);
+  expect(hasVoted(anna)).toBe(false);
 
   line.letThrough();
   await everythingDelivered();
   await pass(2 * DELAY_MS);
-  expect(handOf(anna)).toBe(true);
+  expect(hasVoted(anna)).toBe(true);
 
-  raise(anna, false);
+  castVote(anna, false);
   line.cut();
   line.letThrough();
   await everythingDelivered();
   await pass(2 * DELAY_MS);
-  expect(handOf(anna)).toBe(true);
+  expect(hasVoted(anna)).toBe(true);
   expect(get(anna.clickCameTooLate)).toBe(false);
-  raise(ben, true);
+  castVote(ben, true);
   await everythingDelivered();
   expect(get(ben.view)?.nomination?.hands).toEqual([annaSeat, benSeat]);
 });

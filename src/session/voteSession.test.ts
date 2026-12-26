@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import { everythingDelivered } from "../shared/fakeClock.fixtures";
-import { beginFirstDay, moderatorOf, playerOf, raise, seatEveryone } from "./sessions.fixtures";
+import { beginFirstDay, castVote, moderatorOf, playerOf, seatEveryone } from "./sessions.fixtures";
 
 test("each Player raises only their own hand, and everyone sees the hands, the count and a spent last vote", async () => {
   const room = inMemoryRoom();
@@ -21,8 +21,8 @@ test("each Player raises only their own hand, and everyone sees the hands, the c
   moderator.act({ type: "startVote", pace: 1000 });
   await everythingDelivered();
 
-  raise(players[1], true);
-  raise(players[2], true);
+  castVote(players[1], true);
+  castVote(players[2], true);
   await everythingDelivered();
 
   const expected = {

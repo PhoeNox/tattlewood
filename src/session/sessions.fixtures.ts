@@ -111,20 +111,20 @@ export function beginFirstDay(
 }
 
 /** Votes in the Nomination as the Player sees it. */
-export function raise(player: PlayerSession, raised: boolean) {
+export function castVote(player: PlayerSession, raised: boolean) {
   const attempt = get(player.view)?.nomination?.attempt ?? 0;
   player.act({ type: "raiseHand", raised, attempt });
 }
 
 /** Whether the Player sees their own hand raised as a vote. */
-export function handOf(player: PlayerSession) {
+export function hasVoted(player: PlayerSession) {
   const view = get(player.view);
   return view?.nomination?.hands.includes(view.ownSeat);
 }
 
 /** Raises or lowers the own Hand to speak. */
-export function wish(person: PlayerSession | ModeratorSession, raised: boolean) {
-  person.act({ type: "wishToSpeak", raised });
+export function moveHand(person: PlayerSession | ModeratorSession, raised: boolean) {
+  person.act({ type: "moveHand", raised });
 }
 
 /**

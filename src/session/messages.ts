@@ -199,7 +199,7 @@ function readAct({ number, action }: Record<string, unknown>): PlayerMessage | u
 function readPlayerAction(action: Record<string, unknown>): PlayerAction | undefined {
   const { type, raised, attempt } = action;
   if (typeof raised !== "boolean") return undefined;
-  if (type === "wishToSpeak") return { type, raised };
+  if (type === "moveHand") return { type, raised };
   return type === "raiseHand" && typeof attempt === "number"
     ? { type, raised, attempt } : undefined;
 }

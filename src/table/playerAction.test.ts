@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
 import { emptyGame, type Game } from "./game";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
-import type { OwnHand } from "./ownHand";
+import type { OwnVote } from "./ownVote";
 import { applyPlayerAction } from "./playerAction";
 import { viewFor } from "./playerView";
 import { seenFrom } from "./viewAt.fixtures";
@@ -47,7 +47,7 @@ const deadWithoutVote = actions(dead, takeLastVote);
 const raised = clarasHand(alive, true);
 const raisedWithoutVote = actions(clarasHand(dead, true), takeLastVote);
 
-test.each<[string, Game, OwnHand | undefined, number?]>([
+test.each<[string, Game, OwnVote | undefined, number?]>([
   ["alive", alive, "canRaise"],
   ["dead with a last vote", dead, "canRaise"],
   ["dead without a last vote", deadWithoutVote, "cannotVote"],
@@ -61,11 +61,11 @@ test.each<[string, Game, OwnHand | undefined, number?]>([
   ["vote not started", entered, undefined],
   ["vote closed", actions(raised, { type: "closeVote" }), undefined],
 ])("%s: the view tells the Player what their hand can do as a vote, and only that is accepted", (
-  _, game, ownHand, now = 0,
+  _, game, ownVote, now = 0,
 ) => {
   const before = isRaised(game);
 
-  expect(seenFrom(game, clara, now).ownHand).toBe(ownHand);
-  expect(isRaised(clarasHand(game, true, now))).toBe(before || ownHand === "canRaise");
-  expect(isRaised(clarasHand(game, false, now))).toBe(before && ownHand !== "canLower");
+  expect(seenFrom(game, clara, now).ownVote).toBe(ownVote);
+  expect(isRaised(clarasHand(game, true, now))).toBe(before || ownVote === "canRaise");
+  expect(isRaised(clarasHand(game, false, now))).toBe(before && ownVote !== "canLower");
 });

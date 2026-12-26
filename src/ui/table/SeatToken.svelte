@@ -26,29 +26,29 @@
     shown: ShownSeat;
     /** Greyed out, because the Player is in a Private Talk. */
     away?: boolean;
-    /** The place of a hand raised to speak among all of them. */
-    wishNumber?: number;
+    /** The place of the raised Hand among all of them. */
+    handNumber?: number;
     /** Beside the picture. */
     isMenuOpen?: boolean;
     clicks: SeatClicks;
   }
 
   const {
-    place, pictureTitle, id, shown, away = false, wishNumber, isMenuOpen = false, clicks,
+    place, pictureTitle, id, shown, away = false, handNumber, isMenuOpen = false, clicks,
   }: Props = $props();
   // each on its own, so that a new value draws anew only what differs
   const {
-    playerName, role, team, isNoted, caption, told, notes, life, canVote, part, hand, vote,
+    playerName, role, team, isNoted, caption, told, notes, life, canVote, part, hasVoted, vote,
     absent = false, tags, addTagName,
   } = $derived(shown);
   const { ondisc } = $derived(clicks);
 
   const language = $derived(currentLanguage.value);
   const hasVoteInDeath = $derived(life === "dead" && canVote);
-  const toldWish = $derived(wishNumber && tableTexts.wantsToSpeak[language](wishNumber));
+  const toldHand = $derived(handNumber && tableTexts.handRaised[language](handNumber));
   const title = $derived.by(() => {
     const vote = hasVoteInDeath ? lifeTexts.hasVote[language] : undefined;
-    const parts = [pictureTitle, toldWish, vote].filter((part) => part !== undefined);
+    const parts = [pictureTitle, toldHand, vote].filter((part) => part !== undefined);
     return parts.length > 0 ? parts.join("\n") : undefined;
   });
   const discLabel = $derived.by(() => {
@@ -63,7 +63,7 @@
 
   function toldVote(vote: ShownVote): string {
     if (typeof vote === "number") return nominationTexts.countSoFar[language](vote);
-    return nominationTexts[vote === "raised" ? "handRaised" : vote][language];
+    return nominationTexts[vote === "raised" ? "voted" : vote][language];
   }
 </script>
 
@@ -87,11 +87,11 @@
     {part}
     {notes}
   />
-  {#if hand}
-    <span class="visually-hidden">{nominationTexts.handRaised[language]}</span>
+  {#if hasVoted}
+    <span class="visually-hidden">{nominationTexts.voted[language]}</span>
   {/if}
-  {#if toldWish !== undefined}
-    <span class="visually-hidden">{toldWish}</span>
+  {#if toldHand !== undefined}
+    <span class="visually-hidden">{toldHand}</span>
   {/if}
   {#if life !== "alive"}
     <span class="visually-hidden">{lifeTexts[life][language]}</span>
@@ -118,18 +118,18 @@
     onclick={ondisc && (() => ondisc(id))}
   />
 </div>
-{#if hand && vote === undefined}
+{#if hasVoted && vote === undefined}
   <span
-    class="sign hand"
-    style={boxStyle(place.hand)}
-    style:font-size="{place.hand.width * 0.7}px"
+    class="sign vote"
+    style={boxStyle(place.vote)}
+    style:font-size="{place.vote.width * 0.7}px"
     aria-hidden="true"><SignMark shows="hand" /></span>
 {/if}
 {#if hasVoteInDeath}
   <span
     class="sign"
-    style={boxStyle(place.vote)}
-    style:font-size="{place.vote.width * 0.68}px"
+    style={boxStyle(place.voteInDeath)}
+    style:font-size="{place.voteInDeath.width * 0.68}px"
     aria-hidden="true">🗳️</span>
 {/if}
 <SeatTags
@@ -209,7 +209,7 @@
     pointer-events: none;
   }
 
-  .hand {
+  .vote {
     border: 1px solid var(--soft);
     border-radius: 50%;
     background: var(--panel);

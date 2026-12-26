@@ -15,7 +15,8 @@ import { QUESTION_LIMIT } from "./commonTime";
 import { readModeratorMessage, readPlayerMessage, writeMessage } from "./messages";
 import type { PlayerSession } from "./playerSession";
 import {
-  beginFirstDay, emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf, raise, seatEveryone,
+  beginFirstDay, castVote, emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf,
+  seatEveryone,
 } from "./sessions.fixtures";
 
 /** Longer than any page needs to measure how far its clock is off. */
@@ -101,17 +102,17 @@ test("everyone sees the Pointer at the same Seat however wrong their clock is, a
   });
   await pass(3_990);
   expect(pointers()).toEqual(["Ben", "Ben", "Ben"]);
-  expect(get(clara.view)?.ownHand).toBe("canRaise");
+  expect(get(clara.view)?.ownVote).toBe("canRaise");
 
   clock.advance(10);
   expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
-  expect(get(clara.view)?.ownHand).toBe("standsLowered");
+  expect(get(clara.view)?.ownVote).toBe("standsLowered");
 
   await pass(990);
   expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
   clock.advance(10);
   expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
-  expect([anna, ben].map((player) => get(player.view)?.ownHand))
+  expect([anna, ben].map((player) => get(player.view)?.ownVote))
     .toEqual(["standsLowered", "canRaise"]);
 });
 
@@ -197,7 +198,7 @@ test.each([
   clock.advance(1_000);
 
   expect(pointers()).toEqual(["Anna", "Anna", "Anna"]);
-  expect(get(anna.view)?.ownHand).toBe("standsLowered");
+  expect(get(anna.view)?.ownVote).toBe("standsLowered");
 });
 
 test.each([
@@ -242,7 +243,7 @@ test("messages held up for a while during the vote do not move the Pointer", asy
   const view = 1_500;
   const slowAnswer = [0, 1_500];
   annasNextDelays.push(view, ...slowAnswer, ...slowAnswer);
-  raise(ben, true);
+  castVote(ben, true);
   await pass(3_100);
 
   expect(annasNextDelays).toEqual([]);
@@ -263,7 +264,7 @@ test("a correction of the system clocks moves neither the Pointer nor the locks"
   correction = 60_000;
   await pass(1_990);
   expect(pointers()).toEqual(["Ben", "Ben", "Ben"]);
-  raise(clara, true);
+  castVote(clara, true);
   await pass(10);
 
   expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
@@ -303,7 +304,7 @@ test.each([
   });
   await pass(3_990);
 
-  raise(clara, true);
+  castVote(clara, true);
   await pass(1_000);
   expect(pointers()).toEqual(["Clara", "Clara", "Clara"]);
   clock.advance(10);
@@ -325,8 +326,8 @@ test("a Pointer running when the Moderator leaves the Room keeps no game", async
 test("the vote goes on without a Player who loses the connection, and one who returns in time can still vote", async () => {
   const table = await tableOfThree({ annaAhead: () => 7_000 });
   const { join, anna, annasStorage, annasClock, ben, clara, pass, pointerSeenBy } = table;
-  raise(clara, true);
-  raise(anna, true);
+  castVote(clara, true);
+  castVote(anna, true);
   await pass(3_000);
   clara.close();
   anna.close();
@@ -339,9 +340,9 @@ test("the vote goes on without a Player who loses the connection, and one who re
   });
   await pass(10);
   expect([...seen]).toEqual(["Clara"]);
-  expect(get(returned.view)?.ownHand).toBe("canLower");
+  expect(get(returned.view)?.ownVote).toBe("canLower");
 
-  raise(returned, false);
+  castVote(returned, false);
   await pass(1_750);
   expect(get(ben.view)?.nomination).toMatchObject({
     state: "closed", hands: [table.claraSeat], votes: 1,

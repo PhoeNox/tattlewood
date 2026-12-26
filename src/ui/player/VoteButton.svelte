@@ -4,33 +4,33 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from "svelte/elements";
   import type { VoteAttempt } from "../../table/nomination";
-  import type { OwnHand } from "../../table/ownHand";
+  import type { OwnVote } from "../../table/ownVote";
   import type { PlayerAction } from "../../table/playerAction";
   import { repeatable } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts as texts } from "../table/nominationTexts";
 
   interface Props extends HTMLButtonAttributes {
-    hand: OwnHand;
+    vote: OwnVote;
     attempt: VoteAttempt;
     onact: (action: PlayerAction) => void;
   }
 
-  const { hand, attempt, onact, ...passedOn }: Props = $props();
+  const { vote, attempt, onact, ...passedOn }: Props = $props();
 </script>
 
-{#if hand === "canRaise" || hand === "canLower"}
+{#if vote === "canRaise" || vote === "canLower"}
   <button
     type="button"
-    class:due={hand === "canRaise"}
+    class:due={vote === "canRaise"}
     {...repeatable}
     {...passedOn}
-    onclick={() => onact({ type: "raiseHand", raised: hand === "canRaise", attempt })}
+    onclick={() => onact({ type: "raiseHand", raised: vote === "canRaise", attempt })}
   >
-    {texts[hand === "canRaise" ? "raiseHand" : "lowerHand"][currentLanguage.value]}
+    {texts[vote === "canRaise" ? "raiseHand" : "lowerHand"][currentLanguage.value]}
   </button>
 {:else}
-  <p class={{ soft: hand === "cannotVote" }}>{texts[hand][currentLanguage.value]}</p>
+  <p class={{ soft: vote === "cannotVote" }}>{texts[vote][currentLanguage.value]}</p>
 {/if}
 
 <style>

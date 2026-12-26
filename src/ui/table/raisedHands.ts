@@ -16,7 +16,7 @@ export interface HandPlace extends Box {
 /** A table on which all else has its place. */
 interface FilledTable extends PlacedTable {
   /** The signs of a vote after death. */
-  readonly votes: readonly Disc[];
+  readonly votesInDeath: readonly Disc[];
   /** The room for what is written there. */
   readonly middle: Rectangle;
 }
@@ -162,13 +162,13 @@ function placesAt(picture: Rectangle, middle: Position, radius: number): Disc[] 
   return [corner, ...outside];
 }
 
-function writtenAt({ seats, votes, middle, controls }: FilledTable): Rectangle[] {
+function writtenAt({ seats, votesInDeath, middle, controls }: FilledTable): Rectangle[] {
   const around = 2 * (gapBesideMiddle - gap);
   const roomInMiddle = {
     ...middle, width: middle.width + around, height: middle.height + around,
   };
   const atSeats = seats.flatMap(({ name, innerSide }) => [name, innerSide]);
-  return [roomInMiddle, controls, ...atSeats, ...votes.map(squareAround)];
+  return [roomInMiddle, controls, ...atSeats, ...votesInDeath.map(squareAround)];
 }
 
 function picturesAt({ seats, moderatorPicture }: FilledTable): Rectangle[] {

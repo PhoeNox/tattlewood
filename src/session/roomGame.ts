@@ -4,6 +4,7 @@
 import { momentOf, type Clock } from "../shared/clock";
 import { writable, type Readable } from "../shared/readable";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
+import { withoutHandsOf } from "../table/hand";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
 import {
   abortVoteInTurn, closeVoteInTime, runningTimetable, type StartVote,
@@ -15,7 +16,6 @@ import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
 import { resumeTimer, withTimerCaughtUp, type StartTimer } from "../table/timer";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
-import { withoutWishesOf } from "../table/wishToSpeak";
 import { atNextStep } from "./atNextStep";
 import type { GameStorage } from "./gameStorage";
 
@@ -115,7 +115,7 @@ export function openRoomGame(
   }
 
   function mayDo(person: PersonId, { type }: PlayerAction | TableAction) {
-    return type !== "wishToSpeak" || !talkers.includes(person);
+    return type !== "moveHand" || !talkers.includes(person);
   }
 
   function actAsPlayer(seat: SeatId, action: PlayerAction) {
@@ -171,8 +171,8 @@ export function openRoomGame(
 
   function followTalkers(people: readonly PersonId[]) {
     talkers = people;
-    const haveWished = kept.wishesToSpeak.some((person) => people.includes(person));
-    if (haveWished) change((current) => withoutWishesOf(current, ...people));
+    const areHandsRaised = kept.raisedHands.some((person) => people.includes(person));
+    if (areHandsRaised) change((current) => withoutHandsOf(current, ...people));
   }
 
   function act(action: TableAction) {

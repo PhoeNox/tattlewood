@@ -11,8 +11,8 @@ import {
 import type { PlayerSession } from "./playerSession";
 import { ACTION_LIMIT } from "./seatActions";
 import {
-  beginFirstDay, countingGames, countingViews, emptyGameStorage, emptyPlayerStorage, handOf,
-  moderatorOf, playerOf, raise, seatEveryone,
+  beginFirstDay, castVote, countingGames, countingViews, emptyGameStorage, emptyPlayerStorage,
+  hasVoted, moderatorOf, playerOf, seatEveryone,
 } from "./sessions.fixtures";
 
 /** Anna and Ben are seated, and a Vote taken all at once runs. */
@@ -44,7 +44,7 @@ async function tableOfTwo({ moderatorsTimersLateBy = 0 } = {}) {
 
 /** Raises and lowers the hand in turn, each time with effect. */
 function changeMind(player: PlayerSession, times: number) {
-  for (let done = 0; done < times; done += 1) raise(player, done % 2 === 0);
+  for (let done = 0; done < times; done += 1) castVote(player, done % 2 === 0);
 }
 
 test("a Seat may act only so often within a period, whichever page it uses", async () => {
@@ -65,7 +65,7 @@ test("a Seat may act only so often within a period, whichever page it uses", asy
   expect(bensRoom.views()).toBeLessThanOrEqual(bensViews + ACTION_LIMIT.uses + viewsOfTheReturn);
 
   await pass(ACTION_LIMIT.milliseconds);
-  raise(otherPage, true);
+  castVote(otherPage, true);
   await everythingDelivered();
   expect(gameStorage.kept()).toBe(kept + ACTION_LIMIT.uses + 1);
 });
@@ -76,12 +76,12 @@ test("after a burst beyond the limit the page shows the hand as the Moderator ha
 
   // an even number leaves the hand down, and the last click beyond the limit would raise it
   changeMind(anna, 5 * ACTION_LIMIT.uses);
-  raise(anna, true);
+  castVote(anna, true);
   await everythingDelivered();
-  expect(handOf(anna)).toBe(true);
+  expect(hasVoted(anna)).toBe(true);
   await pass(ACTION_LIMIT.milliseconds);
 
-  expect(handOf(anna)).toBe(false);
+  expect(hasVoted(anna)).toBe(false);
   expect(get(moderator.game).nominations[0].votes).toContainEqual(
     { seat: annaSeat, raised: false, weight: 1 },
   );
@@ -93,7 +93,7 @@ test("raising and lowering the hand at a brisk pace counts every time", async ()
 
   for (let done = 0; done < 3 * ACTION_LIMIT.uses; done += 1) {
     const raised = done % 2 === 0;
-    raise(anna, raised);
+    castVote(anna, raised);
     await pass(200);
     expect(get(moderator.game).nominations[0].votes).toContainEqual(
       { seat: annaSeat, raised, weight: 1 },
@@ -107,7 +107,7 @@ test("the limit is over with its period, also when the timers of the Moderator a
   changeMind(anna, ACTION_LIMIT.uses);
   await pass(ACTION_LIMIT.milliseconds);
 
-  raise(anna, true);
+  castVote(anna, true);
   await everythingDelivered();
 
   expect(get(moderator.game).nominations[0].votes).toContainEqual(

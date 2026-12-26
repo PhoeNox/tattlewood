@@ -9,7 +9,7 @@ import { lifeOf } from "../../table/life";
 import { markersOf } from "../../table/markers";
 import { canVote, currentNomination } from "../../table/nomination";
 import { publicNomination } from "../../table/nominationView";
-import { hasRaisedHand, shownVote } from "../../table/shownVote";
+import { hasVoted, shownVote } from "../../table/shownVote";
 import { nameOf } from "../table/nameOf";
 import { nominationPart } from "../table/nominationPart";
 import type { SeatLabels, ShownSeat, ShownTag } from "../table/shownSeat";
@@ -35,7 +35,7 @@ export function seatForModerator(
     life: lifeOf(seat),
     canVote: canVote(game, seat),
     part: nomination && nominationPart(nomination, seat.id),
-    hand: hasRaisedHand(table, seat.id),
+    hasVoted: hasVoted(table, seat.id),
     vote,
     absent: !connected,
     tags: markerTags(seat, language),

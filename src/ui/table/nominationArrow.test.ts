@@ -35,7 +35,7 @@ test.each(supportedTables)("$seatCount Seats in $window: an arrow between any tw
     const route = arrowRoute(layout, from, to);
     const points = pointsAlong(route.points);
     const atSeats = seats
-      .flatMap(({ picture, innerSide, raisedHand }) => [picture, innerSide, raisedHand])
+      .flatMap(({ picture, innerSide, hand }) => [picture, innerSide, hand])
       .concat(moderatorHand);
     return points.some((point) => distanceTo(middle, point) < 2.5
       || atSeats.some((box) => distanceTo(box, point) < 0.5));

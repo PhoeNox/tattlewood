@@ -436,8 +436,8 @@ test("a weight still being typed outlasts other news and counts once a talk clos
   await user.clear(weight);
   await user.type(weight, "12");
 
-  ben.act({ type: "wishToSpeak", raised: true });
-  await vi.waitFor(() => expect(gameStorage.game()?.wishesToSpeak).toHaveLength(1));
+  ben.act({ type: "moveHand", raised: true });
+  await vi.waitFor(() => expect(gameStorage.game()?.raisedHands).toHaveLength(1));
   expect(weight).toHaveValue(12);
   await acceptFrom(anna, theModerator);
 

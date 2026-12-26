@@ -25,7 +25,7 @@ export const tableTexts = {
   speaking: { de: "Spricht", en: "Speaking" },
   away: { de: "Im Privatgespräch", en: "In a Private Talk" },
   microphoneOff: { de: "Mikrofon aus", en: "Microphone off" },
-  wantsToSpeak: {
+  handRaised: {
     de: (number: number) => `Hand zum Sprechen gehoben, Nummer ${number}`,
     en: (number: number) => `Hand raised to speak, number ${number}`,
   },

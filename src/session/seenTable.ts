@@ -3,9 +3,9 @@
 
 import type { Clock } from "../shared/clock";
 import { writable, type Readable } from "../shared/readable";
-import { isHandRefused, withHandUnderWay } from "../table/handUnderWay";
+import { isVoteRefused, withClickUnderWay } from "../table/clickUnderWay";
 import type { PublicNomination } from "../table/nominationView";
-import { ownHand } from "../table/ownHand";
+import { ownVote } from "../table/ownVote";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { Timetable } from "../table/timetable";
@@ -70,7 +70,7 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
   let isModeratorHere = false;
   let lastMoment: MeasuringMoment | undefined;
   let lastNumber: ActionNumber = 0;
-  /** Only the last one, because it alone says how the hand shall be. */
+  /** Only the last one, because it alone says how the Hand or the vote shall be. */
   let underWay: { number: ActionNumber; action: PlayerAction } | undefined;
   let stopNoteTimer = () => {};
   let cancelStep = () => {};
@@ -78,7 +78,7 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
   function refresh() {
     timer.catchUp();
     const now = commonTime.now();
-    const clicked = told && underWay ? withHandUnderWay(told, underWay.action) : told;
+    const clicked = told && underWay ? withClickUnderWay(told, underWay.action) : told;
     const seen = clicked && viewAt(clicked, now);
     const shown = seen && inOwnTime(seen);
     view.set(shown);
@@ -127,11 +127,11 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
     timer.catchUp();
     told = next;
     isModeratorHere = true;
-    const hand = ownHand(next, moderatorTime);
+    const vote = ownVote(next, moderatorTime);
     const isAheadOfVote = next.nomination?.state === "entered";
-    if (isAheadOfVote || hand === "canRaise" || hand === "canLower") clearNote();
+    if (isAheadOfVote || vote === "canRaise" || vote === "canLower") clearNote();
     if (underWay !== undefined && underWay.number <= lastAction) {
-      if (isHandRefused(next, underWay.action)) noteLateClick();
+      if (isVoteRefused(next, underWay.action)) noteLateClick();
       underWay = undefined;
     }
     checkTime(next.nomination, moderatorTime);

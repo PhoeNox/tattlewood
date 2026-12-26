@@ -23,6 +23,7 @@
   import { currentLanguage } from "../currentLanguage.svelte";
   import { endingOnEscape } from "../lyingOver";
   import { drawerTexts } from "../table/drawerTexts";
+  import HandButton from "../table/HandButton.svelte";
   import { OpenAtSeats } from "../table/openAtSeats.svelte";
   import { OpenDrawers } from "../table/openDrawers.svelte";
   import { providePageNotice } from "../table/pageNotice.svelte";
@@ -34,7 +35,6 @@
   import TableLayout from "../table/TableLayout.svelte";
   import TablePage from "../table/TablePage.svelte";
   import TalkAndChatDrawers from "../table/TalkAndChatDrawers.svelte";
-  import WishButton from "../table/WishButton.svelte";
   import { onNewcomer } from "../talk/onNewcomer.svelte";
   import { providePageTalks } from "../talk/pageTalks.svelte";
   import TalkCover from "../talk/TalkCover.svelte";
@@ -222,8 +222,8 @@
 <PhaseGround {phase} />
 <TablePage {mesh}>
   {#snippet hand()}
-    <WishButton
-      isRaised={$game.wishesToSpeak.includes(theModerator)}
+    <HandButton
+      isRaised={$game.raisedHands.includes(theModerator)}
       areHandsVotes={areHandsVotesIn($game)}
       onact={session.act}
     />
@@ -250,7 +250,7 @@
             {clicks}
             {mesh}
             {away}
-            wishes={$game.wishesToSpeak}
+            raisedHands={$game.raisedHands}
             nomination={nomination?.state === "closed" ? undefined : nomination}
             {openAtSeats}
           >

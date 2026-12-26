@@ -44,7 +44,7 @@
     /** Whoever is in a Private Talk that this page may know of. */
     away: ReadonlySet<PersonId>;
     /** Whose Hand is raised, in the order in which they went up. */
-    wishes: readonly PersonId[];
+    raisedHands: readonly PersonId[];
     /** Only while a Nomination is open. */
     nomination?: PublicNomination;
     /** Beside the picture of the person it is open for. */
@@ -54,7 +54,7 @@
   }
 
   const {
-    seats, shownSeat, clicks, centre, ownSeat, mesh, away, wishes, nomination, menu,
+    seats, shownSeat, clicks, centre, ownSeat, mesh, away, raisedHands, nomination, menu,
     openAtSeats,
   }: Props = $props();
 
@@ -111,15 +111,15 @@
     openAtSeats?.toggleMenu(theModerator);
   }
 
-  const moderatorsWish = $derived.by(() => {
-    const number = handNumberOf(theModerator, wishes);
-    return number && texts.wantsToSpeak[language](number);
+  const moderatorsHand = $derived.by(() => {
+    const number = handNumberOf(theModerator, raisedHands);
+    return number && texts.handRaised[language](number);
   });
 
   /** Names the Moderator's button, and tells as a Seat does of a raised hand and an absence. */
   const moderatorLabel = $derived.by(() => {
     const awayText = away.has(theModerator) ? texts.away[language] : undefined;
-    return [texts.moderator[language], moderatorsWish, awayText]
+    return [texts.moderator[language], moderatorsHand, awayText]
       .filter((part) => part !== undefined).join(" ");
   });
 </script>
@@ -165,8 +165,8 @@
             title={frameTitle(moderatorMedia, language)}
             onclick={toggleModeratorMenu}
           />
-        {:else if moderatorsWish !== undefined}
-          <span class="visually-hidden">{moderatorsWish}</span>
+        {:else if moderatorsHand !== undefined}
+          <span class="visually-hidden">{moderatorsHand}</span>
         {/if}
       </div>
     </div>
@@ -182,7 +182,7 @@
             id={tableSeat.id}
             shown={shownSeat(tableSeat)}
             away={shown.away}
-            wishNumber={handNumberOf(tableSeat.id, wishes)}
+            handNumber={handNumberOf(tableSeat.id, raisedHands)}
             isMenuOpen={tableSeat.id === openAtSeats?.menu}
             {clicks}
           />
@@ -191,12 +191,12 @@
       {/each}
     </ol>
     <!-- after the discs, so that at a crowded table none of them hides a number -->
-    {#each wishes as person, index (person)}
+    {#each raisedHands as person, index (person)}
       {@const place = person === theModerator
         ? layout.moderatorHand
-        : seatPlaceOf(person, seats, layout)?.raisedHand}
+        : seatPlaceOf(person, seats, layout)?.hand}
       {#if place}
-        <RaisedHand {place} number={wishes.length > 1 ? index + 1 : undefined} />
+        <RaisedHand {place} number={raisedHands.length > 1 ? index + 1 : undefined} />
       {/if}
     {/each}
     <!-- after the pictures, so that an Envelope that rests at a Seat lies over them -->

@@ -4,6 +4,7 @@
 import type { ChatSettings } from "../content/chatSettings";
 import { endViewFor, type EndView } from "./endView";
 import type { Game, Seat, SeatId } from "./game";
+import type { HandRecord } from "./hand";
 import { isAliveForPlayers } from "./life";
 import { canVote, todaysNominations } from "./nomination";
 import { publicNomination, type PublicNomination } from "./nominationView";
@@ -14,7 +15,6 @@ import type { Snapshot } from "./snapshot";
 import { phaseThatCounts } from "./stage";
 import { publicTimer, type Timer } from "./timer";
 import { standing, type VoteStanding } from "./voteStanding";
-import type { WishRecord } from "./wishToSpeak";
 
 export interface PublicSeat {
   readonly id: SeatId;
@@ -28,7 +28,7 @@ export interface PublicSeat {
 }
 
 /** Everything one Player may know, as the Moderator sends it. */
-export interface PlayerView extends RoleView, EndView, WishRecord {
+export interface PlayerView extends RoleView, EndView, HandRecord {
   /** A Player's browser forgets what it noted in a game with another number. */
   readonly gameNumber: number;
   readonly ownSeat: SeatId;
@@ -58,7 +58,7 @@ export function viewFor(game: Game, seat: SeatId, now: number): PlayerView {
     snapshot: game.seats.find((other) => other.id === seat)?.snapshot,
     nomination: publicNomination(game, now),
     standing: standing(today),
-    wishesToSpeak: game.wishesToSpeak,
+    raisedHands: game.raisedHands,
     timer: publicTimer(game),
     chatSettings: game.chatSettings,
     ...roleViewFor(game, seat),

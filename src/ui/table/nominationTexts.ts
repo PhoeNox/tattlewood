@@ -40,7 +40,7 @@ export const nominationTexts = {
     de: (count: number) => `Hand gehoben, bis hier ${count}`,
     en: (count: number) => `hand raised, ${count} so far`,
   },
-  handRaised: { de: "Hand gehoben", en: "hand raised" },
+  voted: { de: "Hand gehoben", en: "hand raised" },
   raiseHand: { de: "Hand heben", en: "Raise hand" },
   lowerHand: { de: "Hand senken", en: "Lower hand" },
   cannotVote: { de: "Du stimmst nicht mit ab.", en: "You do not vote." },

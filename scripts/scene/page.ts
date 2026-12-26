@@ -10,8 +10,8 @@ import { flushSync, mount } from "svelte";
 import { inMemoryRoom } from "../../src/connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../src/content/testing/islandContent";
 import {
-  emptyGameStorage, emptyPlayerStorage, moderatorName, moderatorOf, playerOf, raise, seatEveryone,
-  sharedMedia, wish,
+  castVote, emptyGameStorage, emptyPlayerStorage, moderatorName, moderatorOf, moveHand, playerOf,
+  seatEveryone, sharedMedia,
 } from "../../src/session/sessions.fixtures";
 import { systemClock } from "../../src/shared/clock";
 import { everythingDelivered } from "../../src/shared/fakeClock.fixtures";
@@ -75,7 +75,7 @@ async function playedRoom({ moment, seatCount }: Scene) {
   if (moment === "hands") {
     // whoever has not seen the table yet cannot act
     await everythingDelivered();
-    [moderator, ...players].forEach((person) => wish(person, true));
+    [moderator, ...players].forEach((person) => moveHand(person, true));
   }
   if (moment === "timer") {
     const message =
@@ -136,7 +136,8 @@ export async function show(scene: Scene): Promise<void> {
   const isVote = scene.moment === "vote";
   if (isVote) {
     await everythingDelivered();
-    played.players.filter((_, index) => index % 2 === 0).forEach((player) => raise(player, true));
+    const voters = played.players.filter((_, index) => index % 2 === 0);
+    voters.forEach((player) => castVote(player, true));
   }
   // otherwise only for what the table does once it knows its size
   const wait = isVote ? pointerUnderWay(scene.seatCount) : 500;

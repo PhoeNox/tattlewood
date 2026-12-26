@@ -9,7 +9,7 @@ import type { SeatId } from "../../table/game";
 import type { PublicNomination } from "../../table/nominationView";
 import type { PlayerView, PublicSeat } from "../../table/playerView";
 import { bluffOf, type PrivateNotes } from "../../table/privateNotes";
-import { hasRaisedHand, shownVote } from "../../table/shownVote";
+import { hasVoted, shownVote } from "../../table/shownVote";
 import { nameOf } from "../table/nameOf";
 import { nominationPart } from "../table/nominationPart";
 import { roleTexts } from "../table/roleTexts";
@@ -35,7 +35,7 @@ export function seatForPlayer(
     life: alive ? "alive" : "dead",
     canVote,
     part: nomination && nominationPart(nomination, id),
-    hand: hasRaisedHand(view, id),
+    hasVoted: hasVoted(view, id),
     vote: shownOnDisc && shownVote(shownOnDisc, id),
     tags: noteTags(notes, id, language),
     addTagName: seatNoteTexts.add[language](playerName),

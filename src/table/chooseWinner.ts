@@ -12,5 +12,5 @@ export type ChooseWinner = { type: "chooseWinner"; team: TeamId | undefined };
  */
 export function chooseWinner(game: Game, { team }: ChooseWinner): Game {
   const chosen = { ...game, winner: team };
-  return areHandsVotesIn(chosen) ? { ...chosen, wishesToSpeak: [] } : chosen;
+  return areHandsVotesIn(chosen) ? { ...chosen, raisedHands: [] } : chosen;
 }

@@ -24,7 +24,7 @@ test("a Player sees every Seat in order and which one is theirs", () => {
       { id: "s1", playerName: "Anna", alive: true, canVote: true, handOvers: 0 },
       { id: "s2", playerName: "Ben", alive: true, canVote: true, handOvers: 0 },
     ],
-    wishesToSpeak: [],
+    raisedHands: [],
     chatSettings: defaultChatSettings,
   });
 });

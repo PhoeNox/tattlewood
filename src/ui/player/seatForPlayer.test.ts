@@ -51,7 +51,7 @@ const notesOnEverySeat: PrivateNotes = {
 /** What each Seat here has in common. */
 function living(playerName: string) {
   const addTagName = `Add a note for ${playerName}`;
-  return { playerName, life: "alive", canVote: true, hand: false, addTagName };
+  return { playerName, life: "alive", canVote: true, hasVoted: false, addTagName };
 }
 
 function shownAt(view: PlayerView, id: SeatId, notes = noNotes) {
@@ -155,8 +155,8 @@ const voting = applying(nominated, [{ type: "startVote", pace: 1000, start: 0 }]
 function signsIn(shownGame: Game, now: number) {
   const view = seenFrom(shownGame, "s1", now);
   return view.seats.map(({ id }) => {
-    const { part, hand, vote } = shownAt(view, id, notesOnEverySeat);
-    return [part, hand, vote];
+    const { part, hasVoted, vote } = shownAt(view, id, notesOnEverySeat);
+    return [part, hasVoted, vote];
   });
 }
 

@@ -20,7 +20,7 @@ import { countingGames, emptyGameStorage } from "./sessions.fixtures";
 const LATENESS_MS = 900;
 const lateTimers = (clock: Clock) => clockWithLateTimers(clock, LATENESS_MS);
 
-function raise(game: RoomGame, seat: SeatId, raised = true) {
+function castVote(game: RoomGame, seat: SeatId, raised = true) {
   const { voteAttempt } = game.current();
   return game.act(seat, { type: "raiseHand", raised, attempt: voteAttempt });
 }
@@ -67,7 +67,7 @@ function tableOfThree({
 function tableInVote(setup?: Parameters<typeof tableOfThree>[0]) {
   const table = tableOfThree(setup);
   table.game.own.act({ type: "startVote", pace: 1000 });
-  raise(table.game, "clara");
+  castVote(table.game, "clara");
   table.news();
   return table;
 }
@@ -95,7 +95,7 @@ test("the game is stored before anyone is told of it", () => {
 test("an action of a Player that changes nothing is reported as such, and neither stored nor told", () => {
   const { game, news } = tableInVote();
 
-  expect(raise(game, "anna")).toBe(true);
+  expect(castVote(game, "anna")).toBe(true);
   expect(news()).toEqual([1, 1, 1]);
 
   const outdated = { type: "raiseHand", raised: false, attempt: 0 } as const;
@@ -107,7 +107,7 @@ test("the countdown moves only the time, while each lock and the end of the vote
   const { clock, game, news } = tableOfThree({ clockOf: clockWithEarlyTimers });
   clock.advance(0.4);
   game.own.act({ type: "startVote", pace: 1000 });
-  raise(game, "clara");
+  castVote(game, "clara");
   news();
 
   clock.advance(3_999);
@@ -133,7 +133,7 @@ test("before a late timer, a vote whose time is over is closed in every view, an
   expect(stateInView()).toBe("closed");
 
   news();
-  expect(raise(game, "anna")).toBe(true);
+  expect(castVote(game, "anna")).toBe(true);
   expect(news()).toEqual([1, 1, 1]);
   expect(nominationIn(get(game.own.game))?.state).toBe("closed");
 });
@@ -219,7 +219,7 @@ test("a game kept by an earlier version gains the fields it lacks", () => {
 
   game.own.act({ type: "newGame" });
 
-  expect(opened).toMatchObject({ chatSettings: defaultChatSettings, wishesToSpeak: [] });
+  expect(opened).toMatchObject({ chatSettings: defaultChatSettings, raisedHands: [] });
   expect(game.current()).toMatchObject({ gameNumber: 2, everythingRevealed: false });
 });
 
@@ -240,7 +240,7 @@ test("a stored game opens on the day it had reached and goes on from there", () 
       names: { s1: "Anna", s2: "Ben" },
     }],
     voteAttempt: 1,
-    wishesToSpeak: ["s2"],
+    raisedHands: ["s2"],
     history: [],
     chatSettings: defaultChatSettings,
   } as const;
@@ -253,6 +253,6 @@ test("a stored game opens on the day it had reached and goes on from there", () 
 
   expect(nominationIn(opened)).toMatchObject({ state: "entered" });
   expect(phaseThatCounts(next)).toEqual({ kind: "night", number: 3 });
-  expect(next.wishesToSpeak).toEqual(["s2"]);
+  expect(next.raisedHands).toEqual(["s2"]);
   expect(tonightsOrder(next)).not.toEqual([]);
 });

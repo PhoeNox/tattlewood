@@ -30,7 +30,7 @@ export type Countdown = number | "go";
 const COUNTDOWN_SECONDS = 3;
 
 /** A hand still counts this long after the lock: a click made in time needs a while to arrive. */
-export const LATE_HAND_MS = 250;
+export const LATE_VOTE_MS = 250;
 
 /** A Seat admitted during the vote is not in the order and counts as locked all along. */
 export function lockTime(timetable: Timetable, seat: SeatId): number {
@@ -40,7 +40,7 @@ export function lockTime(timetable: Timetable, seat: SeatId): number {
 
 /** From then on the Players can change nothing in the vote any more. */
 export function endTime(timetable: Timetable): number {
-  return lockTimeOfPlace(timetable, timetable.order.length - 1) + LATE_HAND_MS;
+  return lockTimeOfPlace(timetable, timetable.order.length - 1) + LATE_VOTE_MS;
 }
 
 /** When the Pointer sets out from the nominated Seat, with the full pace for the first one. */

@@ -14,7 +14,7 @@ import type { Pointer, Timetable } from "./timetable";
 export type ShownVote = "undecided" | "raised" | "none" | number;
 
 /** Whether its hand is raised as a vote; in a closed Vote all are down again. */
-export function hasRaisedHand(
+export function hasVoted(
   table: { readonly winner?: TeamId; readonly nomination?: PublicNomination }, seat: SeatId,
 ): boolean {
   const isRaised = table.nomination?.hands.includes(seat) ?? false;
