@@ -61,6 +61,7 @@ _Avoid_: Invitation (the link to the Room), Call, Knock
 **Recall**:
 The Moderator's request by day that everyone come back to the table, which all see for a moment, also those who are at it.
 It forces nobody: whoever does not follow it stays in the Private Talk.
+It ends a running Timer.
 _Avoid_: Callback, Summons, End of talks
 
 **Hand**:
@@ -162,7 +163,7 @@ _Avoid_: Clock hand, Cursor, Timer
 
 **Timer**:
 The time the Moderator gives the table, which everyone sees run down, with a message if they add one, such as what follows when it is over.
-A Room has at most one; it cannot be paused, runs on during a Nomination and a Vote, and ends early with the Phase, a new game or when the Moderator stops it.
+A Room has at most one; it cannot be paused, runs on during a Nomination and a Vote, and ends early with the Phase, a new game, a Recall or when the Moderator stops it.
 When it is over, everyone is told so for a moment, and nothing else happens by itself.
 _Avoid_: Countdown (before the Pointer sets out), Pointer, Clock, Deadline
 
