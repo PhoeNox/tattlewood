@@ -23,6 +23,7 @@ import { revealEverything, type RevealEverything } from "./revealEverything";
 import { deleteSeat, moveSeat, type DeleteSeat, type MoveSeat } from "./seats";
 import { showRoles, type ShowRoles } from "./showRoles";
 import { sendSnapshot, type SendSnapshot } from "./snapshot";
+import { startTimer, stopTimer, type StartTimer, type StopTimer } from "./timer";
 import { wishToSpeak, type WishToSpeak } from "./wishToSpeak";
 
 export type ModeratorAction =
@@ -49,6 +50,8 @@ export type ModeratorAction =
   | AbortVote
   | ChangeVote
   | WishToSpeak
+  | StartTimer
+  | StopTimer
   | ChangeChatSettings;
 
 type Apply<Action extends ModeratorAction> = (game: Game, action: Action, random: Random) => Game;
@@ -78,6 +81,8 @@ const appliers: { [Type in ModeratorAction["type"]]: Apply<ActionOf<Type>> } = {
   abortVote,
   changeVote,
   wishToSpeak: (game, action) => wishToSpeak(game, theModerator, action),
+  startTimer,
+  stopTimer,
   changeChatSettings,
 };
 

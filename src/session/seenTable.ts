@@ -8,6 +8,8 @@ import type { PublicNomination } from "../table/nominationView";
 import { ownHand } from "../table/ownHand";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
+import type { Timer } from "../table/timer";
+import type { Timetable } from "../table/timetable";
 import { viewAt, type SeenView } from "../table/viewAt";
 import { atNextStep } from "./atNextStep";
 import { openCommonTime } from "./commonTime";
@@ -18,7 +20,7 @@ import type { ActionNumber, TimeAnswer } from "./messages";
  * in turn and changed by a click under way.
  */
 export interface SeenTable {
-  /** Its timetable goes by the steady clock of the Player's own page. */
+  /** Its timetable and its Timer go by the steady clock of the Player's own page. */
   readonly view: Readable<SeenView | undefined>;
   /**
    * For a while after the Moderator did not accept a vote, at most until the next click or until
@@ -71,11 +73,23 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
   }
 
   function inOwnTime(seen: SeenView): SeenView {
-    const { nomination } = seen;
-    if (nomination?.timetable === undefined) return seen;
-    const start = commonTime.onOwnClock(nomination.timetable.start);
-    const timetable = { ...nomination.timetable, start };
-    return { ...seen, nomination: { ...nomination, timetable } };
+    const { nomination, timer } = seen;
+    const timetable = nomination?.timetable && timetableInOwnTime(nomination.timetable);
+    return {
+      ...seen,
+      ...(timetable && { nomination: { ...nomination, timetable } }),
+      ...(timer && { timer: timerInOwnTime(timer) }),
+    };
+  }
+
+  function timetableInOwnTime(timetable: Timetable): Timetable {
+    const start = commonTime.onOwnClock(timetable.start);
+    return { ...timetable, start };
+  }
+
+  function timerInOwnTime(timer: Timer): Timer {
+    const end = commonTime.onOwnClock(timer.end);
+    return { ...timer, end };
   }
 
   function followTimetable(since: number) {

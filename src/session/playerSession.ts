@@ -37,8 +37,8 @@ export type PlayerState =
 export interface PlayerSession extends TalkControls, ChatControls {
   readonly state: Readable<PlayerState>;
   /**
-   * Shows the own hand as clicked, before the Moderator has answered. Its timetable goes by the
-   * steady clock of the own page.
+   * Shows the own hand as clicked, before the Moderator has answered. Its timetable and its Timer
+   * go by the steady clock of the own page.
    */
   readonly view: Readable<SeenView | undefined>;
   /** For a while after the Moderator did not accept a vote, whose hand has gone back. */

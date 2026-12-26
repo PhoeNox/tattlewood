@@ -14,7 +14,7 @@ import type { ModeratorAction } from "../table/moderatorAction";
 import { tonightsOrder } from "../table/nightOrder";
 import { closedNominations, currentNomination } from "../table/nomination";
 import { phaseThatCounts } from "../table/stage";
-import { openRoomGame, type RoomGame } from "./roomGame";
+import { openRoomGame, type RoomGame, type TableAction } from "./roomGame";
 import { countingGames, emptyGameStorage } from "./sessions.fixtures";
 
 const LATENESS_MS = 900;
@@ -187,6 +187,38 @@ test("opening the game again leaves a vote taken all at once open", () => {
   expect(nominationIn(reopened.current())).toMatchObject({
     state: "voting", hands: [{ seat: "clara" }], votes: 1,
   });
+});
+
+test("a Timer runs on through a Nomination and a Vote, until the Moderator stops it or a Phase or a new game begins", () => {
+  const { clock, game } = tableOfThree();
+  const start = { type: "startTimer", minutes: 5, message: "Come back" } as const;
+  const timerAfter = (...actions: TableAction[]) => {
+    actions.forEach(game.own.act);
+    return game.viewOf("anna")?.timer;
+  };
+  timerAfter({ ...start, minutes: 10 });
+  clock.advance(1_000);
+  const started = { end: 301_000, message: "Come back" };
+
+  expect(timerAfter(start)).toEqual(started);
+  expect(timerAfter({ type: "startVote", pace: 1000 })).toEqual(started);
+  expect(timerAfter({ type: "cancelNomination" })).toEqual(started);
+
+  expect(timerAfter({ type: "stopTimer" })).toBeUndefined();
+  expect(timerAfter(start, { type: "nextPhase" })).toBeUndefined();
+  expect(timerAfter(start, { type: "newGame" })).toBeUndefined();
+  expect(timerAfter(start, { type: "chooseGame", ...islandPair() })).toBeUndefined();
+});
+
+test("a Timer that is over changes nothing in the game", () => {
+  const { clock, game, news } = tableOfThree();
+  game.own.act({ type: "startTimer", minutes: 1, message: "" });
+  news();
+
+  clock.advance(120_000);
+
+  expect(news()).toEqual([0, 0, 0]);
+  expect(game.viewOf("anna")?.timer).toEqual({ end: 60_000, message: "" });
 });
 
 test("a game kept by an earlier version gains the fields it lacks", () => {

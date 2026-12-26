@@ -13,13 +13,17 @@ import { applyPlayerAction, type PlayerAction } from "../table/playerAction";
 import { viewFor, type PlayerView } from "../table/playerView";
 import type { Random } from "../table/random";
 import { giveSeat, seatPlayer } from "../table/seats";
+import { resumeTimer, type StartTimer } from "../table/timer";
 import { isBeforeFirstLock, type Timetable } from "../table/timetable";
 import { withoutWishesOf } from "../table/wishToSpeak";
 import { atNextStep } from "./atNextStep";
 import type { GameStorage } from "./gameStorage";
 
-/** The game itself sets the time at which a vote starts. */
-export type TableAction = Exclude<ModeratorAction, StartVote> | Omit<StartVote, "start">;
+/** The game itself sets the time at which a vote or a Timer starts. */
+export type TableAction =
+  | Exclude<ModeratorAction, StartVote | StartTimer>
+  | Omit<StartVote, "start">
+  | Omit<StartTimer, "start">;
 
 /** What a Seat may know of the game, and what its Player may do in it. */
 export interface SeatedGame {
@@ -69,16 +73,25 @@ export interface RoomGame extends SeatedGame {
   readonly close: () => void;
 }
 
-/** Goes on with the stored game, in which a vote in turn that was running is aborted. */
+/**
+ * Goes on with the stored game, in which a vote in turn that was running is aborted, while a Timer
+ * has run on.
+ */
 export function openRoomGame(
   storage: Pick<GameStorage, "game" | "keepGame">, clock: Clock, random: Random,
 ): RoomGame {
-  let kept: Game = abortVoteInTurn({ ...emptyGame, ...storage.game() });
+  let kept = openedGame();
   const game = writable(kept);
   const tableTime = writable(clock.steadyNow());
   let talkers: readonly PersonId[] = [];
   let tellChange = () => {};
   let cancelStep = () => {};
+
+  function openedGame() {
+    const stored = { ...emptyGame, ...storage.game() };
+    const now = { steady: clock.steadyNow(), system: clock.now() };
+    return resumeTimer(abortVoteInTurn(stored), now);
+  }
 
   function gameByNow() {
     const now = clock.steadyNow();
@@ -155,9 +168,16 @@ export function openRoomGame(
   function act(action: TableAction) {
     if (!mayDo(theModerator, action)) return;
     change((current, now) => {
-      const timed = action.type === "startVote" ? { ...action, start: now } : action;
+      const timed = startingAt(now, action);
       return applyModeratorAction(current, timed, random);
     });
+  }
+
+  function startingAt(now: number, action: TableAction): ModeratorAction {
+    if (action.type === "startVote") return { ...action, start: now };
+    if (action.type !== "startTimer") return action;
+    const start = { steady: now, system: clock.now() };
+    return { ...action, start };
   }
 
   return {

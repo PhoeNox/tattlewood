@@ -12,6 +12,7 @@ import type { Phase } from "./phase";
 import { roleViewFor, type RoleView } from "./roleView";
 import type { Snapshot } from "./snapshot";
 import { phaseThatCounts } from "./stage";
+import { publicTimer, type Timer } from "./timer";
 import { standing, type VoteStanding } from "./voteStanding";
 import type { WishRecord } from "./wishToSpeak";
 
@@ -41,6 +42,7 @@ export interface PlayerView extends RoleView, EndView, WishRecord {
   readonly nomination?: PublicNomination;
   /** Of the closed votes of today. */
   readonly standing?: VoteStanding;
+  readonly timer?: Timer;
   readonly chatSettings: ChatSettings;
 }
 
@@ -57,6 +59,7 @@ export function viewFor(game: Game, seat: SeatId, now: number): PlayerView {
     nomination: publicNomination(game, now),
     standing: standing(today),
     wishesToSpeak: game.wishesToSpeak,
+    timer: publicTimer(game),
     chatSettings: game.chatSettings,
     ...roleViewFor(game, seat),
     ...endViewFor(game),
