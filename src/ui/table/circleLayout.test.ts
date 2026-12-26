@@ -3,7 +3,9 @@
 
 import { expect, test } from "vitest";
 import { circleLayout, type SeatPlace } from "./circleLayout";
-import { controls, everySeatCount, everyTable, layoutOf, lowTables, tables } from "./circleLayout.fixtures";
+import {
+  controls, everySeatCount, everyTable, layoutOf, tables, tablesOfEverySize,
+} from "./circleLayout.fixtures";
 import { nameHeight } from "./pictureParts";
 import type { Box, Point, Size } from "./tableGeometry";
 
@@ -104,13 +106,8 @@ test.each(everyTable)("$seatCount Seats in $window: nothing covers anything else
     .toBeGreaterThan(17);
 });
 
-const tablesOfEverySize = everySeatCount.flatMap((seatCount) => [
-  ...Object.entries(tables).map(([window, { table }]) => ({ seatCount, window, table })),
-  ...Object.entries(lowTables).map(([window, table]) => ({ seatCount, window, table })),
-]);
-
-test.each(tablesOfEverySize)("$seatCount Seats in $window: a line of notes and a symbol lie apart in the picture, clear of the name and the disc", ({ seatCount, table }) => {
-  const { seats } = circleLayout(seatCount, table, controls);
+test.each(tablesOfEverySize)("$seatCount Seats in $window: a line of notes and a symbol lie apart in the picture, clear of the name and the disc", ({ seatCount, window }) => {
+  const { seats } = layoutOf(seatCount, window);
 
   const faults = seats.flatMap((place, index) => {
     const { picture, noteLine, noteLineBesideSymbol, freeBesideNotes, free } = place;
@@ -143,8 +140,8 @@ test.each(everyTable)("$seatCount Seats in $window: the notes have nearly the wh
   expect(seats.filter(({ noteLineBesideSymbol }) => noteLineBesideSymbol === undefined)).toEqual([]);
 });
 
-test.each(tablesOfEverySize)("$seatCount Seats in $window: a symbol beside the notes has the height that the picture leaves above or below them", ({ seatCount, table }) => {
-  const { seats } = circleLayout(seatCount, table, controls);
+test.each(tablesOfEverySize)("$seatCount Seats in $window: a symbol beside the notes has the height that the picture leaves above or below them", ({ seatCount, window }) => {
+  const { seats } = layoutOf(seatCount, window);
 
   const short = seats.filter((place) => {
     const { picture, nameAt, noteLine, noteLineBesideSymbol, freeBesideNotes } = place;
