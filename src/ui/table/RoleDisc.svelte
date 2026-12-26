@@ -5,7 +5,6 @@
   import type { Life } from "../../table/life";
   import type { ShownVote } from "../../table/shownVote";
   import { focusClicked, type ButtonClick } from "../clickFocus";
-  import { droppingKeyRepeats } from "../clickGuards";
   import { roleFontSize } from "./roleFontSize";
   import RoleSummary from "./RoleSummary.svelte";
   import type { ShownTeam } from "./shownTeam";
@@ -98,7 +97,6 @@
     style:--disc-size="{size}px"
     style:anchor-name={anchor}
     onclick={click}
-    onkeydown={droppingKeyRepeats}
     {@attach hasTip && tip.attach}
   >{#if vote === undefined}{@render roleFace()}{:else}{@render voteFace()}{/if}</button>
   {#if tip.isShown}

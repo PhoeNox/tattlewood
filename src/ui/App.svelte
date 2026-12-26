@@ -11,6 +11,7 @@
   import { gameStorage } from "../session/gameStorage";
   import { playerStorage } from "../session/playerStorage";
   import { claimRoom } from "../session/roomClaim";
+  import { droppingKeyRepeats } from "./clickGuards";
   import { currentLanguage } from "./currentLanguage.svelte";
   import DamagedInvitation from "./join/DamagedInvitation.svelte";
   import JoinScreen from "./join/JoinScreen.svelte";
@@ -94,7 +95,7 @@
   });
 </script>
 
-<svelte:window onhashchange={followAddress} />
+<svelte:window onhashchange={followAddress} onkeydowncapture={droppingKeyRepeats} />
 
 {#if hostedRoom !== undefined}
   <ModeratorScreen room={hostedRoom} {storage} media={browserMedia} onleave={leaveForGood} />

@@ -4,7 +4,6 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { focusClicked, type ButtonClick } from "../clickFocus";
-  import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { InnerSide } from "./circleLayout";
   import { boxStyle } from "./placeStyle";
@@ -97,7 +96,6 @@
     class:away
     aria-label={tagging.addName}
     onclick={open}
-    onkeydown={droppingKeyRepeats}
   >+</button>
 </span>
 

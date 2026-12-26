@@ -4,7 +4,6 @@
 <script lang="ts">
   import type { PersonId } from "../../table/person";
   import { mayBeAsked, isConnected } from "../../talk/talksView";
-  import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import NoConnectionHint from "./NoConnectionHint.svelte";
   import OpenRequest from "./OpenRequest.svelte";
@@ -26,7 +25,6 @@
           type="button"
           title={texts.ask[currentLanguage.value]}
           disabled={!isConnected(talks, person)}
-          onkeydown={droppingKeyRepeats}
           onclick={() => page.talk({ type: "ask", to: person })}
         >
           {playerName}

@@ -6,7 +6,6 @@
   import type { MediaMesh } from "../../media/mesh";
   import { theModerator, type PersonId } from "../../table/person";
   import type { OwnTalk } from "../../talk/talksView";
-  import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "../table/CameraFrame.svelte";
   import FrameButton from "../table/FrameButton.svelte";
@@ -90,7 +89,6 @@
       <FrameButton
         title={buttonTitle(shown)}
         aria-label="{resizeText}: {name}"
-        onkeydown={droppingKeyRepeats}
         onclick={onresize}
       />
     </div>
@@ -115,7 +113,7 @@
         </div>
       {/if}
       <div class="buttons">
-        <button type="button" onkeydown={droppingKeyRepeats} onclick={onresize}>
+        <button type="button" onclick={onresize}>
           {resizeText}
         </button>
         <button type="button" onclick={() => page.talk({ type: "leave" })}>

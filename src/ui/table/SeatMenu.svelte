@@ -4,7 +4,6 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
   import { on } from "svelte/events";
-  import { droppingKeyRepeats } from "../clickGuards";
   import { closingOnClickBeside } from "../closingOnClickBeside";
   import { closingOnEscape } from "../closingOnEscape";
   import { holdingShortcuts } from "./shortcuts.svelte";
@@ -42,11 +41,9 @@
     element.showPopover();
     const [first = element] = controls();
     first.focus();
-    const endings = [
-      on(element, "keydown", droppingKeyRepeats), on(element, "keydown", moveOnArrow),
-    ];
+    const stopMovingOnArrows = on(element, "keydown", moveOnArrow);
     return () => {
-      endings.forEach((end) => end());
+      stopMovingOnArrows();
       void tick().then(returnFocus);
     };
   }

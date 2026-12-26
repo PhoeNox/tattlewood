@@ -26,12 +26,13 @@ export function isJustAfter(moment: number): boolean {
 export const repeatable = { "data-repeatable": "" };
 
 /**
- * For the keydown of a button that stays in place when clicked, such as a `repeatable` one: a held
- * Enter is one press, not a click with each repeat.
+ * For the keydown of the whole page, in the capture phase: a held Enter is one press, not a click
+ * with each repeat. Only in a multi-line field does it go on breaking lines.
  */
 export function droppingKeyRepeats(event: KeyboardEvent): void {
   // only Enter clicks on repeating, and a held Tab has to move on
-  if (event.repeat && event.key === "Enter") event.preventDefault();
+  const isLineBreak = event.target instanceof HTMLTextAreaElement;
+  if (event.repeat && event.key === "Enter" && !isLineBreak) event.preventDefault();
 }
 
 /**

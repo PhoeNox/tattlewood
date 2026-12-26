@@ -6,7 +6,7 @@
   import type { VoteAttempt } from "../../table/nomination";
   import type { OwnHand } from "../../table/ownHand";
   import type { PlayerAction } from "../../table/playerAction";
-  import { droppingKeyRepeats, repeatable } from "../clickGuards";
+  import { repeatable } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { nominationTexts as texts } from "../table/nominationTexts";
 
@@ -25,7 +25,6 @@
     class:due={hand === "canRaise"}
     {...repeatable}
     {...passedOn}
-    onkeydown={droppingKeyRepeats}
     onclick={() => onact({ type: "raiseHand", raised: hand === "canRaise", attempt })}
   >
     {texts[hand === "canRaise" ? "raiseHand" : "lowerHand"][currentLanguage.value]}

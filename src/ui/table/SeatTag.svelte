@@ -4,7 +4,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { focusClicked, type ButtonClick } from "../clickFocus";
-  import { droppingKeyRepeats } from "../clickGuards";
   import Tip from "./Tip.svelte";
   import { TipTrigger, type TipSide } from "./tipTrigger.svelte";
 
@@ -45,7 +44,6 @@
     aria-describedby={tip.isShown ? tipId : undefined}
     style:anchor-name={anchor}
     onclick={click}
-    onkeydown={droppingKeyRepeats}
     {@attach tip.attach}
   >{@render children()}</button>
   {#if tip.isShown}

@@ -9,7 +9,7 @@
   import { lifeOf } from "../../table/life";
   import type { PublicNomination } from "../../table/nominationView";
   import { comingPhase, phaseThatCounts, stageOf } from "../../table/stage";
-  import { droppingKeyRepeats, isJustAfter } from "../clickGuards";
+  import { isJustAfter } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { phaseName } from "../table/phaseName";
   import { nextStepTexts as texts } from "./nextStepTexts";
@@ -164,7 +164,6 @@
       class:due={step.isDue}
       title={step.title}
       disabled={step.obstacle !== undefined}
-      onkeydown={droppingKeyRepeats}
       onclick={() => take(step)}
     >
       {step.label}

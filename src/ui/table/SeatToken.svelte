@@ -5,7 +5,6 @@
   import type { Life } from "../../table/life";
   import type { ShownVote } from "../../table/shownVote";
   import { focusClicked, type ButtonClick } from "../clickFocus";
-  import { droppingKeyRepeats } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatPlace } from "./circleLayout";
   import { lifeTexts } from "./lifeTexts";
@@ -96,7 +95,6 @@
   style={boxStyle(place.picture)}
   style:anchor-name={isMenuOpen ? menuAnchor : undefined}
   onclick={select}
-  onkeydown={droppingKeyRepeats}
 >
   <NamePlate
     name={playerName}

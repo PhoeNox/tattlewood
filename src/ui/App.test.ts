@@ -55,6 +55,19 @@ test("a language chosen on the page is kept for the next visit", async () => {
   expect(screen.getByText(english)).toBeVisible();
 });
 
+test("a held Enter on a button of the page presses it once", async () => {
+  const user = userEvent.setup();
+  visitWithBrowserLanguages("en");
+  const germanButton = screen.getByRole("button", { name: "Deutsch" });
+  const pressed = vi.fn();
+  germanButton.addEventListener("click", pressed);
+
+  germanButton.focus();
+  await user.keyboard("{Enter>3}");
+
+  expect(pressed).toHaveBeenCalledOnce();
+});
+
 test("a Moderator keeps the Room while opening its Invitation", async () => {
   visitWithBrowserLanguages("en");
   await userEvent.click(screen.getByRole("button", { name: "Open a Room" }));
