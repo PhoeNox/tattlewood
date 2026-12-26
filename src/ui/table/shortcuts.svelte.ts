@@ -3,6 +3,7 @@
 
 import { getContext, setContext, tick, untrack } from "svelte";
 import type { Language } from "../../language";
+import { isOutOfReach } from "../focusReturn";
 import { areKeysHeld } from "../lyingOver";
 import { shortcutTexts as texts } from "./shortcutTexts";
 
@@ -142,11 +143,6 @@ function usesFocus({ key, ctrlKey, altKey, metaKey }: KeyboardEvent): boolean {
 
 function isOnButton(event: KeyboardEvent): boolean {
   return (event.target as Element).closest(pressedBySpace) !== null;
-}
-
-/** Hidden, or covered by what lies over it, so that no click reaches it either. */
-function isOutOfReach(button: HTMLButtonElement): boolean {
-  return button.closest("[hidden], [inert]") !== null;
 }
 
 /** As a click on it, which also takes the focus where what had it is gone with that click. */

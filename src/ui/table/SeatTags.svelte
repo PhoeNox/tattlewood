@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import { tick } from "svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { standingInForFocus } from "../focusReturn";
   import type { InnerSide } from "./circleLayout";
   import { boxStyle } from "./placeStyle";
   import type { ShownTag } from "./seatLabels";
@@ -27,8 +27,6 @@
   const mostRows = 2;
 
   let plus: HTMLButtonElement;
-  /** Until "+n" is gone, which a dialog that it opened may still give the focus back to. */
-  let hasOpenedFromFurther = false;
 
   const shown = $derived(tags.length > mostRows ? tags.slice(0, mostRows - 1) : tags);
   const further = $derived(tags.slice(shown.length).map(({ text }) => text));
@@ -38,21 +36,6 @@
     if (detail === 0) plus.focus();
     tagging.onremove(tag);
   }
-
-  function openFromFurther() {
-    hasOpenedFromFurther = true;
-    tagging.onopen();
-  }
-
-  /** A choice in the dialog can leave room for every tag, which takes "+n" away. */
-  $effect(() => {
-    if (further.length > 0 || !hasOpenedFromFurther) return;
-    hasOpenedFromFurther = false;
-    // only after the dialog is gone too is the focus known to be lost
-    void tick().then(() => {
-      if (document.activeElement === document.body) plus.focus();
-    });
-  });
 </script>
 
 <!-- Its empty area shows the plus at the mouse, unless a click there could be for another one. -->
@@ -60,6 +43,7 @@
   class="inner-side {place.from} {place.align}"
   class:may-cover={place.mayCover}
   style={boxStyle(place)}
+  {@attach standingInForFocus(() => plus)}
 >
   {#if tags.length > 0}
     <span class="list" role="list">
@@ -76,7 +60,7 @@
         </SeatTag>
       {/each}
       {#if further.length > 0}
-        <SeatTag lines={further} {tipSide} {away} onclick={openFromFurther}>
+        <SeatTag lines={further} {tipSide} {away} onclick={() => tagging.onopen()}>
           +{further.length}
           <span class="visually-hidden">{further.join(", ")}</span>
         </SeatTag>

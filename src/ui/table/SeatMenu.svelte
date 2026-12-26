@@ -2,61 +2,39 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
   import { on } from "svelte/events";
   import { lyingOver } from "../lyingOver";
   import type { TipSide } from "./tipTrigger.svelte";
 
   interface Props {
     title: string;
-    /** The anchor-name of the picture that opened it, which has the focus at that moment. */
+    /** The anchor-name of the picture that opened it. */
     anchor: string;
     side: TipSide;
-    /** Takes the focus if the picture is gone when the menu closes. */
-    circle: HTMLElement | undefined;
     children: Snippet;
     /** Takes the menu away, also when the focus goes elsewhere. */
     onclose: () => void;
   }
 
-  const { title, anchor, side, circle, children, onclose }: Props = $props();
+  const { title, anchor, side, children, onclose }: Props = $props();
   const titleId = $props.id();
 
   let menu: HTMLElement;
-  let picture: HTMLElement;
 
   const steps: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 
-  const overThePage = lyingOver({ toggledBy: () => picture, close: () => onclose() });
+  const overThePage = lyingOver({ close: () => onclose(), closesAtFocusBeside: true });
 
   function controls(): HTMLElement[] {
     return [...menu.querySelectorAll<HTMLElement>("button, input, select")];
   }
 
   function open(element: HTMLElement) {
-    picture = document.activeElement as HTMLElement;
     element.showPopover();
     const [first = element] = controls();
     first.focus();
-    const stopMovingOnArrows = on(element, "keydown", moveOnArrow);
-    return () => {
-      stopMovingOnArrows();
-      void tick().then(returnFocus);
-    };
-  }
-
-  /** Whatever else has taken the focus keeps it. */
-  function returnFocus() {
-    if (document.activeElement !== document.body) return;
-    if (picture.isConnected) picture.focus();
-    else if (circle) focusForOnce(circle);
-  }
-
-  /** Otherwise it would take the focus at each click on a picture in a browser such as Safari. */
-  function focusForOnce(element: HTMLElement) {
-    element.tabIndex = -1;
-    element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true });
-    element.focus();
+    return on(element, "keydown", moveOnArrow);
   }
 
   /** The menu itself takes it, so that a stray Enter does not reach another button. */
@@ -66,14 +44,6 @@
     });
     changes.observe(element, { childList: true, subtree: true });
     return () => changes.disconnect();
-  }
-
-  function isBeside(target: Node): boolean {
-    return ![menu, picture].some((element) => element.contains(target));
-  }
-
-  function closeOnFocusBeside({ target }: FocusEvent) {
-    if (isBeside(target as Node)) onclose();
   }
 
   /**
@@ -93,8 +63,6 @@
   }
 </script>
 
-<svelte:window onfocusin={closeOnFocusBeside} />
-
 <!-- A popover, because it has to lie over the drawers as well. -->
 <div
   bind:this={menu}
@@ -104,8 +72,8 @@
   tabindex="-1"
   popover="manual"
   style:position-anchor={anchor}
-  {@attach open}
   {@attach overThePage}
+  {@attach open}
   {@attach keepingFocus}
 >
   <h2 id={titleId}>{title}</h2>

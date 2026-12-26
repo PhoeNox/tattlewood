@@ -20,6 +20,7 @@
 
 <script lang="ts">
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { standingInForFocus } from "../focusReturn";
   import { drawerWidth, type DrawerSide, type OpenDrawers } from "./openDrawers.svelte";
   import { keepingSpace, pageShortcuts, tellingKey } from "./shortcuts.svelte";
   import { shortcutTexts } from "./shortcutTexts";
@@ -70,6 +71,7 @@
         {...keepingSpace}
         hidden={opened[side] !== id}
         style:width="{drawerWidth}px"
+        {@attach standingInForFocus(() => tabs[id])}
       >
         {@render content()}
       </div>

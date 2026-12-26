@@ -4,7 +4,6 @@
 <script lang="ts">
   import type { Snapshot } from "../../table/snapshot";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import type { ClosedBy } from "../lyingOver";
   import { pageSheets } from "./pageSheets.svelte";
   import { snapshotButtonTexts as texts } from "./snapshotButtonTexts";
   import SnapshotSheet from "./SnapshotSheet.svelte";
@@ -13,32 +12,16 @@
   const sheets = pageSheets();
 
   let isOpen = $state(false);
-  let openButton = $state<HTMLButtonElement>();
 
   $effect(() => {
     if (isOpen) return sheets.show(sheet);
   });
-
-  /** Whatever beside the sheet has taken the focus meanwhile keeps it. */
-  function close(by: ClosedBy) {
-    const focused = document.activeElement;
-    isOpen = false;
-    if (by === "newcomer") return;
-    if (focused === document.body || focused?.closest("dialog")) focusOpener();
-  }
-
-  /** The button, or the tab of its drawer once that is closed. */
-  function focusOpener() {
-    const closedDrawer = openButton?.closest("[hidden]");
-    const tab = document.querySelector<HTMLElement>(`[aria-controls="${closedDrawer?.id}"]`);
-    (tab ?? openButton)?.focus();
-  }
 </script>
 
 {#snippet sheet()}
-  <SnapshotSheet {snapshot} onclose={close} />
+  <SnapshotSheet {snapshot} onclose={() => (isOpen = false)} />
 {/snippet}
 
-<button type="button" bind:this={openButton} onclick={() => (isOpen = true)}>
+<button type="button" onclick={() => (isOpen = true)}>
   {texts.open[currentLanguage.value]}
 </button>

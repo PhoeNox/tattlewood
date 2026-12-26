@@ -24,11 +24,8 @@
 
   const overThePage = lyingOver({ close: () => onclose() });
 
-  /** Until it is taken away, which gives the focus back to where it was opened. */
   function openModally() {
-    const opener = document.activeElement as HTMLElement | null;
     dialog.showModal();
-    return () => opener?.focus();
   }
 </script>
 

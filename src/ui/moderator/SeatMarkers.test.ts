@@ -102,6 +102,8 @@ test("more Markers than shown are told at once and all removable in the dialog",
 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(markersAt("Ben")).toEqual(["First", "Third"]);
+  // where the dialog was opened from is gone
+  expect(plus("Ben")).toHaveFocus();
 });
 
 test("the keyboard reaches the plus and the Markers, and keeps its place at the Seat", async () => {

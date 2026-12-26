@@ -5,31 +5,20 @@
   import type { Snippet } from "svelte";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { lyingOver, type ClosedBy } from "../lyingOver";
+  import { lyingOver } from "../lyingOver";
   import { tableMenuTexts as texts } from "./tableMenuTexts";
 
   const { children }: { children: Snippet } = $props();
   const panelId = $props.id();
 
   let isOpen = $state(false);
-  let openButton: HTMLButtonElement;
-  let menu: HTMLDivElement;
 
-  const overThePage = lyingOver({ close, leavesKeys: true });
-
-  /** Whatever else has taken the focus with a click beside the menu keeps it. */
-  function close(by: ClosedBy) {
-    const focused = document.activeElement;
-    isOpen = false;
-    if (by === "newcomer") return;
-    if (focused === document.body || menu.contains(focused)) openButton.focus();
-  }
+  const overThePage = lyingOver({ close: () => (isOpen = false), leavesKeys: true });
 </script>
 
-<div bind:this={menu} class="menu" {@attach isOpen && overThePage}>
+<div class="menu" {@attach isOpen && overThePage}>
   <button
     type="button"
-    bind:this={openButton}
     aria-expanded={isOpen}
     aria-controls={panelId}
     aria-label={texts.menu[currentLanguage.value]}

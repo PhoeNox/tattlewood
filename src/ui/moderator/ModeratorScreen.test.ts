@@ -96,6 +96,7 @@ test("the Moderator seats waiting Players, reorders and deletes Seats", async ()
   await user.click(screen.getByRole("button", { name: "Delete Seat" }));
 
   expect(seatNames()).toEqual(["Clara", "Ben"]);
+  expect(screen.getByRole("list", { name: "Seats" })).toHaveFocus();
   await vi.waitFor(() => expect(get(anna.state)).toBe("seatDeleted"));
 });
 

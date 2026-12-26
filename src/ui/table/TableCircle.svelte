@@ -10,6 +10,7 @@
   import type { Timetable } from "../../table/timetable";
   import Envelopes from "../chat/Envelopes.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { standingInForFocus } from "../focusReturn";
   import CameraFrame from "./CameraFrame.svelte";
   import { circleLayout, type SeatPlace } from "./circleLayout";
   import FrameButton from "./FrameButton.svelte";
@@ -54,7 +55,6 @@
   }: Props = $props();
 
   let table: HTMLElement;
-  let circle = $state<HTMLElement>();
   let width = $state(0);
   let height = $state(0);
   let coveredWidth = $state(0);
@@ -161,7 +161,7 @@
         {/if}
       </div>
     </div>
-    <ol bind:this={circle} aria-label={texts.seats[language]}>
+    <ol {@attach standingInForFocus()} aria-label={texts.seats[language]}>
       {#each seats as tableSeat, index (tableSeat.id)}
         {@const place = layout.seats[index]}
         {@const label = texts.camera[language](tableSeat.playerName)}
@@ -179,7 +179,7 @@
     {/if}
     {#if menu && openAtSeats && menuPlace}
       {#key openAtSeats.menu}
-        <SeatMenu {...menuPlace} anchor={menuAnchor} {circle} onclose={openAtSeats.closeMenu}>
+        <SeatMenu {...menuPlace} anchor={menuAnchor} onclose={openAtSeats.closeMenu}>
           {@render menu()}
         </SeatMenu>
       {/key}

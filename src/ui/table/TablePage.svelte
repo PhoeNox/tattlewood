@@ -6,6 +6,7 @@
   import type { MediaMesh } from "../../media/mesh";
   import { droppingDoubleClicks } from "../clickGuards";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { standingInForFocus } from "../focusReturn";
   import TalkNotices from "../talk/TalkNotices.svelte";
   import MediaControls from "./MediaControls.svelte";
   import { providePageSheets } from "./pageSheets.svelte";
@@ -41,7 +42,7 @@
 
 <svelte:window onkeydown={shortcuts.press} onpointerdowncapture={shortcuts.notePointer} />
 
-<div class="page">
+<div class="page" {@attach standingInForFocus()}>
   <header>
     <!-- What it tells of the devices comes last, as the longest and the least urgent. -->
     <div class="notices">

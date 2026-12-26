@@ -7,6 +7,7 @@
   import { theModerator, type PersonId } from "../../table/person";
   import type { OwnTalk } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
+  import { isFocusLost } from "../focusReturn";
   import CameraFrame from "../table/CameraFrame.svelte";
   import FrameButton from "../table/FrameButton.svelte";
   import { frameMedia, frameTitle, type FrameMedia, type FramePlace } from "../table/frameMedia";
@@ -50,10 +51,7 @@
    */
   async function takeLostFocus() {
     await tick();
-    const focused = document.activeElement;
-    const isLost = focused === null || focused === document.body
-      || focused.closest("[hidden], [inert]") !== null;
-    if (isLost) overlay?.focus();
+    if (isFocusLost()) overlay?.focus();
   }
 
   onMount(() => void takeLostFocus());

@@ -5,7 +5,7 @@
   import { textIn, type Text } from "../../content/text";
   import type { Snapshot } from "../../table/snapshot";
   import { currentLanguage } from "../currentLanguage.svelte";
-  import { lyingOver, type LyingOver } from "../lyingOver";
+  import { lyingOver } from "../lyingOver";
   import { lifeTexts } from "./lifeTexts";
   import { snapshotMoment } from "./snapshotMoment";
   import { tableTexts } from "./tableTexts";
@@ -13,7 +13,7 @@
 
   interface Props {
     snapshot: Snapshot;
-    onclose: LyingOver["close"];
+    onclose: () => void;
   }
 
   const { snapshot, onclose }: Props = $props();
@@ -24,7 +24,7 @@
   $effect(() => closeButton?.focus());
 
   /** Nor is it modal, because a Talk Request has to stay answerable while it lies there. */
-  const overThePage = lyingOver({ close: (by) => onclose(by), staysAtClickBeside: true });
+  const overThePage = lyingOver({ close: () => onclose(), staysAtClickBeside: true });
 
   /** The true value, followed by the believed one where it differs. */
   function withBelief(value: Text | undefined, believed: Text | undefined): string {
@@ -39,7 +39,7 @@
 <dialog open aria-labelledby={headingId} {@attach overThePage}>
   <header>
     <h2 id={headingId}>{texts.title[currentLanguage.value]}</h2>
-    <button type="button" bind:this={closeButton} onclick={() => onclose("user")}>
+    <button type="button" bind:this={closeButton} onclick={onclose}>
       {texts.close[currentLanguage.value]}
     </button>
   </header>

@@ -3,21 +3,16 @@
 
 import type { Attachment } from "svelte/attachments";
 import { on } from "svelte/events";
+import { focusedElement, returningFocusTo } from "./focusReturn";
 import { onNewcomer } from "./talk/onNewcomer.svelte";
-
-/**
- * By the user with Escape, a click or a button of its own, or by someone new who can hear them. The
- * newcomer leaves the focus to the Private Talk, so nothing takes it back then.
- */
-export type ClosedBy = "user" | "newcomer";
 
 export interface LyingOver {
   /** Takes it away. */
-  readonly close: (by: ClosedBy) => void;
-  /** What closes it by itself, so that a click there is not one beside it. */
-  readonly toggledBy?: () => HTMLElement;
+  readonly close: () => void;
   /** An exception: a click beside it leaves it open. */
   readonly staysAtClickBeside?: boolean;
+  /** An exception: it closes as well when something beside it takes the focus. */
+  readonly closesAtFocusBeside?: boolean;
   /** An exception: the shortcuts of the page go on acting beside it. */
   readonly leavesKeys?: boolean;
 }
@@ -32,34 +27,46 @@ const opened: Opened[] = [];
 
 /**
  * How whatever lies over the page behaves, be it a dialog, a menu or a sheet. Called while a
- * component is created, for {@attach} on the element for as long as that is open. It closes
+ * component is created, for {@attach} on the element for as long as that is open. Whatever has the
+ * focus at that moment counts as its opener, so an attachment that moves the focus comes after it.
+ *
+ * It closes
  *
  * - with Escape, which wherever the focus is closes one thing, the one opened last,
- * - with a click beside it,
+ * - with a click beside it, other than on its opener, which may close it by itself,
  * - when someone new can hear this person, because it would hide who is listening,
  *
- * and no shortcut acts beneath it. Whatever departs from that names the exception.
+ * and no shortcut acts beneath it. Closed, it returns the focus to its opener, or to what
+ * {@link standingInForFocus} names once that is gone; for a newcomer the Private Talk takes it.
+ * Whatever departs from that names the exception.
  */
 export function lyingOver(
-  { close, toggledBy, staysAtClickBeside = false, leavesKeys = false }: LyingOver,
+  {
+    close, staysAtClickBeside = false, closesAtFocusBeside = false, leavesKeys = false,
+  }: LyingOver,
 ): Attachment<HTMLElement> {
-  const closeForUser = () => close("user");
-  const entry: Opened = { close: closeForUser, holdsKeys: !leavesKeys };
+  const entry: Opened = { close, holdsKeys: !leavesKeys };
+  let returnsFocus = true;
 
   onNewcomer(() => {
-    if (opened.includes(entry)) close("newcomer");
+    if (!opened.includes(entry)) return;
+    returnsFocus = false;
+    close();
   });
 
   return (element) => {
-    const isBeside = (target: Node) =>
-      !element.contains(target) && !toggledBy?.().contains(target);
-    const forget = remember(entry);
-    const stopListening = staysAtClickBeside
-      ? undefined
-      : closingOnClickBeside(isBeside, closeForUser);
+    const opener = focusedElement();
+    const returnFocus = opener && returningFocusTo(opener);
+    const isBeside = (target: Node) => !element.contains(target) && !opener?.contains(target);
+    returnsFocus = true;
+    const endings = [
+      remember(entry),
+      staysAtClickBeside ? undefined : closingOnClickBeside(isBeside, close),
+      closesAtFocusBeside ? closingOnFocusBeside(isBeside, close) : undefined,
+    ];
     return () => {
-      stopListening?.();
-      forget();
+      endings.forEach((end) => end?.());
+      if (returnsFocus) returnFocus?.();
     };
   };
 }
@@ -117,4 +124,10 @@ function closingOnClickBeside(isBeside: (target: Node) => boolean, close: () => 
     on(window, "click", closeIfBeside, { capture: true }),
   ];
   return () => endings.forEach((end) => end());
+}
+
+function closingOnFocusBeside(isBeside: (target: Node) => boolean, close: () => void): () => void {
+  return on(window, "focusin", ({ target }) => {
+    if (isBeside(target as Node)) close();
+  });
 }
