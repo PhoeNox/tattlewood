@@ -152,8 +152,6 @@
           {mesh}
           {away}
           nomination={openNomination}
-          pointer={openNomination?.pointer?.at}
-          timetable={openNomination?.timetable}
           {openAtSeats}
         >
           {#snippet menu()}

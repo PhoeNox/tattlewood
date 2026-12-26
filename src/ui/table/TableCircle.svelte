@@ -7,7 +7,6 @@
   import type { SeatId } from "../../table/game";
   import type { PublicNomination } from "../../table/nominationView";
   import { theModerator, type PersonId } from "../../table/person";
-  import type { Timetable } from "../../table/timetable";
   import Envelopes from "../chat/Envelopes.svelte";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { standingInForFocus } from "../focusReturn";
@@ -38,11 +37,7 @@
     /** Whoever is in a Private Talk that this page may know of. */
     away: ReadonlySet<PersonId>;
     /** Only while a Nomination is open. */
-    nomination?: Pick<PublicNomination, "nominator" | "nominee">;
-    /** The Seat the pointer of a vote in turn points at. */
-    pointer?: SeatId;
-    /** By the steady clock of this page. */
-    timetable?: Timetable;
+    nomination?: PublicNomination;
     /** Beside the picture of the person it is open for. */
     menu?: Snippet;
     /** On the page of a Player it makes the Moderator's frame a button, as a Seat is one. */
@@ -50,8 +45,7 @@
   }
 
   const {
-    seats, seat, centre, ownSeat, mesh, away, nomination, pointer, timetable, menu,
-    openAtSeats,
+    seats, seat, centre, ownSeat, mesh, away, nomination, menu, openAtSeats,
   }: Props = $props();
 
   let table: HTMLElement;
@@ -100,6 +94,8 @@
 
   const nominatorPlace = $derived(seatPlaceOf(nomination?.nominator, seats, layout));
   const nomineePlace = $derived(seatPlaceOf(nomination?.nominee, seats, layout));
+  const pointerAt = $derived(nomination?.pointer?.at);
+  const timetable = $derived(nomination?.timetable);
 
   const lowestAmpleMiddle = 290;
   const isMiddleLow = $derived(layout.middle.height < lowestAmpleMiddle);
@@ -174,8 +170,8 @@
     </ol>
     <!-- after the pictures, so that an Envelope that rests at a Seat lies over them -->
     <Envelopes {seats} {layout} />
-    {#if pointer !== undefined}
-      <TickingPointer {seats} {layout} at={pointer} {timetable} />
+    {#if pointerAt !== undefined}
+      <TickingPointer {seats} {layout} at={pointerAt} {timetable} />
     {/if}
     {#if menu && openAtSeats && menuPlace}
       {#key openAtSeats.menu}

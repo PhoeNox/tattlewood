@@ -236,8 +236,6 @@
             {mesh}
             {away}
             nomination={nomination?.state === "closed" ? undefined : nomination}
-            pointer={nomination?.pointer?.at}
-            timetable={nomination?.timetable}
             {openAtSeats}
           >
             {#snippet menu()}

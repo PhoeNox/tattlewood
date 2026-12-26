@@ -7,6 +7,7 @@ import { beforeEach, expect, test } from "vitest";
 import { fakeMesh } from "../../media/fakeMesh.fixtures";
 import type { LinkState } from "../../media/mediaLink";
 import type { OtherMedia } from "../../media/mesh";
+import type { PublicNomination } from "../../table/nominationView";
 import { contextOfChats } from "../chat/pageChats.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import type { SeatPlace } from "./circleLayout";
@@ -80,6 +81,13 @@ test("each picture stands in the frame of its person, and only the own one is mi
   ]);
 });
 
+function votingInTurnAt(seat: string): PublicNomination {
+  return {
+    nominator: "s1", nominee: "s2", nominatorName: "Anna", nomineeName: "Ben", state: "voting",
+    attempt: 1, hands: [], votes: 0, pointer: { at: seat },
+  };
+}
+
 test("a picture is not loaded again when something else at the table changes", async () => {
   const [annas, bens, laterOnes] = ["a", "b", "c"].map((id) => ({ id }) as MediaStream);
   const others = [other("connected", "s2", bens), other("connecting")];
@@ -96,7 +104,8 @@ test("a picture is not loaded again when something else at the table changes", a
   }
 
   mesh.changeOwn({ speaking: true });
-  await rerender({ pointer: "s2" });
+  const nomination = votingInTurnAt("s2");
+  await rerender({ nomination });
   mesh.others.set([other("connected", "s2", bens), other("connected")]);
   await tick();
   expect(loaded).toEqual([]);
