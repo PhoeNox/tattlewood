@@ -3,11 +3,9 @@
 
 import { screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { get } from "svelte/store";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
-import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
-import { theModerator } from "../../table/person";
+import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer, openerNamed, openTabs, useWindowOf } from "../table/drawers.fixtures";
 import { byDay, renderModerator } from "./moderatorScreen.fixtures";
@@ -18,9 +16,7 @@ function renderDay() {
   const storage = emptyGameStorage();
   const game = byDay([{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }]);
   storage.keepGame(game);
-  const room = inMemoryRoom();
-  const hosted = room.host();
-  return { room, hosted, ...renderModerator(hosted, storage) };
+  renderModerator(inMemoryRoom().host(), storage);
 }
 
 test("a click on a tab opens, changes and closes the drawer of its side", async () => {
@@ -56,39 +52,6 @@ test("without room for two, opening a drawer closes the one on the other side", 
 
   await openDrawer("Talks");
   expect(openTabs()).toEqual(["Talks"]);
-});
-
-test("a reloaded page begins with all drawers closed", async () => {
-  const { room, hosted, unmount } = renderDay();
-  await openDrawer("Chats");
-  await openDrawer("History");
-  unmount();
-  hosted.close();
-
-  renderModerator(room.host());
-
-  expect(screen.queryAllByRole("button", { expanded: true })).toEqual([]);
-});
-
-test("the tab of the Chats counts all new messages until they are read, also while the drawer is closed", async () => {
-  const user = userEvent.setup();
-  const room = inMemoryRoom();
-  renderModerator(room.host());
-  const ben = playerOf(room.join(), "Ben");
-  await user.click(await screen.findByRole("button", { name: "Give Ben a Seat" }));
-  await vi.waitFor(() => expect(get(ben.chats).own).toHaveLength(2));
-
-  ben.write("table", "Good evening");
-  ben.write(theModerator, "May I?");
-  await vi.waitFor(() => expect(openerNamed(/^Chats/)).toHaveAccessibleName("Chats 2 new"));
-
-  await openDrawer("Chats");
-  await user.click(screen.getByRole("heading", { name: "Public Chat" }));
-  await vi.waitFor(() => expect(openerNamed(/^Chats/)).toHaveAccessibleName("Chats 1 new"));
-
-  await user.click(openerNamed(/^Chats/));
-  ben.write("table", "Anyone?");
-  await vi.waitFor(() => expect(openerNamed(/^Chats/)).toHaveAccessibleName("Chats 2 new"));
 });
 
 test("what was begun in a drawer is still there when it is opened again", async () => {

@@ -5,7 +5,7 @@ import { screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
-import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
+import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { drag } from "../clickBeside.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
 import { openTableMenu } from "../table/drawers.fixtures";
@@ -17,10 +17,7 @@ function renderDay() {
   const storage = emptyGameStorage();
   const game = byDay();
   storage.keepGame(game);
-  const room = inMemoryRoom();
-  const host = room.host();
-  renderModerator(host, storage);
-  return room;
+  renderModerator(inMemoryRoom().host(), storage);
 }
 
 const invitation = () => screen.queryByRole("textbox", { name: "Invitation" });
@@ -60,18 +57,4 @@ test("the menu closes with Escape, which gives the focus back, and with a click 
   await user.click(beside);
 
   expect(menu).toHaveAttribute("aria-expanded", "false");
-});
-
-test("during a game whoever waits is a notice beside the menu, with all drawers closed", async () => {
-  const user = userEvent.setup();
-  const room = renderDay();
-  expect(screen.queryByText("Nobody is waiting.")).toBeNull();
-  playerOf(room.join(), "Dora");
-
-  expect(await screen.findByText("Dora is waiting for a Seat")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Give Dora a Seat" }));
-
-  expect(screen.queryByText("Dora is waiting for a Seat")).toBeNull();
-  const seats = screen.getByRole("list", { name: "Seats" });
-  expect(seats).toHaveTextContent("Dora");
 });

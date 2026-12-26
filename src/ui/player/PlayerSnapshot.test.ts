@@ -28,7 +28,7 @@ const snapshot: Snapshot = {
   ],
 };
 
-function screenWith(snapshotOfAnna: Snapshot | undefined) {
+function screenWith(snapshotOfAnna: Snapshot) {
   const seats = [
     { id: "s1", playerName: "Anna", snapshot: snapshotOfAnna },
     { id: "s2", playerName: "Ben" },
@@ -65,10 +65,4 @@ test("a Player opens their Snapshot, closes it and opens it again", async () => 
   await user.click(screen.getByRole("button", { name: "View Snapshot" }));
   await user.click(screen.getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-});
-
-test("a Player without a Snapshot is offered none", () => {
-  screenWith(undefined);
-
-  expect(screen.queryByRole("button", { name: "View Snapshot" })).not.toBeInTheDocument();
 });

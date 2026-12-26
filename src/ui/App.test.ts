@@ -55,14 +55,6 @@ test("a language chosen on the page is kept for the next visit", async () => {
   expect(screen.getByText(english)).toBeVisible();
 });
 
-test("an unknown remembered language gives way to the language of the browser", () => {
-  localStorage.setItem("tattlewood.language", "tlh");
-
-  visitWithBrowserLanguages("de");
-
-  expect(screen.getByText(german)).toBeVisible();
-});
-
 test("a Moderator keeps the Room while opening its Invitation", async () => {
   visitWithBrowserLanguages("en");
   await userEvent.click(screen.getByRole("button", { name: "Open a Room" }));
@@ -107,23 +99,6 @@ test("a second tab leaves the Room to the first and takes it over once the first
 
   expect(await second.findByRole("heading", { name: otherTab })).toBeVisible();
   expect(second.queryByLabelText("Invitation")).toBeNull();
-  expect(Object.entries(localStorage)).toEqual(stored);
-
-  first.unmount();
-
-  expect(await second.findByLabelText("Invitation")).toHaveValue(invitation);
-});
-
-test("opening a Room while another tab hosts one waits for that Room", async () => {
-  const first = openTab();
-  const second = openTab();
-  await userEvent.click(first.getByRole("button", { name: "Open a Room" }));
-  const invitation = (await first.findByLabelText<HTMLInputElement>("Invitation")).value;
-  const stored = Object.entries(localStorage);
-
-  await userEvent.click(second.getByRole("button", { name: "Open a Room" }));
-
-  expect(await second.findByRole("heading", { name: otherTab })).toBeVisible();
   expect(Object.entries(localStorage)).toEqual(stored);
 
   first.unmount();

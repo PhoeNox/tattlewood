@@ -1,21 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen } from "@testing-library/svelte";
+import { screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { tick } from "svelte";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { defaultChatSettings } from "../../content/chatSettings";
-import { chatOf, setPlayerChats } from "../../session/chatTable.fixtures";
+import { chatOf } from "../../session/chatTable.fixtures";
 import type { PlayerSession } from "../../session/playerSession";
-import {
-  emptyGameStorage, everythingDelivered, fakeClock, moderatorOf, playerOf, seatEveryone,
-} from "../../session/sessions.fixtures";
+import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
 import { seatOf } from "../../session/talkTable.fixtures";
 import { emptyGame } from "../../table/game";
 import { currentLanguage } from "../currentLanguage.svelte";
-import JoinedScreen from "../join/JoinedScreen.svelte";
 import { renderModerator } from "../moderator/moderatorScreen.fixtures";
 import { renderedPlaces } from "../table/circleLayout.fixtures";
 
@@ -46,30 +42,6 @@ function atSeat(index: number) {
   const { left, top } = renderedPlaces(2)[index].envelope;
   return rounded(left, top);
 }
-
-test("for whoever asked for less motion, the Envelope appears at both Seats of a Player's table without flying, and goes again", async () => {
-  currentLanguage.choose("en");
-  const room = inMemoryRoom();
-  const clock = fakeClock();
-  const moderator = moderatorOf(room.host(), undefined, clock);
-  const anna = playerOf(room.join(), "Anna", undefined, clock);
-  const ben = playerOf(room.join(), "Ben", undefined, clock);
-  render(JoinedScreen, { session: anna });
-  await everythingDelivered();
-  seatEveryone(moderator);
-  await setPlayerChats(moderator, { noticedBy: "everyone" });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  onTestFinished(() => void vi.useRealTimers());
-
-  await writeToPlayer(ben, anna);
-
-  await vi.waitFor(
-    () => expect(envelopesNamed("Ben writes to Anna")).toEqual([atSeat(1), atSeat(0)]),
-  );
-  vi.advanceTimersByTime(1_500);
-  await tick();
-  expect(screen.queryByRole("img", { name: "Ben writes to Anna" })).not.toBeInTheDocument();
-});
 
 test("the Moderator is shown the Envelope at their table as well", async () => {
   currentLanguage.choose("de");

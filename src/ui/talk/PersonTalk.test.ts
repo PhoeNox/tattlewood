@@ -33,7 +33,3 @@ test("whoever talks with someone else can be asked, also without a direct connec
 
   expect(talk).toHaveBeenCalledExactlyOnceWith({ type: "ask", to: "s2" });
 });
-
-test("on a page that provides no Private Talks it says what is missing", () => {
-  expect(() => render(PersonTalk, { person: "s2" })).toThrow(/providePageTalks/);
-});

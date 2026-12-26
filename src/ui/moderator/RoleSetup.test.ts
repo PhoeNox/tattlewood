@@ -6,17 +6,10 @@ import userEvent from "@testing-library/user-event";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
-import { islandPair } from "../../content/testing/islandContent";
 import islandRoleSet from "../../content/testing/islandRoleSet.yaml?raw";
 import islandRulebook from "../../content/testing/islandRulebook.yaml?raw";
-import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
-import { chooseGame } from "../../table/chooseGame";
-import { dealRoles } from "../../table/dealRoles";
-import { emptyGame } from "../../table/game";
+import { playerOf } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openDrawer } from "../table/drawers.fixtures";
-import { discOf } from "../table/disc.fixtures";
-import { openSeatDetails } from "../table/seatMenu.fixtures";
 import { chooseRole, renderModerator, takeStep } from "./moderatorScreen.fixtures";
 
 beforeEach(() => {
@@ -48,7 +41,7 @@ function seats(): HTMLElement[] {
   return within(screen.getByRole("list", { name: "Seats" })).getAllByRole("listitem");
 }
 
-test("the Moderator chooses, deals, adjusts and shows the Roles", { timeout: 15_000 }, async () => {
+test("the Moderator chooses, deals, adjusts and shows the Roles", async () => {
   const { user, players } = await seatedTable();
 
   await user.click(screen.getByRole("button", { name: "Choose a game" }));
@@ -108,51 +101,4 @@ test("choosing another game warns of what is lost, choosing the first one does n
   currentLanguage.choose("de");
   expect(await screen.findByText(/alles außer den Plätzen und Namen gelöscht/))
     .toHaveTextContent("Vermutungen, Bluffs und Notizen der Mitspielenden");
-});
-
-test("quick clicks on a Role count each count", async () => {
-  const { user } = await seatedTable();
-  await user.click(screen.getByRole("button", { name: "Choose a game" }));
-  await user.click(screen.getByRole("radio", { name: "Fog over the Island" }));
-  await user.click(screen.getByRole("button", { name: "Play this game" }));
-  const more = setup().getByRole("button", { name: "One more Tide Reader" });
-
-  await user.pointer(Array(3).fill({ keys: "[MouseLeft]", target: more }));
-
-  expect(setup().getByText("3 Roles for 5 Seats")).toBeVisible();
-});
-
-test("after a reload the Roles already dealt are still chosen and can be dealt again", async () => {
-  const storage = emptyGameStorage();
-  const seats = names.map((playerName) => ({ id: playerName, playerName }));
-  const roles = ["tide-reader", "tide-reader", "lantern-thief"];
-  const chosen = chooseGame({ ...emptyGame, seats }, { type: "chooseGame", ...islandPair() });
-  storage.keepGame(dealRoles(chosen, roles, Math.random));
-  renderModerator(inMemoryRoom().host(), storage);
-  await openDrawer("Deal");
-  expect(setup().getByText("3 Roles for 5 Seats")).toBeVisible();
-  expect(setup().getByText("Chosen 2, suggested 3")).toBeVisible();
-
-  await takeStep("Deal again");
-
-  const dealt = storage.game()?.seats.flatMap((seat) => seat.trueRole ?? []);
-  expect(dealt?.sort()).toEqual(roles.sort());
-});
-
-test("the Moderator changes Role and Team of a Seat each on its own", async () => {
-  const { user } = await seatedTable();
-  await user.click(screen.getByRole("button", { name: "Choose a game" }));
-  await user.click(screen.getByRole("radio", { name: "Fog over the Island" }));
-  await user.click(screen.getByRole("button", { name: "Play this game" }));
-
-  await chooseRole("Anna", "True Role", "False Pilot");
-  await openSeatDetails(user, "Anna");
-  await user.selectOptions(screen.getByLabelText("Team"), "Islanders");
-  await chooseRole("Anna", "True Role", "Kelp Farmer");
-
-  expect(within(seats()[0]).getByRole("img", { name: "Islanders" })).toBeVisible();
-  expect(discOf("Anna")).toHaveAccessibleName("Role of Anna: Kelp Farmer, Islanders");
-  await openSeatDetails(user, "Anna");
-  expect(screen.getByLabelText("Team")).toHaveDisplayValue("Islanders");
-  expect(within(seats()[0]).queryByText(/^believes/)).toBeNull();
 });

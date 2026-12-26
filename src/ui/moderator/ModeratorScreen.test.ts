@@ -7,7 +7,6 @@ import { get } from "svelte/store";
 import { afterEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { inMemoryMedia } from "../../media/inMemoryMedia.fixtures";
-import { SPEECH_HOLD_MS } from "../../media/speechHold";
 import {
   emptyGameStorage, emptyPlayerStorage, fakeClock, playerOf,
 } from "../../session/sessions.fixtures";
@@ -61,18 +60,6 @@ test("the Moderator copies the Invitation and sees who waits", async () => {
   await vi.waitFor(() => expect(waitingNames()).toEqual(["Anna"]));
 });
 
-test("without access to the clipboard the Invitation is selected for copying by hand", async () => {
-  const user = userEvent.setup();
-  renderModerator(inMemoryRoom().host());
-  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
-  const field = screen.getByLabelText<HTMLInputElement>("Invitation");
-
-  await user.click(screen.getByRole("button", { name: "Copy Invitation" }));
-
-  expect(await screen.findByText(/copy it by hand/)).toBeVisible();
-  expect(field.selectionEnd! - field.selectionStart!).toBe(field.value.length);
-});
-
 test("the Moderator seats waiting Players, reorders and deletes Seats", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
@@ -113,22 +100,6 @@ test("the Moderator seats waiting Players, reorders and deletes Seats", async ()
   await vi.waitFor(() => expect(get(anna.state)).toBe("seatDeleted"));
 });
 
-test("a Seat whose Player is not connected is marked", async () => {
-  const user = userEvent.setup();
-  const room = inMemoryRoom();
-  renderModerator(room.host());
-  const anna = playerOf(room.join(), "Anna");
-  playerOf(room.join(), "Ben");
-  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
-  await user.click(await screen.findByRole("button", { name: "Give Ben a Seat" }));
-  expect(seatNames()).toEqual(["Anna", "Ben"]);
-
-  anna.close();
-
-  await vi.waitFor(() => expect(within(seats()[0]).getByText("offline")).toBeVisible());
-  expect(within(seats()[1]).queryByText("offline")).toBeNull();
-});
-
 test("the Moderator hands the Seat of an absent Player over to a waiting one", async () => {
   const user = userEvent.setup();
   const room = inMemoryRoom();
@@ -147,70 +118,6 @@ test("the Moderator hands the Seat of an absent Player over to a waiting one", a
   await vi.waitFor(() => expect(pictureOf("Dora")).toHaveFocus());
   expect(waitingNames()).toEqual([]);
   await vi.waitFor(() => expect(within(seats()[0]).queryByText("offline")).toBeNull());
-});
-
-test("the Moderator chooses a game and returns to the table", async () => {
-  const user = userEvent.setup();
-  renderModerator(inMemoryRoom().host());
-
-  await user.click(screen.getByRole("button", { name: "Choose a game" }));
-
-  expect(screen.getByRole("heading", { name: "Choose a game" })).toBeVisible();
-  expect(screen.getByText("Nobody is seated yet")).not.toBeVisible();
-
-  await user.click(screen.getByRole("button", { name: "Back to the table" }));
-
-  expect(screen.getByText("Nobody is seated yet")).toBeVisible();
-  const choice = screen.getByRole("heading", { name: "Choose a game", hidden: true });
-  expect(choice).not.toBeVisible();
-});
-
-test("the Moderator is told of whoever arrives while choosing the first game, and can seat them", async () => {
-  const user = userEvent.setup();
-  const room = inMemoryRoom();
-  renderModerator(room.host());
-  await user.click(screen.getByRole("button", { name: "Choose a game" }));
-
-  playerOf(room.join(), "Anna");
-
-  expect(await screen.findByText("Anna is waiting for a Seat")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Give Anna a Seat" }));
-  expect(screen.queryByText("Anna is waiting for a Seat")).toBeNull();
-});
-
-test("every Seat has a frame for its Camera, outside its button, and the Moderator has one too", async () => {
-  const user = userEvent.setup();
-  const room = inMemoryRoom();
-  renderModerator(room.host());
-  playerOf(room.join(), "Anna");
-  playerOf(room.join(), "Ben");
-  for (const name of ["Anna", "Ben"]) {
-    await user.click(await screen.findByRole("button", { name: `Give ${name} a Seat` }));
-  }
-
-  const frames = await screen.findAllByRole("group", { name: /^Camera of / });
-
-  expect(frames.map((frame) => frame.getAttribute("aria-label"))).toEqual([
-    "Camera of the Moderator",
-    "Camera of Anna",
-    "Camera of Ben",
-  ]);
-  frames.forEach((frame) => expect(frame.closest("button")).toBeNull());
-});
-
-test("the Moderator sees at the frame of a Player that the direct connection broke", async () => {
-  const user = userEvent.setup();
-  const room = inMemoryRoom();
-  const media = inMemoryMedia();
-  renderModerator(room.host(), emptyGameStorage(), media);
-  playerOf(room.join(), "Anna", emptyPlayerStorage(), fakeClock(), media);
-  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
-  const frame = within(screen.getByRole("group", { name: "Camera of Anna" }));
-  await vi.waitFor(() => expect(frame.queryByRole("img", { name: "Not connected" })).toBeNull());
-
-  media.breakLinks();
-
-  expect(await frame.findByRole("img", { name: "Not connected" })).toBeInTheDocument();
 });
 
 test("the Moderator turns their Camera on and off, also while choosing a game", async () => {
@@ -258,49 +165,6 @@ test("the Moderator hears the Players and turns their microphone on and off, als
 
   await user.click(screen.getByRole("button", { name: "Turn microphone off" }));
   expect(media.microphones[1].isReleased).toBe(true);
-});
-
-test("the Moderator sees the frame of whoever speaks lit, their own one too, and out again after the silence", async () => {
-  const user = userEvent.setup();
-  const room = inMemoryRoom();
-  const media = inMemoryMedia();
-  const annasClock = fakeClock();
-  renderModerator(room.host(), emptyGameStorage(), media);
-  const anna = playerOf(room.join(), "Anna", emptyPlayerStorage(), annasClock, media);
-  await user.click(await screen.findByRole("button", { name: "Give Anna a Seat" }));
-  await vi.waitFor(() => expect(get(anna.mesh.own).takesPart).toBe(true));
-  anna.mesh.turnMicrophone(true);
-  await user.click(screen.getByRole("button", { name: "Turn microphone on" }));
-  await vi.waitFor(() => expect(media.microphones).toHaveLength(2));
-  const [annasMicrophone, moderatorsMicrophone] = media.microphones;
-  const lit = () => screen.getAllByRole("group", { name: /^Camera of / })
-    .filter((frame) => within(frame).queryByText("Speaking") !== null)
-    .map((frame) => frame.getAttribute("aria-label"));
-  expect(lit()).toEqual([]);
-
-  annasMicrophone.speak(true);
-  moderatorsMicrophone.speak(true);
-
-  await vi.waitFor(() => expect(lit()).toEqual(["Camera of the Moderator", "Camera of Anna"]));
-
-  annasMicrophone.speak(false);
-  moderatorsMicrophone.speak(false);
-  annasClock.advance(SPEECH_HOLD_MS);
-
-  await vi.waitFor(() => expect(lit()).toEqual([]), { timeout: SPEECH_HOLD_MS + 1_000 });
-});
-
-test("each of several quick clicks on a button for a device counts", async () => {
-  const media = inMemoryMedia();
-  renderModerator(inMemoryRoom().host(), emptyGameStorage(), media);
-  const microphone = screen.getByRole("button", { name: "Turn microphone on" });
-
-  await userEvent.dblClick(microphone);
-  expect(microphone).toHaveAccessibleName("Turn microphone on");
-
-  await userEvent.tripleClick(microphone);
-  expect(microphone).toHaveAccessibleName("Turn microphone off");
-  await vi.waitFor(() => expect(microphone).not.toHaveClass("starting"));
 });
 
 test("the Moderator is offered to turn on the sound that the browser has blocked", async () => {

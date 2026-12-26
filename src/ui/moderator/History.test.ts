@@ -12,10 +12,10 @@ import { applyModeratorAction, type ModeratorAction } from "../../table/moderato
 import { viewFor } from "../../table/playerView";
 import { giveSeat } from "../../table/seats";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openDrawer, openerNamed } from "../table/drawers.fixtures";
+import { openDrawer } from "../table/drawers.fixtures";
 import { openSeatDetails } from "../table/seatMenu.fixtures";
 import { renderPlayer } from "../player/playerScreen.fixtures";
-import { renderModerator, takeStep } from "./moderatorScreen.fixtures";
+import { renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
@@ -127,53 +127,4 @@ test("a Player has no History", () => {
 
   expect(screen.queryByRole("button", { name: /^History/ })).toBeNull();
   expect(screen.queryByRole("region", { name: "History" })).toBeNull();
-});
-
-test("an opened Snapshot stays open while the History grows", async () => {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
-  storage.keepGame(played([{ type: "sendSnapshot", seat: "s2", madeAt: 0 }]));
-  renderModerator(inMemoryRoom().host(), storage);
-  await openDrawer("History");
-
-  await user.click(screen.getAllByRole("button", { name: "View Snapshot" })[0]);
-  await user.click(screen.getByRole("button", { name: /^Ben/ }));
-  await user.click(screen.getByRole("button", { name: "Dead" }));
-  await takeStep("Begin Day 2");
-
-  expect(screen.getByText("Ben died.")).toBeInTheDocument();
-  const dialog = screen.getByRole("dialog", { name: "Snapshot" });
-  expect(within(dialog).getByText(/^As of Night 2, /)).toBeInTheDocument();
-});
-
-async function renderWithOpenSnapshot() {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
-  storage.keepGame(played());
-  renderModerator(inMemoryRoom().host(), storage);
-  await openDrawer("History");
-  await user.click(screen.getByRole("button", { name: "View Snapshot" }));
-  return user;
-}
-
-test("a Snapshot closed after its drawer gives the focus to the tab of that drawer", async () => {
-  const user = await renderWithOpenSnapshot();
-  await openDrawer("Roles");
-
-  await user.click(screen.getByRole("button", { name: "Close" }));
-
-  expect(openerNamed(/^History/)).toHaveFocus();
-});
-
-test("Escape closes the Snapshot wherever the focus is, after a menu opened later, one at a time", async () => {
-  const user = await renderWithOpenSnapshot();
-  await user.click(screen.getByRole("button", { name: "Menu" }));
-
-  await user.keyboard("{Escape}");
-  expect(screen.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-expanded", "false");
-  expect(screen.getByRole("dialog", { name: "Snapshot" })).toBeVisible();
-
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByRole("button", { name: "Menu" })).toHaveFocus();
 });

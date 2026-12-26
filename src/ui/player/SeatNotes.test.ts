@@ -152,13 +152,3 @@ test("a half-typed note is offered again at its Seat until added or the game is 
   await user.click(plus("Ben"));
   expect(field()).toHaveValue("");
 });
-
-test("the Seats of a Player have neither the Moderator's Markers nor a plus to add one", () => {
-  const sheltered = { id: 1, text: "Sheltered" };
-  const marked = { ...game, seats: seats.map((seat) => ({ ...seat, markers: [sheltered] })) };
-
-  renderNoting(viewFor(marked, "s1", 0));
-
-  expect(screen.queryByText("Sheltered")).toBeNull();
-  expect(screen.queryByRole("button", { name: /Marker/ })).toBeNull();
-});

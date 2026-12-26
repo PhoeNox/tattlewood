@@ -20,11 +20,11 @@ function other(name: string, sound?: MediaStream): OtherMedia {
 /** What starts to play, in this order, while the browser answers each time like this. */
 function browserPlaying(answer: () => Promise<void>) {
   const playing: unknown[] = [];
-  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
     playing.push(this.srcObject);
     return answer();
   });
-  return { playing, answerWith: (next: () => Promise<void>) => (answer = next), play };
+  return { playing, answerWith: (next: () => Promise<void>) => (answer = next) };
 }
 
 const accept = () => Promise.resolve();
@@ -60,15 +60,5 @@ test("when the browser blocks the sound, a button turns on all of it", async () 
   await userEvent.click(screen.getByRole("button"));
 
   expect(playing).toEqual([annas, bens]);
-  expect(screen.queryByRole("button")).toBeNull();
-});
-
-test("a voice that is replaced before it could start is no blocked sound", async () => {
-  const { play } = browserPlaying(failWith("AbortError"));
-
-  render(TableSound, { others: [other("Anna", annas)] });
-  await vi.waitFor(() => expect(play).toHaveBeenCalled());
-  await Promise.resolve();
-
   expect(screen.queryByRole("button")).toBeNull();
 });

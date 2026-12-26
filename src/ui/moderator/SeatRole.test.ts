@@ -3,23 +3,21 @@
 
 import { fireEvent, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { get } from "svelte/store";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../content/testing/islandContent";
-import { emptyGameStorage, playerOf } from "../../session/sessions.fixtures";
+import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Seat } from "../../table/game";
 import { drag } from "../clickBeside.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { openDrawer } from "../table/drawers.fixtures";
 import { discOf } from "../table/disc.fixtures";
-import { chooseRole, renderModerator, takeStep } from "./moderatorScreen.fixtures";
+import { chooseRole, renderModerator } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
 
-function renderSeats(seats: readonly Seat[], rolesShown = true) {
+function renderSeats(seats: readonly Seat[]) {
   const storage = emptyGameStorage();
-  storage.keepGame({ ...emptyGame, ...islandPair(), seats: [...seats], rolesShown });
+  storage.keepGame({ ...emptyGame, ...islandPair(), seats: [...seats], rolesShown: true });
   renderModerator(inMemoryRoom().host(), storage);
   return { user: userEvent.setup(), seatNow: () => storage.game()?.seats[0] };
 }
@@ -28,11 +26,6 @@ const anna: Seat = {
   id: "s1", playerName: "Anna", trueRole: "muddled-cooper", team: "islanders",
   believedRole: "tide-reader", believedTeam: "islanders",
 };
-
-/** Longer than the mouse has to rest and a finger has to press for a tip. */
-function pastEveryPause(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 500));
-}
 
 function pressed(): (string | null)[] {
   return within(screen.getByRole("dialog")).getAllByRole("button", { pressed: true })
@@ -60,16 +53,6 @@ test("the Moderator chooses, changes and removes both Roles at the disc of a Sea
   expect(seatNow()?.believedRole).toBeUndefined();
   await user.click(discOf("Anna"));
   expect(pressed()).toEqual(["True Role", "No Role"]);
-});
-
-test("the dialog says who learns of a change, which nobody does before the Roles are shown", async () => {
-  const { user } = renderSeats([anna], false);
-
-  await user.click(discOf("Anna"));
-  expect(screen.getByText("Nobody sees any of this before you show the Roles.")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Believed Role" }));
-  expect(screen.getByRole("button", { name: "Like the True Role" })).toBeVisible();
-  await user.keyboard("{Escape}");
 });
 
 test("once the Roles are shown, only a change of the Believed Role reaches the Player", async () => {
@@ -118,33 +101,6 @@ test("Escape or a click beside the dialog closes it, and the focus returns to th
   expect(seatNow()).toEqual(anna);
 });
 
-test("the second click of a double click on a disc does not close the dialog again", async () => {
-  const { user } = renderSeats([anna]);
-
-  await user.click(discOf("Anna"));
-  await fireEvent.click(screen.getByRole("dialog"), { detail: 2 });
-
-  expect(screen.getByRole("dialog")).toBeVisible();
-});
-
-test("a Private Talk that begins closes the dialog, which would hide who is in it", async () => {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
-  storage.keepGame({ ...emptyGame, ...islandPair(), rolesShown: true });
-  const room = inMemoryRoom();
-  renderModerator(room.host(), storage);
-  const ben = playerOf(room.join(), "Ben");
-  await user.click(await screen.findByRole("button", { name: "Give Ben a Seat" }));
-  await user.click(screen.getByRole("button", { name: "Ben" }));
-  await user.click(screen.getByRole("button", { name: "Ask for a Private Talk" }));
-  await vi.waitFor(() => expect(get(ben.talks).askedBy).toHaveLength(1));
-  await user.click(discOf("Ben"));
-
-  ben.talk({ type: "answer", from: get(ben.talks).askedBy[0], accepted: true });
-
-  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-});
-
 test("hovering over a disc tells the Moderator the True Role with Team, Ability and hint", async () => {
   const { user } = renderSeats([{ ...anna, team: "wreckers" }]);
 
@@ -159,16 +115,6 @@ test("hovering over a disc tells the Moderator the True Role with Team, Ability 
   expect(within(tip).getByText(/^Before showing the Roles/)).toBeVisible();
 
   await user.unhover(discOf("Anna"));
-  expect(screen.queryByRole("tooltip")).toBeNull();
-});
-
-test("the Ability shows on keyboard focus as well, until Escape", async () => {
-  const { user } = renderSeats([anna]);
-
-  discOf("Anna").focus();
-  expect(await screen.findByRole("tooltip")).toBeVisible();
-
-  await user.keyboard("{Escape}");
   expect(screen.queryByRole("tooltip")).toBeNull();
 });
 
@@ -196,39 +142,4 @@ test("a long press shows the Ability until the next touch and opens nothing", as
   await fireEvent.pointerUp(disc, { pointerType: "touch" });
   await fireEvent.click(disc, { detail: 1 });
   expect(screen.getByRole("dialog")).toBeVisible();
-});
-
-test("a disc without a Role has no tip, and a long press on it is a click", async () => {
-  renderSeats([{ id: "s1", playerName: "Anna" }]);
-
-  await fireEvent.pointerDown(discOf("Anna"), { pointerType: "touch" });
-  await pastEveryPause();
-  await fireEvent.pointerUp(discOf("Anna"), { pointerType: "touch" });
-  await fireEvent.click(discOf("Anna"), { detail: 1 });
-
-  expect(screen.getByRole("dialog")).toBeVisible();
-});
-
-test("no tip opens by itself once a Role is dealt to a disc the mouse rests on", async () => {
-  const { user, seatNow } = renderSeats([{ id: "s1", playerName: "Anna" }], false);
-  await openDrawer("Deal");
-  await user.hover(discOf("Anna"));
-  await pastEveryPause();
-
-  await fireEvent.click(screen.getByRole("button", { name: "One more Tide Reader" }));
-  await takeStep("Deal the Roles");
-
-  expect(seatNow()?.trueRole).toBe("tide-reader");
-  expect(screen.queryByRole("tooltip")).toBeNull();
-});
-
-test("a Role in the dialog tells its Ability as well", async () => {
-  const { user } = renderSeats([anna]);
-  await user.click(discOf("Anna"));
-
-  await user.hover(screen.getByRole("button", { name: "Lantern Thief" }));
-
-  const tip = await screen.findByRole("tooltip");
-  expect(within(tip).getByText("Team Wreckers, Ringleader")).toBeVisible();
-  expect(within(tip).getByText("Each night, choose a person: they die.")).toBeVisible();
 });

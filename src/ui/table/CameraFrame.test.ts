@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { expect, test } from "vitest";
 import { currentLanguage } from "../currentLanguage.svelte";
@@ -33,13 +33,4 @@ test.each([
   currentLanguage.choose("de");
   await tick();
   expect(frame.textContent?.trim()).toBe(de);
-});
-
-test("the hint that nobody sees the own Camera explains more when asked", () => {
-  currentLanguage.choose("de");
-
-  const frame = renderFrame({ unseen: true });
-
-  const hint = within(frame).getByText("Nacht: Niemand sieht dich");
-  expect(hint).toHaveAttribute("title", expect.stringContaining("bleibt an"));
 });

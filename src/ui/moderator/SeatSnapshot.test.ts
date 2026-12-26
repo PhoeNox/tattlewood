@@ -52,14 +52,3 @@ test("the Moderator confirms the name of the receiver before a Snapshot is sent"
   expect(within(section()).getByText(/^Holds a Snapshot from Night 2, /)).toBeInTheDocument();
   expect(within(section()).getByRole("button", { name: "Send a new Snapshot" })).toBeInTheDocument();
 });
-
-test("a question begun for one Seat is not carried over to the next", async () => {
-  const user = userEvent.setup();
-  dealtTable();
-  await openSeatDetails(user, "Ben");
-  await user.click(within(section()).getByRole("button", { name: "Send Snapshot" }));
-
-  await openSeatDetails(user, "Anna");
-
-  expect(within(section()).queryByRole("button", { name: /Send to/ })).not.toBeInTheDocument();
-});

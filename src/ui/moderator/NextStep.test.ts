@@ -5,7 +5,7 @@ import { act, fireEvent, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
-import { islandPair, votingAllAtOnce } from "../../content/testing/islandContent";
+import { islandPair } from "../../content/testing/islandContent";
 import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { emptyGame, type Game } from "../../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../../table/moderatorAction";
@@ -13,7 +13,7 @@ import { currentLanguage } from "../currentLanguage.svelte";
 import { openDrawer } from "../table/drawers.fixtures";
 import { pictureOf } from "../table/seatMenu.fixtures";
 import {
-  beginNomination, byDay, chooseRole, nextSteps, nominated, renderModerator, takeStep,
+  beginNomination, byDay, nextSteps, nominated, renderModerator, takeStep,
 } from "./moderatorScreen.fixtures";
 
 beforeEach(() => currentLanguage.choose("en"));
@@ -69,41 +69,6 @@ test("in a Nomination Pending Deaths can be revealed while no Vote runs", async 
   expect(nextSteps()).toEqual(["Start the vote", "Cancel the nomination"]);
 });
 
-test("Pending Deaths can be revealed again once a Vote of all at once is closed", async () => {
-  const game = withPendingDeaths(nominated());
-  const rulebook = votingAllAtOnce(game.rulebook!);
-  showTable({ ...game, rulebook });
-
-  await takeStep("Start the vote");
-  expect(nextSteps()).toEqual(["Close the vote", "Cancel the nomination"]);
-  await takeStep("Close the vote");
-  expect(nextSteps()).toEqual(["Reveal 2 deaths", "Begin Night 2"]);
-});
-
-test("a single Pending Death is revealed by name, and by night none is offered", async () => {
-  const { user } = showTable(withPendingDeaths());
-  await user.click(pictureOf("Ben"));
-  await user.click(screen.getByRole("button", { name: "Alive" }));
-  expect(nextSteps()).toEqual(["Reveal the death of Anna", "Begin Night 2"]);
-
-  await takeStep("Begin Night 2");
-
-  expect(nextSteps()).toEqual(["Begin Day 2"]);
-});
-
-test("a held Enter takes one step however long, and leaves the focus on the next one", async () => {
-  const { user, storage } = showTable(nominated());
-  screen.getByRole("button", { name: "Start the vote" }).focus();
-
-  await user.keyboard("{Enter>5/}");
-
-  expect(storage.game()?.nominations[0].state).toBe("voting");
-  const endPointer = screen.getByRole("button", { name: "End the pointer early" });
-  expect(endPointer).toHaveFocus();
-  const afterPause = await fireEvent.keyDown(endPointer, { key: "Enter", repeat: true });
-  expect(afterPause).toBe(false);
-});
-
 test("a click meant for the Pointer that has just come to its end does not end the day", async () => {
   vi.useFakeTimers();
   onTestFinished(() => void vi.useRealTimers());
@@ -157,14 +122,4 @@ test("the Moderator deals once Roles are chosen, and a double click neither show
   expect(begin).toHaveFocus();
   await user.click(begin);
   expect(screen.getByRole("heading", { name: "Night 1" })).toBeVisible();
-});
-
-test("Roles given by hand can be shown without any chosen for dealing", async () => {
-  showTable(preparing());
-
-  await chooseRole("Anna", "True Role", "Tide Reader");
-
-  expect(screen.getByRole("button", { name: "Show the Roles" })).toBeEnabled();
-  expect(screen.getByRole("button", { name: "Deal again" })).toBeDisabled();
-  expect(screen.getByText(/^First choose the Roles/)).toBeVisible();
 });

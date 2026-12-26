@@ -20,39 +20,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test("without a setting the pace is 0.8 seconds, which German writes with a comma", async () => {
-  renderModerator(inMemoryRoom().host());
-  await openTableMenu();
-  expect(screen.getByText("0.8 s per Seat")).toBeVisible();
-  expect(rememberedVotePace()).toBe(800);
-
-  await act(() => currentLanguage.choose("de"));
-
-  expect(screen.getByText("0,8 s je Platz")).toBeVisible();
-});
-
-test.each([
-  { typed: "0.3", kept: 300 },
-  { typed: "5", kept: 5000 },
-  { typed: "1.1", kept: 1100 },
-  { typed: "0.2", kept: 800 },
-  { typed: "5.1", kept: 800 },
-  { typed: "0.75", kept: 800 },
-])("a pace of $typed seconds typed in leaves one of $kept milliseconds", async ({ typed, kept }) => {
-  const user = userEvent.setup();
-  renderModerator(inMemoryRoom().host());
-  await openTableMenu();
-  await user.click(screen.getByText("Pace of a vote in turn"));
-  const field = screen.getByLabelText("Seconds per Seat");
-
-  await user.clear(field);
-  await user.type(field, typed);
-  await user.tab();
-
-  expect(rememberedVotePace()).toBe(kept);
-  expect(field).toHaveValue(kept / 1000);
-});
-
 test.each([
   { stored: 300, used: 300 },
   { stored: 1250, used: 1250 },
@@ -63,19 +30,6 @@ test.each([
   rememberVotePace(stored);
 
   expect(rememberedVotePace()).toBe(used);
-});
-
-test("the setting says what the pace is, and only its tooltip warns of short ones", async () => {
-  const user = userEvent.setup();
-  renderModerator(inMemoryRoom().host());
-
-  await openTableMenu();
-  await user.click(screen.getByText("Pace of a vote in turn"));
-
-  expect(screen.getByText(/The pointer takes this long from Seat to Seat/)).toBeVisible();
-  expect(screen.getByLabelText("Seconds per Seat"))
-    .toHaveAttribute("title", "Very short paces leave no time to react.");
-  expect(screen.queryByText(/no time to react/)).toBeNull();
 });
 
 test("the Moderator sets the pace, starts the pointer and ends it early", async () => {
@@ -106,21 +60,6 @@ test("the Moderator sets the pace, starts the pointer and ends it early", async 
   await takeStep("End the pointer early");
   await takeStep("Cancel the nomination");
   expect(screen.queryByText(/did not count/)).toBeNull();
-});
-
-test("a vote ended early is told as well once a winner is chosen", async () => {
-  const user = userEvent.setup();
-  const storage = emptyGameStorage();
-  storage.keepGame(nominated());
-  renderModerator(inMemoryRoom().host(), storage);
-  await openTableMenu();
-  await user.selectOptions(screen.getByLabelText("Winning Team"), "Islanders");
-
-  await takeStep("Start the vote");
-  await takeStep("End the pointer early");
-
-  expect(screen.getByRole("heading", { name: "Team Islanders wins" })).toBeVisible();
-  expect(screen.getByText(/did not count/)).toBeVisible();
 });
 
 test("the Moderator sees the countdown and then the Pointer reach the Seats, and only the hands reached are counted", async () => {

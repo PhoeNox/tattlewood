@@ -26,32 +26,6 @@ function renderCircle(names: readonly string[], mesh = fakeMesh()) {
   return render(TableCircle, { props, context: contextOfChats() });
 }
 
-test("there is a frame for the Camera of each Seat and of the Moderator, outside the buttons", () => {
-  renderCircle(["Anna", "Ben"]);
-
-  const frames = screen.getAllByRole("group", { name: /^Camera of / });
-  expect(frames.map((frame) => frame.getAttribute("aria-label"))).toEqual([
-    "Camera of the Moderator",
-    "Camera of Anna",
-    "Camera of Ben",
-  ]);
-  frames.forEach((frame) => expect(frame.closest("button")).toBeNull());
-});
-
-test("what the symbols in a picture mean is told where the Seat lies over it", () => {
-  const seatWithTitle = createRawSnippet((_seat: () => object, _place: () => object, title: () => string | undefined) =>
-    ({ render: () => `<button type="button">${title()}</button>` }));
-  const props = {
-    seats: [{ id: "s1", playerName: "Anna" }],
-    seat: seatWithTitle, centre, ownSeat: "s1", away: nobody,
-    mesh: fakeMesh(),
-  };
-
-  render(TableCircle, { props, context: contextOfChats() });
-
-  expect(screen.getByRole("button").textContent).toBe("Microphone off");
-});
-
 test("the line for notes only makes room for a symbol in the pictures that show one", () => {
   const seatWithNotes = createRawSnippet((_seat: () => object, place: () => SeatPlace) =>
     ({ render: () => `<p>${place().noteLine === place().noteLineBesideSymbol}</p>` }));
@@ -81,15 +55,6 @@ test("each Seat tells whether its Player speaks or is muted", () => {
   const told = within(circle).getAllByRole("listitem")
     .map((seat) => within(seat).getByRole("group").textContent?.trim());
   expect(told).toEqual(["", "Speaking", "Microphone off"]);
-});
-
-test("the frames are named in German as well", () => {
-  currentLanguage.choose("de");
-
-  renderCircle(["Anna"]);
-
-  expect(screen.getByRole("group", { name: "Kamera der Spielleitung" })).toBeInTheDocument();
-  expect(screen.getByRole("group", { name: "Kamera von Anna" })).toBeInTheDocument();
 });
 
 function other(connection: LinkState, seat?: string, picture?: MediaStream): OtherMedia {

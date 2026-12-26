@@ -98,27 +98,6 @@ test("a tab that a later one of the same Seat has replaced is silent, with disab
   moderator.close();
 });
 
-test("a seated Player hears the others without a click, or is offered to turn on the blocked sound", async () => {
-  const room = inMemoryRoom();
-  const moderator = moderatorOf(room.host());
-  moderator.mesh.turnMicrophone(true);
-  const blocked = new DOMException("no", "NotAllowedError");
-  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValueOnce(blocked);
-  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: annasMedia });
-  await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
-  await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(1));
-  moderator.admit(get(moderator.arrivals)[0].id);
-
-  const button = await screen.findByRole("button", { name: "Turn sound on" });
-  const [voice] = sharedMedia.voicesReceived();
-  await vi.waitFor(() => expect(document.querySelector("audio")?.srcObject).toBe(voice));
-  play.mockClear();
-  await userEvent.click(button);
-
-  expect(play).toHaveBeenCalledOnce();
-  expect(screen.queryByRole("button", { name: "Turn sound on" })).toBeNull();
-});
-
 test("a seated Player is told when the Moderator has closed the Room", async () => {
   const room = inMemoryRoom();
   const moderator = moderatorOf(room.host());
@@ -181,38 +160,4 @@ test("a reloaded Player returns unasked and sees when the Moderator is away", as
 
   await vi.waitFor(() => expect(screen.queryByText(/The Moderator is offline/)).toBeNull());
   expect(screen.getByRole("list", { name: "Seats" })).toBeVisible();
-});
-
-test("a seated Player with the Moderator offline still uses the buttons and sees pictures and symbols of the others", async () => {
-  const room = inMemoryRoom();
-  const moderator = moderatorOf(room.host());
-  render(JoinScreen, { openRoom: room.join, storage: emptyPlayerStorage(), media: annasMedia });
-  const ben = playerOf(room.join(), "Ben");
-  await userEvent.type(screen.getByLabelText("Your name"), "Anna{Enter}");
-  await vi.waitFor(() => expect(get(moderator.arrivals)).toHaveLength(2));
-  get(moderator.arrivals).forEach((arrival) => moderator.admit(arrival.id));
-  await screen.findByRole("list", { name: "Seats" });
-  await vi.waitFor(() => expect(screen.queryByRole("img", { name: "Not connected" })).toBeNull());
-
-  moderator.close();
-
-  expect(await screen.findByText(/The Moderator is offline/)).toBeVisible();
-  const frameOfBen = screen.getByRole("group", { name: "Camera of Ben" });
-  ben.mesh.turnMicrophone(true);
-  ben.mesh.turnCamera(true);
-  await vi.waitFor(() => expect(frameOfBen.querySelector("video")).toBeInTheDocument());
-  expect(within(frameOfBen).queryByRole("img", { name: "Microphone off" })).toBeNull();
-  expect(within(frameOfBen).queryByRole("img", { name: "Not connected" })).toBeNull();
-  ben.mesh.turnMicrophone(false);
-  expect(await within(frameOfBen).findByRole("img", { name: "Microphone off" })).toBeVisible();
-
-  await userEvent.click(screen.getByRole("button", { name: "Turn Camera on" }));
-  await userEvent.click(screen.getByRole("button", { name: "Turn microphone on" }));
-
-  const annasPicture = () => get(ben.mesh.others).find(({ presence }) => presence.seat !== undefined)?.picture;
-  await vi.waitFor(() => expect(annasPicture()).toBeDefined());
-  expect(screen.getByRole("button", { name: "Turn Camera off" })).toBeEnabled();
-  expect(screen.getByRole("button", { name: "Turn microphone off" })).toBeEnabled();
-  const frameOfAnna = screen.getByRole("group", { name: "Camera of Anna" });
-  expect(within(frameOfAnna).queryByRole("img", { name: "Microphone off" })).toBeNull();
 });

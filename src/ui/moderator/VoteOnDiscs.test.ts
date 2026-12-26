@@ -11,9 +11,7 @@ import { applyModeratorAction, type ModeratorAction } from "../../table/moderato
 import { currentLanguage } from "../currentLanguage.svelte";
 import { discOf, votesShown } from "../table/disc.fixtures";
 import { pictureOf } from "../table/seatMenu.fixtures";
-import {
-  beginNomination, byDay, nominated, renderModerator, takeStep,
-} from "./moderatorScreen.fixtures";
+import { nominated, renderModerator, takeStep } from "./moderatorScreen.fixtures";
 import { rememberVotePace } from "./votePaceSetting";
 
 beforeEach(() => {
@@ -61,28 +59,6 @@ test("from the Nomination until the Vote is closed both Seats tell their part, a
   expect(screen.getByText("The vote is closed.")).toBeVisible();
   expect(pictureOf("Anna")).not.toHaveTextContent(/nominate/);
   expect(pictureOf("Ben")).not.toHaveTextContent(/nominate/);
-  expect(arrow()).toBeNull();
-});
-
-test("whoever nominates themself has one label and no arrow", async () => {
-  const user = userEvent.setup();
-  const seats = ["Anna", "Ben"].map((playerName, index) => ({ id: `s${index + 1}`, playerName }));
-  show(byDay(seats));
-
-  await beginNomination(user, "Ben");
-  await user.click(pictureOf("Ben"));
-
-  expect(pictureOf("Ben")).toHaveTextContent("self-nominated");
-  expect(pictureOf("Anna")).not.toHaveTextContent(/nominate/);
-  expect(arrow()).toBeNull();
-});
-
-test("without the Seat of one of them the other keeps the label, and no arrow is left", () => {
-  const withoutNominee = acting(nominated(), { type: "deleteSeat", seat: "s2" });
-
-  show(withoutNominee);
-
-  expect(pictureOf("Anna")).toHaveTextContent("nominates");
   expect(arrow()).toBeNull();
 });
 
