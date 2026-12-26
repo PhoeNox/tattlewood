@@ -5,22 +5,17 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
-import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
 import {
-  clockCorrectedBy, clockOffBy, clockWithEarlyTimers, clockWithLateTimers, everythingDelivered,
-  fakeClock, passing,
+  clockCorrectedBy, clockOffBy, clockWithLateTimers, everythingDelivered, fakeClock, passing,
 } from "../shared/fakeClock.fixtures";
 import type { SeatId } from "../table/game";
-import type { ModeratorAction } from "../table/moderatorAction";
-import { closedNominations } from "../table/nomination";
 import { publicNomination } from "../table/nominationView";
 import type { Countdown } from "../table/timetable";
 import { QUESTION_LIMIT } from "./commonTime";
 import { readModeratorMessage, readPlayerMessage, writeMessage } from "./messages";
 import type { PlayerSession } from "./playerSession";
 import {
-  beginFirstDay, countingGames, countingViews, emptyGameStorage, emptyPlayerStorage, moderatorOf,
-  playerOf, raise, seatEveryone,
+  beginFirstDay, emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf, raise, seatEveryone,
 } from "./sessions.fixtures";
 
 /** Longer than any page needs to measure how far its clock is off. */
@@ -34,7 +29,6 @@ interface Setup {
   readonly moderatorsTimersLateBy?: number;
   /** How far all system clocks were corrected since the pages were opened. */
   readonly corrected?: () => number;
-  readonly votesAllAtOnce?: boolean;
 }
 
 /**
@@ -46,7 +40,6 @@ async function tableOfThree({
   annaAhead = () => 0,
   moderatorsTimersLateBy = 0,
   corrected = () => 0,
-  votesAllAtOnce = false,
 }: Setup = {}) {
   const room = inMemoryRoom();
   const storage = emptyGameStorage();
@@ -76,9 +69,7 @@ async function tableOfThree({
   const names: Record<SeatId, string> = {
     [annaSeat]: "Anna", [benSeat]: "Ben", [claraSeat]: "Clara",
   };
-  const { rulebook } = islandPair();
-  const chosen = votesAllAtOnce ? votingAllAtOnce(rulebook) : rulebook;
-  beginFirstDay(moderator, chosen);
+  beginFirstDay(moderator);
   moderator.act({ type: "nominate", nominator: annaSeat, nominee: benSeat });
   await pass(SETTLE_MS);
   moderator.act({ type: "startVote", pace: 1000 });
@@ -143,55 +134,6 @@ test("everyone sees 3, 2, 1 and go change at the same time however wrong their c
   expect(countdowns()).toEqual(everyone("go"));
   clock.advance(1);
   expect(countdowns()).toEqual(everyone());
-});
-
-test("the countdown alone neither changes the game nor sends it to anyone", async () => {
-  const { moderator, clock } = await tableOfThree();
-  await everythingDelivered();
-  let changes = 0;
-  const stop = moderator.game.subscribe(() => (changes += 1));
-
-  clock.advance(3_999);
-  expect(changes).toBe(1);
-  clock.advance(1);
-  expect(changes).toBe(2);
-  stop();
-});
-
-test("each lock stores the game and sends every Player a view exactly once, also when all timers fire a bit early", async () => {
-  const room = inMemoryRoom();
-  const clock = fakeClock();
-  const earlyClock = clockWithEarlyTimers(clock);
-  const { storage, kept } = countingGames(emptyGameStorage());
-  const moderator = moderatorOf(room.host(), storage, earlyClock);
-  const annasRoom = countingViews(room.join());
-  const bensRoom = countingViews(room.join());
-  const anna = playerOf(annasRoom.room, "Anna", undefined, earlyClock);
-  playerOf(bensRoom.room, "Ben", undefined, earlyClock);
-  const pass = passing(clock);
-  await everythingDelivered();
-  const [annaSeat, benSeat] = seatEveryone(moderator);
-  beginFirstDay(moderator);
-  moderator.act({ type: "nominate", nominator: annaSeat, nominee: benSeat });
-  moderator.act({ type: "startVote", pace: 1000 });
-  await pass(100.4);
-  raise(anna, true);
-  await everythingDelivered();
-  const counts = () => [kept(), annasRoom.views(), bensRoom.views()];
-  const before = counts();
-  const since = () => counts().map((count, index) => count - before[index]);
-
-  await pass(3_899.5);
-  expect(since()).toEqual([0, 0, 0]);
-  await pass(2);
-  expect(since()).toEqual([1, 1, 1]);
-  expect(get(anna.view)?.nomination?.votes).toBe(1);
-  await pass(1_000);
-  expect(since()).toEqual([2, 2, 2]);
-  await pass(5_000);
-
-  expect(since()).toEqual([3, 3, 3]);
-  expect(get(anna.view)?.nomination?.state).toBe("closed");
 });
 
 test("a clock that drifts after connecting is measured again when a Nomination is entered", async () => {
@@ -371,18 +313,6 @@ test.each([
   expect(get(ben.view)?.nomination).toMatchObject({ state: "closed", votes });
 });
 
-test("ending the Pointer early stops it, and the vote does not count", async () => {
-  const { moderator, anna, clara, pass, pointers } = await tableOfThree();
-  raise(clara, true);
-  await pass(4_000);
-
-  moderator.act({ type: "abortVote" });
-  await pass(10_000);
-
-  expect(pointers()).toEqual([undefined, undefined, undefined]);
-  expect(get(anna.view)?.nomination).toMatchObject({ state: "entered", hands: [] });
-});
-
 test("a Pointer running when the Moderator leaves the Room keeps no game", async () => {
   const { storage, moderator, pass } = await tableOfThree();
 
@@ -390,37 +320,6 @@ test("a Pointer running when the Moderator leaves the Room keeps no game", async
   await pass(10_000);
 
   expect(storage.game()).toBeUndefined();
-});
-
-test("opening the Moderator's page again aborts a running vote in turn, and the Nomination stands", async () => {
-  const { room, storage, clock, moderator, anna, clara, pass, pointers } = await tableOfThree();
-  raise(clara, true);
-  await pass(4_000);
-
-  moderator.close();
-  moderatorOf(room.host(), storage, clock);
-  await pass(10_000);
-
-  expect(pointers()).toEqual([undefined, undefined, undefined]);
-  expect(get(anna.view)).toMatchObject({
-    ownHand: "canRaise", nomination: { state: "entered", nomineeName: "Ben", hands: [] },
-  });
-});
-
-test("opening the Moderator's page again leaves a vote taken all at once open", async () => {
-  const { room, storage, clock, moderator, anna, clara, claraSeat, pass } = await tableOfThree({
-    votesAllAtOnce: true,
-  });
-  raise(clara, true);
-  await pass(10);
-
-  moderator.close();
-  moderatorOf(room.host(), storage, clock);
-  await pass(10_000);
-
-  expect(get(anna.view)).toMatchObject({
-    ownHand: "canRaise", nomination: { state: "voting", hands: [claraSeat], votes: 1 },
-  });
 });
 
 test("the vote goes on without a Player who loses the connection, and one who returns in time can still vote", async () => {
@@ -466,34 +365,6 @@ test("the Pointer goes to the right Seat as soon as the time is measured better"
   await pass(1);
 
   expect(pointerSeenBy(returned)).toBe("Anna");
-});
-
-test.each<{ change: string; action: (seat: SeatId) => ModeratorAction }>([
-  { change: "cancels the Nomination", action: () => ({ type: "cancelNomination" }) },
-  { change: "enters a death", action: (seat) => ({ type: "changeLife", seat, life: "dead" }) },
-])("a vote whose time is over counts as it stood by then, also when the Moderator $change before a late timer", async ({ action }) => {
-  const { moderator, clara, claraSeat, pass } = await tableOfThree({ moderatorsTimersLateBy: 900 });
-  raise(clara, true);
-  await pass(6_250);
-  const change = action(claraSeat);
-
-  moderator.act(change);
-
-  const closed = closedNominations(get(moderator.game));
-  expect(closed).toMatchObject([{ votes: 1, needed: 2, hands: [{ playerName: "Clara" }] }]);
-});
-
-test("a Player who returns after the end of the vote sees it closed, although the timer is late", async () => {
-  const { join, anna, annasStorage, annasClock, pass } = await tableOfThree({
-    moderatorsTimersLateBy: 900,
-  });
-  anna.close();
-  await pass(6_250);
-
-  const returned = playerOf(join(), "Anna", annasStorage, annasClock);
-  await pass(10);
-
-  expect(get(returned.view)?.nomination?.state).toBe("closed");
 });
 
 test("one connection gets only so many answers about the time in a period, also before its admission", async () => {

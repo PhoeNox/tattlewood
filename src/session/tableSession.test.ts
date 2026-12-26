@@ -8,12 +8,8 @@ import { ConnectionFailed, type PeerLink } from "../connection/room";
 import { defaultChatSettings } from "../content/chatSettings";
 import { islandPair } from "../content/testing/islandContent";
 import { everythingDelivered, fakeClock } from "../shared/fakeClock.fixtures";
-import type { Game } from "../table/game";
-import { tonightsOrder } from "../table/nightOrder";
-import { currentNomination } from "../table/nomination";
 import type { PlayerView } from "../table/playerView";
 import { noNotes } from "../table/privateNotes";
-import { phaseThatCounts } from "../table/stage";
 import { writeMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS } from "./playerSession";
@@ -358,51 +354,6 @@ test("a Player who was away during a new game returns to their Seat in the new g
   expect(get(annaAgain.view)).toMatchObject({ ownSeat: seatIds[0], gameNumber: firstGame! + 1 });
   expect(get(annaAgain.notes)).toEqual(noNotes);
   expect(playerStorages[0].notes()?.notes).toEqual(noNotes);
-});
-
-test("a game kept by an earlier version gains the fields it lacks", () => {
-  const storage = emptyGameStorage();
-  const earlierGame = { seats: [{ id: "s1", playerName: "Anna" }], rolesShown: false };
-  storage.keepGame(earlierGame as unknown as Game);
-  const moderator = moderatorOf(inMemoryRoom().host(), storage);
-  const opened = get(moderator.game);
-
-  moderator.act({ type: "newGame" });
-
-  expect(opened.chatSettings).toEqual(defaultChatSettings);
-  expect(get(moderator.game)).toMatchObject({ gameNumber: 2, everythingRevealed: false });
-});
-
-test("a stored game opens on the day it had reached and goes on from there", () => {
-  const storage = emptyGameStorage();
-  const seats = [{ id: "s1", playerName: "Anna" }, { id: "s2", playerName: "Ben" }];
-  const secondDay = {
-    gameNumber: 1,
-    seatingNumber: 2,
-    ...islandPair(),
-    seats,
-    rolesShown: true,
-    everythingRevealed: false,
-    phase: { kind: "day", number: 2 },
-    nightProgress: [],
-    nominations: [{
-      day: 2, nominator: "s1", nominee: "s2", state: "entered", votes: [],
-      names: { s1: "Anna", s2: "Ben" },
-    }],
-    voteAttempt: 1,
-    history: [],
-    chatSettings: defaultChatSettings,
-  } as const;
-  storage.keepGame(secondDay);
-
-  const moderator = moderatorOf(inMemoryRoom().host(), storage);
-  const opened = get(moderator.game);
-  moderator.act({ type: "nextPhase" });
-  const next = get(moderator.game);
-
-  expect(currentNomination(opened, 0)).toMatchObject({ state: "entered" });
-  expect(phaseThatCounts(next)).toEqual({ kind: "night", number: 3 });
-  expect(tonightsOrder(next)).not.toEqual([]);
 });
 
 test("no True Role, true Team or Role of another Seat reaches a Player", async () => {

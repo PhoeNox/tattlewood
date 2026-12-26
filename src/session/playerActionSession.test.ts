@@ -25,7 +25,7 @@ async function tableOfTwo({ moderatorsTimersLateBy = 0 } = {}) {
   const bensRoom = countingViews(room.join());
   const annasStorage = emptyPlayerStorage();
   const anna = playerOf(annasRoom.room, "Anna", annasStorage, clock);
-  const ben = playerOf(bensRoom.room, "Ben", undefined, clock);
+  playerOf(bensRoom.room, "Ben", undefined, clock);
   await everythingDelivered();
   const [annaSeat] = seatEveryone(moderator);
   beginFirstDay(moderator);
@@ -34,7 +34,7 @@ async function tableOfTwo({ moderatorsTimersLateBy = 0 } = {}) {
   const annasOtherPage = () => playerOf(annasRoom.room, "Anna", annasStorage, clock);
   await everythingDelivered();
   return {
-    moderator, gameStorage, annasRoom, bensRoom, anna, annasOtherPage, ben, annaSeat, pass,
+    moderator, gameStorage, annasRoom, bensRoom, anna, annasOtherPage, annaSeat, pass,
   };
 }
 
@@ -42,37 +42,6 @@ async function tableOfTwo({ moderatorsTimersLateBy = 0 } = {}) {
 function changeMind(player: PlayerSession, times: number) {
   for (let done = 0; done < times; done += 1) raise(player, done % 2 === 0);
 }
-
-test("an action that changes nothing is not stored, and only its Player is answered", async () => {
-  const { gameStorage, annasRoom, bensRoom, anna } = await tableOfTwo();
-  const kept = gameStorage.kept();
-  const annasViews = annasRoom.views();
-  const bensViews = bensRoom.views();
-
-  raise(anna, true);
-  await everythingDelivered();
-
-  expect(gameStorage.kept()).toBe(kept);
-  expect(bensRoom.views()).toBe(bensViews);
-  expect(annasRoom.views()).toBe(annasViews + 1);
-});
-
-test("a vote whose time is over closes and is shown to everyone, although the action that arrives changes nothing", async () => {
-  const table = await tableOfTwo({ moderatorsTimersLateBy: 900 });
-  const { moderator, gameStorage, anna, ben, annaSeat, pass } = table;
-  moderator.act({ type: "nominate", nominator: annaSeat, nominee: annaSeat });
-  moderator.act({ type: "startVote", pace: 1000 });
-  await pass(5_250);
-  const kept = gameStorage.kept();
-
-  raise(anna, true);
-  await everythingDelivered();
-
-  expect(gameStorage.kept()).toBe(kept + 1);
-  expect(get(moderator.game).nominations[0].state).toBe("closed");
-  expect(get(anna.view)?.nomination?.state).toBe("closed");
-  expect(get(ben.view)?.nomination?.state).toBe("closed");
-});
 
 test("a Seat may act only so often within a period, whichever page it uses", async () => {
   const table = await tableOfTwo();

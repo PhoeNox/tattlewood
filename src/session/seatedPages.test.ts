@@ -15,7 +15,7 @@ import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
 import { SIGNAL_LIMIT } from "./directSignals";
 import type { SeatProof } from "./gameStorage";
-import type { ModeratorMessage } from "./messages";
+import type { ActionNumber, ModeratorMessage } from "./messages";
 import { openRoomChats } from "./roomChats";
 import { openRoomGame, type TableAction } from "./roomGame";
 import { openRoomTalks } from "./roomTalks";
@@ -60,6 +60,10 @@ function openTable() {
       giveNotice: (to: SeatId) => {
         const { gameNumber } = game.current();
         pages.takeChat(page!, { type: "chatNotice", gameNumber, to, handOvers: 0 });
+      },
+      raise: (number: ActionNumber) => {
+        const { voteAttempt } = game.current();
+        pages.act(page!, number, { type: "raiseHand", raised: true, attempt: voteAttempt });
       },
       talk: (action: TalkAction) => pages.talk(page!, action),
       disconnect: () => pages.leave(page!),
@@ -209,6 +213,30 @@ test("a page is shown each change of the game, but the Role Set and the Roster o
     shownAt("first").view,
     { type: "roster", roster: { ...roster.roster, turnRelay } },
   ]);
+});
+
+test("every page is shown the game exactly once at a change by a Player and at a lock, while an action that changes nothing is answered to its page alone", () => {
+  const { act, clock, annasPage, bensPage, clarasPage, forget } =
+    openTableOfThree(...toNightfall, { type: "nextPhase" });
+  const pages = [annasPage, bensPage, clarasPage];
+  const answer = { type: "view", lastAction: 1 };
+
+  annasPage.raise(1);
+  expect(pages.map(told)).toEqual([["view"], [], []]);
+  expect(annasPage.received).toMatchObject([answer]);
+
+  act({ type: "nominate", nominator: "first", nominee: "third" });
+  act({ type: "startVote", pace: 1000 });
+  forget();
+  bensPage.raise(1);
+  expect(pages.map(told)).toEqual([["view"], ["view"], ["view"]]);
+  expect(bensPage.received).toMatchObject([answer]);
+
+  forget();
+  clock.advance(3_999);
+  expect(pages.map(told)).toEqual([[], [], []]);
+  clock.advance(1);
+  expect(pages.map(told)).toEqual([["view"], ["view"], ["view"]]);
 });
 
 test("a Seat given to someone else dismisses its Occupant so far, and the others learn of the new Presence only after the view that tells of the hand-over", () => {
