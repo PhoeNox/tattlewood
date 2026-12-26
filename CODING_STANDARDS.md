@@ -65,6 +65,8 @@ Otherwise what was typed is lost when it is removed before it loses the focus.
 
 - While the overlay of a Private Talk is large, the table beneath it is inert, also for a Player who wants to note something.
   Making the overlay small gives the table back.
+- Whoever is in a Private Talk sees at the table who speaks there, without hearing them.
+  It shows that the table goes on talking.
 - The Snapshot sheet is not modal and stays open at a click beside it.
   A Talk Request has to stay answerable while the sheet lies there.
 - A Seat handed over between a Nomination and the close of its Vote is recorded under the new Player's name, as nominator, nominee or voter.
