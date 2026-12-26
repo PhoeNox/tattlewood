@@ -21,6 +21,8 @@
     nomination: PublicNomination | undefined;
     /** To be dealt. */
     chosenRoles: readonly RoleId[];
+    /** Above the steps, which move when it comes or goes. */
+    isTimerShown: boolean;
     onact: (action: TableAction) => void;
     /** Only while the nominee is being picked. */
     oncancelpicking?: () => void;
@@ -40,7 +42,9 @@
     readonly take: () => void;
   }
 
-  const { game, nomination, chosenRoles, onact, oncancelpicking, children }: Props = $props();
+  const {
+    game, nomination, chosenRoles, isTimerShown, onact, oncancelpicking, children,
+  }: Props = $props();
 
   const language = $derived(currentLanguage.value);
 
@@ -136,20 +140,22 @@
 
   let row: HTMLElement;
   const offered = $derived(steps.map(({ label }) => label).join("\n"));
-  let shown = untrack(() => offered);
+  /** Stays the same for as long as each button stays where it is. */
+  const placing = $derived(`${isTimerShown}\n${offered}`);
+  let placedBefore = untrack(() => placing);
   let pausedSince = -Infinity;
   let hadFocus = false;
 
   $effect.pre(() => {
-    if (offered === shown) return;
-    shown = offered;
+    if (placing === placedBefore) return;
+    placedBefore = placing;
     pausedSince = Date.now();
     hadFocus = row.contains(document.activeElement);
   });
 
   // the button that had it may be gone, with a step taken or a Pointer at its end
   $effect(() => {
-    void offered;
+    void placing;
     if (hadFocus && document.activeElement === document.body) row.querySelector("button")?.focus();
     hadFocus = false;
   });

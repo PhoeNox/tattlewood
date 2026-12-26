@@ -16,7 +16,7 @@
     phase: Phase;
     /** The last attempt at its vote, which only the Moderator is told. */
     isAborted?: boolean;
-    /** In one line, below the phase. */
+    /** In one line, beside the phase. */
     timer?: Snippet;
     /** What matters more than the nomination, whose own headline is then plain text. */
     headline?: Snippet;
@@ -42,9 +42,11 @@
   const pointedName = $derived(pointerAt && playerNameAt(seats, pointerAt));
 </script>
 
-<div>
-  <p class="soft short">{phaseName(phase, language)}</p>
-  {@render timer?.()}
+<div class="told">
+  <div class="phase">
+    <p class="soft">{phaseName(phase, language)}</p>
+    {@render timer?.()}
+  </div>
   {@render headline?.()}
   {#if state !== "entered"}
     <svelte:element this={level} class="short">
@@ -73,9 +75,26 @@
 {@render children?.()}
 
 <style>
-  div {
+  .told {
     display: grid;
     gap: 4px;
+  }
+
+  /*
+   * One line with or without a Timer, so that the button for the hand stays where it is when that
+   * comes or is over.
+   */
+  .phase {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .phase p {
+    flex-shrink: 0;
   }
 
   /* as high as the count that follows, so that the button for the hand stays where it is */
@@ -94,7 +113,7 @@
   }
 
   /* In a low middle, what can be done about the vote matters more than large words. */
-  :global(.low) div {
+  :global(.low) .told {
     --headline-size: clamp(22px, 8.5cqi, 40px);
 
     display: flex;
@@ -104,7 +123,7 @@
     gap: 0 10px;
   }
 
-  :global(.low) p:not(.short) {
+  :global(.low) .told > p:not(.short) {
     flex-basis: 100%;
   }
 

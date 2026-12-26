@@ -74,6 +74,8 @@
     if (action.type === "abortVote") abortedBefore = game.voteAttempt;
   }
 
+  let isTimerRunning = $state(false);
+  const isTimerShown = $derived(game.timer !== undefined && isTimerRunning);
   let timerButton: HTMLButtonElement;
 
   /** The button that stops it goes with the Timer, so the focus moves on. */
@@ -105,6 +107,7 @@
       timer={game.timer}
       isOneLine={isNominationShown || question !== undefined}
       onstop={stopTimer}
+      bind:isRunning={isTimerRunning}
     />
   {/if}
 {/snippet}
@@ -156,6 +159,7 @@
   {game}
   {nomination}
   {chosenRoles}
+  {isTimerShown}
   onact={act}
   oncancelpicking={question === undefined ? undefined : entry.cancel}
 >

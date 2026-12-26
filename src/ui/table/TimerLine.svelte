@@ -16,9 +16,13 @@
     isTimeOnly?: boolean;
     /** Only for the Moderator. */
     onstop?: () => void;
+    /** Until its time is over, after which nothing is shown. */
+    isRunning?: boolean;
   }
 
-  const { timer, isOneLine = false, isTimeOnly = false, onstop }: Props = $props();
+  let {
+    timer, isOneLine = false, isTimeOnly = false, onstop, isRunning = $bindable(false),
+  }: Props = $props();
 
   const language = $derived(currentLanguage.value);
   const { end, message } = $derived(timer);
@@ -33,6 +37,7 @@
     function showTime() {
       const left = Math.max(0, end - systemClock.steadyNow());
       secondsLeft = Math.ceil(left / 1000);
+      isRunning = left > 0;
       if (left === 0) return;
       const untilNextSecond = left % 1000 || 1000;
       cancel = systemClock.after(Math.ceil(untilNextSecond), showTime);
@@ -43,7 +48,7 @@
   });
 </script>
 
-{#if secondsLeft > 0}
+{#if isRunning}
   <div class:one-line={isOneLine}>
     <!-- the role keeps screen readers from announcing each second -->
     <span class="time" role="timer">{minutes}:{seconds}</span>

@@ -5,8 +5,9 @@ import { act, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
+import { emptyGameStorage } from "../../session/sessions.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";
-import { renderModerator } from "./moderatorScreen.fixtures";
+import { byDay, renderModerator } from "./moderatorScreen.fixtures";
 import { rememberedTimer, rememberTimer } from "./timerSetting";
 
 beforeEach(() => {
@@ -53,11 +54,13 @@ test("the Moderator starts a Timer before any game, stops it, and is offered the
   expect(rememberedTimer("en")).toEqual({ minutes: 7, message: "" });
 });
 
-test("once its time is over, a notice with the message comes and goes, though the browser plays no tone", async () => {
+test("once its time is over, a notice with the message comes and goes, though the browser plays no tone, and no click lands on a step that has just moved", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   onTestFinished(() => void vi.useRealTimers());
   const user = userEvent.setup();
-  renderModerator(inMemoryRoom().host());
+  const storage = emptyGameStorage();
+  storage.keepGame(byDay());
+  renderModerator(inMemoryRoom().host(), storage);
   rememberTimer({ minutes: 1, message: "Then we vote" });
   await user.click(screen.getByRole("button", { name: "Start a timer" }));
   await user.click(screen.getByRole("button", { name: "Start" }));
@@ -66,6 +69,8 @@ test("once its time is over, a notice with the message comes and goes, though th
 
   await act(() => vi.advanceTimersByTime(60_000));
   expect(notice()).toHaveTextContent("Time is up Then we vote");
+  await user.click(screen.getByRole("button", { name: "Begin Night 2" }));
+  expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
   await act(() => vi.advanceTimersByTime(3_000));
 
   expect(notice()).toBeUndefined();
