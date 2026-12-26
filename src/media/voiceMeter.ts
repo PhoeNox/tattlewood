@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { writable, type Readable } from "../shared/readable";
+import { end, openAudioContext, resume } from "./audioContext";
 import { VOICE_METER_NAME, voiceMeterWorklet } from "./voiceMeterWorklet";
 
 /**
@@ -23,7 +24,7 @@ export interface VoiceMeter {
  */
 export function measureVoice(sound: MediaStream): VoiceMeter {
   const speaking = writable(false);
-  const context = openContext();
+  const context = openAudioContext();
   if (context === undefined) return { speaking, stop: () => {} };
   const hear = (level: number) => {
     if (context.state === "running") speaking.set(level >= VOICE_LEVEL);
@@ -42,23 +43,6 @@ export function measureVoice(sound: MediaStream): VoiceMeter {
       speaking.set(false);
     },
   };
-}
-
-function openContext(): AudioContext | undefined {
-  try {
-    return new AudioContext();
-  } catch {
-    return undefined;
-  }
-}
-
-/** A browser may refuse until the page was clicked; the next change of state asks again. */
-function resume(context: AudioContext) {
-  if (context.state !== "closed") context.resume().catch(() => {});
-}
-
-function end(context: AudioContext) {
-  if (context.state !== "closed") context.close().catch(() => {});
 }
 
 async function listen(
