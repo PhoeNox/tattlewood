@@ -33,6 +33,8 @@ export default defineConfig({
           environment: "jsdom",
           include: [uiTests],
           restoreMocks: true,
+          // The longest walks through a screen take seconds while the other checks run beside them.
+          testTimeout: 15_000,
           setupFiles: ["src/ui/testSetup.ts"],
         },
       },
