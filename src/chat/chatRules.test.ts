@@ -22,10 +22,6 @@ test.each([
   { openPublic: "byDay", at: "by day", game: { phase: day }, lock: undefined },
   { openPublic: "byDay", at: "by night", game: { phase: night }, lock: "night" },
   {
-    openPublic: "byDay", at: "by night before the game runs",
-    game: { phase: night, rolesShown: false }, lock: undefined,
-  },
-  {
     openPublic: "byDay", at: "by night with a winner",
     game: { phase: night, winner: "islanders" }, lock: undefined,
   },

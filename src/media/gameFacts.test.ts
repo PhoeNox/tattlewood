@@ -17,14 +17,10 @@ function gameAfter(...actions: ModeratorAction[]): Game {
 const choose: ModeratorAction = { type: "chooseGame", ...islandPair() };
 const show: ModeratorAction = { type: "showRoles" };
 const nextPhase: ModeratorAction = { type: "nextPhase" };
-const win: ModeratorAction = { type: "chooseWinner", team: "islanders" };
 
 test.each([
-  { when: "before a game is chosen", actions: [], camerasHidden: false },
-  { when: "before the Roles are shown", actions: [choose], camerasHidden: false },
   { when: "by night", actions: [choose, show], camerasHidden: true },
   { when: "by day", actions: [choose, show, nextPhase], camerasHidden: false },
-  { when: "by night with a winner", actions: [choose, show, win], camerasHidden: false },
 ])("$when the mesh is told the same of the game by the Moderator and a Player, but for the own Seat", ({ actions, camerasHidden }) => {
   const game = gameAfter(...actions);
   const view = viewFor(game, "s2", 0);

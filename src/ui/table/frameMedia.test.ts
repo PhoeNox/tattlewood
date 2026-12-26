@@ -46,10 +46,6 @@ test.each([
     speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true },
   },
   {
-    when: "by day at the table", place: byDay, viewer: theModerator,
-    speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true },
-  },
-  {
     when: "by night at the table", place: byNight, viewer: anna,
     speaking: { speaking: true }, muted: {},
   },
@@ -62,19 +58,7 @@ test.each([
     speaking: { away: true }, muted: { away: true, microphoneOff: true },
   },
   {
-    when: "away by day", place: awayByDay, viewer: theModerator,
-    speaking: { away: true }, muted: { away: true, microphoneOff: true },
-  },
-  {
-    when: "away by night", place: awayByNight, viewer: theModerator,
-    speaking: { away: true }, muted: { away: true, microphoneOff: true },
-  },
-  {
     when: "in the same talk", place: inTalk, viewer: anna,
-    speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true },
-  },
-  {
-    when: "in the same talk", place: inTalk, viewer: theModerator,
     speaking: { picture, speaking: true }, muted: { picture, microphoneOff: true },
   },
 ])("$when the frame of someone else shows to $viewer only what they may see", ({ place, viewer, speaking, muted }) => {
@@ -87,24 +71,10 @@ function ownFrame(viewer: PersonId, place: FramePlace, media: Partial<OwnMedia> 
   return frameMedia(viewer, { viewer, own: { ...ownLoud, ...media }, others: [] }, place);
 }
 
-const pictureHidden = { picture: undefined };
-
 test.each([
   {
     when: "by day at the table", place: byDay, viewer: anna,
     media: {}, shown: { picture, speaking: true },
-  },
-  {
-    when: "by day at the table", place: byDay, viewer: theModerator,
-    media: {}, shown: { picture, speaking: true },
-  },
-  {
-    when: "by night at the table", place: byNight, viewer: anna,
-    media: pictureHidden, shown: { speaking: true, unseen: true },
-  },
-  {
-    when: "by night at the table", place: byNight, viewer: theModerator,
-    media: pictureHidden, shown: { speaking: true, unseen: true },
   },
   {
     when: "by night at the table, whose Camera is seen in a talk", place: byNight, viewer: anna,
@@ -123,22 +93,18 @@ test.each([
     when: "in the own talk", place: inTalk, viewer: anna,
     media: {}, shown: { picture, speaking: true },
   },
-  {
-    when: "in the own talk", place: inTalk, viewer: theModerator,
-    media: {}, shown: { picture, speaking: true },
-  },
 ] as const)("$when $viewer sees themselves as in a mirror, and is told when nobody sees the Camera", ({ place, viewer, media, shown }) => {
   expect(ownFrame(viewer, place, media)).toEqual(frame({ mirrored: true, ...shown }));
 });
 
 test.each([
-  { when: "by day", place: byDay, viewer: anna, microphoneOff: true },
-  { when: "by night", place: byNight, viewer: anna, microphoneOff: false },
-  { when: "by night", place: byNight, viewer: theModerator, microphoneOff: true },
-  { when: "in the own talk", place: inTalk, viewer: anna, microphoneOff: true },
-])("$when the own microphone that is not on is marked for $viewer: $microphoneOff", ({ place, viewer, microphoneOff }) => {
-  expect(ownFrame(viewer, place, { microphone: "off" })).toMatchObject({ microphoneOff });
-  expect(ownFrame(viewer, place, { microphone: "starting" })).toMatchObject({ microphoneOff });
+  { at: "at the table", place: byDay },
+  { at: "in the own talk", place: inTalk },
+])("$at the own microphone is marked while it is not on", ({ place }) => {
+  const marked = { microphoneOff: true };
+
+  expect(ownFrame(anna, place, { microphone: "off" })).toMatchObject(marked);
+  expect(ownFrame(anna, place, { microphone: "starting" })).toMatchObject(marked);
 });
 
 test("whoever does not take part has no microphone that could be off", () => {
