@@ -16,6 +16,8 @@
     phase: Phase;
     /** The last attempt at its vote, which only the Moderator is told. */
     isAborted?: boolean;
+    /** In one line, below the phase. */
+    timer?: Snippet;
     /** What matters more than the nomination, whose own headline is then plain text. */
     headline?: Snippet;
     /** What a Player can do about the vote. */
@@ -23,7 +25,7 @@
   }
 
   const {
-    nomination, seats, phase, isAborted = false, headline, children,
+    nomination, seats, phase, isAborted = false, timer, headline, children,
   }: Props = $props();
 
   const language = $derived(currentLanguage.value);
@@ -42,6 +44,7 @@
 
 <div>
   <p class="soft short">{phaseName(phase, language)}</p>
+  {@render timer?.()}
   {@render headline?.()}
   {#if state !== "entered"}
     <svelte:element this={level} class="short">

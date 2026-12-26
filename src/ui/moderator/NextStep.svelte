@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import type { RoleId } from "../../content/roles";
   import type { TableAction } from "../../session/roomGame";
   import type { Game, Seat } from "../../table/game";
@@ -24,6 +24,8 @@
     onact: (action: TableAction) => void;
     /** Only while the nominee is being picked. */
     oncancelpicking?: () => void;
+    /** Buttons for what can be done at any time, after the steps. */
+    children: Snippet;
   }
 
   interface Step {
@@ -35,7 +37,7 @@
     readonly take: () => void;
   }
 
-  const { game, nomination, chosenRoles, onact, oncancelpicking }: Props = $props();
+  const { game, nomination, chosenRoles, onact, oncancelpicking, children }: Props = $props();
 
   const language = $derived(currentLanguage.value);
 
@@ -169,6 +171,7 @@
       {step.label}
     </button>
   {/each}
+  {@render children()}
 </div>
 {#each steps as { label, obstacle } (label)}
   {#if obstacle}
@@ -184,7 +187,7 @@
     gap: 4px;
   }
 
-  button {
+  div :global(button) {
     font-size: 16px;
     overflow-wrap: anywhere;
   }
@@ -194,7 +197,7 @@
     line-height: var(--told-line-height, inherit);
   }
 
-  :global(.low) button {
+  :global(.low) div :global(button) {
     padding: 3px 4px;
     font-size: 14px;
   }

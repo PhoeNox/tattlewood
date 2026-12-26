@@ -13,6 +13,7 @@ import { applying } from "../../table/moderatorAction.fixtures";
 import { discOf } from "../table/disc.fixtures";
 import { openSeatMenu } from "../table/seatMenu.fixtures";
 import ModeratorScreen from "./ModeratorScreen.svelte";
+import { timerDialogTexts } from "./timerDialogTexts";
 
 export function renderModerator(
   room: HostedRoom, storage = emptyGameStorage(), network = sharedMedia,
@@ -32,10 +33,12 @@ export async function chooseRole(
   await user.click(dialog.getByRole("button", { name: role }));
 }
 
-/** What the Moderator is offered next in the middle of the table. */
+/** What the Moderator is offered next in the middle of the table, besides a Timer. */
 export function nextSteps(): (string | undefined)[] {
   const middle = within(screen.getByRole("main").querySelector<HTMLElement>(".middle")!);
-  return middle.queryAllByRole("button").map((button) => button.textContent?.trim());
+  return middle.queryAllByRole("button")
+    .map((button) => button.textContent?.trim())
+    .filter((label) => label !== timerDialogTexts.open.en);
 }
 
 /**

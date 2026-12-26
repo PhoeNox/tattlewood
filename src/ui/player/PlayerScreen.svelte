@@ -32,6 +32,7 @@
   import TableLayout from "../table/TableLayout.svelte";
   import TablePage from "../table/TablePage.svelte";
   import TalkAndChatDrawers from "../table/TalkAndChatDrawers.svelte";
+  import TimerLine from "../table/TimerLine.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
   import WishButton from "../table/WishButton.svelte";
   import { pageTalks } from "../talk/pageTalks.svelte";
@@ -83,6 +84,7 @@
     onremovetag: (seat: SeatId, note: number) => onnote({ seat, removeNote: note }),
   });
   const away = $derived(awayFromTable(page.talks));
+  const isNominationShown = $derived(view.winner === undefined && view.nomination !== undefined);
   const drawers = $derived.by((): Drawer[] => {
     const language = currentLanguage.value;
     const rolesDrawer = {
@@ -104,6 +106,11 @@
       {...isInMiddle ? tellingKey("hand", currentLanguage.value) : {}}
       {@attach isInMiddle && keepHand}
     />
+  {/if}
+{/snippet}
+{#snippet timer()}
+  {#if view.timer}
+    <TimerLine timer={view.timer} isOneLine={isNominationShown} />
   {/if}
 {/snippet}
 {#snippet voteInReach()}
@@ -175,6 +182,7 @@
                 nomination={view.nomination}
                 phase={view.phase}
                 seats={view.seats}
+                {timer}
               >
                 {@render handButton(true)}
                 <p role="status">
@@ -188,6 +196,9 @@
               <h2>{phaseName(view.phase, currentLanguage.value)}</h2>
             {:else if !view.rolesShown}
               <h2>{texts.waitingForGame[currentLanguage.value]}</h2>
+            {/if}
+            {#if !isNominationShown}
+              {@render timer()}
             {/if}
             {#if view.roleSet && view.nomination === undefined}
               <p>{textIn(view.roleSet.name, currentLanguage.value)}</p>

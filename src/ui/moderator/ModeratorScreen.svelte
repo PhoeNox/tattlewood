@@ -53,6 +53,8 @@
   import { seatForModerator } from "./seatForModerator";
   import SeatMarkerDialog from "./SeatMarkerDialog.svelte";
   import SeatRoleDialog from "./SeatRoleDialog.svelte";
+  import TimerDialog from "./TimerDialog.svelte";
+  import { rememberedTimer, rememberTimer, type TimerSetting } from "./timerSetting";
   import { turnRelaySetting } from "./turnRelaySetting";
 
   interface Props {
@@ -76,6 +78,9 @@
   providePageChats(() => ({ session, isModerator: true, seats: $game.seats }));
 
   let isChoosingGame = $state(false);
+  let isTimerOpen = $state(false);
+  /** What is entered and not yet started. */
+  let timerDraft = $state.raw<TimerSetting>();
   /** To be dealt. After a reload the Roles on the Seats are all that is left of the choice. */
   let chosenRoles = $state.raw<readonly RoleId[]>(
     untrack(() => $game.seats.flatMap((seat) => seat.trueRole ?? [])),
@@ -165,6 +170,17 @@
     chosenRoles = [];
     isChoosingGame = false;
     opened.open("right", "deal");
+  }
+
+  function openTimer() {
+    timerDraft ??= rememberedTimer(currentLanguage.value);
+    isTimerOpen = true;
+  }
+
+  function startTimer(timer: TimerSetting) {
+    session.act({ type: "startTimer", ...timer });
+    rememberTimer(timer);
+    timerDraft = undefined;
   }
 
   function leave() {
@@ -261,6 +277,7 @@
                 onadmit={session.admit}
                 onact={session.act}
                 onchoosegame={() => (isChoosingGame = true)}
+                onopentimer={openTimer}
               />
             {/snippet}
           </TableCircle>
@@ -287,6 +304,13 @@
     rolesShown={stage.kind === "running"}
     onact={session.act}
     onclose={openAtSeats.closeDialog}
+  />
+{/if}
+{#if isTimerOpen && timerDraft}
+  <TimerDialog
+    bind:draft={timerDraft}
+    onstart={startTimer}
+    onclose={() => (isTimerOpen = false)}
   />
 {/if}
 {#if markerSeat}

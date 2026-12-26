@@ -16,12 +16,14 @@
   import NominationCentre from "../table/NominationCentre.svelte";
   import { phaseName } from "../table/phaseName";
   import StandingLine from "../table/StandingLine.svelte";
+  import TimerLine from "../table/TimerLine.svelte";
   import WinnerLine from "../table/WinnerLine.svelte";
   import ArrivalList from "./ArrivalList.svelte";
   import InvitationPanel from "./InvitationPanel.svelte";
   import { moderatorCentreTexts as texts } from "./moderatorCentreTexts";
   import NextStep from "./NextStep.svelte";
   import type { NominationEntry } from "./nominationEntry.svelte";
+  import { timerDialogTexts } from "./timerDialogTexts";
 
   interface Props {
     game: Game;
@@ -35,10 +37,12 @@
     onadmit: (arrival: ArrivalId) => void;
     onact: (action: TableAction) => void;
     onchoosegame: () => void;
+    onopentimer: () => void;
   }
 
   const {
     game, nomination, entry, chosenRoles, invitation, arrivals, onadmit, onact, onchoosegame,
+    onopentimer,
   }: Props = $props();
 
   const language = $derived(currentLanguage.value);
@@ -53,6 +57,7 @@
     const name = playerNameAt(game.seats, nominator) ?? "";
     return texts.whomNominates[language](name);
   });
+  const isNominationShown = $derived(phase && question === undefined && told !== undefined);
   const leading = $derived.by(() => {
     // the closed votes count, whatever the time
     const today = todaysNominations(game, Infinity);
@@ -66,6 +71,14 @@
   function act(action: TableAction) {
     onact(action);
     if (action.type === "abortVote") abortedBefore = game.voteAttempt;
+  }
+
+  let timerButton: HTMLButtonElement;
+
+  /** The button that stops it goes with the Timer, so the focus moves on. */
+  function stopTimer() {
+    onact({ type: "stopTimer" });
+    timerButton.focus();
   }
 </script>
 
@@ -85,6 +98,16 @@
   {/if}
 {/snippet}
 
+{#snippet timer()}
+  {#if game.timer}
+    <TimerLine
+      timer={game.timer}
+      isOneLine={isNominationShown || question !== undefined}
+      onstop={stopTimer}
+    />
+  {/if}
+{/snippet}
+
 {#if arrivals && $arrivals?.length}
   <!-- first, so that nobody waits unseen -->
   <div class="waiting">{@render waiting(arrivals)}</div>
@@ -95,6 +118,7 @@
     {phase}
     {isAborted}
     seats={game.seats}
+    {timer}
     headline={hasWinner ? winner : undefined}
   />
 {:else if hasWinner}
@@ -115,28 +139,33 @@
 {:else}
   <h2>{texts.seatCount[language](game.seats.length)}</h2>
 {/if}
+{#if !isNominationShown}
+  {@render timer()}
+{/if}
 {#if question !== undefined}
   <p class="soft">{texts.clickSeat[language]}</p>
 {:else if stage.kind !== "noGame" && nomination === undefined}
   <p>{textIn(stage.roleSet.name, language)}</p>
 {/if}
-{#if stage.kind !== "noGame"}
-  <!-- before the standing, so that it is seen without scrolling -->
-  <NextStep
-    {game}
-    {nomination}
-    {chosenRoles}
-    onact={act}
-    oncancelpicking={question === undefined ? undefined : entry.cancel}
-  />
+{#if stage.kind === "noGame"}
+  {@render choosingGame("due")}
 {/if}
+<!-- before the standing, so that it is seen without scrolling -->
+<NextStep
+  {game}
+  {nomination}
+  {chosenRoles}
+  onact={act}
+  oncancelpicking={question === undefined ? undefined : entry.cancel}
+>
+  <button type="button" bind:this={timerButton} onclick={onopentimer}>
+    {timerDialogTexts.open[language]}
+  </button>
+</NextStep>
 {#if leading && question === undefined}
   <StandingLine standing={leading} />
 {/if}
 {#if stage.kind !== "running"}
-  {#if stage.kind === "noGame"}
-    {@render choosingGame("due")}
-  {/if}
   <div class="gathering">
     {#if stage.kind !== "noGame"}
       {@render choosingGame()}
