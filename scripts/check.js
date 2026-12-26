@@ -18,8 +18,11 @@ const hasColourWish = "NO_COLOR" in process.env || "FORCE_COLOR" in process.env;
 const isColoured = process.stdout.isTTY && !hasColourWish;
 const env = isColoured ? { ...process.env, FORCE_COLOR: "1" } : process.env;
 
+const slowAfterSeconds = 100;
+
 function run([part, command]) {
   return new Promise((resolve) => {
+    const start = performance.now();
     const child = spawn(command, { env, shell: true, stdio: ["ignore", "pipe", "pipe"] });
     const chunks = [];
     child.stdout.on("data", (chunk) => chunks.push(chunk));
@@ -28,9 +31,11 @@ function run([part, command]) {
       const passed = exitCode === 0;
       const verdict = passed ? "passed" : "failed";
       const output = Buffer.concat(chunks);
-      process.stdout.write(`\n== ${part} ${verdict} ==\n`);
+      const seconds = (performance.now() - start) / 1000;
+      const duration = Math.round(seconds);
+      process.stdout.write(`\n== ${part} ${verdict} in ${duration} s ==\n`);
       process.stdout.write(output);
-      resolve({ part, passed });
+      resolve({ part, passed, seconds });
     });
   });
 }
@@ -43,4 +48,13 @@ if (failedParts.length > 0) {
   const names = failedParts.join(", ");
   process.stdout.write(`\nFailed: ${names}\n`);
   process.exitCode = 1;
+}
+
+// The parts run side by side, so the check takes as long as its slowest part.
+const [slowest] = results.toSorted((first, second) => second.seconds - first.seconds);
+
+if (slowest.seconds > slowAfterSeconds) {
+  const duration = Math.round(slowest.seconds);
+  const culprit = `${slowest.part} (${duration} s)`;
+  process.stdout.write(`\nSlow: over ${slowAfterSeconds} s. Slowest part: ${culprit}\n`);
 }

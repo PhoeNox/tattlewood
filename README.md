@@ -19,6 +19,8 @@ npm run preview   # serve the build locally
 `npm run typecheck`, `npm run lint` and `npm test` run the checks one by one.
 Among the lint checks, [knip](https://knip.dev) fails on an export, file or dependency that nothing uses any more.
 
+The check shows how long each part took.
+When it takes more than 100 seconds, its last line warns of that and names the slowest part, without failing the check.
 The git hook runs `npm run check` when a commit is made and refuses the commit if it fails.
 A commit whose subject starts with `fixup! ` is made without the check.
 

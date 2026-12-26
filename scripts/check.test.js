@@ -13,12 +13,18 @@ const check = fileURLToPath(checkUrl);
 
 // Pauses between its two lines, so that parts running side by side print in turn.
 const part = `
-const [name, exitCode] = process.argv.slice(2);
+const [name, exitCode, pause] = process.argv.slice(2);
 console.log(name + " begins");
 setTimeout(() => {
   console.error(name + " ends");
   process.exitCode = Number(exitCode);
-}, 500);
+}, Number(pause));
+`;
+
+// Makes half a second count as 100 seconds, so that no test has to wait that long.
+const fastClock = `
+const realNow = performance.now.bind(performance);
+performance.now = () => realNow() * 200;
 `;
 
 let project;
@@ -29,33 +35,42 @@ beforeEach(async () => {
   project = await mkdtemp(prefix);
   const partFile = join(project, "part.cjs");
   await writeFile(partFile, part);
+  const fastClockFile = join(project, "fastClock.cjs");
+  await writeFile(fastClockFile, fastClock);
 });
 
 afterEach(async () => {
   await rm(project, { recursive: true });
 });
 
-async function runCheck(exitCodes) {
+async function runCheck(exitCodes, options = {}) {
+  const { nodeOptions = [], pause = 500, stylelintPause = pause } = options;
   const scripts = {
-    typecheck: `node part.cjs typecheck ${exitCodes.typecheck}`,
-    "lint:eslint": `node part.cjs eslint ${exitCodes.eslint}`,
-    "lint:stylelint": `node part.cjs stylelint ${exitCodes.stylelint}`,
-    "lint:knip": `node part.cjs knip ${exitCodes.knip}`,
-    test: `node part.cjs test ${exitCodes.test}`,
+    typecheck: `node part.cjs typecheck ${exitCodes.typecheck} ${pause}`,
+    "lint:eslint": `node part.cjs eslint ${exitCodes.eslint} ${pause}`,
+    "lint:stylelint": `node part.cjs stylelint ${exitCodes.stylelint} ${stylelintPause}`,
+    "lint:knip": `node part.cjs knip ${exitCodes.knip} ${pause}`,
+    test: `node part.cjs test ${exitCodes.test} ${pause}`,
   };
   const manifest = JSON.stringify({ scripts });
   const manifestFile = join(project, "package.json");
   await writeFile(manifestFile, manifest);
-  return spawnSync(process.execPath, [check], { cwd: project, encoding: "utf8" });
+  const nodeArguments = [...nodeOptions, check];
+  return spawnSync(process.execPath, nodeArguments, { cwd: project, encoding: "utf8" });
 }
 
-test("the check passes when all parts pass", async () => {
+const onFastClock = ["--require", "./fastClock.cjs"];
+
+test("a check over 100 seconds passes, but its last line warns and names the slowest part", async () => {
   const exitCodes = { typecheck: 0, eslint: 0, stylelint: 0, knip: 0, test: 0 };
 
-  const { status, stdout } = await runCheck(exitCodes);
+  const options = { nodeOptions: onFastClock, pause: 0, stylelintPause: 1000 };
+  const { status, stdout } = await runCheck(exitCodes, options);
 
   expect(status).toBe(0);
-  expect(stdout).not.toContain("Failed");
+  const lastLine = stdout.trimEnd().split("\n").at(-1);
+  const [, duration] = stdout.match(/== lint:stylelint passed in (\d+) s ==/);
+  expect(lastLine).toBe(`Slow: over 100 s. Slowest part: lint:stylelint (${duration} s)`);
 });
 
 test("a failing part fails the check, which runs all parts and keeps their output apart", async () => {
@@ -74,9 +89,10 @@ test("a failing part fails the check, which runs all parts and keeps their outpu
   ];
   for (const { part, name, verdict } of parts) {
     const lines = `${name} begins\n${name} ends\n`;
-    const unmixed = new RegExp(`^${part} ${verdict} ==\n[^]*${lines}`);
+    const unmixed = new RegExp(`^${part} ${verdict} in \\d+ s ==\n[^]*${lines}`);
     const unmixedSection = expect.stringMatching(unmixed);
     expect(sections).toContainEqual(unmixedSection);
   }
-  expect(stdout).toContain("Failed: lint:eslint, lint:knip");
+  // and no warning behind that line
+  expect(stdout).toMatch(/\nFailed: lint:eslint, lint:knip\n$/);
 });
