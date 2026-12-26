@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import { LONGEST_PLAYER_NAME, readPlayerMessage } from "./messages";
+import { LONGEST_PLAYER_NAME, readModeratorMessage, readPlayerMessage } from "./messages";
 
 const presence = { id: "page", openedAt: 7 };
 const messageId = "3f0c2a1e-9b47-4d58-8c61-7e2d5a90b4f3";
@@ -134,4 +134,11 @@ test("a notice passes with nothing but its own fields", () => {
   const message = noticeWith({ from: "s3", text: "Meet me" });
 
   expect(readPlayerMessage(message)).toEqual(notice);
+});
+
+test("the view from a page of an earlier version, which knows no Hands, has none raised", () => {
+  const message = JSON.stringify({ type: "view", view: { gameNumber: 2 } });
+
+  expect(readModeratorMessage(message))
+    .toEqual({ type: "view", view: { gameNumber: 2, raisedHands: [] } });
 });

@@ -9,6 +9,7 @@ import { isRecord, parseJson } from "../json";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
 import { printable } from "../printable";
 import type { SeatId } from "../table/game";
+import type { HandRecord } from "../table/hand";
 import type { Phase } from "../table/phase";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
@@ -285,6 +286,14 @@ function readPhase(phase: unknown): Phase | undefined {
 
 /** Checks only the frame, because the Player accepts a link only from the Moderator's key. */
 export function readModeratorMessage(text: string): ModeratorMessage | undefined {
-  const message = parseJson(text);
-  return isRecord(message) ? (message as ModeratorMessage) : undefined;
+  const parsed = parseJson(text);
+  if (!isRecord(parsed)) return undefined;
+  const message = parsed as ModeratorMessage;
+  return message.type === "view" ? { ...message, view: withHands(message.view) } : message;
+}
+
+/** The page of the Moderator may be of an earlier version, which knows no Hands. */
+function withHands(view: ChangingView): ChangingView {
+  const noHands: HandRecord = { raisedHands: [] };
+  return { ...noHands, ...view };
 }
