@@ -241,7 +241,7 @@
         <TalkAndChatDrawers {opened} isHidden={isChoosingGame} />
       {/snippet}
       {#snippet table()}
-        <TalkCover {mesh}>
+        <TalkCover {mesh} timer={$game.timer}>
           <TableCircle
             seats={$game.seats}
             {shownSeat}

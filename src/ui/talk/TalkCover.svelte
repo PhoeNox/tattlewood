@@ -4,16 +4,19 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
+  import type { Timer } from "../../table/timer";
   import { pageTalks } from "./pageTalks.svelte";
   import TalkOverlay from "./TalkOverlay.svelte";
 
   interface Props {
     mesh: MediaMesh;
+    /** By the steady clock of this page. */
+    timer: Timer | undefined;
     /** The table, which the overlay covers while it is large. */
     children: Snippet;
   }
 
-  const { mesh, children }: Props = $props();
+  const { mesh, timer, children }: Props = $props();
   const page = pageTalks();
   const { ownTalk } = $derived(page.talks);
 
@@ -34,7 +37,13 @@
     {@render children()}
   </div>
   {#if ownTalk}
-    <TalkOverlay talk={ownTalk} {mesh} {isSmall} onresize={() => (isSmall = !isSmall)} />
+    <TalkOverlay
+      talk={ownTalk}
+      {mesh}
+      {timer}
+      {isSmall}
+      onresize={() => (isSmall = !isSmall)}
+    />
   {/if}
 </div>
 

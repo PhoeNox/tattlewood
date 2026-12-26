@@ -5,6 +5,7 @@
   import { onMount, tick } from "svelte";
   import type { MediaMesh } from "../../media/mesh";
   import { theModerator, type PersonId } from "../../table/person";
+  import type { Timer } from "../../table/timer";
   import type { OwnTalk } from "../../talk/talksView";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { isFocusLost } from "../focusReturn";
@@ -12,6 +13,7 @@
   import FrameButton from "../table/FrameButton.svelte";
   import { frameMedia, frameTitle, type FrameMedia, type FramePlace } from "../table/frameMedia";
   import { tableTexts } from "../table/tableTexts";
+  import TimerLine from "../table/TimerLine.svelte";
   import { largestPictureWidth } from "./largestPictureWidth";
   import { onNewcomer } from "./onNewcomer.svelte";
   import { pageTalks } from "./pageTalks.svelte";
@@ -22,12 +24,14 @@
   interface Props {
     talk: OwnTalk;
     mesh: MediaMesh;
+    /** By the steady clock of this page. */
+    timer: Timer | undefined;
     isSmall: boolean;
     /** Asks for the other one of the two sizes. */
     onresize: () => void;
   }
 
-  const { talk, mesh, isSmall, onresize }: Props = $props();
+  const { talk, mesh, timer, isSmall, onresize }: Props = $props();
   const page = pageTalks();
   const { talks, ownPerson, seats } = $derived(page);
   const { own, others } = $derived(mesh);
@@ -101,8 +105,15 @@
   the keys of the page act beside it.
 -->
 <section bind:this={overlay} class:small={isSmall} tabindex="-1" aria-labelledby={titleId}>
-  <!-- Small, the pictures speak for themselves; the title goes on naming the overlay. -->
-  <h2 id={titleId} class:visually-hidden={isSmall}>{texts.privateTalk[currentLanguage.value]}</h2>
+  <div class="head">
+    <!-- Small, the pictures speak for themselves; the title goes on naming the overlay. -->
+    <h2 id={titleId} class:visually-hidden={isSmall}>
+      {texts.privateTalk[currentLanguage.value]}
+    </h2>
+    {#if timer}
+      <TimerLine {timer} isTimeOnly={isSmall} />
+    {/if}
+  </div>
   <div class="people" style:--picture-width={largestPictureWidth(inGrid.length)}>
     {#each inGrid as person (person)}
       {@render picture(person)}
@@ -147,7 +158,9 @@
     outline-offset: -3px;
   }
 
-  h2 {
+  .head {
+    --told-size: 18px;
+
     text-align: center;
   }
 
@@ -231,6 +244,7 @@
     padding: 8px 0 0;
   }
 
+  .small .head,
   .small .people,
   .small .foot {
     display: contents;

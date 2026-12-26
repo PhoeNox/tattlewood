@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Thomas Eggerling -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-<!-- The time left with its message, until it is over. -->
+<!-- The time left, with its message unless it is to be left out, until it is over. -->
 <script lang="ts">
   import { systemClock } from "../../shared/clock";
   import type { Timer } from "../../table/timer";
@@ -13,11 +13,12 @@
     timer: Timer;
     /** All of it in one line, in which a long message is cut off. */
     isOneLine?: boolean;
+    isTimeOnly?: boolean;
     /** Only for the Moderator. */
     onstop?: () => void;
   }
 
-  const { timer, isOneLine = false, onstop }: Props = $props();
+  const { timer, isOneLine = false, isTimeOnly = false, onstop }: Props = $props();
 
   const language = $derived(currentLanguage.value);
   const { end, message } = $derived(timer);
@@ -51,7 +52,7 @@
         {texts.stop[language]}
       </button>
     {/if}
-    {#if message !== ""}
+    {#if message !== "" && !isTimeOnly}
       <p title={isOneLine ? message : undefined}>{message}</p>
     {/if}
   </div>

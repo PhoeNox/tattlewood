@@ -152,7 +152,7 @@
       <TalkAndChatDrawers {opened} chatRules={view.chatSettings} />
     {/snippet}
     {#snippet table()}
-      <TalkCover {mesh}>
+      <TalkCover {mesh} timer={view.timer}>
         <TableCircle
           seats={view.seats}
           shownSeat={(seat: PublicSeat) => seatForPlayer(view, notes, seat, currentLanguage.value)}

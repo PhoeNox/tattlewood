@@ -303,6 +303,20 @@ test.each([
   expect(talk.getByRole("button", { name: small })).toBeVisible();
 });
 
+test("the overlay shows the Timer with its message, and small the time alone", async () => {
+  const { user, moderator, talk } = await screenOfAnnaInTalk();
+
+  moderator.act({ type: "startTimer", minutes: 5, message: "Then we vote" });
+
+  expect(await talk.findByRole("timer")).toHaveTextContent(/^(5:00|4:5\d)$/);
+  expect(talk.getByText("Then we vote")).toBeVisible();
+
+  await user.click(talk.getByRole("button", { name: "Make small" }));
+
+  expect(talk.getByRole("timer")).toBeVisible();
+  expect(talk.queryByText("Then we vote")).toBeNull();
+});
+
 /** Anna has asked Ben, who has not answered yet, and has Ben's menu open. */
 async function screenOfAnnaWhoAsked() {
   const table = await screenOfAnna();
