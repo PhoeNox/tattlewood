@@ -7,10 +7,9 @@ import type { MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId } from "../media/presence";
 import type { Clock } from "../shared/clock";
 import { writable, type Readable } from "../shared/readable";
-import type { Game, SeatId } from "../table/game";
+import type { SeatId } from "../table/game";
 import { occupantsOf } from "../table/occupant";
 import type { PlayerAction } from "../table/playerAction";
-import type { PlayerView } from "../table/playerView";
 import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
 import { openDirectSignals } from "./directSignals";
@@ -19,6 +18,7 @@ import {
   writeMessage, type ActionNumber, type ChatPlayerMessage, type ModeratorMessage,
 } from "./messages";
 import type { ChatNews, SeatedChats } from "./roomChats";
+import type { SeatedGame } from "./roomGame";
 import type { SeatedTalks } from "./roomTalks";
 import { openSeatActions } from "./seatActions";
 import { openSeatPresences } from "./seatPresences";
@@ -32,21 +32,6 @@ export interface PlayerPage {
 /** The same object from the moment a page gets its Seat, or returns to it, until it loses it. */
 export interface SeatedPage extends PlayerPage {
   readonly seat: SeatId;
-}
-
-/** What a Seat may know of the game, and what its Player may do in it. */
-export interface SeatedGame {
-  /** For what else goes by the game. No page may be sent it, only the view of its Seat. */
-  readonly current: () => Game;
-  /** Undefined for a Seat that is gone. */
-  readonly viewOf: (seat: SeatId) => PlayerView | undefined;
-  /** Makes this Player the Occupant of the Seat, new or not, and then shows everyone the game. */
-  readonly giveSeat: (seat: SeatId, playerName: string) => void;
-  /**
-   * Returns whether the action changed the game, which then everyone has been shown; otherwise
-   * nobody has been.
-   */
-  readonly act: (seat: SeatId, action: PlayerAction) => boolean;
 }
 
 /**
@@ -74,8 +59,6 @@ export interface SeatedPages {
   readonly includes: (page: SeatedPage) => boolean;
   /** For a page that has lost its game connection. */
   readonly leave: (page: SeatedPage) => void;
-  /** Shows everyone the game as it is now, and dismisses the pages whose Seat is gone. */
-  readonly showGame: () => void;
   /** Takes the action and sees to it that the page gets an answer. */
   readonly act: (page: SeatedPage, number: ActionNumber, action: PlayerAction) => void;
   /** Names the sender, so that no Player can pose as someone else. */
@@ -173,6 +156,7 @@ export function openSeatedPages(
     chats.followGame(current);
   }
 
+  /** Shows everyone the game as it is now, and dismisses the pages whose Seat is gone. */
   function showGame() {
     followGame();
     seatedPages().forEach(showGameTo);
@@ -295,6 +279,7 @@ export function openSeatedPages(
   }
 
   followGame();
+  game.onChange(showGame);
   talks.onChange(tellTalks);
   chats.onNews(tellChatNews);
   // an older page of a Seat may take part again without any news of a page
@@ -314,7 +299,6 @@ export function openSeatedPages(
     returnToSeat,
     includes: (page) => pages.has(page),
     leave,
-    showGame,
     act: actions.take,
     passOn,
     talk,

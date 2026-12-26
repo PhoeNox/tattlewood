@@ -23,8 +23,9 @@ import {
   act, admitEveryone, cuttable, tableOf, turnOn, withEachLink,
 } from "./mediaTable.fixtures";
 import type { ModeratorMessage } from "./messages";
-import type { ModeratorSession, TableAction } from "./moderatorSession";
+import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
+import type { TableAction } from "./roomGame";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
   emptyGameStorage, emptyPlayerStorage, intercepted, moderatorOf, playerOf,

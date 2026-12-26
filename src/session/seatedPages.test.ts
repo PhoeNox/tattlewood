@@ -4,26 +4,22 @@
 import { expect, test } from "vitest";
 import type { ChatPartner } from "../chat/chats";
 import type { TurnRelay } from "../connection/turnRelay";
+import { defaultChatSettings } from "../content/chatSettings";
 import { islandPair } from "../content/testing/islandContent";
 import type { PresenceId } from "../media/presence";
 import { fakeClock } from "../shared/fakeClock.fixtures";
 import { writable } from "../shared/readable";
-import { chooseGame } from "../table/chooseGame";
-import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
-import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
+import type { SeatId } from "../table/game";
 import { theModerator } from "../table/person";
-import { viewFor } from "../table/playerView";
-import { deleteSeat, giveSeat, moveSeat, seatPlayer } from "../table/seats";
 import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
 import { SIGNAL_LIMIT } from "./directSignals";
 import type { SeatProof } from "./gameStorage";
 import type { ModeratorMessage } from "./messages";
 import { openRoomChats } from "./roomChats";
+import { openRoomGame, type TableAction } from "./roomGame";
 import { openRoomTalks } from "./roomTalks";
-import {
-  openSeatedPages, type PlayerPage, type SeatedGame, type SeatedPage,
-} from "./seatedPages";
+import { openSeatedPages, type PlayerPage, type SeatedPage } from "./seatedPages";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import { emptyGameStorage } from "./sessions.fixtures";
 
@@ -36,34 +32,14 @@ function openTable() {
   const clock = fakeClock();
   const storage = emptyGameStorage();
   const turnRelaySetting = writable<TurnRelay | undefined>(undefined);
-  let game = emptyGame;
-  const hasSeat = (seat: SeatId) => game.seats.some(({ id }) => id === seat);
-  const viewOf = (seat: SeatId) => {
-    const now = clock.steadyNow();
-    return hasSeat(seat) ? viewFor(game, seat, now) : undefined;
-  };
-  const seatedGame: SeatedGame = {
-    current: () => game,
-    viewOf,
-    giveSeat: (seat, playerName) => {
-      const newSeat = emptySeat(seat, playerName);
-      const next = hasSeat(seat) ? giveSeat(game, seat, playerName) : seatPlayer(game, newSeat);
-      change(next);
-    },
-    act: () => false,
-  };
-  const talks = openRoomTalks(clock, seatedGame.current);
+  const game = openRoomGame(storage, clock, () => 0);
+  const talks = openRoomTalks(clock, game.current);
   const chats = openRoomChats(storage, clock);
   const pages = openSeatedPages(
-    "moderator", storage, clock, turnRelaySetting, seatedGame, talks, chats,
+    "moderator", storage, clock, turnRelaySetting, game, talks, chats,
   );
   const heardByModerator: { from: PresenceId; signal: string }[] = [];
   pages.meshTransport.onSignal((from, signal) => heardByModerator.push({ from, signal }));
-
-  function change(next: Game) {
-    game = next;
-    pages.showGame();
-  }
 
   function openPage(id: PresenceId) {
     const received: ModeratorMessage[] = [];
@@ -82,7 +58,7 @@ function openTable() {
         pages.takeChat(page!, { type: "chat", id: crypto.randomUUID(), to, text }),
       /** Tells that a message to the first Occupant of this Seat has arrived. */
       giveNotice: (to: SeatId) => {
-        const { gameNumber } = game;
+        const { gameNumber } = game.current();
         pages.takeChat(page!, { type: "chatNotice", gameNumber, to, handOvers: 0 });
       },
       talk: (action: TalkAction) => pages.talk(page!, action),
@@ -107,7 +83,7 @@ function openTable() {
 
   /** The Role Set is told apart from the view, because of its long texts. */
   function shownAt(seat: SeatId) {
-    const { roleSet, ...view } = viewOf(seat)!;
+    const { roleSet, ...view } = game.viewOf(seat)!;
     const moderatorTime = clock.steadyNow();
     return {
       roleSet: { type: "roleSet", roleSet },
@@ -122,24 +98,16 @@ function openTable() {
     sendAsModerator: pages.meshTransport.sendSignal,
     writeAsModerator: (to: ChatPartner, text: string) => chats.own.write(to, text),
     talkAsModerator: talks.own.talk,
-    change: (apply: (game: Game) => Game) => {
-      const next = apply(game);
-      change(next);
-    },
-    act: (...actions: ModeratorAction[]) => actions.forEach((action) => {
-      const next = applyModeratorAction(game, action, () => 0);
-      change(next);
-    }),
+    act: (...actions: TableAction[]) => actions.forEach(game.own.act),
     admit,
     comeBack,
     shownAt,
   };
 }
 
-function chooseIsland(game: Game) {
-  const pair = islandPair();
-  return chooseGame(game, { type: "chooseGame", ...pair });
-}
+const chooseIsland: TableAction = { type: "chooseGame", ...islandPair() };
+const moveFirst: TableAction = { type: "moveSeat", seat: "first", direction: "clockwise" };
+const moveSecond: TableAction = { ...moveFirst, seat: "second" };
 
 function rosterOf(...seated: { id: PresenceId; seat: SeatId; handOvers: number }[]) {
   return { type: "roster", roster: { presences: [{ id: "moderator" }, ...seated] } };
@@ -160,12 +128,10 @@ function told({ received }: { received: readonly ModeratorMessage[] }) {
   });
 }
 
-const toNightfall: readonly ModeratorAction[] = [
-  { type: "chooseGame", ...islandPair() }, { type: "showRoles" },
-];
+const toNightfall: readonly TableAction[] = [chooseIsland, { type: "showRoles" }];
 
 /** From now on, the pages of Anna, Ben and Clara have been told everything so far. */
-function openTableOfThree(...actions: readonly ModeratorAction[]) {
+function openTableOfThree(...actions: readonly TableAction[]) {
   const table = openTable();
   const [annasPage, bensPage, clarasPage] = [anna, ben, clara].map(table.admit);
   table.act(...actions);
@@ -180,8 +146,8 @@ const noChats = { type: "chats", messages: [] };
 const seatProof = { type: "seatProof", proof: expect.any(String) as string };
 
 test("a new page gets the proof of its Seat, the Role Set, the view, the kept Chats, the Roster and the Private Talks", () => {
-  const { change, admit, shownAt } = openTable();
-  change(chooseIsland);
+  const { act, admit, shownAt } = openTable();
+  act(chooseIsland);
 
   const { received } = admit(anna);
 
@@ -192,8 +158,8 @@ test("a new page gets the proof of its Seat, the Role Set, the view, the kept Ch
 });
 
 test("a page that returns is told everything anew, and of the signals held back the latest of each sender", () => {
-  const { change, admit, comeBack, sendAsModerator, shownAt } = openTable();
-  change(chooseIsland);
+  const { act, admit, comeBack, sendAsModerator, shownAt } = openTable();
+  act(chooseIsland);
   const annasPage = admit(anna);
   const bensPage = admit(ben);
   const clarasPage = admit(clara);
@@ -223,16 +189,16 @@ test("a page that returns is told everything anew, and of the signals held back 
 });
 
 test("a page is shown each change of the game, but the Role Set and the Roster only when they are new to it", () => {
-  const { change, admit, shownAt, turnRelaySetting } = openTable();
+  const { act, admit, shownAt, turnRelaySetting } = openTable();
   const { received } = admit(anna);
   const roster = rosterOf({ ...anna, handOvers: 0 });
   const { view } = shownAt("first");
   expect(received).toEqual([seatProof, view, noChats, roster, talksAmong("first")]);
   received.length = 0;
 
-  change(chooseIsland);
+  act(chooseIsland);
   const chosen = shownAt("first");
-  change((game) => moveSeat(game, { type: "moveSeat", seat: "first", direction: "clockwise" }));
+  act(moveFirst);
   const turnRelay = { url: "turn:one.example", username: "table", credential: "one" };
   turnRelaySetting.set(turnRelay);
   turnRelaySetting.set({ ...turnRelay });
@@ -246,8 +212,8 @@ test("a page is shown each change of the game, but the Role Set and the Roster o
 });
 
 test("a Seat given to someone else dismisses its Occupant so far, and the others learn of the new Presence only after the view that tells of the hand-over", () => {
-  const { clock, change, admit, comeBack, shownAt } = openTable();
-  change(chooseIsland);
+  const { clock, act, admit, comeBack, shownAt } = openTable();
+  act(chooseIsland);
   const annasPage = admit(anna);
   const bensPage = admit(ben);
   clock.advance(1);
@@ -268,22 +234,22 @@ test("a Seat given to someone else dismisses its Occupant so far, and the others
   expect(bensPage.received).toEqual([
     rosterOf(seatedBen), shownAt("second").view, newRoster, newTalks,
   ]);
-  change((game) => moveSeat(game, { type: "moveSeat", seat: "first", direction: "clockwise" }));
+  act(moveFirst);
   expect(annasPage.received).toEqual([{ type: "seatDeleted" }]);
   const annaAgain = comeBack("anna", annasPage.proof);
   expect(annaAgain.received).toEqual([{ type: "seatDeleted" }]);
 });
 
 test("a page whose Seat is deleted is dismissed, and the others learn that its Presence is gone", () => {
-  const { change, admit, comeBack, shownAt } = openTable();
+  const { act, admit, comeBack, shownAt } = openTable();
   const annasPage = admit(anna);
   const bensPage = admit(ben);
   annasPage.received.length = 0;
   bensPage.received.length = 0;
 
-  change((game) => deleteSeat(game, { type: "deleteSeat", seat: "first" }));
+  act({ type: "deleteSeat", seat: "first" });
   const { view } = shownAt("second");
-  change((game) => moveSeat(game, { type: "moveSeat", seat: "second", direction: "clockwise" }));
+  act(moveSecond);
 
   expect(annasPage.received).toEqual([{ type: "seatDeleted" }]);
   const roster = rosterOf({ ...ben, handOvers: 0 });
@@ -351,7 +317,7 @@ test("no Player can pose as someone else", () => {
 });
 
 test("the kept Chats come once, right after the first view, and without the Moderator Chat of another Occupant", () => {
-  const { admit, comeBack, change, writeAsModerator } = openTable();
+  const { admit, comeBack, act, writeAsModerator } = openTable();
   const annasPage = admit(anna);
   annasPage.write("table", "Good morning");
   annasPage.write("moderator", "I watch the harbour");
@@ -359,7 +325,7 @@ test("the kept Chats come once, right after the first view, and without the Mode
 
   const returned = comeBack("anna", annasPage.proof);
   const dorasPage = admit({ id: "dora", seat: "first" });
-  change((game) => game);
+  act(moveSecond);
 
   const annasChats = ["Good morning", "I watch the harbour", "Then watch well"];
   expect(told(returned).slice(0, 2)).toEqual(["view", annasChats]);
@@ -385,11 +351,9 @@ test("each message goes once to every page of the Seats that are in its Chat, an
 });
 
 test("an Envelope goes once to every page, and is not made up for on a return", () => {
-  const { change, annasPage, bensPage, clarasPage, forget, comeBack } = openTableOfThree();
-  change((game) => {
-    const players = { ...game.chatSettings.players, noticedBy: "everyone" as const };
-    return { ...game, chatSettings: { ...game.chatSettings, players } };
-  });
+  const { act, annasPage, bensPage, clarasPage, forget, comeBack } = openTableOfThree();
+  const players = { ...defaultChatSettings.players, noticedBy: "everyone" } as const;
+  act({ type: "changeChatSettings", settings: { ...defaultChatSettings, players } });
   forget();
 
   annasPage.giveNotice("second");
@@ -427,7 +391,7 @@ test("a page replaced by a later one of its Seat is told nothing of the Private 
 });
 
 test("a Talk Request is told to nobody but the two, a talk by day to everyone, and nothing twice", () => {
-  const { change, annasPage, bensPage, clarasPage, forget } = openTableOfThree();
+  const { act, annasPage, bensPage, clarasPage, forget } = openTableOfThree();
   const pages = [annasPage, bensPage, clarasPage];
 
   annasPage.talk({ type: "ask", to: "second" });
@@ -441,7 +405,7 @@ test("a Talk Request is told to nobody but the two, a talk by day to everyone, a
   ]);
 
   forget();
-  change((game) => game);
+  act(moveSecond);
   expect(pages.map(told)).toEqual([["view"], ["view"], ["view"]]);
 });
 

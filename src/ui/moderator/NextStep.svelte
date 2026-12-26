@@ -4,7 +4,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { RoleId } from "../../content/roles";
-  import type { TableAction } from "../../session/moderatorSession";
+  import type { TableAction } from "../../session/roomGame";
   import type { Game, Seat } from "../../table/game";
   import { lifeOf } from "../../table/life";
   import type { PublicNomination } from "../../table/nominationView";

@@ -9,8 +9,8 @@ import { everythingDelivered, fakeClock, passing } from "../shared/fakeClock.fix
 import type { SeatId } from "../table/game";
 import type { ModeratorAction } from "../table/moderatorAction";
 import { cuttable } from "./mediaTable.fixtures";
-import type { TableAction } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
+import type { TableAction } from "./roomGame";
 import { ACTION_LIMIT } from "./seatActions";
 import { LATE_NOTE_MS } from "./seenTable";
 import {
