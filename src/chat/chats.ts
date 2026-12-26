@@ -52,6 +52,8 @@ export interface ChatMessage {
    * Moderator, to put the copies of the two in order; it is never shown.
    */
   readonly confirmedAt?: number;
+  /** At the sender's page: how often it has been sent, each time with a limit of its own. */
+  readonly attempt?: number;
   /** Missing once it has arrived; "failed" for one that no confirmation came for. */
   readonly delivery?: "underWay" | "failed";
 }

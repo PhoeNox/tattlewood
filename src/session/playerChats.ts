@@ -272,13 +272,22 @@ export function openPlayerChats(
    */
   function send(message: ChatMessage) {
     const { id, to, text, readAlong = false } = message;
-    kept.change({ type: "message", message: { ...message, delivery: "underWay" } });
+    const attempt = (message.attempt ?? 0) + 1;
+    kept.change({ type: "message", message: { ...message, delivery: "underWay", attempt } });
     if (goesToModerator(to)) say({ type: "chat", id, to, text });
     else {
       const { gameNumber } = kept.now();
       sendDirectly(to, { type: "message", id, gameNumber, text, readAlong });
     }
-    clock.after(DELIVERY_LIMIT_MS, () => kept.change({ type: "failed", ids: [id] }));
+    clock.after(DELIVERY_LIMIT_MS, () => giveUpAttempt(id, attempt));
+  }
+
+  /** Not once any tab of the Seat has sent the message again. */
+  function giveUpAttempt(id: MessageId, attempt: number) {
+    const isLatest = kept.now().messages.some(
+      (message) => message.id === id && message.attempt === attempt,
+    );
+    if (isLatest) kept.change({ type: "failed", ids: [id] });
   }
 
   function markRead(partner: ChatPartner) {
