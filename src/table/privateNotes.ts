@@ -5,7 +5,7 @@ import type { RoleId } from "../content/roles";
 import type { SeatId } from "./game";
 
 /** A few words of a Player's own at a Seat, such as what was claimed there. */
-export interface ShortNote {
+interface ShortNote {
   /** Unique among the notes on one Seat. */
   readonly id: number;
   readonly text: string;

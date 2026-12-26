@@ -16,7 +16,7 @@ export interface NostrEvent {
 }
 
 // Relays store events of the kinds 20000 to 29999 for a few minutes at most.
-export const ROOM_EVENT_KIND = 25050;
+const ROOM_EVENT_KIND = 25050;
 
 const ROOM_TAG_NAME = "t";
 const MS_PER_SECOND = 1000;

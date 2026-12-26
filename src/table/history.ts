@@ -18,7 +18,7 @@ export type PhaseChanged = { readonly type: "phaseChanged"; readonly phase: Phas
  * What the Moderator did besides nominations, which stay in `Game.nominations` so that a corrected
  * vote reads corrected here too.
  */
-export interface HistoryEntry {
+interface HistoryEntry {
   readonly event: HistoryEvent | PhaseChanged;
   /** How many votes were closed before it, which places it among the nominations. */
   readonly closedVotes: number;

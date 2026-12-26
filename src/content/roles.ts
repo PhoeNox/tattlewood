@@ -18,7 +18,7 @@ export interface Role {
   hint?: Text;
 }
 
-export type Wakes = { role: RoleId } | { roleType: RoleTypeId } | { team: TeamId };
+type Wakes = { role: RoleId } | { roleType: RoleTypeId } | { team: TeamId };
 
 export interface NightEntry {
   wakes?: Wakes;

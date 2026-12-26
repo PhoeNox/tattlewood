@@ -66,16 +66,6 @@ export function byDay(seats: Game["seats"] = []): Game {
   return applying({ ...emptyGame, seats }, actions);
 }
 
-/** A game whose Roles are dealt and not yet shown. */
-export function dealt(seats: Game["seats"]): Game {
-  const roles = ["tide-reader", "false-pilot"];
-  const actions: ModeratorAction[] = [
-    { type: "chooseGame", ...islandPair() },
-    { type: "dealRoles", roles },
-  ];
-  return applying({ ...emptyGame, seats }, actions);
-}
-
 /** By day, with Ben nominated and no vote started. */
 export function nominated(): Game {
   const seats = ["Anna", "Ben", "Clara"].map((playerName, index) => ({

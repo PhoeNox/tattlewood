@@ -46,19 +46,19 @@ export interface InMemoryMedia extends InMemoryNetwork {
 }
 
 /** Without the blank picture and the silence of a link that is sent none. */
-export interface Arriving extends SentMedia {
+interface Arriving extends SentMedia {
   /** Everything told since the link opened; the last one holds. */
   readonly told: readonly MediaStatus[];
   /** Of each time a picture was sent since the link opened; the last one holds. */
   readonly sizes: readonly PictureSize[];
 }
 
-export interface InMemoryDevice extends CaptureDevice {
+interface InMemoryDevice extends CaptureDevice {
   readonly isReleased: boolean;
   readonly unplug: () => void;
 }
 
-export interface InMemoryCamera extends InMemoryDevice {
+interface InMemoryCamera extends InMemoryDevice {
   /** What it was opened with, or resized to since. */
   size: PictureSize;
 }

@@ -10,7 +10,7 @@ import type { SeatedPage } from "./seatedPages";
 import type { SeatPresences } from "./seatPresences";
 
 /** What one Presence tells another one to connect with it directly. */
-export interface DirectSignal {
+interface DirectSignal {
   readonly to: PresenceId;
   readonly from: PresenceId;
   readonly signal: string;

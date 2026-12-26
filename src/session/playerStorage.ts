@@ -7,7 +7,7 @@ import { parseJson } from "../json";
 import { withShortNotes, type PrivateNotes, type StoredNotes } from "../table/privateNotes";
 import type { SeatProof } from "./gameStorage";
 
-export interface KeptSeat {
+interface KeptSeat {
   readonly playerName: string;
   readonly proof: SeatProof;
 }

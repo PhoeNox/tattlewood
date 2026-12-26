@@ -41,7 +41,7 @@ export interface RoleType {
   defaultTeam: TeamId;
 }
 
-export interface RoleCount {
+interface RoleCount {
   players: number;
   perRoleType: Record<RoleTypeId, number>;
 }

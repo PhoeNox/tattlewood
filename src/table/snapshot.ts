@@ -14,7 +14,7 @@ import { phaseThatCounts } from "./stage";
  * A Seat as the Moderator saw it. Roles and Teams are kept by name, so that the copy reads the same
  * whatever happens to the game later. A believed value is there only where it differs.
  */
-export interface SnapshotSeat {
+interface SnapshotSeat {
   readonly playerName: string;
   readonly trueRole?: Text;
   readonly believedRole?: Text;

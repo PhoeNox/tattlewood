@@ -13,7 +13,7 @@ export interface RunningTalk {
 }
 
 /** Two people, in no particular order. */
-export type Pair = readonly [PersonId, PersonId];
+type Pair = readonly [PersonId, PersonId];
 
 /** A Private Talk; it lasts as long as someone is in it. */
 export interface Talk extends RunningTalk {
@@ -32,7 +32,7 @@ export interface TalkRequest {
 }
 
 /** Of a Talk Request: that the asked person declined it. */
-export interface Refusal {
+interface Refusal {
   readonly from: PersonId;
   readonly to: PersonId;
   /** By the steady clock of the Moderator. */
@@ -58,7 +58,7 @@ export function mayStartTalks(person: PersonId, cameras: TableCameras): boolean 
 
 export const TALK_REQUEST_MS = 30_000;
 /** How long whoever asked is shown that they were declined. */
-export const REFUSAL_MS = 5_000;
+const REFUSAL_MS = 5_000;
 
 /** Drops the Talk Requests and refusals whose time is over; the same object if there are none. */
 export function withoutLapsed(talks: Talks, now: number): Talks {

@@ -10,7 +10,7 @@ import { endTime, lockTime, type Timetable } from "./timetable";
 export type NominationState = "entered" | "voting" | "closed";
 
 /** Index into the nominations of the whole game, oldest first. */
-export type NominationIndex = number;
+type NominationIndex = number;
 
 /**
  * Counts the attempts at a vote in the Room: every Nomination begins one, and so does aborting its
@@ -59,12 +59,12 @@ export interface SeatLastVote {
 }
 
 /** While the nomination is open, the one who sits there now; in a closed one, who sat there. */
-export interface NamedSeat {
+interface NamedSeat {
   readonly seat: SeatId;
   readonly playerName: string;
 }
 
-export interface RaisedHand extends NamedSeat {
+interface RaisedHand extends NamedSeat {
   readonly weight: number;
 }
 

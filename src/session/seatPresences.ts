@@ -13,7 +13,7 @@ import type { GameStorage } from "./gameStorage";
 import { writable, type Readable } from "./readable";
 
 /** The page a Seat takes part with in Cameras and voices. */
-export interface SeatPresence extends PresenceClaim {
+interface SeatPresence extends PresenceClaim {
   readonly seat: SeatId;
 }
 

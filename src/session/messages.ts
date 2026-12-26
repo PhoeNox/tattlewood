@@ -59,7 +59,7 @@ export type ChatPlayerMessage =
   };
 
 /** One message between two Players; the link tells who sent it. */
-export interface ChatCopy {
+interface ChatCopy {
   readonly id: MessageId;
   readonly to: SeatId;
   /** Name the Occupant it was written to, because the copy counts for that person only. */

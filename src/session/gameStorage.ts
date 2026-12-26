@@ -11,7 +11,7 @@ import type { KeptPresences } from "./seatPresences";
 /** Lets the browser that holds a Seat return to it; a Seat given to someone else gets a new one. */
 export type SeatProof = string;
 
-export type SeatProofs = Readonly<Record<SeatId, SeatProof>>;
+type SeatProofs = Readonly<Record<SeatId, SeatProof>>;
 
 /** What the Moderator's browser keeps, so that a closed tab costs nothing. */
 export interface GameStorage {

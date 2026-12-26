@@ -8,7 +8,7 @@ import { changeSeat, type Game, type SeatId } from "./game";
 export type Marker = Text;
 
 /** Unique among the Markers on one Seat. */
-export type MarkerId = number;
+type MarkerId = number;
 
 /** Two of the same text stay apart, so that removing one never takes the other. */
 export interface PlacedMarker {
