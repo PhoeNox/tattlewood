@@ -21,5 +21,7 @@ function scriptsOf(source) {
 
 export default {
   compilers: { svelte: scriptsOf },
+  // Installed on the machine; only the pictures of the scenes need it.
+  ignoreBinaries: ["chromium"],
   treatConfigHintsAsErrors: true,
 };

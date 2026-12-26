@@ -19,6 +19,7 @@
     "lint:stylelint": "stylelint --max-warnings 0 \"src/**/*.{css,svelte}\"",
     "lint:knip": "knip",
     "check": "node scripts/check.js",
+    "scene": "node scripts/scene.js",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {

@@ -18,6 +18,7 @@ Rules for writing and reviewing changes that neither the code at hand nor a chec
 
 - Look at a change of layout or styles in a real browser, at 1280x720, the smallest supported window, with few and many Seats.
   The tests lay nothing out, and no check looks at the page.
+  `npm run scene` takes a picture of such a page, as the [README](README.md) describes.
 - Put a `filter` or `opacity` of a Seat on its parts, never on an element around several of them.
   The parts stand each on their own on the table, and such an element would layer them as one and, with a `filter`, become the box they are placed in.
 - A sign at a Seat takes no clicks, so what it has to explain goes into the title of the picture.
