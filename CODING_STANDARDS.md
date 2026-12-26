@@ -26,8 +26,6 @@ Rules for writing and reviewing changes that neither the code at hand nor a chec
 
 ## Focus
 
-- A button that opens a dialog or a menu at a Seat calls `focusClicked` when clicked.
-  The tests do not show a missing call.
 - No container of the Seats has a `tabindex` for good.
   Safari focuses the nearest focusable ancestor of a clicked button, so the container would take the focus at each click.
 

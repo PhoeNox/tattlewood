@@ -9,7 +9,6 @@
   import { theModerator, type PersonId } from "../../table/person";
   import type { Timetable } from "../../table/timetable";
   import Envelopes from "../chat/Envelopes.svelte";
-  import { focusClicked, type ButtonClick } from "../clickFocus";
   import { currentLanguage } from "../currentLanguage.svelte";
   import CameraFrame from "./CameraFrame.svelte";
   import { circleLayout, type SeatPlace } from "./circleLayout";
@@ -106,8 +105,7 @@
 
   const isModeratorMenuOpen = $derived(openMenu?.person === theModerator);
 
-  function toggleModeratorMenu(event: ButtonClick) {
-    focusClicked(event);
+  function toggleModeratorMenu() {
     openMenu?.toggle(theModerator);
   }
 

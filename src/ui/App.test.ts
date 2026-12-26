@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { cleanup, render, screen, within } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { createRoomIdentity, writeInvitation } from "../connection/invitation";
@@ -66,6 +66,16 @@ test("a held Enter on a button of the page presses it once", async () => {
   await user.keyboard("{Enter>3}");
 
   expect(pressed).toHaveBeenCalledOnce();
+});
+
+test("a clicked button of the page has the focus, also in a browser that gives it none", async () => {
+  visitWithBrowserLanguages("en");
+  const germanButton = screen.getByRole("button", { name: "Deutsch" });
+
+  // unlike user-event, a raw click focuses nothing by itself
+  await fireEvent.click(germanButton, { detail: 1 });
+
+  expect(germanButton).toHaveFocus();
 });
 
 test("a Moderator keeps the Room while opening its Invitation", async () => {

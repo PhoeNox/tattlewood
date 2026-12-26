@@ -4,7 +4,6 @@
 <script lang="ts">
   import type { Life } from "../../table/life";
   import type { ShownVote } from "../../table/shownVote";
-  import { focusClicked, type ButtonClick } from "../clickFocus";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { SeatPlace } from "./circleLayout";
   import { lifeTexts } from "./lifeTexts";
@@ -42,7 +41,7 @@
     away?: boolean;
     /** Beside the picture. */
     isMenuOpen?: boolean;
-    /** At a click on the picture, which has the focus then. */
+    /** At a click on the picture. */
     onselect: () => void;
     /** At a click on the disc, which is a button only with it. */
     ondisc?: () => void;
@@ -77,11 +76,6 @@
     if (typeof shown === "number") return nominationTexts.countSoFar[language](shown);
     return nominationTexts[shown === "raised" ? "handRaised" : shown][language];
   }
-
-  function select(event: ButtonClick) {
-    focusClicked(event);
-    onselect();
-  }
 </script>
 
 <!-- Each part of the Seat stands on its own on the table, and takes clicks for one thing. -->
@@ -94,7 +88,7 @@
   aria-expanded={isMenuOpen}
   style={boxStyle(place.picture)}
   style:anchor-name={isMenuOpen ? menuAnchor : undefined}
-  onclick={select}
+  onclick={onselect}
 >
   <NamePlate
     name={playerName}

@@ -4,7 +4,6 @@
 <script lang="ts">
   import type { Life } from "../../table/life";
   import type { ShownVote } from "../../table/shownVote";
-  import { focusClicked, type ButtonClick } from "../clickFocus";
   import { roleFontSize } from "./roleFontSize";
   import RoleSummary from "./RoleSummary.svelte";
   import type { ShownTeam } from "./shownTeam";
@@ -49,9 +48,8 @@
   const hasTip = $derived(told.length > 0);
   const team = $derived(vote === undefined ? roleTeam : undefined);
 
-  function click(event: ButtonClick) {
+  function click() {
     if (vote !== undefined) return;
-    focusClicked(event);
     tip.hide();
     onclick?.();
   }

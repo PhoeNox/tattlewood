@@ -3,7 +3,6 @@
 
 <script lang="ts">
   import { tick } from "svelte";
-  import { focusClicked, type ButtonClick } from "../clickFocus";
   import { currentLanguage } from "../currentLanguage.svelte";
   import type { InnerSide } from "./circleLayout";
   import { boxStyle } from "./placeStyle";
@@ -38,11 +37,6 @@
   function remove({ detail }: MouseEvent, tag: number) {
     if (detail === 0) plus.focus();
     tagging.onremove(tag);
-  }
-
-  function open(event: ButtonClick) {
-    focusClicked(event);
-    tagging.onopen();
   }
 
   function openFromFurther() {
@@ -95,7 +89,7 @@
     class="add"
     class:away
     aria-label={tagging.addName}
-    onclick={open}
+    onclick={() => tagging.onopen()}
   >+</button>
 </span>
 

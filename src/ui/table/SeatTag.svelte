@@ -3,7 +3,6 @@
 
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { focusClicked, type ButtonClick } from "../clickFocus";
   import Tip from "./Tip.svelte";
   import { TipTrigger, type TipSide } from "./tipTrigger.svelte";
 
@@ -28,8 +27,7 @@
   const anchor = `--${id}-tag`;
   const tip = new TipTrigger();
 
-  function click(event: ButtonClick) {
-    focusClicked(event);
+  function click(event: MouseEvent) {
     tip.hide();
     onclick(event);
   }
