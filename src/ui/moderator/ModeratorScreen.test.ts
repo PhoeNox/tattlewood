@@ -7,9 +7,8 @@ import { get } from "svelte/store";
 import { afterEach, expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { inMemoryMedia } from "../../media/inMemoryMedia.fixtures";
-import {
-  emptyGameStorage, emptyPlayerStorage, fakeClock, playerOf,
-} from "../../session/sessions.fixtures";
+import { emptyGameStorage, emptyPlayerStorage, playerOf } from "../../session/sessions.fixtures";
+import { fakeClock } from "../../shared/fakeClock.fixtures";
 import { openSeatDetails, pictureOf, shownMenu } from "../table/seatMenu.fixtures";
 import { renderModerator } from "./moderatorScreen.fixtures";
 

@@ -11,6 +11,10 @@ import { RETRY_PAUSE_MS } from "../media/steadyLink";
 import { islandPair } from "../content/testing/islandContent";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
+import {
+  clockWithLateTimers, everythingDelivered, fakeClock, passing,
+} from "../shared/fakeClock.fixtures";
+import type { Readable } from "../shared/readable";
 import { theModerator } from "../table/person";
 import type { TalkAction } from "../talk/talkAction";
 import { TALK_REQUEST_MS } from "../talk/talks";
@@ -21,11 +25,9 @@ import {
 import type { ModeratorMessage } from "./messages";
 import type { ModeratorSession, TableAction } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
-import type { Readable } from "./readable";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
-  clockWithLateTimers, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock,
-  intercepted, moderatorOf, passing, playerOf,
+  emptyGameStorage, emptyPlayerStorage, intercepted, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 import {
   answer, arrivingAt, ask, beginTalk, nothing, peopleTalking, seatOf, speakersFor,

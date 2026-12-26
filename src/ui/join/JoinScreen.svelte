@@ -5,9 +5,9 @@
   import { onDestroy, untrack } from "svelte";
   import type { JoinedRoom } from "../../connection/room";
   import type { MediaAdapters } from "../../media/mediaLink";
-  import { systemClock } from "../../session/clock";
   import { openPlayerSession, type PlayerSession } from "../../session/playerSession";
   import type { PlayerStorage } from "../../session/playerStorage";
+  import { systemClock } from "../../shared/clock";
   import { currentLanguage } from "../currentLanguage.svelte";
   import TopBar from "../TopBar.svelte";
   import JoinedScreen from "./JoinedScreen.svelte";

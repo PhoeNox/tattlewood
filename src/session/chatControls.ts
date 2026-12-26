@@ -3,8 +3,8 @@
 
 import type { ChatPartner, Envelope, MessageId } from "../chat/chats";
 import type { ChatsView } from "../chat/chatsView";
-import type { Limit } from "./allowance";
-import type { Readable } from "./readable";
+import type { Limit } from "../shared/allowance";
+import type { Readable } from "../shared/readable";
 
 /**
  * How much a Seat may write, so that a changed page cannot flood the others. Each page that takes

@@ -10,16 +10,16 @@ import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import { ANSWER_LIMIT } from "../media/mesh";
 import type { PresenceId } from "../media/presence";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
+import { everythingDelivered, fakeClock } from "../shared/fakeClock.fixtures";
+import { writable } from "../shared/readable";
 import { SIGNAL_LIMIT } from "./directSignals";
 import { admitEveryone, cuttable, nameAt, neverDismissed, tableOf } from "./mediaTable.fixtures";
 import { LONGEST_SIGNAL, writeMessage, type ModeratorMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
-import { writable } from "./readable";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf,
-  playerOf,
+  emptyGameStorage, emptyPlayerStorage, helloOf, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 /** Whom this person takes part with, by name, and how far their connection is. */

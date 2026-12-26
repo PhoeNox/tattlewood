@@ -5,8 +5,9 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { historyOf } from "../table/history";
-import { emptyGameStorage, everythingDelivered, helloOf, moderatorOf } from "./sessions.fixtures";
+import { emptyGameStorage, helloOf, moderatorOf } from "./sessions.fixtures";
 
 test("the History survives a reload and reaches no Player", async () => {
   const room = inMemoryRoom();

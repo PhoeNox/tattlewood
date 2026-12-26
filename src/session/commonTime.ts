@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Limit } from "./allowance";
-import type { Clock } from "./clock";
+import type { Limit } from "../shared/allowance";
+import type { Clock } from "../shared/clock";
 import type { TimeAnswer } from "./messages";
 
 /** The Moderator's steady time as a Player's page knows it, however wrong its own clock is. */

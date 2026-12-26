@@ -8,12 +8,12 @@ import { createRoomIdentity } from "../connection/invitation";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { PeerLink } from "../connection/room";
 import type { TurnRelay } from "../connection/turnRelay";
+import { everythingDelivered, fakeClock } from "../shared/fakeClock.fixtures";
+import { writable } from "../shared/readable";
 import { noNotes } from "../table/privateNotes";
-import { writable } from "./readable";
 import { FAREWELL_LIMIT_MS } from "./seatLinks";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf,
-  playerOf,
+  emptyGameStorage, emptyPlayerStorage, helloOf, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 test("a Moderator who leaves the Room closes it for every Player, and no browser keeps it", async () => {

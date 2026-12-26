@@ -4,9 +4,10 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { admitEveryone, cuttable, seenBy, tableOf, turnOn, watching } from "./mediaTable.fixtures";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
-import { emptyPlayerStorage, everythingDelivered, playerOf } from "./sessions.fixtures";
+import { emptyPlayerStorage, playerOf } from "./sessions.fixtures";
 
 test("a connection that is back shows picture, voice and status as they are by then", async () => {
   const { moderator, players: [anna, ben], media, pass } = await tableOf("Anna", "Ben");

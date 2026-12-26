@@ -5,19 +5,19 @@ import { get } from "svelte/store";
 import type { TurnRelay } from "../connection/turnRelay";
 import type { MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId } from "../media/presence";
+import type { Clock } from "../shared/clock";
+import { writable, type Readable } from "../shared/readable";
 import type { Game, SeatId } from "../table/game";
 import { occupantsOf } from "../table/occupant";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
-import type { Clock } from "./clock";
 import { openDirectSignals } from "./directSignals";
 import type { GameStorage, SeatProof } from "./gameStorage";
 import {
   writeMessage, type ActionNumber, type ChatPlayerMessage, type ModeratorMessage,
 } from "./messages";
-import { writable, type Readable } from "./readable";
 import type { ChatNews, SeatedChats } from "./roomChats";
 import type { SeatedTalks } from "./roomTalks";
 import { openSeatActions } from "./seatActions";

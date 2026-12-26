@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { prefersReducedMotion } from "svelte/motion";
-  import { onPageTimeline } from "../../session/clock";
+  import { onPageTimeline } from "../../shared/clock";
   import type { SeatId } from "../../table/game";
   import { goTime, pointerRoute, travelTime, type Timetable } from "../../table/timetable";
   import type { CircleLayout } from "./circleLayout";

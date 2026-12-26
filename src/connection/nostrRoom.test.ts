@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { writable } from "../session/readable";
+import { writable } from "../shared/readable";
 import { fakeConnections } from "./fakeConnection.fixtures";
 import { fakeRelays } from "./fakeRelays.fixtures";
 import { watchForIdle } from "./idle.fixtures";

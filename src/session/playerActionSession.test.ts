@@ -4,12 +4,14 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
+import {
+  clockWithLateTimers, everythingDelivered, fakeClock, passing,
+} from "../shared/fakeClock.fixtures";
 import type { PlayerSession } from "./playerSession";
 import { ACTION_LIMIT } from "./seatActions";
 import {
-  beginFirstDay, clockWithLateTimers, countingGames, countingViews, emptyGameStorage,
-  emptyPlayerStorage, everythingDelivered, fakeClock, handOf, moderatorOf, passing,
-  playerOf, raise, seatEveryone,
+  beginFirstDay, countingGames, countingViews, emptyGameStorage, emptyPlayerStorage, handOf,
+  moderatorOf, playerOf, raise, seatEveryone,
 } from "./sessions.fixtures";
 
 /** Anna and Ben are seated on the first day, with no Nomination yet. */

@@ -8,12 +8,12 @@ import type { JoinedRoom, PeerLink } from "../connection/room";
 import { inMemoryMedia, type InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
 import type { ConnectMedia, MediaLink } from "../media/mediaLink";
 import type { OtherMedia } from "../media/mesh";
+import { everythingDelivered, fakeClock } from "../shared/fakeClock.fixtures";
 import type { SeatId } from "../table/game";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorName, moderatorOf,
-  playerOf,
+  emptyGameStorage, emptyPlayerStorage, moderatorName, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 export type Person = ModeratorSession | PlayerSession;

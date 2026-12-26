@@ -5,9 +5,8 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
-import {
-  beginFirstDay, everythingDelivered, moderatorOf, playerOf, raise, seatEveryone,
-} from "./sessions.fixtures";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
+import { beginFirstDay, moderatorOf, playerOf, raise, seatEveryone } from "./sessions.fixtures";
 
 test("each Player raises only their own hand, and everyone sees the hands, the count and a spent last vote", async () => {
   const room = inMemoryRoom();

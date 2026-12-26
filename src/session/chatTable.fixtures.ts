@@ -4,12 +4,13 @@
 import { get } from "svelte/store";
 import type { ChatPartner } from "../chat/chats";
 import type { ChatSettings, PlayerChatSettings } from "../content/chatSettings";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { playerNameAt } from "../table/game";
 import { act, type Person, type tableOf } from "./mediaTable.fixtures";
 import { writeMessage, type ModeratorMessage, type PlayerMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerStorage } from "./playerStorage";
-import { everythingDelivered, helloOf } from "./sessions.fixtures";
+import { helloOf } from "./sessions.fixtures";
 
 export async function write(person: Person, ...texts: string[]) {
   await writeTo(person, "table", ...texts);

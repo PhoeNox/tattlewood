@@ -8,6 +8,7 @@ import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { PeerLink } from "../connection/room";
 import { inMemoryMedia, type InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
+import { everythingDelivered, fakeClock, passing } from "../shared/fakeClock.fixtures";
 import { theModerator } from "../table/person";
 import { CHAT_LIMIT } from "./chatControls";
 import {
@@ -21,8 +22,8 @@ import { writeMessage, type ModeratorMessage, type PlayerMessage } from "./messa
 import { DELIVERY_LIMIT_MS } from "./playerChats";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
-  beginFirstDay, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, intercepted,
-  moderatorName, moderatorOf, passing, playerOf, recordingSent, tabsOfOneBrowser,
+  beginFirstDay, emptyGameStorage, emptyPlayerStorage, intercepted, moderatorName, moderatorOf,
+  playerOf, recordingSent, tabsOfOneBrowser,
 } from "./sessions.fixtures";
 import { beginTalk, seatOf, withheld } from "./talkTable.fixtures";
 

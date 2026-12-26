@@ -3,7 +3,7 @@
 
 import { get } from "svelte/store";
 import { vi } from "vitest";
-import { writable } from "../session/readable";
+import { writable } from "../shared/readable";
 import type { OtherMedia, OwnMedia } from "./mesh";
 
 /** Takes part with everything off, as far as the test does not say otherwise. */

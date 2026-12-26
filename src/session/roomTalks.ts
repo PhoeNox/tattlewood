@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { allowance, type Limit } from "../shared/allowance";
+import type { Clock } from "../shared/clock";
+import { writable } from "../shared/readable";
 import type { Game, SeatId } from "../table/game";
 import { theModerator, type PersonId } from "../table/person";
 import {
@@ -8,9 +11,6 @@ import {
 } from "../talk/privateTalks";
 import type { TalkAction } from "../talk/talkAction";
 import type { TalksView } from "../talk/talksView";
-import { allowance, type Limit } from "./allowance";
-import type { Clock } from "./clock";
-import { writable } from "./readable";
 import type { TalkControls } from "./talkControls";
 
 /** What a Seat may know of the Private Talks, and what its Player may do in them. */

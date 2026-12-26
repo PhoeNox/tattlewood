@@ -4,11 +4,12 @@
 import { get } from "svelte/store";
 import type { JoinedRoom } from "../connection/room";
 import { silence, type InMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { theModerator } from "../table/person";
 import type { TalkAction } from "../talk/talkAction";
 import { tableOf, turnOn, type Person } from "./mediaTable.fixtures";
 import type { ModeratorMessage } from "./messages";
-import { everythingDelivered, intercepted } from "./sessions.fixtures";
+import { intercepted } from "./sessions.fixtures";
 
 /** The Seat of a Player, or the id of the Moderator. */
 export function seatOf(person: Person) {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { get } from "svelte/store";
-import type { Readable } from "../session/readable";
+import type { Readable } from "../shared/readable";
 import { writeInvitation, type InvitationContent, type RoomIdentity } from "./invitation";
 import { createSigningKey, publicKeyOf, sharedSecretOf } from "./nostrEvent";
 import {

@@ -7,6 +7,7 @@ import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { ConnectionFailed, type PeerLink } from "../connection/room";
 import { defaultChatSettings } from "../content/chatSettings";
 import { islandPair } from "../content/testing/islandContent";
+import { everythingDelivered, fakeClock } from "../shared/fakeClock.fixtures";
 import type { Game } from "../table/game";
 import { tonightsOrder } from "../table/nightOrder";
 import { currentNomination } from "../table/nomination";
@@ -17,8 +18,7 @@ import { writeMessage } from "./messages";
 import type { ModeratorSession } from "./moderatorSession";
 import { ATTEMPT_PAUSE_MS } from "./playerSession";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, helloOf, moderatorOf,
-  playerOf,
+  emptyGameStorage, emptyPlayerStorage, helloOf, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 function waitingNames(moderator: ModeratorSession): string[] {

@@ -8,6 +8,8 @@ import { gameFacts } from "../media/gameFacts";
 import type { MediaAdapters } from "../media/mediaLink";
 import { openMediaMesh, type MediaMesh, type MeshTransport } from "../media/mesh";
 import type { PresenceClaim, PresenceId, Roster } from "../media/presence";
+import type { Clock } from "../shared/clock";
+import { writable, type Readable } from "../shared/readable";
 import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import type { NoteChange, PrivateNotes } from "../table/privateNotes";
@@ -15,7 +17,6 @@ import type { SeenView } from "../table/viewAt";
 import type { TalkAction } from "../talk/talkAction";
 import { nothingOfTalks } from "../talk/talksView";
 import type { ChatControls } from "./chatControls";
-import type { Clock } from "./clock";
 import {
   isChatModeratorMessage, readModeratorMessage, writeMessage, type PlayerMessage,
 } from "./messages";
@@ -23,7 +24,6 @@ import { openOwnNotes } from "./ownNotes";
 import { openPagePlace } from "./pagePlace";
 import { openPlayerChats } from "./playerChats";
 import type { PlayerStorage } from "./playerStorage";
-import { writable, type Readable } from "./readable";
 import { openSeenTable } from "./seenTable";
 import { reportSeparations, type TalkControls } from "./talkControls";
 

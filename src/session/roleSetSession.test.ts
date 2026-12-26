@@ -5,10 +5,9 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import type { PlayerSession } from "./playerSession";
-import {
-  emptyGameStorage, everythingDelivered, moderatorOf, playerOf,
-} from "./sessions.fixtures";
+import { emptyGameStorage, moderatorOf, playerOf } from "./sessions.fixtures";
 
 async function tableOfAnna() {
   const room = inMemoryRoom();

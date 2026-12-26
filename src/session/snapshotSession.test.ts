@@ -5,8 +5,9 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, helloOf, moderatorOf, playerOf,
+  emptyGameStorage, emptyPlayerStorage, helloOf, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 /**

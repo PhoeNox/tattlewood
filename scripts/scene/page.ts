@@ -9,11 +9,12 @@ import "../../src/ui/clearing.css";
 import { flushSync, mount } from "svelte";
 import { inMemoryRoom } from "../../src/connection/inMemoryRoom.fixtures";
 import { islandPair } from "../../src/content/testing/islandContent";
-import { systemClock } from "../../src/session/clock";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, moderatorName, moderatorOf, playerOf,
-  raise, seatEveryone, sharedMedia,
+  emptyGameStorage, emptyPlayerStorage, moderatorName, moderatorOf, playerOf, raise, seatEveryone,
+  sharedMedia,
 } from "../../src/session/sessions.fixtures";
+import { systemClock } from "../../src/shared/clock";
+import { everythingDelivered } from "../../src/shared/fakeClock.fixtures";
 import JoinedScreen from "../../src/ui/join/JoinedScreen.svelte";
 import ModeratorScreen from "../../src/ui/moderator/ModeratorScreen.svelte";
 import { nextStepTexts } from "../../src/ui/moderator/nextStepTexts";

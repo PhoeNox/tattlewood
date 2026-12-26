@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Chats } from "../chat/chats";
-import type { Clock } from "./clock";
+import type { Clock } from "../shared/clock";
 import type { PlayerMessage } from "./messages";
 
 /**

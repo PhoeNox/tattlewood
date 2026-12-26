@@ -5,7 +5,7 @@ import { writable } from "svelte/store";
 import { browserStorage } from "../../browserStorage";
 import { readTurnRelay, type TurnRelay } from "../../connection/turnRelay";
 import { parseJson } from "../../json";
-import type { Writable } from "../../session/readable";
+import type { Writable } from "../../shared/readable";
 
 const storageKey = "tattlewood.turnRelay";
 

@@ -8,16 +8,16 @@ import {
 } from "../chat/chats";
 import { chatsViewOf, reachOfModerator } from "../chat/chatsView";
 import { chatText } from "../chat/chatText";
+import { allowance } from "../shared/allowance";
+import type { Clock } from "../shared/clock";
+import { writable } from "../shared/readable";
 import { emptyGame, playerNameAt, type Game, type SeatId } from "../table/game";
 import { isStillSeated, occupantsOf } from "../table/occupant";
 import { theModerator } from "../table/person";
-import { allowance } from "./allowance";
 import { CHAT_LIMIT, type ChatControls } from "./chatControls";
-import type { Clock } from "./clock";
 import { openEnvelopes } from "./envelopes";
 import type { GameStorage } from "./gameStorage";
 import type { ChatModeratorMessage, ChatPlayerMessage } from "./messages";
-import { writable } from "./readable";
 
 /** A message or an Envelope that has just come about. */
 export interface ChatNews {

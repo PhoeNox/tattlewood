@@ -5,10 +5,11 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import type { PictureSize } from "../media/pictureSize";
 import type { InMemoryMedia, InMemoryNetwork } from "../media/inMemoryMedia.fixtures";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { admitEveryone, tableOf } from "./mediaTable.fixtures";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
-import { emptyPlayerStorage, everythingDelivered, playerOf } from "./sessions.fixtures";
+import { emptyPlayerStorage, playerOf } from "./sessions.fixtures";
 import { beginTalk, talk } from "./talkTable.fixtures";
 
 const nearbySeats = { width: 240, height: 180, frameRate: 15, maxBitrate: 130_000 };

@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { HostedRoom, PeerLink } from "../connection/room";
+import { allowance } from "../shared/allowance";
+import type { Clock } from "../shared/clock";
+import { writable, type Readable } from "../shared/readable";
 import type { SeatId } from "../table/game";
-import { allowance } from "./allowance";
-import type { Clock } from "./clock";
 import { QUESTION_LIMIT } from "./commonTime";
 import {
   readPlayerMessage, writeMessage, type ModeratorMessage, type PlayerMessage,
 } from "./messages";
-import { writable, type Readable } from "./readable";
 import type { PlayerPage, SeatedPage, SeatedPages } from "./seatedPages";
 
 export type ArrivalId = number;

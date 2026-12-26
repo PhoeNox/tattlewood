@@ -5,6 +5,7 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
+import { everythingDelivered, fakeClock, passing } from "../shared/fakeClock.fixtures";
 import type { SeatId } from "../table/game";
 import type { ModeratorAction } from "../table/moderatorAction";
 import { cuttable } from "./mediaTable.fixtures";
@@ -13,8 +14,7 @@ import type { PlayerSession } from "./playerSession";
 import { ACTION_LIMIT } from "./seatActions";
 import { LATE_NOTE_MS } from "./seenTable";
 import {
-  beginFirstDay, everythingDelivered, fakeClock, handOf, moderatorOf, passing, playerOf,
-  raise, seatEveryone,
+  beginFirstDay, handOf, moderatorOf, playerOf, raise, seatEveryone,
 } from "./sessions.fixtures";
 
 const DELAY_MS = 400;

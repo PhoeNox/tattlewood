@@ -6,6 +6,8 @@ import type { ChatPartner } from "../chat/chats";
 import type { TurnRelay } from "../connection/turnRelay";
 import { islandPair } from "../content/testing/islandContent";
 import type { PresenceId } from "../media/presence";
+import { fakeClock } from "../shared/fakeClock.fixtures";
+import { writable } from "../shared/readable";
 import { chooseGame } from "../table/chooseGame";
 import { emptyGame, emptySeat, type Game, type SeatId } from "../table/game";
 import { applyModeratorAction, type ModeratorAction } from "../table/moderatorAction";
@@ -17,14 +19,13 @@ import { nothingOfTalks } from "../talk/talksView";
 import { SIGNAL_LIMIT } from "./directSignals";
 import type { SeatProof } from "./gameStorage";
 import type { ModeratorMessage } from "./messages";
-import { writable } from "./readable";
 import { openRoomChats } from "./roomChats";
 import { openRoomTalks } from "./roomTalks";
 import {
   openSeatedPages, type PlayerPage, type SeatedGame, type SeatedPage,
 } from "./seatedPages";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
-import { emptyGameStorage, fakeClock } from "./sessions.fixtures";
+import { emptyGameStorage } from "./sessions.fixtures";
 
 const anna = { id: "anna", seat: "first" };
 const ben = { id: "ben", seat: "second" };

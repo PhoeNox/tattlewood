@@ -5,14 +5,15 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import type { SeatId } from "../table/game";
 import { noNotes } from "../table/privateNotes";
 import type { ModeratorSession } from "./moderatorSession";
 import { openOwnNotes } from "./ownNotes";
 import { playerStorage } from "./playerStorage";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, memoryStorage, moderatorOf, playerOf,
-  recordingSent, tabsOfOneBrowser,
+  emptyGameStorage, emptyPlayerStorage, memoryStorage, moderatorOf, playerOf, recordingSent,
+  tabsOfOneBrowser,
 } from "./sessions.fixtures";
 
 test("Guesses, a Bluff and notes stay in the Player's browser and are never sent", async () => {

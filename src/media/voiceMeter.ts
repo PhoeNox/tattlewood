@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { writable, type Readable } from "../session/readable";
+import { writable, type Readable } from "../shared/readable";
 import { VOICE_METER_NAME, voiceMeterWorklet } from "./voiceMeterWorklet";
 
 /**

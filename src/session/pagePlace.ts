@@ -4,9 +4,9 @@
 import { noGameFacts, type GameFacts } from "../media/gameFacts";
 import type { MeshTalk, OpenMediaMesh, OtherMedia } from "../media/mesh";
 import { personOf } from "../media/presence";
+import { writable, type Readable } from "../shared/readable";
 import { theModerator } from "../table/person";
 import { nothingOfTalks, type TalksView } from "../talk/talksView";
-import { writable, type Readable } from "./readable";
 
 /**
  * Knows where this page is, at the table or in a Private Talk, by day or by night, and tells the

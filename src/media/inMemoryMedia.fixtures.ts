@@ -3,7 +3,7 @@
 
 import { get } from "svelte/store";
 import type { TurnRelay } from "../connection/turnRelay";
-import { writable, type Writable } from "../session/readable";
+import { writable, type Writable } from "../shared/readable";
 import {
   DeviceUnavailable, type CameraDevice, type CaptureDevice, type DeviceProblem, type Microphone,
 } from "./captureDevices";

@@ -14,19 +14,19 @@ import {
 } from "../chat/directMessage";
 import type { OpenMediaMesh, OtherMedia } from "../media/mesh";
 import { personOf, type Presence } from "../media/presence";
+import { allowance } from "../shared/allowance";
+import type { Clock } from "../shared/clock";
+import { writable } from "../shared/readable";
 import { playerNameAt, type SeatId } from "../table/game";
 import { isStillSeated, occupantsOf } from "../table/occupant";
 import type { PersonId } from "../table/person";
 import type { PlayerView } from "../table/playerView";
-import { allowance } from "./allowance";
 import { CHAT_LIMIT, type ChatControls } from "./chatControls";
-import type { Clock } from "./clock";
 import { openCopyDelivery } from "./copyDelivery";
 import { openEnvelopes } from "./envelopes";
 import type { SeatProof } from "./gameStorage";
 import type { ChatModeratorMessage, PlayerMessage } from "./messages";
 import type { PlayerStorage } from "./playerStorage";
-import { writable } from "./readable";
 import { openSeatChats } from "./seatChats";
 
 /**

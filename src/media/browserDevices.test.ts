@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { beforeEach, expect, test, vi } from "vitest";
-import { writable } from "../session/readable";
+import { writable } from "../shared/readable";
 import { browserDevices } from "./browserDevices";
 import { DeviceUnavailable } from "./captureDevices";
 import { measureVoice } from "./voiceMeter";

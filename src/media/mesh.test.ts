@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test, vi } from "vitest";
-import { writable } from "../session/readable";
-import { everythingDelivered, fakeClock } from "../session/sessions.fixtures";
+import { everythingDelivered, fakeClock } from "../shared/fakeClock.fixtures";
+import { writable } from "../shared/readable";
 import { inMemoryMedia } from "./inMemoryMedia.fixtures";
 import { openMediaMesh, type MeshTransport } from "./mesh";
 import type { Presence, Roster } from "./presence";

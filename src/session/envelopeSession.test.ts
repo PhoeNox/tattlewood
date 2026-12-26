@@ -7,6 +7,7 @@ import type { Envelope } from "../chat/chats";
 import { readDirectMessage } from "../chat/directMessage";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import { everythingDelivered, fakeClock, passing } from "../shared/fakeClock.fixtures";
 import { theModerator } from "../table/person";
 import { CHAT_LIMIT } from "./chatControls";
 import {
@@ -16,8 +17,7 @@ import { act, admitEveryone, withEachLink, type Person } from "./mediaTable.fixt
 import type { ChatPlayerMessage } from "./messages";
 import { DELIVERY_LIMIT_MS } from "./playerChats";
 import {
-  beginFirstDay, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, moderatorOf,
-  passing, playerOf, recordingSent,
+  beginFirstDay, emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf, recordingSent,
 } from "./sessions.fixtures";
 import { seatOf } from "./talkTable.fixtures";
 

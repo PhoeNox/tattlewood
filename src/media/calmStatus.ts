@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Limit } from "../session/allowance";
-import type { Clock } from "../session/clock";
+import type { Limit } from "../shared/allowance";
+import type { Clock } from "../shared/clock";
 import { isSameStatus, type MediaStatus } from "./mediaLink";
 
 /**

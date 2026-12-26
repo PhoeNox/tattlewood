@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Clock } from "../session/clock";
+import type { Clock } from "../shared/clock";
 import { VOICE_METER_INTERVAL } from "./voiceMeterWorklet";
 
 /**

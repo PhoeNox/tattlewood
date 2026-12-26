@@ -7,7 +7,6 @@ import { get } from "svelte/store";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import { ConnectionFailed } from "../../connection/room";
-import { systemClock } from "../../session/clock";
 import { openPlayerSession } from "../../session/playerSession";
 import {
   emptyGameStorage,
@@ -16,6 +15,7 @@ import {
   playerOf,
   sharedMedia,
 } from "../../session/sessions.fixtures";
+import { systemClock } from "../../shared/clock";
 import JoinScreen from "./JoinScreen.svelte";
 
 const annasMedia = sharedMedia.adaptersOf("Anna");

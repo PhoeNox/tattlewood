@@ -6,11 +6,11 @@ import type { TurnRelay } from "../connection/turnRelay";
 import {
   isSamePresence, type Presence, type PresenceClaim, type PresenceId, type Roster,
 } from "../media/presence";
+import type { Clock } from "../shared/clock";
+import { writable, type Readable } from "../shared/readable";
 import type { SeatId } from "../table/game";
 import type { Occupants } from "../table/occupant";
-import type { Clock } from "./clock";
 import type { GameStorage } from "./gameStorage";
-import { writable, type Readable } from "./readable";
 
 /** The page a Seat takes part with in Cameras and voices. */
 interface SeatPresence extends PresenceClaim {

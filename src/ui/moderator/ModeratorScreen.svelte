@@ -8,10 +8,10 @@
   import type { RoleSet } from "../../content/roleSet";
   import type { Rulebook } from "../../content/rulebook";
   import type { MediaAdapters } from "../../media/mediaLink";
-  import { systemClock } from "../../session/clock";
   import type { GameStorage } from "../../session/gameStorage";
   import { openModeratorSession } from "../../session/moderatorSession";
   import type { ArrivalId } from "../../session/seatLinks";
+  import { systemClock } from "../../shared/clock";
   import type { Seat, SeatId } from "../../table/game";
   import { lifeOf } from "../../table/life";
   import { canVote, currentNomination } from "../../table/nomination";

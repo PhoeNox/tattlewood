@@ -8,14 +8,14 @@ import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom } from "../connection/room";
 import { inMemoryMedia, type InMemoryMedia } from "../media/inMemoryMedia.fixtures";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
+import { everythingDelivered, fakeClock } from "../shared/fakeClock.fixtures";
 import {
   act, admitEveryone, cuttable, nameAt, showRoles, tableOf, turnOn, withLinksOf,
 } from "./mediaTable.fixtures";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import {
-  emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, intercepted, moderatorOf,
-  playerOf,
+  emptyGameStorage, emptyPlayerStorage, intercepted, moderatorOf, playerOf,
 } from "./sessions.fixtures";
 
 type Person = ModeratorSession | PlayerSession;

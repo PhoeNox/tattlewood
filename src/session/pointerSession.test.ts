@@ -6,6 +6,10 @@ import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import type { JoinedRoom, PeerLink } from "../connection/room";
 import { islandPair, votingAllAtOnce } from "../content/testing/islandContent";
+import {
+  clockCorrectedBy, clockOffBy, clockWithEarlyTimers, clockWithLateTimers, everythingDelivered,
+  fakeClock, passing,
+} from "../shared/fakeClock.fixtures";
 import type { SeatId } from "../table/game";
 import type { ModeratorAction } from "../table/moderatorAction";
 import { closedNominations } from "../table/nomination";
@@ -15,9 +19,8 @@ import { QUESTION_LIMIT } from "./commonTime";
 import { readModeratorMessage, readPlayerMessage, writeMessage } from "./messages";
 import type { PlayerSession } from "./playerSession";
 import {
-  beginFirstDay, clockCorrectedBy, clockOffBy, clockWithEarlyTimers, clockWithLateTimers,
-  countingGames, countingViews, emptyGameStorage, emptyPlayerStorage, everythingDelivered,
-  fakeClock, moderatorOf, passing, playerOf, raise, seatEveryone,
+  beginFirstDay, countingGames, countingViews, emptyGameStorage, emptyPlayerStorage, moderatorOf,
+  playerOf, raise, seatEveryone,
 } from "./sessions.fixtures";
 
 /** Longer than any page needs to measure how far its clock is off. */

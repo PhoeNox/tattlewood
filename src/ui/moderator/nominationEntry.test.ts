@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { expect, test } from "vitest";
-import { writable } from "../../session/readable";
+import { writable } from "../../shared/readable";
 import { emptyGame, type Game } from "../../table/game";
 import type { ModeratorAction } from "../../table/moderatorAction";
 import { deleteSeat, giveSeat } from "../../table/seats";

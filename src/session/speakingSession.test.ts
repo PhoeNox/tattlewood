@@ -5,10 +5,10 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { SPEECH_HOLD_MS } from "../media/speechHold";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { nameAt, showRoles, tableOf } from "./mediaTable.fixtures";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
-import { everythingDelivered } from "./sessions.fixtures";
 
 type Person = ModeratorSession | PlayerSession;
 

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { writable, type Readable } from "../shared/readable";
 import { changeNotes, noNotes, type NoteChange, type PrivateNotes } from "../table/privateNotes";
 import type { KeptNotes, PlayerStorage } from "./playerStorage";
-import { writable, type Readable } from "./readable";
 
 /**
  * The Guesses, the Bluff and the notes of the Player at this page: kept in their browser, shared

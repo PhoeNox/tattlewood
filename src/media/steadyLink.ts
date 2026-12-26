@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { isRecord, parseJson } from "../json";
-import type { Clock } from "../session/clock";
-import { writable, type Readable } from "../session/readable";
+import type { Clock } from "../shared/clock";
+import { writable, type Readable } from "../shared/readable";
 import { calmStatus, type CalmStatus } from "./calmStatus";
 import { isSamePictureSize, type PictureSize } from "./pictureSize";
 import {

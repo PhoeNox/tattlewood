@@ -10,10 +10,11 @@ import { islandPair } from "../../content/testing/islandContent";
 import { inMemoryMedia } from "../../media/inMemoryMedia.fixtures";
 import { RETRY_PAUSE_MS } from "../../media/steadyLink";
 import type { PlayerSession } from "../../session/playerSession";
+import { fakeClock } from "../../shared/fakeClock.fixtures";
 import { applyModeratorAction } from "../../table/moderatorAction";
 import { theModerator, type PersonId } from "../../table/person";
 import {
-  emptyGameStorage, emptyPlayerStorage, fakeClock, moderatorOf, playerOf, seatEveryone,
+  emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf, seatEveryone,
 } from "../../session/sessions.fixtures";
 import { seatOf } from "../../session/talkTable.fixtures";
 import { currentLanguage } from "../currentLanguage.svelte";

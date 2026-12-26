@@ -5,8 +5,8 @@
   import type { RoleId } from "../../content/roles";
   import { textIn } from "../../content/text";
   import type { TableAction } from "../../session/moderatorSession";
-  import type { Readable } from "../../session/readable";
   import type { Arrival, ArrivalId } from "../../session/seatLinks";
+  import type { Readable } from "../../shared/readable";
   import { playerNameAt, type Game } from "../../table/game";
   import { todaysNominations, type VoteAttempt } from "../../table/nomination";
   import type { PublicNomination } from "../../table/nominationView";

@@ -4,9 +4,10 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import type { Life } from "../table/life";
 import type { PlayerView } from "../table/playerView";
-import { everythingDelivered, helloOf, moderatorOf, playerOf } from "./sessions.fixtures";
+import { helloOf, moderatorOf, playerOf } from "./sessions.fixtures";
 
 function aliveIn(view: PlayerView | undefined): boolean[] | undefined {
   return view?.seats.map((seat) => seat.alive);

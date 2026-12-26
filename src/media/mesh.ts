@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { allowance, type Limit } from "../session/allowance";
-import type { Clock } from "../session/clock";
-import { writable, type Readable } from "../session/readable";
+import { allowance, type Limit } from "../shared/allowance";
+import type { Clock } from "../shared/clock";
+import { writable, type Readable } from "../shared/readable";
 import { STATUS_LIMIT } from "./calmStatus";
 import type { CameraDevice, Microphone } from "./captureDevices";
 import { holdSpeech } from "./speechHold";

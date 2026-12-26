@@ -5,8 +5,9 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { islandPair } from "../content/testing/islandContent";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { markersOf } from "../table/markers";
-import { everythingDelivered, helloOf, moderatorOf } from "./sessions.fixtures";
+import { helloOf, moderatorOf } from "./sessions.fixtures";
 
 test("no Marker reaches a Player, neither on their own Seat nor on another", async () => {
   const room = inMemoryRoom();

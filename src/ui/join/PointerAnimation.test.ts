@@ -5,8 +5,9 @@ import { render } from "@testing-library/svelte";
 import { expect, test, vi } from "vitest";
 import { inMemoryRoom } from "../../connection/inMemoryRoom.fixtures";
 import {
-  beginFirstDay, clockOffBy, everythingDelivered, fakeClock, moderatorOf, playerOf, seatEveryone,
+  beginFirstDay, moderatorOf, playerOf, seatEveryone,
 } from "../../session/sessions.fixtures";
+import { clockOffBy, everythingDelivered, fakeClock } from "../../shared/fakeClock.fixtures";
 import { stubAnimate } from "../animate.fixtures";
 import JoinedScreen from "./JoinedScreen.svelte";
 

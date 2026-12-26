@@ -5,10 +5,11 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { STATUS_LIMIT } from "../media/calmStatus";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { admitEveryone, nameAt, neverDismissed, tableOf, withLinksOf } from "./mediaTable.fixtures";
 import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
-import { emptyPlayerStorage, everythingDelivered, playerOf } from "./sessions.fixtures";
+import { emptyPlayerStorage, playerOf } from "./sessions.fixtures";
 
 type Person = ModeratorSession | PlayerSession;
 

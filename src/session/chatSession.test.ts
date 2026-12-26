@@ -5,6 +5,7 @@ import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { defaultChatSettings } from "../content/chatSettings";
 import { islandPair } from "../content/testing/islandContent";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { theModerator } from "../table/person";
 import { CHAT_LIMIT } from "./chatControls";
 import {
@@ -12,9 +13,7 @@ import {
 } from "./chatTable.fixtures";
 import { act, admitEveryone, cuttable, tableOf, type Person } from "./mediaTable.fixtures";
 import { DELIVERY_LIMIT_MS } from "./playerChats";
-import {
-  beginFirstDay, emptyPlayerStorage, everythingDelivered, intercepted, playerOf,
-} from "./sessions.fixtures";
+import { beginFirstDay, emptyPlayerStorage, intercepted, playerOf } from "./sessions.fixtures";
 import { beginTalk, seatOf } from "./talkTable.fixtures";
 
 test("everyone with a Seat and the Moderator write to the whole table, dead ones and those in a Private Talk too", async () => {

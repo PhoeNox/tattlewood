@@ -7,21 +7,22 @@ import type { ChatPartner } from "../chat/chats";
 import { readDirectMessage } from "../chat/directMessage";
 import { inMemoryRoom } from "../connection/inMemoryRoom.fixtures";
 import { inMemoryMedia } from "../media/inMemoryMedia.fixtures";
+import type { Clock } from "../shared/clock";
+import { clockOffBy, everythingDelivered, fakeClock, passing } from "../shared/fakeClock.fixtures";
 import { theModerator } from "../table/person";
 import { CHAT_LIMIT } from "./chatControls";
 import {
   changedPage, chatOf, deliveryOf, keptChatsOf, linesOf, readAlongOf, setPlayerChats, writeAgain,
   writeTo,
 } from "./chatTable.fixtures";
-import type { Clock } from "./clock";
 import {
   act, admitEveryone, cuttable, tableOf, withEachLink, type Person,
 } from "./mediaTable.fixtures";
 import { DELIVERY_LIMIT_MS } from "./playerChats";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
-  clockOffBy, emptyGameStorage, emptyPlayerStorage, everythingDelivered, fakeClock, intercepted,
-  moderatorOf, passing, playerOf, recordingSent, tabsOfOneBrowser,
+  emptyGameStorage, emptyPlayerStorage, intercepted, moderatorOf, playerOf, recordingSent,
+  tabsOfOneBrowser,
 } from "./sessions.fixtures";
 import { seatOf, withheld } from "./talkTable.fixtures";
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { writable, type Readable } from "../session/readable";
+import { writable, type Readable } from "../shared/readable";
 import { DeviceUnavailable, type CaptureDevice, type DeviceProblem } from "./captureDevices";
 
 export type DeviceState = "off" | "starting" | "on" | DeviceProblem;

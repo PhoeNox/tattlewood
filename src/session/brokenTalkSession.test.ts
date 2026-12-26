@@ -4,9 +4,10 @@
 import { get } from "svelte/store";
 import { expect, test } from "vitest";
 import { ATTEMPT_LIMIT_MS, RETRY_PAUSE_MS } from "../media/steadyLink";
+import { everythingDelivered } from "../shared/fakeClock.fixtures";
 import { theModerator } from "../table/person";
 import { act, admitEveryone, cuttable, showRoles, tableOf, turnOn } from "./mediaTable.fixtures";
-import { emptyPlayerStorage, everythingDelivered, playerOf } from "./sessions.fixtures";
+import { emptyPlayerStorage, playerOf } from "./sessions.fixtures";
 import {
   answer, arrivingAt, ask, beginTalk, nothing, peopleTalking, seatOf, speakersFor,
   tableWithEverythingOn, talk, withheld,

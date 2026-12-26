@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Readable } from "../../session/readable";
+import type { Readable } from "../../shared/readable";
 import type { Game, Seat, SeatId } from "../../table/game";
 import type { ModeratorAction } from "../../table/moderatorAction";
 import { isStillSeated, occupantsOf, type Occupant } from "../../table/occupant";

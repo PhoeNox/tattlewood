@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { TurnRelay } from "../connection/turnRelay";
-import type { Readable } from "../session/readable";
+import type { Readable } from "../shared/readable";
 import type { CaptureDevices } from "./captureDevices";
 import type { PictureSize } from "./pictureSize";
 

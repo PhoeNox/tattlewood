@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { Clock } from "../shared/clock";
 import { nextStep, type Timetable } from "../table/timetable";
-import type { Clock } from "./clock";
 
 /**
  * Calls back once at the first step of the timetable after the given time, and never before it.

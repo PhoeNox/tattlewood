@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { Clock } from "../shared/clock";
+import { writable, type Readable } from "../shared/readable";
 import { isHandRefused, withHandUnderWay } from "../table/handUnderWay";
 import type { PublicNomination } from "../table/nominationView";
 import { ownHand } from "../table/ownHand";
@@ -8,10 +10,8 @@ import type { PlayerAction } from "../table/playerAction";
 import type { PlayerView } from "../table/playerView";
 import { viewAt, type SeenView } from "../table/viewAt";
 import { atNextStep } from "./atNextStep";
-import type { Clock } from "./clock";
 import { openCommonTime } from "./commonTime";
 import type { ActionNumber, TimeAnswer } from "./messages";
-import { writable, type Readable } from "./readable";
 
 /**
  * The table as the Player sees it: the Moderator's last view, carried on by the timetable of a vote

@@ -3,9 +3,9 @@
 
 import type { PresenceId } from "../media/presence";
 import { RETRY_PAUSE_MS } from "../media/steadyLink";
+import { allowance, type Limit } from "../shared/allowance";
+import type { Clock } from "../shared/clock";
 import type { SeatId } from "../table/game";
-import { allowance, type Limit } from "./allowance";
-import type { Clock } from "./clock";
 import type { SeatedPage } from "./seatedPages";
 import type { SeatPresences } from "./seatPresences";
 

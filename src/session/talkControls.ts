@@ -3,10 +3,10 @@
 
 import { get } from "svelte/store";
 import type { MediaMesh } from "../media/mesh";
+import type { Readable } from "../shared/readable";
 import { separatedNow } from "../talk/directConnection";
 import type { TalkAction } from "../talk/talkAction";
 import type { TalksView } from "../talk/talksView";
-import type { Readable } from "./readable";
 
 /** What a page knows of the Private Talks, and does in them. */
 export interface TalkControls {

@@ -7,7 +7,7 @@ import {
 import { ConnectionFailed, type PeerLink } from "../connection/room";
 import type { TurnRelay } from "../connection/turnRelay";
 import { isRecord, parseJson } from "../json";
-import { writable } from "../session/readable";
+import { writable } from "../shared/readable";
 import { browserDevices } from "./browserDevices";
 import { isSamePictureSize, type PictureSize } from "./pictureSize";
 import type {

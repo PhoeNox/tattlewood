@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Thomas Eggerling
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { allowance, type Limit } from "../shared/allowance";
+import type { Clock } from "../shared/clock";
 import type { SeatId } from "../table/game";
 import type { PlayerAction } from "../table/playerAction";
-import { allowance, type Limit } from "./allowance";
-import type { Clock } from "./clock";
 import type { ActionNumber } from "./messages";
 import type { SeatedPage } from "./seatedPages";
 
