@@ -3,8 +3,7 @@
 
 import type { Game } from "../table/game";
 import { theModerator, type PersonId } from "../table/person";
-import { isNightAtTable } from "../table/phase";
-import { phaseThatCounts } from "../table/stage";
+import { isNightAtTable } from "../table/stage";
 
 /** Random, because counting up would tell by day that there was a Private Talk by night. */
 export type TalkId = string;
@@ -55,8 +54,7 @@ export const noTalks: Talks = { talks: [], requests: [], refusals: [] };
 export type TableCameras = "shown" | "hidden";
 
 export function tableCameras(game: Game): TableCameras {
-  const phase = phaseThatCounts(game);
-  return isNightAtTable({ phase, winner: game.winner }) ? "hidden" : "shown";
+  return isNightAtTable(game) ? "hidden" : "shown";
 }
 
 /** By day everyone may, by night only the Moderator. */

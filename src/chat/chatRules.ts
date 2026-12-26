@@ -3,14 +3,14 @@
 
 import type { Game, SeatId } from "../table/game";
 import { theModerator, type PersonId } from "../table/person";
-import { isNightAtTable } from "../table/phase";
 import { publicSeat, type PlayerView } from "../table/playerView";
-import { phaseThatCounts } from "../table/stage";
+import { isNightAtTable, phaseThatCounts } from "../table/stage";
 import type { ChatPartner } from "./chats";
 
 /** All that the Chats know of the game, the same for the Moderator's page and a Player's. */
 export type ChatTable = Pick<
-  PlayerView, "gameNumber" | "seatingNumber" | "chatSettings" | "seats" | "phase" | "winner"
+  PlayerView,
+  "gameNumber" | "seatingNumber" | "chatSettings" | "seats" | "phase" | "rolesShown" | "winner"
 >;
 
 /** Why nobody can write in a Chat now, although it can still be read. */
@@ -22,10 +22,10 @@ export type ChatLock =
   | "playerOffline" | "noDirectConnection";
 
 export function chatTable(game: Game): ChatTable {
-  const { gameNumber, seatingNumber, chatSettings, winner } = game;
+  const { gameNumber, seatingNumber, chatSettings, rolesShown, winner } = game;
   const seats = game.seats.map((seat) => publicSeat(game, seat));
   const phase = phaseThatCounts(game);
-  return { gameNumber, seatingNumber, chatSettings, seats, phase, winner };
+  return { gameNumber, seatingNumber, chatSettings, seats, phase, rolesShown, winner };
 }
 
 /** By all that the settings and the Phase say. */

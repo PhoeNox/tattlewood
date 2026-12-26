@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { Game, SeatId } from "../table/game";
-import { isNightAtTable } from "../table/phase";
-import { phaseThatCounts } from "../table/stage";
+import { isNightAtTable } from "../table/stage";
 
 /** All that the mesh knows of the game. */
 export interface GameFacts {
@@ -24,9 +23,8 @@ interface KnownGame extends Pick<Game, "phase" | "rolesShown" | "winner"> {
 }
 
 export function gameFacts(game: KnownGame): GameFacts {
-  const phase = phaseThatCounts(game);
   return {
-    camerasHidden: isNightAtTable({ phase, winner: game.winner }),
+    camerasHidden: isNightAtTable(game),
     seatCount: game.seats.length,
     ownSeat: game.ownSeat,
   };

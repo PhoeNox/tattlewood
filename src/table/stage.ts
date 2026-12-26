@@ -33,6 +33,14 @@ export function phaseThatCounts(
 }
 
 /**
+ * Whether the table is under the rules of the night, which hide the Cameras. Once a winner is
+ * entered those of the day hold even by night, because the group then talks it through.
+ */
+export function isNightAtTable(game: Pick<Game, "phase" | "rolesShown" | "winner">): boolean {
+  return phaseThatCounts(game)?.kind === "night" && game.winner === undefined;
+}
+
+/**
  * That of the current day and night, 1 without a Phase. Unlike the Phase it counts before the
  * Roles are shown, because dealing again stays on the same day.
  */

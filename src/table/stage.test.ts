@@ -3,13 +3,15 @@
 
 import { expect, test } from "vitest";
 import { islandPair } from "../content/testing/islandContent";
-import { emptyGame, type Game } from "./game";
+import { emptyGame, emptySeat, type Game } from "./game";
 import { applyModeratorAction, type ModeratorAction } from "./moderatorAction";
-import { stageOf } from "./stage";
+import { viewFor } from "./playerView";
+import { isNightAtTable, stageOf } from "./stage";
 
 function after(...actions: ModeratorAction[]): Game {
+  const seated: Game = { ...emptyGame, seats: [emptySeat("s1", "Anna")] };
   return actions.reduce(
-    (game, action) => applyModeratorAction(game, action, Math.random), emptyGame,
+    (game, action) => applyModeratorAction(game, action, Math.random), seated,
   );
 }
 
@@ -17,6 +19,7 @@ const pair = islandPair();
 const choose: ModeratorAction = { type: "chooseGame", ...pair };
 const show: ModeratorAction = { type: "showRoles" };
 const nextPhase: ModeratorAction = { type: "nextPhase" };
+const win: ModeratorAction = { type: "chooseWinner", team: "islanders" };
 const firstNight = { kind: "night", number: 1 };
 const firstDay = { kind: "day", number: 1 };
 
@@ -45,4 +48,23 @@ test.each([
   },
 ] satisfies { when: string; actions: ModeratorAction[]; stage: unknown }[])("the stage is $stage.kind once $when", ({ actions, stage }) => {
   expect(stageOf(after(...actions))).toEqual(stage);
+});
+
+test.each([
+  { when: "in a new Room", actions: [], isNight: false },
+  { when: "before the Roles are shown", actions: [choose], isNight: false },
+  { when: "by night", actions: [choose, show], isNight: true },
+  { when: "by day", actions: [choose, show, nextPhase], isNight: false },
+  { when: "by night with a winner", actions: [choose, show, win], isNight: false },
+  {
+    when: "once the Roles are dealt again by night",
+    actions: [choose, show, { type: "dealRoles", roles: [] }],
+    isNight: false,
+  },
+] satisfies { when: string; actions: ModeratorAction[]; isNight: boolean }[])("$when it counts as night at the table: $isNight, for the Moderator and for a Player", ({ actions, isNight }) => {
+  const game = after(...actions);
+  const view = viewFor(game, "s1", 0);
+
+  expect(isNightAtTable(game)).toBe(isNight);
+  expect(isNightAtTable(view)).toBe(isNight);
 });
