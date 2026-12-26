@@ -24,7 +24,7 @@ test("an unknown scene lists the known ones", () => {
   const parsing = () => parseArguments(["moderator-dusk", "1280x720"]);
 
   expect(parsing).toThrow(
-    "moderator-day, moderator-night, moderator-hands, moderator-vote, player-day, player-night",
+    "moderator-day, moderator-night, moderator-hands, moderator-vote, moderator-timer, player-day",
   );
 });
 

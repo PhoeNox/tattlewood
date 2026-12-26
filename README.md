@@ -25,8 +25,9 @@ The git hook runs `npm run check` when a commit is made and refuses the commit i
 A commit whose subject starts with `fixup! ` is made without the check.
 
 `npm run scene -- player-vote 1280x720 12` takes a picture of a Player during a Vote in a window of 1280x720, with 12 Seats instead of 8, and prints the path of the image.
-The scenes are `moderator` and `player`, each `-day`, `-night`, `-hands` and `-vote`.
+The scenes are `moderator` and `player`, each `-day`, `-night`, `-hands`, `-vote` and `-timer`.
 With `-hands` everyone has a hand raised to speak, in a Nomination whose Vote has not started.
+With `-timer` a Timer runs by day, with a long message.
 This needs [Chromium](https://www.chromium.org), as a program named `chromium` in the PATH.
 The command only shows the page and checks nothing.
 

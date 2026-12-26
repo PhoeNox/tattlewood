@@ -23,7 +23,7 @@ import { rememberedVotePace } from "../../src/ui/moderator/votePaceSetting";
 interface Scene {
   readonly viewer: "moderator" | "player";
   /** With `hands` everyone wants to speak in a Nomination, before its Vote. */
-  readonly moment: "day" | "night" | "hands" | "vote";
+  readonly moment: "day" | "night" | "hands" | "vote" | "timer";
   readonly seatCount: number;
 }
 
@@ -76,6 +76,11 @@ async function playedRoom({ moment, seatCount }: Scene) {
     // whoever has not seen the table yet cannot act
     await everythingDelivered();
     [moderator, ...players].forEach((person) => wish(person, true));
+  }
+  if (moment === "timer") {
+    const message =
+      "Come back to the table, then everyone may nominate and we vote before the night";
+    moderator.act({ type: "startTimer", minutes: 5, message });
   }
   await everythingDelivered();
   return { room, storage, moderator, players };
