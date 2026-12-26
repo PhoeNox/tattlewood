@@ -63,6 +63,12 @@ The Moderator's request by day that everyone come back to the table, which all s
 It forces nobody: whoever does not follow it stays in the Private Talk.
 _Avoid_: Callback, Summons, End of talks
 
+**Hand**:
+What a Player or the Moderator raises, by day or by night, to show everyone that they want to speak; the order in which the hands went up is seen as well, but binds nobody.
+Only its owner lowers it, except that it goes down by itself when they enter a Private Talk, when a Vote starts, when the Seat gets another Occupant and when a new game begins.
+In a running Vote a raised hand is the vote of a Seat instead, and nobody can ask to speak by it; once the Vote ends, all hands are down.
+_Avoid_: Request to speak, Signal, Talk Request (asks for a Private Talk)
+
 **Chat**:
 Written messages between people of a Room, either a Public Chat, a Moderator Chat or a Player Chat.
 _Avoid_: Private Talk (spoken), Channel, Conversation
@@ -141,7 +147,8 @@ _Avoid_: Accusation, Charge, Motion
 
 **Vote**:
 The decision of the table on a Nomination by raised hands, taken in turn or all at once; also the raised hand of a single Seat in it, which the Moderator can give another weight.
-Hands can be raised from the Nomination on, but count only in the Vote: all at once from its start, in turn once the Pointer has reached the Seat.
+A Hand raised before the Vote is no vote and goes down as it starts.
+Taken all at once, a raised hand counts from the start; in turn, once the Pointer has reached the Seat.
 _Avoid_: Ballot, Poll, Election
 
 **Last Vote**:
