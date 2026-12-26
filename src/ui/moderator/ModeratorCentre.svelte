@@ -10,7 +10,7 @@
   import { playerNameAt, type Game } from "../../table/game";
   import { todaysNominations, type VoteAttempt } from "../../table/nomination";
   import type { PublicNomination } from "../../table/nominationView";
-  import { stageOf } from "../../table/stage";
+  import { mayRecall, stageOf } from "../../table/stage";
   import { standing } from "../../table/voteStanding";
   import { currentLanguage } from "../currentLanguage.svelte";
   import NominationCentre from "../table/NominationCentre.svelte";
@@ -36,13 +36,14 @@
     arrivals: Readable<readonly Arrival[]> | undefined;
     onadmit: (arrival: ArrivalId) => void;
     onact: (action: TableAction) => void;
+    onrecall: () => void;
     onchoosegame: () => void;
     onopentimer: () => void;
   }
 
   const {
-    game, nomination, entry, chosenRoles, invitation, arrivals, onadmit, onact, onchoosegame,
-    onopentimer,
+    game, nomination, entry, chosenRoles, invitation, arrivals, onadmit, onact, onrecall,
+    onchoosegame, onopentimer,
   }: Props = $props();
 
   const language = $derived(currentLanguage.value);
@@ -145,7 +146,7 @@
 {#if question !== undefined}
   <p class="soft">{texts.clickSeat[language]}</p>
 {:else if stage.kind !== "noGame" && nomination === undefined}
-  <p>{textIn(stage.roleSet.name, language)}</p>
+  <p class="role-set">{textIn(stage.roleSet.name, language)}</p>
 {/if}
 {#if stage.kind === "noGame"}
   {@render choosingGame("due")}
@@ -158,9 +159,16 @@
   onact={act}
   oncancelpicking={question === undefined ? undefined : entry.cancel}
 >
-  <button type="button" bind:this={timerButton} onclick={onopentimer}>
-    {timerDialogTexts.open[language]}
-  </button>
+  {#snippet children(unlessJustMoved: (action: () => void) => void)}
+    <button type="button" bind:this={timerButton} onclick={onopentimer}>
+      {timerDialogTexts.open[language]}
+    </button>
+    {#if mayRecall(game)}
+      <button type="button" onclick={() => unlessJustMoved(onrecall)}>
+        {texts.recall[language]}
+      </button>
+    {/if}
+  {/snippet}
 </NextStep>
 {#if leading && question === undefined}
   <StandingLine standing={leading} />
@@ -185,6 +193,11 @@
 
   :global(.low) :is(.waiting ~ h2, .question) {
     --headline-size: 24px;
+  }
+
+  /* Gives way to a Timer with time left; the Roles panel names the Role Set as well. */
+  :global(.low:has([role="timer"])) .role-set {
+    display: none;
   }
 
   .gathering {

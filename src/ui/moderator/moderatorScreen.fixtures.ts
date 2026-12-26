@@ -12,6 +12,7 @@ import type { ModeratorAction } from "../../table/moderatorAction";
 import { applying } from "../../table/moderatorAction.fixtures";
 import { discOf } from "../table/disc.fixtures";
 import { openSeatMenu } from "../table/seatMenu.fixtures";
+import { moderatorCentreTexts } from "./moderatorCentreTexts";
 import ModeratorScreen from "./ModeratorScreen.svelte";
 import { timerDialogTexts } from "./timerDialogTexts";
 
@@ -33,12 +34,13 @@ export async function chooseRole(
   await user.click(dialog.getByRole("button", { name: role }));
 }
 
-/** What the Moderator is offered next in the middle of the table, besides a Timer. */
+/** What the Moderator is offered next in the middle of the table, besides a Timer and a Recall. */
 export function nextSteps(): (string | undefined)[] {
+  const atAnyTime = [timerDialogTexts.open.en, moderatorCentreTexts.recall.en];
   const middle = within(screen.getByRole("main").querySelector<HTMLElement>(".middle")!);
   return middle.queryAllByRole("button")
     .map((button) => button.textContent?.trim())
-    .filter((label) => label !== timerDialogTexts.open.en);
+    .filter((label) => !atAnyTime.includes(label));
 }
 
 /**

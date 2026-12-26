@@ -92,6 +92,14 @@ export function seatEveryone(moderator: ModeratorSession): SeatId[] {
   return get(moderator.game).seats.map(({ id }) => id);
 }
 
+/** Every notice that comes on the page from now on, with "gone" for each that goes. */
+export function noticesOn({ notice }: ModeratorSession | PlayerSession) {
+  const seen: unknown[] = [];
+  notice.subscribe((next) => seen.push(next ?? "gone"));
+  seen.length = 0;
+  return seen;
+}
+
 /** From then on Players can be nominated. */
 export function beginFirstDay(
   moderator: ModeratorSession, rulebook = islandPair().rulebook,

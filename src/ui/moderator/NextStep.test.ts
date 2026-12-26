@@ -51,6 +51,8 @@ test("by day the Moderator reveals all Pending Deaths, and a double click does n
   expect(screen.getByRole("heading", { name: "Day 1" })).toBeVisible();
   expect(nextSteps()).toEqual(["Begin Night 2"]);
   expect(screen.getByRole("button", { name: "Begin Night 2" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Recall everyone" }));
+  expect(screen.queryByText("The Moderator asks everyone back to the table")).toBeNull();
 });
 
 test("in a Nomination Pending Deaths can be revealed while no Vote runs", async () => {

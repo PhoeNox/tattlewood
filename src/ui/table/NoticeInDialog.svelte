@@ -8,7 +8,7 @@
 <script lang="ts">
   import { currentLanguage } from "../currentLanguage.svelte";
   import { pageNotice } from "./pageNotice.svelte";
-  import { tableNoticeTexts as texts } from "./tableNoticeTexts";
+  import { noticeText } from "./tableNoticeTexts";
 
   const page = pageNotice();
   const before = page.current;
@@ -17,7 +17,8 @@
 
 <div class="visually-hidden" aria-live="polite">
   {#if notice}
-    <p>{texts[notice.kind][currentLanguage.value]}</p>
-    <p>{notice.message}</p>
+    {@const { headline, message } = noticeText(notice, currentLanguage.value)}
+    <p>{headline}</p>
+    <p>{message}</p>
   {/if}
 </div>

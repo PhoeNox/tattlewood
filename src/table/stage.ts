@@ -32,6 +32,11 @@ export function phaseThatCounts(
   return rolesShown ? phase : undefined;
 }
 
+/** Only in a Phase of the day of a running game, with or without a winner. */
+export function mayRecall(game: Pick<Game, "phase" | "rolesShown">): boolean {
+  return phaseThatCounts(game)?.kind === "day";
+}
+
 /**
  * Whether the table is under the rules of the night, which hide the Cameras. Once a winner is
  * entered those of the day hold even by night, because the group then talks it through.

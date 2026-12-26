@@ -14,6 +14,7 @@ import { viewAt, type SeenView } from "../table/viewAt";
 import { atNextStep } from "./atNextStep";
 import { openCommonTime } from "./commonTime";
 import type { ActionNumber, TimeAnswer } from "./messages";
+import { LATEST_MS } from "./timeUp";
 
 /**
  * The table as the Player sees it: the Moderator's last view, carried on by the timetable of a vote
@@ -53,13 +54,28 @@ export interface SeenTable {
   readonly catchUp: () => void;
   /** False while such an answer is awaited, by which the Timer may be over or not. */
   readonly isTimerCertain: () => boolean;
+  /**
+   * Calls back, at once or later, unless what the Moderator sent at that time of theirs has been
+   * held up for long, as by a sleep. An answer about the time tells how long; without one in time
+   * it calls back as well. Only the last one asked about counts.
+   */
+  readonly unlessHeldUp: (sentAt: number, tell: () => void) => void;
 }
 
 export const LATE_NOTE_MS = 5_000;
 
+/** What arrived from the Moderator and is not yet known to have come in time. */
+interface Undated {
+  readonly sentAt: number;
+  readonly receivedAt: number;
+  readonly tell: () => void;
+  readonly stopWaiting: () => void;
+}
+
 /**
  * So long the Moderator's answer is awaited after a sleep, which may have cut the link without a
- * sign. A notice in the meantime is still in time afterwards.
+ * sign, or about a message that may have been held up. A notice in the meantime is still in time
+ * afterwards.
  */
 const ANSWER_WAIT_MS = 2_000;
 
@@ -81,6 +97,7 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
   let underWay: { number: ActionNumber; action: PlayerAction } | undefined;
   let stopNoteTimer = () => {};
   let cancelStep = () => {};
+  let undated: Undated | undefined;
 
   function refresh() {
     const now = commonTime.now();
@@ -182,10 +199,43 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
     lastMoment = moment;
   }
 
+  function unlessHeldUp(sentAt: number, tell: () => void) {
+    undated?.stopWaiting();
+    const receivedAt = clock.steadyNow();
+    const stopWaiting = clock.after(ANSWER_WAIT_MS, takeAsInTime);
+    undated = { sentAt, receivedAt, tell, stopWaiting };
+    commonTime.measure();
+  }
+
+  function takeAsInTime() {
+    const waiting = undated;
+    dropUndated();
+    waiting?.tell();
+  }
+
+  function dropUndated() {
+    undated?.stopWaiting();
+    undated = undefined;
+  }
+
+  /**
+   * The answer to a question asked since the arrival left the Moderator after that was held up at
+   * least from its sending until then, less the time it has been here. The usual delay of the link
+   * cancels out, and no system clock counts.
+   */
+  function date({ askedAt, moderatorTime }: TimeAnswer) {
+    if (undated === undefined || askedAt < undated.receivedAt) return;
+    const sinceArrival = clock.steadyNow() - undated.receivedAt;
+    const heldUp = moderatorTime - undated.sentAt - sinceArrival;
+    if (heldUp > LATEST_MS) dropUndated();
+    else takeAsInTime();
+  }
+
   /** By a better measured time, the Pointer may stand elsewhere. */
   function takeTime(answer: TimeAnswer) {
     catchUp();
     commonTime.take(answer);
+    date(answer);
     isTimeKnown = true;
     // ahead of the first view of a new link, the last one may be from another page of the Moderator
     if (isModeratorHere) placeTimer();
@@ -205,6 +255,8 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
     isModeratorHere = false;
     isTimeKnown = false;
     settleForGuess();
+    // no answer will come on this link, and the next one may be by another clock
+    takeAsInTime();
     underWay = undefined;
     refresh();
   }
@@ -219,6 +271,7 @@ export function openSeenTable(clock: Clock, askTime: (askedAt: number) => void):
     takeTime,
     catchUp,
     isTimerCertain: () => guess === undefined,
+    unlessHeldUp,
   };
 }
 

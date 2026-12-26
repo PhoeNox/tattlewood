@@ -6,7 +6,7 @@
   import { playTone } from "../../media/tone";
   import { currentLanguage } from "../currentLanguage.svelte";
   import { pageNotice } from "./pageNotice.svelte";
-  import { tableNoticeTexts as texts } from "./tableNoticeTexts";
+  import { noticeText } from "./tableNoticeTexts";
 
   const page = pageNotice();
   const notice = $derived(page.current);
@@ -16,14 +16,15 @@
 <div aria-live="polite">
   {#key notice}
     {#if notice}
+      {@const { headline, message } = noticeText(notice, currentLanguage.value)}
       <section
         popover="manual"
         {@attach (box: HTMLElement) => box.showPopover()}
         {@attach playTone}
       >
-        <strong>{texts[notice.kind][currentLanguage.value]}</strong>
-        {#if notice.message !== ""}
-          <p>{notice.message}</p>
+        <strong>{headline}</strong>
+        {#if message !== ""}
+          <p>{message}</p>
         {/if}
       </section>
     {/if}
@@ -50,6 +51,7 @@
     box-shadow: var(--lying-over);
     color: var(--ink);
     text-align: center;
+    text-wrap: balance;
     translate: -50%;
     pointer-events: none;
   }
@@ -62,7 +64,6 @@
     margin-top: 4px;
     font-size: 19px;
     overflow-wrap: anywhere;
-    text-wrap: balance;
   }
 
   @media (prefers-reduced-motion: no-preference) {

@@ -94,6 +94,8 @@ export type ModeratorMessage =
   | { type: "signal"; from: PresenceId; signal: string }
   /** Kept apart from the view, which goes to everyone and so would tell of a talk by night. */
   | { type: "talks"; view: TalksView }
+  /** Goes ahead of the view without the Timer that it stops; none is kept. */
+  | { type: "recall"; moderatorTime: number }
   | ChatModeratorMessage
   | { type: "seatDeleted" }
   | { type: "roomClosed" };

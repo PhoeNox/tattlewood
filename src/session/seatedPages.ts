@@ -42,7 +42,7 @@ export interface SeatedPage extends PlayerPage {
  * It is told the view with every change of the game, and the Role Set, the Roster and the Private
  * Talks only when they are new to it. The kept Chats are told once, and from then on each message
  * and each Envelope once. Only a page that takes part is told of the Private Talks, and one that
- * does so again is told everything of them anew.
+ * does so again is told everything of them anew. A Recall reaches the pages that have a Seat then.
  */
 export interface SeatedPages {
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
@@ -66,6 +66,7 @@ export interface SeatedPages {
   /** Changes nothing for a page that does not take part. */
   readonly talk: (page: SeatedPage, action: TalkAction) => void;
   readonly takeChat: (page: SeatedPage, message: ChatPlayerMessage) => void;
+  readonly recall: () => void;
   /** Tells nobody anything from then on, and keeps who took part for when the Room opens again. */
   readonly close: () => void;
 }
@@ -271,6 +272,11 @@ export function openSeatedPages(
     if (reply !== undefined) page.send(reply);
   }
 
+  function recall() {
+    const moderatorTime = clock.steadyNow();
+    seatedPages().forEach((page) => page.send({ type: "recall", moderatorTime }));
+  }
+
   function close() {
     presences.close();
     talks.close();
@@ -303,6 +309,7 @@ export function openSeatedPages(
     passOn,
     talk,
     takeChat,
+    recall,
     close,
   };
 }

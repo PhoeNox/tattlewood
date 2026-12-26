@@ -15,4 +15,5 @@ export const moderatorCentreTexts = {
     en: (nominator: string) => `Whom does ${nominator} nominate?`,
   },
   clickSeat: { de: "Klicke einen Platz an.", en: "Click a Seat." },
+  recall: { de: "Alle zurückrufen", en: "Recall everyone" },
 } satisfies Texts;

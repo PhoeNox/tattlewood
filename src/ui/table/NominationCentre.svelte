@@ -93,8 +93,10 @@
     overflow-wrap: anywhere;
   }
 
-  /* In a low middle, what a Player can do about the vote matters more than large words. */
+  /* In a low middle, what can be done about the vote matters more than large words. */
   :global(.low) div {
+    --headline-size: clamp(22px, 8.5cqi, 40px);
+
     display: flex;
     flex-wrap: wrap;
     place-content: center;

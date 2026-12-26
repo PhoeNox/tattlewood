@@ -10,6 +10,7 @@ import type { Clock } from "../shared/clock";
 import type { Readable } from "../shared/readable";
 import type { Game, SeatId } from "../table/game";
 import type { Random } from "../table/random";
+import { mayRecall } from "../table/stage";
 import { withoutConnection } from "../talk/directConnection";
 import { awayFromTable, type TalksView } from "../talk/talksView";
 import type { ChatControls } from "./chatControls";
@@ -29,6 +30,11 @@ export interface ModeratorSession
   readonly arrivals: Readable<readonly Arrival[]>;
   readonly connectedSeats: Readable<ReadonlySet<SeatId>>;
   readonly mesh: MediaMesh;
+  /**
+   * Asks everyone back to the table and stops the Timer; the Private Talks stay as they are.
+   * Changes nothing other than by day of a running game.
+   */
+  readonly recall: () => void;
   /** Gives the arrival a new Seat, or the whole Seat of someone else. */
   readonly admit: (arrival: ArrivalId, seat?: SeatId) => void;
   /** Closes the Room for good: every connected Player is told, and the browser forgets it. */
@@ -74,6 +80,15 @@ export function openModeratorSession(
     links.admit(arrival, seatId);
   }
 
+  /** Told ahead of the change, so that no page takes the stopped Timer for one that is over. */
+  function recall() {
+    if (!mayRecall(game.current())) return;
+    tableNotice.silenceTimer();
+    tableNotice.showRecall();
+    pages.recall();
+    game.own.act({ type: "stopTimer" });
+  }
+
   function followConnections(others: readonly OtherMedia[]) {
     const missing = withoutConnection(others);
     talks.followMissingConnections(missing);
@@ -100,6 +115,7 @@ export function openModeratorSession(
     ...talks.own,
     ...chats.own,
     ...tableNotice.controls,
+    recall,
     admit,
     leave: () => {
       game.close();

@@ -153,6 +153,9 @@ export function openPlayerSession(
       takeSignal(message.from, message.signal);
     } else if (message?.type === "talks") {
       place.followTalks(message.view);
+    } else if (message?.type === "recall") {
+      tableNotice.silenceTimer();
+      table.unlessHeldUp(message.moderatorTime, showRecall);
     } else if (message !== undefined && isChatModeratorMessage(message)) {
       chats.take(message);
     } else if (message?.type === "seatDeleted" || message?.type === "roomClosed") {
@@ -163,6 +166,10 @@ export function openPlayerSession(
       state.set(message.type);
       close();
     }
+  }
+
+  function showRecall() {
+    if (open) tableNotice.showRecall();
   }
 
   function talk(action: TalkAction) {

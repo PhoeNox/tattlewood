@@ -10,11 +10,10 @@ import {
   clockCorrectedBy, clockOffBy, clockThatSleeps, clockWithLateTimers, fakeClock, passing,
 } from "../shared/fakeClock.fixtures";
 import type { Timer } from "../table/timer";
-import type { ModeratorSession } from "./moderatorSession";
 import type { PlayerSession } from "./playerSession";
 import {
-  beginFirstDay, emptyGameStorage, emptyPlayerStorage, intercepted, moderatorOf, playerOf,
-  seatEveryone,
+  beginFirstDay, emptyGameStorage, emptyPlayerStorage, intercepted, moderatorOf, noticesOn,
+  playerOf, seatEveryone,
 } from "./sessions.fixtures";
 
 /** Longer than any page needs to measure how far its clock is off. */
@@ -116,14 +115,6 @@ test("the time runs on for a Player while the Moderator is away, and is the same
 
 const comeBack = { kind: "timeIsUp", message: "Come back" };
 
-/** Every notice that comes on the page from now on, with "gone" for each that goes. */
-function noticesOn({ notice }: ModeratorSession | PlayerSession) {
-  const seen: unknown[] = [];
-  notice.subscribe((next) => seen.push(next ?? "gone"));
-  seen.length = 0;
-  return seen;
-}
-
 test("everyone is told for 3 seconds that the time is up, a Player also while the Moderator is away", async () => {
   const { moderator, pass, anna } = await tableWithTimer();
   const pages = [moderator, anna];
@@ -154,6 +145,40 @@ test("a Timer that was replaced or stopped tells nobody anything", async () => {
   await pass(6 * MINUTE_MS);
 
   expect([moderators, annas]).toEqual([[], []]);
+});
+
+test("a Recall after the end of a Timer that no page has told of yet tells of the Recall alone", async () => {
+  // as in hidden tabs, where the end has come before the timers that look for it
+  const late = (clock: Clock) => clockWithLateTimers(clock, 10 * MINUTE_MS);
+  const { moderator, pass, anna } = await tableWithTimer({
+    clockOfModerator: late, clockOfAnna: late,
+  });
+  beginFirstDay(moderator);
+  moderator.act({ type: "startTimer", minutes: 1, message: "Come back" });
+  await pass(0);
+  const notices = [moderator, anna].map(noticesOn);
+  await pass(MINUTE_MS + 500);
+
+  moderator.recall();
+  await pass(0);
+
+  const recall = { kind: "recall" };
+  expect(notices).toEqual([[recall], [recall]]);
+});
+
+test("a Player on a slow link whose system clock has been put forward is told of a Recall", async () => {
+  const { moderator, pass, anna, slowDown, correctAnna } = await tableWithTimer();
+  beginFirstDay(moderator);
+  await pass(0);
+  const notices = noticesOn(anna);
+  slowDown(3_000);
+  correctAnna(10 * MINUTE_MS);
+
+  moderator.recall();
+  await pass(3_000);
+  await pass(2_000);
+
+  expect(notices).toEqual([{ kind: "recall" }]);
 });
 
 test("a page opened after the time was up is not told of it", async () => {

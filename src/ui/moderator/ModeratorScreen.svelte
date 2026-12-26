@@ -278,6 +278,7 @@
                 arrivals={areArrivalsNotices ? undefined : session.arrivals}
                 onadmit={session.admit}
                 onact={session.act}
+                onrecall={session.recall}
                 onchoosegame={() => (isChoosingGame = true)}
                 onopentimer={openTimer}
               />

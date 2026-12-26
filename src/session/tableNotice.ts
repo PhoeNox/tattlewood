@@ -7,11 +7,13 @@ import type { Timer } from "../table/timer";
 import { openTimeUp, type CatchingUp } from "./timeUp";
 
 /** What the Moderator and everyone with a Seat are told, wherever they are on their page. */
-export interface TableNotice {
-  readonly kind: "timeIsUp";
-  /** That of the Timer; empty for none. */
-  readonly message: string;
-}
+export type TableNotice =
+  | {
+    readonly kind: "timeIsUp";
+    /** That of the Timer; empty for none. */
+    readonly message: string;
+  }
+  | { readonly kind: "recall" };
 
 export interface NoticeControls {
   /** For a moment only; what comes while the page is away is not made up for. */
@@ -32,11 +34,17 @@ export function openTableNotice(clock: Clock, catchingUp: CatchingUp) {
     cancel = clock.after(NOTICE_MS, () => notice.set(undefined));
   }
 
+  function showRecall() {
+    show({ kind: "recall" });
+  }
+
   function close() {
     timeUp.close();
     cancel();
   }
 
   const controls: NoticeControls = { notice };
-  return { controls, followTimer: timeUp.follow, close };
+  /** A Recall stops the Timer that the page shows, so its time is never up. */
+  const silenceTimer = timeUp.silence;
+  return { controls, followTimer: timeUp.follow, silenceTimer, showRecall, close };
 }

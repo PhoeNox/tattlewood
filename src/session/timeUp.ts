@@ -7,6 +7,8 @@ import type { Timer, TimerId } from "../table/timer";
 export interface TimeUp {
   /** Takes the Timer as the page shows it now, whose end may have moved. */
   readonly follow: (timer: Timer | undefined) => void;
+  /** Nothing is told of the Timer that the page shows now, also if it is over already. */
+  readonly silence: () => void;
   readonly close: () => void;
 }
 
@@ -14,7 +16,7 @@ export interface TimeUp {
  * A page held up for longer was away when the time was up. Waking right before the end, a page may
  * need as long to catch up.
  */
-const LATEST_MS = 4_000;
+export const LATEST_MS = 4_000;
 
 /** What a page does about a sleep of its computer. */
 export interface CatchingUp {
@@ -66,5 +68,9 @@ export function openTimeUp(
     look();
   }
 
-  return { follow, close: () => cancel() };
+  function silence() {
+    told = timer?.id;
+  }
+
+  return { follow, silence, close: () => cancel() };
 }

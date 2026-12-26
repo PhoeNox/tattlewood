@@ -24,8 +24,11 @@
     onact: (action: TableAction) => void;
     /** Only while the nominee is being picked. */
     oncancelpicking?: () => void;
-    /** Buttons for what can be done at any time, after the steps. */
-    children: Snippet;
+    /**
+     * Buttons for what can be done at any time, after the steps. They move with them, so one whose
+     * click must not be a stray one goes through `unlessJustMoved`.
+     */
+    children: Snippet<[unlessJustMoved: (action: () => void) => void]>;
   }
 
   interface Step {
@@ -151,6 +154,10 @@
     hadFocus = false;
   });
 
+  function unlessJustMoved(action: () => void) {
+    if (!isJustAfter(pausedSince)) action();
+  }
+
   function take(step: Step) {
     if (isJustAfter(pausedSince)) return;
     // also for a step that stays offered, such as dealing again
@@ -171,7 +178,7 @@
       {step.label}
     </button>
   {/each}
-  {@render children()}
+  {@render children(unlessJustMoved)}
 </div>
 {#each steps as { label, obstacle } (label)}
   {#if obstacle}
@@ -198,7 +205,7 @@
   }
 
   :global(.low) div :global(button) {
-    padding: 3px 4px;
+    padding: 2px 4px;
     font-size: 14px;
   }
 </style>
