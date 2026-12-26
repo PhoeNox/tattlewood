@@ -18,7 +18,7 @@ import {
 import {
   act, admitEveryone, cuttable, tableOf, withEachLink, type Person,
 } from "./mediaTable.fixtures";
-import { DELIVERY_LIMIT_MS } from "./playerChats";
+import { DELIVERY_LIMIT_MS } from "./chatDelivery";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
   emptyGameStorage, emptyPlayerStorage, intercepted, moderatorOf, playerOf, recordingSent,

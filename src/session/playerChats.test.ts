@@ -9,7 +9,8 @@ import { fakeClock } from "../shared/fakeClock.fixtures";
 import { emptyGame, emptySeat } from "../table/game";
 import { viewFor } from "../table/playerView";
 import type { PlayerMessage } from "./messages";
-import { DELIVERY_LIMIT_MS, openPlayerChats } from "./playerChats";
+import { DELIVERY_LIMIT_MS } from "./chatDelivery";
+import { openPlayerChats } from "./playerChats";
 import { tabsOfOneBrowser } from "./sessions.fixtures";
 
 const seats = [emptySeat("anna", "Anna"), emptySeat("ben", "Ben")];
@@ -29,9 +30,8 @@ function browserOfAnna() {
     const said: PlayerMessage[] = [];
     const storage = openStorage();
     const chats = openPlayerChats(storage, clock, mesh, (message) => said.push(message));
-    chats.takeSeat("proof of Anna");
+    chats.linkOpened("proof of Anna");
     chats.followTable(annasView);
-    chats.followModerator(true);
     const toBen = () => get(chats.chats).own.find(({ partner }) => partner === "ben")!.messages;
     const deliveries = () => toBen().map(({ delivery }) => delivery);
     return { chats, mesh, said, toBen, deliveries };

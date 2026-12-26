@@ -40,7 +40,7 @@ export interface SeatChats {
   readonly close: () => void;
 }
 
-type SeatChatsEvent =
+export type SeatChatsEvent =
   | Exclude<ChatEvent, { type: "table" | "copies" | "read" }>
   | Extract<ChatEvent, { type: "read" }> & {
     /** Whether this tab was told of all messages, which it is not while it lacks the Moderator. */

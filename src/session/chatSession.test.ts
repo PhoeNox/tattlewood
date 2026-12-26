@@ -12,7 +12,7 @@ import {
   changedPage, chatOf, deliveryOf, linesOf, publicChatOf, setChats, write, writeTo,
 } from "./chatTable.fixtures";
 import { act, admitEveryone, cuttable, tableOf, type Person } from "./mediaTable.fixtures";
-import { DELIVERY_LIMIT_MS } from "./playerChats";
+import { DELIVERY_LIMIT_MS } from "./chatDelivery";
 import { beginFirstDay, emptyPlayerStorage, intercepted, playerOf } from "./sessions.fixtures";
 import { beginTalk, seatOf } from "./talkTable.fixtures";
 

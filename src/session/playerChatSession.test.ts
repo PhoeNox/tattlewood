@@ -19,7 +19,7 @@ import {
   act, admitEveryone, cuttable, tableOf, withEachLink, withLinksOf, type Person,
 } from "./mediaTable.fixtures";
 import { writeMessage, type ModeratorMessage, type PlayerMessage } from "./messages";
-import { DELIVERY_LIMIT_MS } from "./playerChats";
+import { DELIVERY_LIMIT_MS } from "./chatDelivery";
 import { ABSENCE_LIMIT_MS } from "./seatPresences";
 import {
   beginFirstDay, emptyGameStorage, emptyPlayerStorage, intercepted, moderatorName, moderatorOf,

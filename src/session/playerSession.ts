@@ -114,12 +114,8 @@ export function openPlayerSession(
       return;
     }
     const seatProof = storage.seat()?.proof;
-    if (seatProof === undefined) {
-      state.set("waiting");
-    } else {
-      chats.takeSeat(seatProof);
-    }
-    chats.expectFirstView();
+    if (seatProof === undefined) state.set("waiting");
+    chats.linkOpened(seatProof);
     // a new link is told nothing while there is no Role Set, so none may be left from before
     roleSet = undefined;
     link.onMessage(receive);
@@ -128,7 +124,7 @@ export function openPlayerSession(
     await link.closed;
     table.moderatorLeft();
     place.followTalks(nothingOfTalks);
-    chats.followModerator(false);
+    chats.linkLost();
   }
 
   function receive(text: string) {
@@ -143,7 +139,6 @@ export function openPlayerSession(
       const facts = gameFacts(message.view);
       place.followGame(facts);
       chats.followTable(message.view);
-      chats.followModerator(true);
       state.set("seated");
     } else if (message?.type === "time") {
       table.takeTime(message);

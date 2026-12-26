@@ -15,7 +15,7 @@ import {
 } from "./chatTable.fixtures";
 import { act, admitEveryone, withEachLink, type Person } from "./mediaTable.fixtures";
 import type { ChatPlayerMessage } from "./messages";
-import { DELIVERY_LIMIT_MS } from "./playerChats";
+import { DELIVERY_LIMIT_MS } from "./chatDelivery";
 import {
   beginFirstDay, emptyGameStorage, emptyPlayerStorage, moderatorOf, playerOf, recordingSent,
 } from "./sessions.fixtures";
