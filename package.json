@@ -18,7 +18,6 @@
     "lint:eslint": "eslint --max-warnings 0 .",
     "lint:stylelint": "stylelint --max-warnings 0 \"src/**/*.{css,svelte}\"",
     "check": "node scripts/check.js",
-    "check:layout": "node scripts/layout/check.js",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
