@@ -22,6 +22,8 @@ SPDX-License-Identifier = "OFL-1.1"
 path = [
   "README.md",
   "GLOSSARY.md",
+  "CLAUDE.md",
+  "CODING_STANDARDS.md",
   "docs/**",
   ".githooks/**",
   ".github/**",
